@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UNKNOWN creature lab</title>
+<meta name="claude:search" content="A playable 3D horror creature laboratory set in a dark cave. Procedurally moving creatures roll, crawl and climb with no recorded animation. You watch them, reshape them with sliders, call them around the cave, or stand in it on foot. Built in Godot.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+html, body { margin: 0; height: 100%; background: #000; color: #cfc6b4; overflow: hidden; overscroll-behavior: none; font: 16px/1.5 Georgia, "Times New Roman", serif; }
+canvas { display: block; position: fixed; inset: 0; touch-action: none; outline: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#wait { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: radial-gradient(circle at 50% 60%, #14100e, #000 65%); transition: opacity 1.2s; }
+#wait.gone { opacity: 0; pointer-events: none; }
+h1 { margin: 0; font-weight: 400; font-size: 40px; line-height: 1.05; }
+p { margin: 0; max-width: 34ch; color: #a89f90; }
+#track { width: min(260px, 70vw); height: 3px; background: #2a2320; }
+#bar { width: 0; height: 100%; background: #b5705a; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0">This needs a browser with WebGL 2.</canvas>
+<div id="wait" role="status">
+<h1>UNKNOWN</h1>
+<div id="track"><div id="bar"></div></div>
+<p id="note">Loading, about 10 MB</p>
+</div>
+<script src="$GODOT_URL"></script>
+<script>
+{
+	const config = $GODOT_CONFIG;
+	const wait = document.getElementById('wait');
+	const bar = document.getElementById('bar');
+	const note = document.getElementById('note');
+	const fail = (text) => { wait.classList.remove('gone'); note.textContent = text; };
+	const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+	if (missing.length) {
+		fail('This browser cannot run it. Missing: ' + missing.join(', '));
+	} else {
+		new Engine(config).startGame({
+			onProgress(done, total) {
+				if (total > 0) bar.style.width = (100 * done / total) + '%';
+				if (total > 0 && done >= total) note.textContent = 'Carving rock';
+			},
+		}).then(() => wait.classList.add('gone'), (e) => fail('It would not start: ' + (e.message || e)));
+	}
+}
+</script>
+</body>
+</html>

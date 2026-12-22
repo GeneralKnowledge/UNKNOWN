@@ -20,6 +20,8 @@ var yaw := 0.6
 var pitch := -0.25
 var orbit := 11.0
 var caught := 0.0
+var stick := Vector2.ZERO        ## touch: x right, y back
+var crouching := false          ## touch: crouch is held for you
 
 var _feet := Vector3.ZERO
 var _vel := Vector3.ZERO
@@ -68,24 +70,41 @@ func set_mode(m: Mode) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-			or e.button_mask & MOUSE_BUTTON_MASK_RIGHT):
-		yaw -= e.relative.x * 0.003
-		pitch = clampf(pitch - e.relative.y * 0.003, -1.5, 1.5)
+	if e.device == InputEvent.DEVICE_ID_EMULATION:
+		return  # a finger: TouchControls has it
+	if e is InputEventMouseMotion:
+		# Browsers may refuse to capture the mouse; on foot, dragging then looks.
+		var dragging: int = e.button_mask & (MOUSE_BUTTON_MASK_RIGHT | (MOUSE_BUTTON_MASK_LEFT if mode == Mode.WALK else 0))
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or dragging:
+			turn(e.relative)
 	elif e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
-			orbit = maxf(orbit * 0.9, 2.0)
+			zoom(0.9)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			orbit = minf(orbit * 1.1, 45.0)
+			zoom(1.1)
 		elif e.button_index == MOUSE_BUTTON_LEFT:
 			if mode == Mode.WALK:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			else:
-				var from := camera.project_ray_origin(e.position)
-				var dir := camera.project_ray_normal(e.position)
-				var s := cave.trace(from, dir, 90.0)
-				if s < 90.0:
-					called.emit(from + dir * s)
+				call_to(e.position)
+
+
+func turn(by: Vector2) -> void:
+	yaw -= by.x * 0.003
+	pitch = clampf(pitch - by.y * 0.003, -1.5, 1.5)
+
+
+func zoom(by: float) -> void:
+	orbit = clampf(orbit * by, 2.0, 45.0)
+
+
+## Call the creature to the rock under a point on the screen.
+func call_to(at: Vector2) -> void:
+	var from := camera.project_ray_origin(at)
+	var dir := camera.project_ray_normal(at)
+	var s := cave.trace(from, dir, 90.0)
+	if s < 90.0:
+		called.emit(from + dir * s)
 
 
 func _physics_process(dt: float) -> void:
@@ -110,8 +129,8 @@ func _physics_process(dt: float) -> void:
 
 
 func _wish(look: Basis) -> Vector3:
-	return look * Vector3(
-		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), 0.0,
+	return look * Vector3(stick.x +
+		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), 0.0, stick.y +
 		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
 
 
@@ -137,8 +156,9 @@ func _follow(dt: float, look: Basis) -> void:
 
 
 func _walk(dt: float, look: Basis) -> void:
-	var crouch := Input.is_physical_key_pressed(KEY_CTRL)
-	var run := Input.is_physical_key_pressed(KEY_SHIFT) and not crouch
+	# Z as well as Ctrl, because Ctrl+W closes a browser tab.
+	var crouch := crouching or Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_Z)
+	var run := (Input.is_physical_key_pressed(KEY_SHIFT) or stick.length() > 0.95) and not crouch
 	var w := _wish(Basis(Vector3.UP, yaw)).limit_length(1.0)
 	var pace := 1.5 if crouch else (6.0 if run else 3.1)
 	var flat := Vector3(_vel.x, 0, _vel.z).lerp(w * pace, 1.0 - exp(-(12.0 if _grounded else 2.0) * dt))

@@ -20,7 +20,7 @@ materials, cave and sound are all generated when it starts.
 |---|---|
 | `1` `2` `3` | Follow the creature, fly, or stand in the cave on foot |
 | `W` `A` `S` `D`, mouse | Move and look (hold right mouse when following) |
-| `Shift`, `Ctrl` | Faster (and louder), crouch (and quieter) |
+| `Shift`, `Z` or `Ctrl` | Faster (and louder), crouch (and quieter). Use `Z` in a browser: `Ctrl+W` closes the tab |
 | Left click | Following or flying: call the creature to that spot |
 | `G` | Throw a flare |
 | `F` | Torch |
@@ -41,6 +41,20 @@ Good things to try:
   the corners and has to back out.
 - **The Ceiling Crawler**: once it is overhead, lower *Grip*.
 - Stand on foot with the torch off. Then run.
+
+### In a browser
+
+Install Godot's web export templates, then:
+
+    mkdir -p build/web && touch build/.gdignore
+    godot --headless --path . --export-release Web
+
+Serve `build/web` from any web server. It is a single-threaded build, so the
+host needs no special headers, and the download is about 10 MB if the server
+compresses it. It uses Godot's simpler renderer: no volumetric fog, ambient
+occlusion or light passing through skin. On a touchscreen it adds a thumb stick
+and buttons (`touch.gd`), and it lowers its own resolution when the frame rate
+is poor (`web_fit.gd`).
 
 ## How it works
 
@@ -93,7 +107,7 @@ explain their arguments at the top of the script.
 
 - It was built on a machine with no graphics card or speakers. The simulation
   costs roughly 0.1 to 1.4 ms per creature per step there, but the frame rate
-  on a real GPU has not been measured and the sound has never been listened to.
+  on a real GPU, or on a phone in a browser, has not been measured and the sound has never been listened to.
 - The Long One at its default stiffness can spend a minute or more working out
   the crook, and does not always get through.
 - Bracing mainly keeps the Amalgamation from being thrown into disorder. It
