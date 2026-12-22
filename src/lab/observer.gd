@@ -1,0 +1,170 @@
+class_name Observer
+extends Node3D
+## The camera. Three ways to be in the cave: fly, follow, or stand in it on foot.
+
+signal called(point: Vector3)   ## clicked a place in fly or follow mode
+signal mode_changed
+
+enum Mode { FOLLOW, FLY, WALK }
+
+const EYE_HEIGHT := 1.62
+const CROUCH_HEIGHT := 0.75
+
+var mode := Mode.FOLLOW
+var cave: CaveField
+var subject: Creature
+var synth: Synth
+var camera := Camera3D.new()
+var torch := SpotLight3D.new()
+var yaw := 0.6
+var pitch := -0.25
+var orbit := 11.0
+var caught := 0.0
+
+var _feet := Vector3.ZERO
+var _vel := Vector3.ZERO
+var _grounded := false
+var _height := EYE_HEIGHT
+var _stride := 0.0
+var _focus := Vector3.ZERO
+var _beam := Senses.Beam.new()
+var _torch_lag := Basis.IDENTITY
+
+
+func _ready() -> void:
+	camera.fov = 72.0
+	camera.near = 0.06
+	camera.far = 160.0
+	add_child(camera)
+	camera.make_current()
+	torch.spot_range = 38.0
+	torch.spot_angle = 40.0
+	torch.spot_angle_attenuation = 2.2
+	torch.spot_attenuation = 0.9
+	torch.light_energy = 8.0
+	torch.light_color = Color(1.0, 0.93, 0.82)
+	torch.light_volumetric_fog_energy = 1.6
+	torch.shadow_enabled = true
+	torch.shadow_blur = 1.2
+	add_child(torch)
+	_beam.cos_angle = cos(deg_to_rad(24.0))
+	_beam.reach = 32.0
+
+
+func set_mode(m: Mode) -> void:
+	mode = m
+	caught = 0.0
+	if m == Mode.WALK:
+		_feet = camera.global_position
+		if cave.dist(_feet) < 0.5:
+			_feet = cave.layout.at("nave")
+		_feet += Vector3.DOWN * maxf(cave.trace(_feet, Vector3.DOWN, 30.0) - 0.1, 0.0)
+		_vel = Vector3.ZERO
+		_height = EYE_HEIGHT
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	mode_changed.emit()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+			or e.button_mask & MOUSE_BUTTON_MASK_RIGHT):
+		yaw -= e.relative.x * 0.003
+		pitch = clampf(pitch - e.relative.y * 0.003, -1.5, 1.5)
+	elif e is InputEventMouseButton and e.pressed:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
+			orbit = maxf(orbit * 0.9, 2.0)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			orbit = minf(orbit * 1.1, 45.0)
+		elif e.button_index == MOUSE_BUTTON_LEFT:
+			if mode == Mode.WALK:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			else:
+				var from := camera.project_ray_origin(e.position)
+				var dir := camera.project_ray_normal(e.position)
+				var s := cave.trace(from, dir, 90.0)
+				if s < 90.0:
+					called.emit(from + dir * s)
+
+
+func _physics_process(dt: float) -> void:
+	if cave == null:
+		return
+	var look := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	match mode:
+		Mode.WALK: _walk(dt, look)
+		Mode.FLY: _fly(dt, look)
+		Mode.FOLLOW: _follow(dt, look)
+	camera.basis = look
+	_torch_lag = _torch_lag.slerp(look, 1.0 - exp(-14.0 * dt)).orthonormalized()
+	torch.basis = _torch_lag
+	torch.position = camera.position + look * Vector3(0.18, -0.16, 0.0)
+	Senses.prey_present = mode == Mode.WALK
+	Senses.prey = camera.position
+	Senses.beams.erase(_beam)
+	if torch.visible and mode == Mode.WALK:
+		_beam.pos = torch.position
+		_beam.dir = -torch.basis.z
+		Senses.beams.push_front(_beam)
+
+
+func _wish(look: Basis) -> Vector3:
+	return look * Vector3(
+		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), 0.0,
+		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
+
+
+func _fly(dt: float, look: Basis) -> void:
+	var w := _wish(look)
+	w.y += float(Input.is_physical_key_pressed(KEY_E)) - float(Input.is_physical_key_pressed(KEY_Q))
+	var fast := 22.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 8.0
+	_vel = _vel.lerp(w.limit_length(1.0) * fast, 1.0 - exp(-8.0 * dt))
+	camera.position += _vel * dt
+	var s := cave.probe(camera.position)
+	if s.w < 0.3 and s.w > CaveField.SOLID + 0.5:
+		camera.position += Vector3(s.x, s.y, s.z) * (0.3 - s.w)
+
+
+func _follow(dt: float, look: Basis) -> void:
+	if subject == null:
+		return
+	_focus = _focus.lerp(subject.eye() if subject is SpinePlan else subject.centre(), 1.0 - exp(-4.0 * dt))
+	var back := look * Vector3.BACK
+	# Stay inside the cave: come closer rather than look through rock.
+	var room := cave.trace(_focus, back, orbit, 0.35)
+	camera.position = camera.position.lerp(_focus + back * maxf(room, 1.2), 1.0 - exp(-10.0 * dt))
+
+
+func _walk(dt: float, look: Basis) -> void:
+	var crouch := Input.is_physical_key_pressed(KEY_CTRL)
+	var run := Input.is_physical_key_pressed(KEY_SHIFT) and not crouch
+	var w := _wish(Basis(Vector3.UP, yaw)).limit_length(1.0)
+	var pace := 1.5 if crouch else (6.0 if run else 3.1)
+	var flat := Vector3(_vel.x, 0, _vel.z).lerp(w * pace, 1.0 - exp(-(12.0 if _grounded else 2.0) * dt))
+	_vel = Vector3(flat.x, _vel.y - 14.0 * dt, flat.z)
+	if _grounded and Input.is_physical_key_pressed(KEY_SPACE):
+		_vel.y = 5.0
+		Senses.make_noise(_feet, 10.0)
+	_feet += _vel * dt
+	_grounded = false
+	var want := CROUCH_HEIGHT if crouch else EYE_HEIGHT
+	_height = lerpf(_height, want, 1.0 - exp(-10.0 * dt))
+	for _i in 3:
+		for h in [0.32, _height * 0.55, _height]:
+			var s := cave.probe(_feet + Vector3.UP * h)
+			if s.w < 0.32:
+				var n := Vector3(s.x, s.y, s.z)
+				_feet += n * (0.32 - s.w)
+				if n.y > 0.55:
+					_grounded = true
+					_vel.y = maxf(_vel.y, 0.0)
+	var speed := Vector2(_vel.x, _vel.z).length()
+	if _grounded and speed > 0.5:
+		_stride += speed * dt
+		if _stride > (1.0 if crouch else 1.7):
+			_stride = 0.0
+			Senses.make_noise(_feet, 3.0 if crouch else (24.0 if run else 11.0))
+			synth.thud(_feet, -26.0 if crouch else (-8.0 if run else -16.0))
+	var bob := sin(_stride / 1.7 * TAU) * 0.03 * minf(speed / 3.0, 1.0)
+	camera.position = _feet + Vector3.UP * (_height + bob)
