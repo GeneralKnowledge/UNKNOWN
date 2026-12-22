@@ -112,11 +112,9 @@ func _grow(at: Vector3) -> void:
 		var a := i * 2.39996 + rng.randf_range(-1, 1) * cfg.asymmetry
 		var u := Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y))
 		var l := Limb.new()
-		l.build(i, cfg.limb_joints, cfg.limb_length * (1.0 + rng.randf_range(-0.7, 0.7) * cfg.limb_variation),
-				cfg.limb_thickness * rng.randf_range(0.75, 1.3), rng, cfg.limb_variation)
+		l.build(i, cfg.limb_joints, cfg.limb_length, cfg.limb_thickness, rng, cfg.limb_variation, _is_arm(i))
 		l.group = _closest(u, taken)
 		taken[l.group] = true
-		l.has_hand = rng.randf() < cfg.hands
 		l.tuck = 1.0
 		l.root = p[l.group]
 		l.tip = l.root
@@ -126,11 +124,21 @@ func _grow(at: Vector3) -> void:
 		limbs.append(l)
 		_job.append(Job.PULL)
 		_plan_fold(l)
-	for i in faces.size():
+	# Some of them are in there up to the back.
+	for k in clampi(cfg.limb_count / 9, 0, faces.size() / 2):
+		var t := Torso.new()
+		t.host = _closest(Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), taken)
+		for q in N:
+			if MassSurface.cage_points[q].dot(MassSurface.cage_points[t.host]) > cos(0.30 / cfg.body_size):
+				taken[q] = true
+		t.roll = rng.randf() * TAU
+		t.size = rng.randf_range(0.94, 1.08)
+		torsos.append(t)
+	for i in range(torsos.size(), faces.size()):
 		var f := faces[i]
 		f.host = _closest(Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), taken)
 		taken[f.host] = true
-		f.scale = cfg.body_size * rng.randf_range(1.4, 2.9)
+		f.scale = rng.randf_range(0.95, 1.25)
 		f.roll = rng.randf() * TAU
 
 
@@ -259,7 +267,8 @@ func _anticipate() -> void:
 	if squeeze < 0.85 or _passage and dir.dot(_lead) > 0.75:
 		return      # That is not a wall, that is the way in.
 	var clear := cave.trace(com, dir, 9.0) - cfg.body_size
-	if clear / speed > 0.65:
+	var left := clear / speed
+	if left > 1.1:
 		return
 	var hit := com + dir * (clear + cfg.body_size)
 	var s := cave.probe(hit)
@@ -273,16 +282,26 @@ func _anticipate() -> void:
 	var skill := cfg.brace_skill * (1.0 - disorder)
 	for i in limbs.size():
 		var l := limbs[i]
-		if l.state == Limb.LIMP or normals[l.group].dot(dir) < 0.05 or rng.randf() > skill:
+		if l.state == Limb.LIMP or rng.randf() > skill:
 			continue
-		var spread := normals[l.group] - dir * normals[l.group].dot(dir)
-		if Foothold.find(cave, l.root, hit + spread * cfg.body_size * 1.1, wall, l.length + speed * 0.4, rng, 3, 0.2):
-			l.state = Limb.SWING
-			l.delay = rng.randf_range(0.0, 0.16)
-			l.swing_to = Foothold.point
-			l.swing_normal = Foothold.normal
-			l.timer = 1.3
-			_job[i] = Job.BRACE
+		# It is still rolling. Use the arms that will be in front by then.
+		var root := _foresee(p[l.group], left * 0.8)
+		var out := com.direction_to(root - com_v * left * 0.8)
+		if out.dot(dir) < 0.15:
+			continue
+		var spread := out - dir * out.dot(dir)
+		if Foothold.find(cave, root, hit + spread * cfg.body_size * 1.1, wall, l.length + 0.6, rng, 3, 0.2):
+			var time := clampf(left * 0.8, 0.12, 0.55)
+			_send(i, l, Job.BRACE, Foothold.point, Foothold.normal, maxf(left * 0.8 - time, 0.0) + rng.randf_range(0.0, 0.08), time)
+
+
+## Where a point of the body will be in t seconds, if it goes on rolling.
+func _foresee(q: Vector3, t: float) -> Vector3:
+	var w := spin.length()
+	var r := q - com
+	if w > 0.05:
+		r = r.rotated(spin / w, w * t)
+	return com + com_v * t + r
 
 
 # --- Limbs --------------------------------------------------------------------------
@@ -291,9 +310,14 @@ func _work_limbs(dt: float) -> void:
 	_bracing = braced
 	braced = 0
 	var busy := 0
+	var feeling := 0
 	for l in limbs:
 		busy += int(l.state == Limb.PLANTED or l.state == Limb.SWING)
-	var most := ceili(limbs.size() * 0.45)
+		feeling += int(l.state == Limb.REACH)
+	# Only as many arms as the work needs. The rest stay folded and still.
+	var effort := clampf(_err.length() + (1.0 - squeeze) * 2.0 + _stall, 0.0, 1.0)
+	var most := ceili(limbs.size() * lerpf(0.12, 0.45, effort)) if mind.drive > 0.05 else 0
+	var curious := roundi(cfg.curiosity * (4.0 if mind.state == Mind.LISTEN else 1.0))
 	for i in limbs.size():
 		var l := limbs[i]
 		var host := l.group
@@ -303,35 +327,47 @@ func _work_limbs(dt: float) -> void:
 		l.timer -= dt
 		match l.state:
 			Limb.FOLDED:
-				l.tuck = move_toward(l.tuck, 1.0, dt * 1.9)
+				l.tuck = move_toward(l.tuck, 1.0, dt * 1.35)
 				# Swing it in from outside; through the shoulder there is no way.
 				var aside := l.root.direction_to(l.tip)
-				l.target = l.root + aside.slerp(out, minf(dt * 5.0, 1.0)) * maxf(l.root.distance_to(l.tip), l.length * 0.5) if aside.dot(out) > -0.95 else l.root + out * l.length * 0.5
-				l.curl = lerpf(l.curl, 0.75, minf(dt * 5.0, 1.0))
-				if l.timer <= 0.0 and l.tuck > 0.55:
-					l.timer = rng.randf_range(0.05, 0.3)
-					_wake(i, l, out, busy < most and mind.drive > 0.05)
+				l.target = l.root + aside.slerp(out, minf(dt * 3.0, 1.0)) * maxf(l.root.distance_to(l.tip), l.length * 0.5) if aside.dot(out) > -0.95 else l.root + out * l.length * 0.5
+				l.curl = lerpf(l.curl, 0.75, minf(dt * 3.0, 1.0))
+				if l.timer <= 0.0 and l.tuck > 0.98:
+					l.timer = rng.randf_range(0.10, 0.25)
+					if disorder < 0.35:
+						if busy < most and _plan_hold(i, l, out):
+							busy += 1
+						elif feeling < curious and _plan_touch(i, l, out):
+							feeling += 1
 			Limb.SWING:
 				if l.delay > 0.0:
 					l.delay -= dt
 				else:
-					l.tuck = move_toward(l.tuck, 0.0, dt * (6.5 if _job[i] == Job.BRACE else 2.9))
-					l.target = l.tip.move_toward(l.swing_to, dt * (13.0 if _job[i] == Job.BRACE else 7.5))
-					l.curl = lerpf(l.curl, 0.05, minf(dt * 12.0, 1.0))
-					if l.tuck <= 0.0 and l.tip.distance_to(l.swing_to) < 0.12 and l.hand().distance_to(l.swing_to) < 0.3:
+					var there := l.follow_through(dt, out)
+					l.tuck = minf(l.tuck, 1.0 - l.swing_t / 0.85)
+					# The hand opens as it nears the rock.
+					l.curl = lerpf(0.75, 0.05, smoothstep(0.35, 0.95, l.swing_t))
+					var still := l.swing_time * (1.0 - l.swing_t)
+					if there and l.hand().distance_to(l.swing_to) < 0.3 and l.root.distance_to(l.swing_to) < l.length * 1.02:
 						l.state = Limb.PLANTED
+						l.tuck = 0.0
 						l.target = l.swing_to
 						l.normal = l.swing_normal
+						l.timer = 1.6
 						stepped.emit(l.target, 1.0)
-					elif l.timer <= 0.0 or l.root.distance_to(l.swing_to) > l.length * 1.6 + 2.0:
-						_fold(l)
+					elif (there and l.timer <= 0.0) or _foresee(l.root, still).distance_to(l.swing_to) > l.length * 1.25 + 0.3:
+						_fold(l)     # It can tell already that it will not get there.
+					if there:
+						l.swing_t = 0.999
 			Limb.PLANTED:
 				l.tuck = 0.0
 				_exert(i, l)
 			Limb.REACH:
-				l.tuck = move_toward(l.tuck, 0.0, dt * 1.5)
-				_feel(l, out, i, dt)
-				if l.timer <= 0.0:
+				# Out to one place, rest there, and back.
+				l.follow_through(dt, out)
+				l.tuck = minf(l.tuck, 1.0 - l.swing_t / 0.85)
+				l.curl = lerpf(0.75, 0.22, smoothstep(0.4, 1.0, l.swing_t))
+				if l.timer <= 0.0 or l.root.distance_to(l.swing_to) > l.length * 1.3:
 					_fold(l)
 			Limb.LIMP:
 				# Hangs from the body, or trails behind it.
@@ -348,7 +384,7 @@ func _work_limbs(dt: float) -> void:
 		if l.tuck > 0.0:
 			_lay(i, l, dt)
 			l.unfold()
-		l.limber(dt, 30.0 if l.state == Limb.PLANTED or _job[i] == Job.BRACE else 13.0)
+		l.limber(dt, 30.0 if l.state == Limb.PLANTED or _job[i] == Job.BRACE else 9.0)
 		# Flesh does not let skin and rock share space with an elbow.
 		if l.state != Limb.FOLDED:
 			l.clear_of(cave)
@@ -366,32 +402,69 @@ func _work_limbs(dt: float) -> void:
 		_line(com, com + _lead * 3.0, Color.DODGER_BLUE)
 
 
-func _wake(i: int, l: Limb, out: Vector3, may_work: bool) -> void:
-	if disorder > 0.35:
-		# Everyone wants something different.
-		if rng.randf() < 0.5:
-			l.state = Limb.REACH
-			l.timer = rng.randf_range(0.3, 1.0)
-			_job[i] = Job.FEEL
-		return
-	var ahead := out.dot(_lead)
-	if may_work and ahead > -0.35 and out.y < 0.75:
-		var ideal := com + _lead * (cfg.body_size + l.length * 0.55) + (out - _lead * ahead) * cfg.body_size * 0.7
-		if ahead < 0.1:
+## Decide on a movement now that will finish later.
+func _send(i: int, l: Limb, job: Job, to: Vector3, n: Vector3, delay: float, time: float) -> void:
+	if l.tuck >= 1.0:
+		l.tip = l.root + normals[l.group] * l.length * 0.5
+	l.reach(to, n, time, 0.1)
+	l.state = Limb.SWING
+	l.delay = delay
+	l.timer = delay + time + 0.25
+	_job[i] = job
+
+
+## Is there a moment coming when this arm will be low and in front? Then that
+## is when its hand must already be on the rock, and it sets out in time.
+func _plan_hold(i: int, l: Limb, out: Vector3) -> bool:
+	var rolling := spin.length() > 0.5 and squeeze > 0.85
+	for k in 7 if rolling else 1:
+		var t := 0.75 + 0.2 * k
+		var root := _foresee(l.root, t) if rolling else l.root + com_v * t
+		var then := out.rotated(spin.normalized(), spin.length() * t) if rolling else out
+		var ahead := then.dot(_lead)
+		var ideal: Vector3
+		if ahead > 0.1 and then.y < 0.35:
+			ideal = root + (_lead * 0.75 + then * 0.5 + Vector3.DOWN * 0.55).normalized() * l.length * 0.8
+		elif not rolling and ahead > -0.35 and then.y < 0.6:
 			# Flank and rear limbs push off from where they are.
-			ideal = l.root + (out * 0.6 - _lead * 0.4 + Vector3.DOWN * 0.7) * l.length * 0.6
-		if Foothold.find(cave, l.root, ideal, Vector3.UP, l.length, rng, 3, 0.3):
-			l.state = Limb.SWING
-			l.delay = 0.0
-			l.swing_to = Foothold.point
-			l.swing_normal = Foothold.normal
-			l.timer = 1.4
-			_job[i] = Job.PULL
-			return
-	if out.y > -0.4 and rng.randf() < cfg.curiosity * (0.25 if mind.state != Mind.LISTEN else 0.6):
-		l.state = Limb.REACH
-		l.timer = rng.randf_range(0.8, 3.0)
-		_job[i] = Job.FEEL
+			ideal = root + (then * 0.6 - _lead * 0.4 + Vector3.DOWN * 0.7) * l.length * 0.6
+		else:
+			continue
+		if not Foothold.find(cave, root, ideal, Vector3.UP, l.length * 0.97, rng, 3, 0.25):
+			continue
+		if _spoken_for(Foothold.point):
+			continue
+		var time := clampf(0.55 + 0.12 * l.length, 0.6, t)
+		_send(i, l, Job.PULL, Foothold.point, Foothold.normal, t - time, time)
+		return true
+	return false
+
+
+## No two hands want the same stone.
+func _spoken_for(q: Vector3) -> bool:
+	for l in limbs:
+		if (l.state == Limb.SWING or l.state == Limb.PLANTED) and l.swing_to.distance_squared_to(q) < 0.12:
+			return true
+	return false
+
+
+## Put a hand on something, to know what it is.
+func _plan_touch(i: int, l: Limb, out: Vector3) -> bool:
+	if out.y < -0.3 or com_v.length() > 1.2:
+		return false
+	var toward := (out + com.direction_to(mind.attention) * 0.7).normalized()
+	if toward.dot(out) < 0.4:
+		return false
+	var to := l.root + toward * l.length * rng.randf_range(0.7, 0.92)
+	var n := toward
+	if Foothold.find(cave, l.root, to, -toward, l.length * 0.95, rng, 3, 0.2):
+		to = Foothold.point
+		n = Foothold.normal
+	var time := rng.randf_range(1.1, 2.0)
+	_send(i, l, Job.FEEL, to, n, 0.0, time)
+	l.state = Limb.REACH
+	l.timer = time + rng.randf_range(1.0, 3.5)
+	return true
 
 
 func _fold(l: Limb) -> void:
@@ -408,7 +481,7 @@ func _exert(i: int, l: Limb) -> void:
 		_fold(l)
 		return
 	# Drawn thin, it rolls badly and has to haul.
-	var full := N * G * 0.085 * (1.0 + 2.5 * (1.0 - squeeze)) * cfg.grip * pow(l.radii[0] / 0.15, 2.0)
+	var full := N * G * 0.085 * (1.0 + 2.5 * (1.0 - squeeze)) * cfg.grip * pow(cfg.limb_thickness / 0.085, 2.0) * (0.75 if l.has_hand else 1.3)
 	var force := Vector3.ZERO
 	if _job[i] == Job.BRACE:
 		braced += 1
@@ -443,20 +516,6 @@ func _exert(i: int, l: Limb) -> void:
 	_push[l.group] += share * 2.0
 	for k in ring:
 		_push[k] += share
-
-
-func _feel(l: Limb, out: Vector3, i: int, dt: float) -> void:
-	var t := Senses.now
-	var wander := Vector3(sin(t * 1.3 + i), sin(t * 1.7 + i * 2.0), cos(t * 1.1 + i * 3.0))
-	var dir := out * 1.1 + wander * lerpf(0.5, 1.3, disorder)
-	if disorder < 0.3 and i % 2 == 0:
-		dir += com.direction_to(mind.attention) * 0.6
-	var q := l.root + dir.normalized() * l.length * 0.9
-	var s := cave.probe(q)
-	if s.w < 0.06:
-		q += Vector3(s.x, s.y, s.z) * (0.06 - s.w)
-	l.ease_towards(q, lerpf(3.0, 9.0, disorder), dt)
-	l.curl = 0.35 + 0.35 * sin(t * 2.3 + i * 1.7)
 
 
 # --- Flesh ----------------------------------------------------------------------------
@@ -664,7 +723,15 @@ func _fit_pose(points: PackedVector3Array, c: Vector3) -> void:
 
 func _draw_body() -> void:
 	_surface.upload(p, normals, _strain, extent())
-	for i in faces.size():
+	for k in torsos.size():
+		var t := torsos[k]
+		var n := normals[t.host]
+		t.sink = move_toward(t.sink, 1.0 if _contact[t.host] == 1 else 0.0, 0.06)
+		var y := (p[_near[t.host][0]] - p[t.host])
+		y = (y - n * y.dot(n)).normalized().rotated(n, t.roll)
+		# Chest outwards, the back lost in the rest.
+		_put_torso(k, Transform3D(Basis(y.cross(n), y, n), p[t.host] + n * lerpf(0.02, -0.07, t.sink)), faces[k], 1.0 / 60.0)
+	for i in range(torsos.size(), faces.size()):
 		var f := faces[i]
 		var n := normals[f.host]
 		# "Up" on this face is a direction in the skin, so it tumbles too.

@@ -56,19 +56,26 @@ func _grow(at: Vector3) -> void:
 	frame = _basis_from_up(Vector3(s.x, s.y, s.z), Vector3.FORWARD)
 	pos += frame.y * cfg.ride_height
 	var n := cfg.limb_count
+	_arrange_torsos()
 	for i in n:
 		var l := Limb.new()
-		var ring := i % 3 if n > 24 else 0
-		var a := TAU * (i + rng.randf_range(-0.45, 0.45) * cfg.asymmetry) / maxi(n, 1)
-		var reach := cfg.limb_length * (1.0 + rng.randf_range(-0.5, 0.5) * cfg.limb_variation) * (1.0 - 0.18 * ring)
-		l.build(i, cfg.limb_joints, reach, cfg.limb_thickness, rng, cfg.limb_variation)
-		l.has_hand = rng.randf() < cfg.hands
+		var slot := i / torsos.size()
+		var arm := slot % 2 == 0 or rng.randf() < (cfg.hands - 0.5) * 2.0
+		l.build(i, cfg.limb_joints, cfg.limb_length, cfg.limb_thickness, rng, cfg.limb_variation, arm)
+		var t := torsos[i % torsos.size()]
+		l.side = signf(Torso.socket(slot).x)
 		l.primary = i < cfg.full_ik_limbs
 		l.group = i
-		var out := Vector3(cos(a), 0.0, sin(a))
-		_sockets.append((out + Vector3.UP * rng.randf_range(-0.35, 0.3 + cfg.asymmetry * 0.3)).normalized() * cfg.body_size * 0.62)
-		_splay.append(out * (cfg.body_size * 0.5 + reach * lerpf(0.52, 0.30, ring / 2.0)))
-		l.root = pos + frame * _sockets[i]
+		var socket := t.at * (Torso.socket(slot) * t.size)
+		_sockets.append(socket)
+		# Hands and feet go down beyond the joint they hang from, as far as
+		# that limb comfortably reaches at this height.
+		var out := (Vector3(socket.x, 0, socket.z).normalized() + t.at.basis.x * l.side * 0.5)
+		out.y = 0.0
+		out = out.normalized()
+		var drop := cfg.ride_height + socket.y
+		_splay.append(Vector3(socket.x, 0, socket.z) + out * sqrt(maxf(pow(l.length * 0.8, 2.0) - drop * drop, pow(l.length * 0.2, 2.0))))
+		l.root = pos + frame * socket
 		l.tip = l.root + frame * out * 0.3
 		l.target = l.tip
 		l.pole = frame.y
@@ -85,7 +92,7 @@ func _grow(at: Vector3) -> void:
 		limbs[i].solve()
 	MassSurface.prepare_cage()
 	for u in MassSurface.cage_points:
-		_rest.append(u * cfg.body_size)
+		_rest.append(u * cfg.body_size * 0.66)
 	# Lobes make a trunk, a paunch, a hump: never quite an animal.
 	for _k in 5:
 		var axis := Vector3(rng.randfn(), rng.randfn() * 0.5, rng.randfn()).normalized()
@@ -100,21 +107,41 @@ func _grow(at: Vector3) -> void:
 	_strain.resize(_rest.size())
 	for i in _rest.size():
 		_cage[i] = pos + frame * _rest[i]
-	for i in faces.size():
+	for i in range(torsos.size(), faces.size()):
 		var f := faces[i]
 		# Faces favour the underside and the leading end.
 		var best := -INF
 		for c in _rest.size():
 			var u := MassSurface.cage_points[c]
 			var score := rng.randf() * 1.2 - u.y * 0.6 + (-u.z * 0.7 if i % 2 == 0 else 0.0)
-			for o in i:
+			for o in range(torsos.size(), i):
 				if faces[o].host == c or MassSurface.cage_points[faces[o].host].distance_to(u) < 0.45:
 					score -= 5.0
 			if score > best:
 				best = score
 				f.host = c
-		f.scale = cfg.body_size * rng.randf_range(2.6, 4.4) * (1.0 if i > 0 else 1.25)
+		f.scale = rng.randf_range(0.95, 1.2)
 		f.roll = rng.randfn() * 1.2
+
+
+## Trunks joined at the pelvis, like petals. Every other one is on its back.
+func _arrange_torsos() -> void:
+	var count := maxi(ceili(cfg.limb_count / 4.0), 1)
+	var person := cfg.limb_length / Limb.LEG_LENGTH
+	for k in count:
+		var t := Torso.new()
+		t.size = person * rng.randf_range(0.94, 1.06)
+		var a := TAU * (k + rng.randf_range(-0.4, 0.4) * cfg.asymmetry) / count
+		var rise := rng.randf_range(-0.05, 0.35) * (0.4 + cfg.asymmetry)
+		if count > 9:
+			# Too many for one ring: heap them.
+			a = k * 2.39996
+			rise = lerpf(-0.35, 1.2, pow(float(k) / count, 1.4))
+		var y := Vector3(cos(a) * cos(rise), sin(rise), sin(a) * cos(rise))
+		var chest := Vector3.UP if k % 2 else Vector3.DOWN
+		chest = (chest - y * chest.dot(y)).normalized().rotated(y, rng.randfn() * 0.5 * cfg.asymmetry)
+		t.at = Transform3D(Basis(y.cross(chest), y, chest), y * (cfg.body_size * 0.36 + 0.30 * t.size))
+		torsos.append(t)
 
 
 func _dress() -> void:
@@ -153,7 +180,7 @@ func _measure_support(up: Vector3) -> void:
 	planted = 0
 	for l in limbs:
 		planted += int(l.state == Limb.PLANTED)
-	_weight = pow(cfg.body_size, 3.0)
+	_weight = pow(cfg.body_size, 3.0) + limbs.size() * 0.025
 	# Pushing up off a floor is easy. Hanging depends entirely on grip.
 	_strength = cfg.grip * pow(cfg.limb_thickness / 0.1, 2.0) * 0.2
 	var posture := lerpf(1.0, 3.0, clampf(up.y, 0.0, 1.0))
@@ -305,7 +332,8 @@ func _place_feet(dt: float) -> void:
 		var out := frame * _splay[i]
 		l.pole = (up + out.normalized() * 0.45).normalized()
 		if l == _feeler:
-			_feel(l, dt)
+			l.follow_through(dt, up)
+			l.curl = lerpf(0.55, 0.2, smoothstep(0.4, 1.0, l.swing_t))
 			l.solve()
 			continue
 		match l.state:
@@ -322,7 +350,7 @@ func _place_feet(dt: float) -> void:
 				if over or (err > stride and may) or err > stride * 2.0:
 					# Keep enough feet on the rock unless this one is being torn off.
 					if over or swinging < n * 0.6:
-						if _seek(l, ideal + vel * (cfg.step_time + 0.12)):
+						if _seek(l, _landing(ideal, stride)):
 							swinging += 1
 						elif over:
 							l.state = Limb.REACH
@@ -334,15 +362,15 @@ func _place_feet(dt: float) -> void:
 						l.state = Limb.REACH
 						l.timer = 0.05
 					else:
-						stepped.emit(l.target, cfg.limb_thickness * 6.0)
+						stepped.emit(l.target, 0.8)
 			_:
-				# Nothing to hold. Grope in the air until there is.
+				# Nothing to hold. Draw it in, ready, and put it out again when
+				# there is something in the right place.
 				l.timer -= dt
-				var wave := Vector3(sin(Senses.now * 5.0 + i), cos(Senses.now * 4.1 + i * 2.0), sin(Senses.now * 4.6 + i * 3.0))
-				l.ease_towards(l.root + (out.normalized() + wave * 0.5 - up * 0.4).normalized() * l.length * 0.8, 7.0, dt)
+				l.ease_towards(l.root + (out.normalized() * 0.55 - up * 0.45) * l.length * 0.75, 3.5, dt)
 				if l.timer <= 0.0:
 					l.timer = 0.08 + rng.randf() * 0.1
-					_seek(l, pos + out - up * cfg.ride_height + vel * cfg.step_time)
+					_seek(l, _landing(pos + out - up * cfg.ride_height, l.length * 0.3))
 		l.solve()
 		l.curl = lerpf(l.curl, 0.12 if l.state == Limb.PLANTED else 0.55, minf(dt * 10.0, 1.0))
 		if draw_debug:
@@ -352,6 +380,12 @@ func _place_feet(dt: float) -> void:
 	if draw_debug:
 		_line(pos, pos + _wish * 3.0, Color.YELLOW)
 		_line(pos, pos + up * 2.0, Color.DODGER_BLUE)
+
+
+## A foot is put down where the body is about to be, far enough ahead that it
+## can stay there while the whole body passes over it.
+func _landing(ideal: Vector3, stride: float) -> Vector3:
+	return ideal + vel * cfg.step_time + (vel * 0.3).limit_length(stride * 0.75)
 
 
 func _seek(l: Limb, ideal: Vector3) -> bool:
@@ -381,20 +415,19 @@ func _choose_feeler(dt: float) -> void:
 				best = s
 				_feeler = limbs[i]
 		if _feeler:
-			_feeler.state = Limb.REACH
-			_feeler_time = rng.randf_range(1.5, 4.0)
+			_feeler_time = rng.randf_range(2.5, 5.5)
+			_plan_touch(_feeler)
 
 
-func _feel(l: Limb, dt: float) -> void:
-	var t := Senses.now
-	var d := l.root.direction_to(mind.attention)
-	var sway := frame.x * sin(t * 1.7) * 0.5 + frame.y * (0.4 + 0.5 * sin(t * 2.6))
-	var p := l.root + (d + sway).normalized() * l.length * (0.75 + 0.15 * sin(t * 3.1))
-	var s := cave.probe(p)
-	if s.w < 0.05:
-		p += Vector3(s.x, s.y, s.z) * (0.05 - s.w)
-	l.ease_towards(p, 5.0, dt)
-	l.curl = 0.3 + 0.35 * sin(t * 4.0)
+## Reach out to one place in the direction of interest and rest there.
+func _plan_touch(l: Limb) -> void:
+	var d := (l.root.direction_to(mind.attention) + frame.y * 0.25).normalized()
+	var to := l.root + d * l.length * 0.85
+	var n := frame.y
+	if Foothold.find(cave, l.root, to, frame.y, l.length * 0.95, rng, 3, 0.2):
+		to = Foothold.point
+		n = Foothold.normal
+	l.reach(to, n, _feeler_time * 0.4, cfg.step_height * 0.5)
 
 
 func _draw_body() -> void:
@@ -415,7 +448,12 @@ func _draw_body() -> void:
 		_strain[i] = off.dot(frame * _rest[i]) / (cfg.body_size * cfg.body_size)
 	_cage_normals(_cage, _cage_n)
 	_surface.upload(_cage, _cage_n, _strain, extent())
-	for i in faces.size():
+	for k in torsos.size():
+		# They ride on the soft middle, and are late when it turns.
+		var t := torsos[k]
+		var lag := (_cage[k * 7 % _cage.size()] - pos - frame * _rest[k * 7 % _cage.size()]) * 0.5
+		_put_torso(k, Transform3D(frame * t.at.basis, pos + frame * t.at.origin + lag), faces[k] if k < faces.size() else null, dt)
+	for i in range(torsos.size(), faces.size()):
 		var f := faces[i]
 		var xf := _face_transform(_cage[f.host], _cage_n[f.host], frame.y, f)
 		f.tick(dt, xf, mind.attention, distress)

@@ -109,15 +109,14 @@ func _grow(at: Vector3) -> void:
 	var pairs := maxi(cfg.limb_count / 2, 1)
 	for i in cfg.limb_count:
 		var l := Limb.new()
-		l.build(i, cfg.limb_joints, cfg.limb_length * (1.0 + rng.randf_range(-0.5, 0.5) * cfg.limb_variation),
-				cfg.limb_thickness, rng, cfg.limb_variation)
+		l.build(i, cfg.limb_joints, cfg.limb_length, cfg.limb_thickness, rng, cfg.limb_variation, _is_arm(i / 2))
 		var pair := i / 2
 		var host := clampi(int((pair + 0.5) * n / pairs + rng.randf_range(-0.6, 0.6) * cfg.asymmetry), 0, n - 1)
 		_host.append(host)
 		_side.append(1.0 if i % 2 == 0 else -1.0)
 		_count_on[host] += 1
 		l.group = pair + (i % 2) * 4
-		l.has_hand = rng.randf() < cfg.hands
+		l.side = _side[i]
 		l.primary = i < cfg.full_ik_limbs
 		l.root = p[host]
 		l.tip = p[host]
@@ -128,9 +127,7 @@ func _grow(at: Vector3) -> void:
 	_palps = roundi(cfg.curiosity * 14.0)
 	for i in _palps:
 		var l := Limb.new()
-		l.build(cfg.limb_count + i, maxi(cfg.limb_joints, 3), cfg.limb_length * rng.randf_range(0.45, 0.95),
-				cfg.limb_thickness * rng.randf_range(0.5, 0.9), rng, cfg.limb_variation)
-		l.has_hand = rng.randf() < cfg.hands
+		l.build(cfg.limb_count + i, cfg.limb_joints, cfg.limb_length, cfg.limb_thickness * 0.85, rng, cfg.limb_variation, true)
 		_host.append(0)
 		_side.append(TAU * (i + rng.randf() * 0.6) / _palps)
 		l.root = p[0]
@@ -146,11 +143,11 @@ func _grow(at: Vector3) -> void:
 			# A cluster where a head should be.
 			f.host = 0
 			f.offset = [Vector3(0, -0.15, 1.0), Vector3(0.62, 0.35, 0.7), Vector3(-0.58, 0.15, 0.75), Vector3(0.1, 0.85, 0.5), Vector3(0.35, -0.7, 0.6)][i]
-			f.scale = cfg.body_size * [5.0, 3.6, 3.2, 3.0, 2.7][i]
+			f.scale = [1.2, 1.0, 1.05, 0.95, 1.0][i]
 		else:
 			f.host = rng.randi_range(2, n - 2)
 			f.offset = Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.2, 0.8), 0.0)
-			f.scale = cfg.body_size * rng.randf_range(1.8, 2.8)
+			f.scale = rng.randf_range(0.9, 1.1)
 		f.roll = rng.randfn() * 0.5
 
 
@@ -479,13 +476,16 @@ func _walk_legs(dt: float) -> void:
 		var up := ups[h]
 		var t := tangents[h]
 		var side := t.cross(up) * _side[i]
-		l.root = p[h] + side * radius[h] * 0.75 - up * radius[h] * 0.1
+		# Shoulders are near the neck, hips near the next neck.
+		var q := p[h].lerp(p[mini(h + 1, n - 1)], 0.25 if l.has_hand else 0.85)
+		l.root = q + side * (0.17 if l.has_hand else 0.10) * cfg.body_size / 0.26 - up * radius[h] * 0.1
 		l.pole = (up + side * 0.5).normalized()
-		var splay := l.length * 0.55
-		var ideal := p[h] + side * (radius[h] + splay) - up * cfg.ride_height + t * l.length * 0.12 * sin(i * 2.4) * cfg.asymmetry
+		var splay := l.length * 0.5
+		var ideal := q + side * (radius[h] * 0.6 + splay) - up * cfg.ride_height + t * l.length * 0.12 * sin(i * 2.4) * cfg.asymmetry
 		if h <= 1 and travel > 0 and feeling and rng.randf() < cfg.curiosity * 0.05 and l.state == Limb.PLANTED:
-			l.state = Limb.REACH
-			l.timer = rng.randf_range(1.0, 2.5)
+			# One of the front pair is put out towards it, and held there.
+			l.timer = rng.randf_range(1.5, 3.5)
+			l.reach(l.root + (l.root.direction_to(mind.attention) + side * 0.6 + up * 0.2).normalized() * l.length * 0.85, up, 0.9, cfg.step_height * 0.4)
 		match l.state:
 			Limb.PLANTED:
 				held[h] += 1.0
@@ -494,7 +494,7 @@ func _walk_legs(dt: float) -> void:
 					var over := l.root.distance_to(l.target) > l.length * 0.97
 					var stride := l.length * 0.28
 					if over or (err > stride and _gait.open(l.group)) or err > stride * 2.2:
-						if Foothold.find(cave, l.root, ideal + v[h] * (cfg.step_time + 0.10), up, l.length, rng,
+						if Foothold.find(cave, l.root, ideal + v[h] * cfg.step_time + (v[h] * 0.3).limit_length(stride * 0.75), up, l.length, rng,
 								3 if l.primary else 1, 0.25):
 							l.swing(Foothold.point, Foothold.normal, cfg.step_time, cfg.step_height * rng.randf_range(0.8, 1.2))
 						elif over:
@@ -502,19 +502,14 @@ func _walk_legs(dt: float) -> void:
 							l.timer = 0.1
 			Limb.SWING:
 				if l.advance_swing(dt, up):
-					stepped.emit(l.target, cfg.limb_thickness * 5.0)
+					stepped.emit(l.target, 0.7)
 			_:
 				l.timer -= dt
-				var now := Senses.now
 				if h <= 1 and feeling and l.timer > 0.0:
-					var d := l.root.direction_to(mind.attention)
-					var q := l.root + (d + side * (0.5 + 0.5 * sin(now * 1.9 + i)) + up * sin(now * 2.7 + i)).normalized() * l.length * 0.85
-					var s := cave.probe(q)
-					if s.w < 0.04:
-						q += Vector3(s.x, s.y, s.z) * (0.04 - s.w)
-					l.ease_towards(q, 5.0, dt)
+					l.follow_through(dt, up)
 				else:
-					l.ease_towards(l.root + (side + up * 0.3 * sin(now * 6.0 + i) - up * 0.4).normalized() * l.length * 0.75, 6.0, dt)
+					# Carried, ready to be put down.
+					l.ease_towards(l.root + (side * 0.6 - up * 0.45) * l.length * 0.75, 4.0, dt)
 				if l.timer <= 0.0:
 					l.timer = 0.12
 					if Foothold.find(cave, l.root, ideal, up, l.length, rng, 2, 0.3):
@@ -540,47 +535,73 @@ func _walk_legs(dt: float) -> void:
 				a = nav.route.points[k]
 
 
+## Small limbs around the front end test what is ahead, a few at a time. Each
+## picks one spot, touches it, waits, and draws back until its next turn.
 func _grope(dt: float) -> void:
-	var now := Senses.now
 	var t := tangents[0]
 	var side := t.cross(ups[0])
-	var look := p[0].direction_to(mind.attention)
-	var eager := 0.35 + 0.65 * float(mind.state != Mind.WANDER)
+	var out_now := 0
 	for k in _palps:
-		var i := cfg.limb_count + k
-		var l := limbs[i]
-		var a := _side[i]
+		out_now += int(limbs[cfg.limb_count + k].state == Limb.REACH)
+	var most := maxi(roundi(_palps * (0.2 if mind.state == Mind.WANDER else 0.45)), 1)
+	for k in _palps:
+		var l := limbs[cfg.limb_count + k]
+		var a := _side[cfg.limb_count + k]
 		var out := side * cos(a) + ups[0] * sin(a)
 		l.root = p[0] + (t * 0.55 + out * 0.75) * radius[0]
 		l.pole = (out + t * 0.3).normalized()
-		var beat := now * (1.4 + 0.5 * sin(k * 2.3)) + k * 1.9
-		var reach := 0.62 + 0.26 * sin(beat)
-		var dir := t * 0.9 + out * (0.75 + 0.45 * cos(beat * 0.7)) + look * eager * 0.6
-		var q := l.root + dir.normalized() * l.length * reach
-		var s := cave.probe(q)
-		if s.w < 0.05:
-			# Fingertips on rock.
-			q += Vector3(s.x, s.y, s.z) * (0.05 - s.w)
-			l.normal = Vector3(s.x, s.y, s.z)
-		l.ease_towards(q, 6.0, dt)
-		l.curl = 0.4 + 0.4 * sin(beat * 1.3)
+		l.timer -= dt
+		if l.state == Limb.REACH:
+			l.follow_through(dt, out)
+			l.curl = lerpf(0.8, 0.15, smoothstep(0.4, 1.0, l.swing_t))
+			if l.timer <= 0.0 or l.root.distance_to(l.swing_to) > l.length:
+				l.state = Limb.FOLDED
+				l.timer = rng.randf_range(0.6, 2.5)
+		else:
+			# Tucked back against the head.
+			l.ease_towards(l.root + (out * 0.55 - t * 0.35) * l.length * 0.7, 3.0, dt)
+			l.curl = lerpf(l.curl, 0.8, minf(dt * 3.0, 1.0))
+			if l.timer <= 0.0:
+				l.timer = 0.3
+				if out_now < most:
+					# Where the head will be when the hand arrives.
+					var time := rng.randf_range(0.45, 0.8) / (0.6 + mind.drive)
+					var later := v[0] * time
+					var dir := (t * 0.9 + out * 0.8 + p[0].direction_to(mind.attention) * 0.5).normalized()
+					var to := l.root + later + dir * l.length * 0.8
+					var n := out
+					if Foothold.find(cave, l.root + later, to, out, l.length * 0.95, rng, 2, 0.3):
+						to = Foothold.point
+						n = Foothold.normal
+					l.reach(to, n, time, 0.1)
+					l.timer = time + rng.randf_range(0.3, 1.8)
+					out_now += 1
 		l.solve()
 
 
 func _dress() -> void:
+	# One person after another, each chest down, neck into pelvis.
+	for i in n - 1:
+		var t := Torso.new()
+		t.size = seg_len / 0.72 if seg_len < 1.0 else 1.1
+		torsos.append(t)
 	super()
 	_trunk = ChainRenderer.new()
 	_trunk.setup(1, n, n * 9, 22, cfg.rng_seed, true)
 	_trunk.style("corner", 0.5)
-	_trunk.style("ribs", 0.16)
 	_trunk.style("flatten", 0.22)
 	add_child(_trunk)
 
 
 func _draw_body() -> void:
 	for i in n:
-		_trunk.set_trunk_joint(i, p[i], radius[i] * (1.0 + 0.03 * sin(Senses.now * 2.0 - i * 0.7)), ups[i])
+		_trunk.set_trunk_joint(i, p[i], radius[i] * 0.6 * (1.0 + 0.03 * sin(Senses.now * 2.0 - i * 0.7)), ups[i])
 	_trunk.upload(extent())
+	for i in n - 1:
+		var y := p[i + 1].direction_to(p[i])
+		var chest := -(ups[i] + ups[i + 1])
+		chest = (chest - y * chest.dot(y)).normalized()
+		_put_torso(i, Transform3D(Basis(y.cross(chest), y, chest), (p[i] + p[i + 1]) * 0.5), null, 1.0 / 60.0)
 	for i in faces.size():
 		var f := faces[i]
 		var h := f.host

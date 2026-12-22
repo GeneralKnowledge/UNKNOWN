@@ -3,6 +3,9 @@ class_name MeshForge
 
 static var _hand: ArrayMesh
 static var _head: ArrayMesh
+static var _foot: ArrayMesh
+static var _torso: ArrayMesh
+static var _pilgrims := {}
 
 
 static func _commit(verts: PackedVector3Array, normals: PackedVector3Array, idx: PackedInt32Array,
@@ -255,3 +258,163 @@ static func head() -> ArrayMesh:
 			(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 			| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
 	return _head
+
+
+# --- Feet and torsos: wrapped round an axis instead of a point ------------------
+
+## Shrink-wraps `shape` onto rings stacked along Y. `axis_z` gives the depth of
+## the axis at each height.
+static func _wrap_rings(shape: Callable, from: float, to: float, axis_z: Callable, wide: float,
+		rings: int, sides: int, v: PackedVector3Array, n: PackedVector3Array, uv: PackedVector2Array, idx: PackedInt32Array, uv_scale: float) -> void:
+	var first := v.size()
+	var e := wide * 0.004
+	for r in rings + 1:
+		var t := float(r) / rings
+		# Crowd the ends, where the surface turns over.
+		var y := lerpf(from, to, t - sin(TAU * t) * 0.09)
+		var o := Vector3(0, y, axis_z.call(y))
+		for s in sides + 1:
+			var a := TAU * s / sides
+			var dir := Vector3(sin(a), 0, cos(a))
+			var far := wide
+			for _k in 40:
+				var d: float = shape.call(o + dir * far)
+				if d < wide * 0.002:
+					break
+				far -= d * 0.8
+				if far <= 0.0:
+					far = 0.0
+					break
+			var p := o + dir * far
+			v.append(p)
+			n.append(Vector3(
+				shape.call(p + Vector3(e, 0, 0)) - shape.call(p - Vector3(e, 0, 0)),
+				shape.call(p + Vector3(0, e, 0)) - shape.call(p - Vector3(0, e, 0)),
+				shape.call(p + Vector3(0, 0, e)) - shape.call(p - Vector3(0, 0, e))).normalized())
+			uv.append(Vector2(a * wide * 0.6, y) * uv_scale)
+	var w := sides + 1
+	for r in rings:
+		for s in sides:
+			var i := first + r * w + s
+			idx.append_array(PackedInt32Array([i, i + w, i + 1, i + 1, i + w, i + w + 1]))
+
+
+static func foot_sdf(q: Vector3) -> float:
+	var d := _cap(q, Vector3(0, -0.01, 0.10), Vector3(0, -0.03, -0.12), 0.135)
+	d = _smin(d, _ell(q, Vector3(0, -0.11, -0.19), Vector3(0.115, 0.135, 0.125)), 0.08)
+	d = _smin(d, _cap(q, Vector3(-0.01, 0.06, -0.09), Vector3(-0.03, 0.42, -0.215), 0.085), 0.10)
+	d = _smin(d, _ell(q, Vector3(0.0, 0.47, -0.235), Vector3(0.185, 0.14, 0.068)), 0.10)
+	d = _smin(d, _ell(q, Vector3(0.10, 0.22, -0.25), Vector3(0.07, 0.25, 0.05)), 0.06)
+	# Ankle bones, unequal, as they are.
+	d = _smin(d, q.distance_to(Vector3(0.125, -0.03, -0.03)) - 0.045, 0.04)
+	d = _smin(d, q.distance_to(Vector3(-0.125, 0.0, 0.0)) - 0.045, 0.04)
+	return maxf(d, -0.30 - q.z)
+
+
+## Ankle at the origin, toes along +Y, sole facing -Z, one unit from heel to toe.
+static func foot() -> ArrayMesh:
+	if _foot:
+		return _foot
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	_wrap_rings(foot_sdf, -0.25, 0.60, func(y: float) -> float: return lerpf(-0.13, -0.245, smoothstep(-0.05, 0.4, y)), 0.45, 22, 16, v, n, uv, idx, 0.5)
+	var uv2 := PackedVector2Array()
+	uv2.resize(v.size())
+	var c0 := PackedFloat32Array()
+	c0.resize(v.size() * 4)
+	# base x, base y, length, radius
+	for d: Array in [[-0.115, 0.55, 0.225, 0.058], [-0.030, 0.575, 0.195, 0.038], [0.040, 0.56, 0.175, 0.036], [0.102, 0.535, 0.155, 0.034], [0.155, 0.50, 0.135, 0.032]]:
+		var base := Vector3(d[0], d[1], -0.30 + d[3] * 1.05)
+		var first := v.size()
+		for r in 9:
+			var t := r / 8.0
+			for s in 9:
+				var a := TAU * s / 8
+				var k: float = d[3] * (1.0 - 0.12 * t + 0.22 * exp(-pow((t - 0.75) / 0.2, 2.0))) * sqrt(clampf((1.0 - t) / 0.16, 0.0, 1.0))
+				v.append(base + Vector3(sin(a) * k, t * d[2], cos(a) * k + 0.02 * sin(PI * t)))
+				n.append(Vector3(sin(a), 0.0 if t < 0.9 else 0.9, cos(a)).normalized())
+				uv.append(Vector2(a * 0.06, t * 0.3 + d[0] * 9.0))
+				uv2.append(Vector2(t * d[2], d[2]))
+				c0.append_array(PackedFloat32Array([base.x, base.y, base.z, (d[0] - 0.02) * 0.5]))
+		for r in 8:
+			for s in 8:
+				var i := first + r * 9 + s
+				idx.append_array(PackedInt32Array([i, i + 9, i + 1, i + 1, i + 9, i + 10]))
+	_foot = _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2, Mesh.ARRAY_CUSTOM0: c0},
+			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return _foot
+
+
+## A trunk with nothing on it, in metres. Starved: the ribs count themselves.
+static func torso_sdf(q: Vector3) -> float:
+	var p := Vector3(absf(q.x), q.y, q.z)
+	var d := _ell(p, Vector3(0, 0.09, -0.005), Vector3(0.152, 0.205, 0.108))
+	d = _smin(d, _ell(p, Vector3(0, -0.12, -0.012), Vector3(0.112, 0.15, 0.072)), 0.07)
+	d = _smin(d, _ell(p, Vector3(0, -0.245, -0.005), Vector3(0.150, 0.085, 0.092)), 0.07)
+	d = _smin(d, _ell(p, Vector3(0.095, -0.275, -0.005), Vector3(0.075, 0.07, 0.078)), 0.05)
+	d = _smin(d, p.distance_to(Vector3(0.172, 0.205, -0.012)) - 0.056, 0.07)
+	d = _smin(d, _ell(p, Vector3(0.070, 0.150, 0.080), Vector3(0.074, 0.050, 0.026)), 0.03)
+	d = _smin(d, _cap(p, Vector3(0.022, 0.243, 0.068), Vector3(0.160, 0.254, 0.018), 0.0105), 0.014)
+	d = _smin(d, _ell(p, Vector3(0.082, 0.140, -0.098), Vector3(0.052, 0.078, 0.020)), 0.025)
+	d = _smin(d, _cap(p, Vector3(0, 0.24, -0.015), Vector3(0, 0.36, 0.012), 0.050), 0.06)
+	# Hip bones.
+	d = _smin(d, _cap(p, Vector3(0.080, -0.215, 0.070), Vector3(0.140, -0.175, 0.018), 0.012), 0.022)
+	# The belly has fallen in under the ribs.
+	d = -_smin(-d, _ell(p, Vector3(0, -0.105, 0.105), Vector3(0.075, 0.095, 0.050)), 0.05)
+	# A furrow down the back, and the spine standing in it.
+	d = -_smin(-d, _cap(p, Vector3(0, -0.24, -0.118), Vector3(0, 0.24, -0.128), 0.016), 0.03)
+	d = _smin(d, _cap(p, Vector3(0, -0.25, -0.088), Vector3(0, 0.27, -0.098), 0.007 + 0.006 * sin(q.y * 190.0)), 0.012)
+	var cage := smoothstep(-0.09, -0.02, q.y) * smoothstep(0.24, 0.12, q.y) * smoothstep(0.02, 0.06, p.x)
+	return d - 0.0042 * cage * sin((q.y + p.x * 0.55 - absf(q.z) * 0.25) * 178.0)
+
+
+## Pelvis at -Y, neck at +Y, chest facing +Z.
+static func torso() -> ArrayMesh:
+	if _torso:
+		return _torso
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	_wrap_rings(torso_sdf, -0.342, 0.405, func(y: float) -> float: return lerpf(-0.008, 0.008, y), 0.30, 72, 40, v, n, uv, idx, 1.6)
+	var uv2 := PackedVector2Array()
+	uv2.resize(v.size())
+	_torso = _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2})
+	return _torso
+
+
+## Someone in a robe, on their knees or on their feet, hands together, facing +Z.
+static func pilgrim_sdf(q: Vector3, standing: bool) -> float:
+	var p := Vector3(absf(q.x), q.y, q.z)
+	var lift := 0.42 if standing else 0.0
+	var d: float
+	if standing:
+		d = _cap(p, Vector3(0, 0.12, -0.02), Vector3(0, 1.0, -0.02), 0.19) + 0.05 * (q.y - 0.5)
+	else:
+		d = _ell(p, Vector3(0, 0.26, 0.0), Vector3(0.27, 0.34, 0.30))
+		d = _smin(d, _ell(p, Vector3(0, 0.10, -0.28), Vector3(0.24, 0.15, 0.36)), 0.12)
+	d = _smin(d, _cap(p, Vector3(0, 0.45 + lift, -0.05), Vector3(0, 0.86 + lift, 0.02), 0.165), 0.12)
+	d = _smin(d, _ell(p, Vector3(0.11, 0.88 + lift, 0.0), Vector3(0.14, 0.085, 0.10)), 0.08)
+	# Sleeves, and what little shows of the hands.
+	d = _smin(d, _cap(p, Vector3(0.21, 0.84 + lift, 0.03), Vector3(0.17, 0.62 + lift, 0.14), 0.062), 0.05)
+	d = _smin(d, _cap(p, Vector3(0.17, 0.62 + lift, 0.14), Vector3(0.025, 0.80 + lift, 0.27), 0.052), 0.05)
+	d = _smin(d, _cap(p, Vector3(0.022, 0.80 + lift, 0.28), Vector3(0.012, 0.93 + lift, 0.31), 0.026), 0.02)
+	# Hood, bowed, with nobody evident in it.
+	d = _smin(d, _ell(p, Vector3(0, 1.08 + lift, 0.08), Vector3(0.125, 0.165, 0.155)), 0.07)
+	d = -_smin(-d, _ell(p, Vector3(0, 1.03 + lift, 0.22), Vector3(0.078, 0.110, 0.10)), 0.02)
+	var hang := smoothstep(0.95 + lift, 0.45 + lift, q.y)
+	return d - 0.013 * hang * sin(atan2(q.x, q.z + 0.03) * 13.0 + q.y * 5.0) - 0.006 * sin(q.y * 34.0 + q.x * 9.0) * (1.0 - hang)
+
+
+static func pilgrim(standing: bool) -> ArrayMesh:
+	if not _pilgrims.has(standing):
+		var v := PackedVector3Array()
+		var n := PackedVector3Array()
+		var uv := PackedVector2Array()
+		var idx := PackedInt32Array()
+		var top := 1.27 + (0.42 if standing else 0.0)
+		_wrap_rings(pilgrim_sdf.bind(standing), 0.0, top, func(y: float) -> float: return lerpf(-0.12, 0.07, smoothstep(0.1, 0.9, y)) if not standing else lerpf(-0.02, 0.07, smoothstep(1.0, 1.4, y)), 0.72, 46, 30, v, n, uv, idx, 1.0)
+		_pilgrims[standing] = _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv})
+	return _pilgrims[standing]

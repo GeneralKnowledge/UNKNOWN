@@ -1,0 +1,37 @@
+shader_type spatial;
+render_mode diffuse_burley;
+// Cloth that has been down here a long time. The wearers rock with the chant.
+
+#include "haze.gdshaderinc"
+
+uniform sampler2D rock_noise : repeat_enable, filter_linear_mipmap;
+uniform float fervour = 0.5;     // how loud the singing is, 0 when it stops
+
+varying vec3 wp;
+varying vec3 lp;
+
+void vertex() {
+	vec3 at = MODEL_MATRIX[3].xyz;
+	float who = fract(sin(dot(at.xz, vec2(12.9, 78.2))) * 4375.5);
+	float lean = sin(TIME * 0.785 + who * 0.9) * 0.05 * fervour;
+	float up = VERTEX.y;
+	lp = VERTEX + who * 7.0;
+	VERTEX.z += lean * up * up;
+	VERTEX.y -= abs(lean) * up * 0.15;
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	float a = texture(rock_noise, lp.xy * 0.5 + lp.z * 0.3).r;
+	float b = texture(rock_noise, vec2(lp.x * 5.0 + lp.z * 5.0, lp.y * 0.8)).r;
+	vec3 cloth = mix(vec3(0.085, 0.030, 0.018), vec3(0.120, 0.080, 0.035), a);
+	cloth *= 0.45 + 0.8 * b;
+	// Mud and mould have climbed the hem.
+	cloth = mix(vec3(0.020, 0.022, 0.016), cloth, smoothstep(0.0, 0.5, lp.y - floor(lp.y / 7.0) * 7.0 + a * 0.3));
+	ALBEDO = cloth;
+	ROUGHNESS = 0.93;
+	SPECULAR = 0.2;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, FRAGCOORD.xy, TIME);
+#endif
+}

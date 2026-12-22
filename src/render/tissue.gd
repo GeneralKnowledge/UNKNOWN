@@ -45,12 +45,10 @@ static func material(shader_name: String) -> ShaderMaterial:
 	_prepare()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/%s.gdshader" % shader_name)
-	if shader_name == "rock":
-		m.set_shader_parameter("rock_noise", _noise)
-		m.set_shader_parameter("rock_bump", _rock_bump)
-	else:
-		m.set_shader_parameter("skin_noise", _noise)
-		m.set_shader_parameter("skin_bump", _bump)
+	m.set_shader_parameter("rock_noise", _noise)
+	m.set_shader_parameter("rock_bump", _rock_bump)
+	m.set_shader_parameter("skin_noise", _noise)
+	m.set_shader_parameter("skin_bump", _bump)
 	return m
 
 

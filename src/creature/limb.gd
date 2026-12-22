@@ -1,7 +1,8 @@
 class_name Limb
 extends RefCounted
-## One appendage: a chain of bones from an attachment point to an endpoint.
-## The limb knows how to bend; the creature decides where the endpoint goes.
+## A human arm or a human leg: the right lengths, the right joints, bending the
+## one way they bend. What it is attached to is another matter.
+## The limb knows how to move; the creature decides where the hand or foot goes.
 
 enum { PLANTED, SWING, REACH, FOLDED, LIMP }
 
@@ -22,7 +23,10 @@ var bones: PackedFloat32Array
 var radii: PackedFloat32Array ## one per joint
 var joints: PackedVector3Array
 var length := 1.0
-var has_hand := true
+var has_hand := true          ## an arm; otherwise a leg, with a foot
+var side := 1.0               ## -1 left, +1 right
+var sole := 0.0               ## 1 = palm or sole flat on the rock
+var heading := Vector3.FORWARD ## where fingers or toes point when it is
 var curl := 0.4
 var primary := true           ## solved on the CPU with every joint
 
@@ -33,6 +37,7 @@ var swing_normal: Vector3
 var swing_t := 0.0
 var swing_time := 0.25
 var swing_height := 0.4
+var _carried := false         ## the start of the movement travels with the body
 
 # Free for the body plan to use
 var group := 0
@@ -41,45 +46,102 @@ var delay := 0.0
 var load := 0.0
 
 
-func build(p_index: int, bone_count: int, p_length: float, thickness: float, rng: RandomNumberGenerator, variation: float) -> void:
+## Bone lengths in metres of someone 1.75 m tall. Scaled together, never apart.
+const LEG: Array[float] = [0.445, 0.435]
+const ARM: Array[float] = [0.320, 0.265]
+const LEG_LENGTH := 0.88
+## Radius at each joint, as a share of the hip's.
+const LEG_GIRTH: Array[float] = [1.0, 0.66, 0.44]
+const ARM_GIRTH: Array[float] = [0.62, 0.48, 0.31]
+
+
+## `leg_length` sets the size of the person this came from. An arm from the
+## same person is two thirds of that. More than two bones means forearms that
+## went on growing forearms.
+func build(p_index: int, bone_count: int, leg_length: float, thickness: float, rng: RandomNumberGenerator, variation: float, arm := true) -> void:
 	index = p_index
-	length = p_length
+	has_hand = arm
+	side = -1.0 if p_index % 2 else 1.0
+	var person := leg_length / LEG_LENGTH * (1.0 + rng.randf_range(-0.22, 0.22) * variation)
+	var girth := thickness * rng.randf_range(0.82, 1.15)
+	bone_count = maxi(bone_count, 2)
 	bones.resize(bone_count)
 	radii.resize(bone_count + 1)
 	joints.resize(bone_count + 1)
-	var sum := 0.0
+	length = 0.0
 	for i in bone_count:
-		bones[i] = (1.15 - 0.3 * i / bone_count) * (1.0 + rng.randf_range(-0.5, 0.5) * variation)
-		sum += bones[i]
-	for i in bone_count:
-		bones[i] *= length / sum
+		bones[i] = (ARM if arm else LEG)[mini(i, 1)] * person
+		length += bones[i]
 	for i in bone_count + 1:
-		radii[i] = thickness * lerpf(1.25, 0.5, float(i) / bone_count)
+		radii[i] = girth * (ARM_GIRTH if arm else LEG_GIRTH)[2 if i == bone_count else mini(i, 1)]
 
 
+## Size of the hand or foot, in units of its mesh.
+func end_size() -> float:
+	return bones[0] / ARM[0] * 0.19 if has_hand else bones[0] / LEG[0] * 0.25
+
+
+## Height of the wrist or ankle above the rock it stands on.
+func heel() -> float:
+	return radii[radii.size() - 1] * (0.9 if has_hand else 2.0)
+
+
+## Turn the hand or foot flat as it arrives and keep it exactly there while it
+## bears weight. A foot does not swivel under someone.
+func settle(dt: float) -> void:
+	var want := 1.0 if state == PLANTED else (smoothstep(0.45, 0.95, swing_t) if state == SWING and delay <= 0.0 else 0.0)
+	sole = move_toward(sole, want, dt * 7.0)
+	if state != PLANTED:
+		var h := (tip - root).normalized() + pole * (0.2 if has_hand else 0.9)
+		h -= normal * h.dot(normal)
+		if h.length_squared() > 0.01:
+			heading = heading.slerp(h.normalized(), minf(dt * 8.0, 1.0)).normalized() if heading.dot(h) > -0.9 else h.normalized()
+
+
+## Every movement a limb makes is decided before it starts: where to, by what
+## path, and when it will be there. Nothing searches by waving.
 func swing(to: Vector3, n: Vector3, time: float, height: float) -> void:
 	state = SWING
-	swing_from = tip
+	_set_out(to, n, time, height, false)
+
+
+## Stretch out to a place and be still there. Leaves from the body, not from
+## a foothold, so the start moves with it.
+func reach(to: Vector3, n: Vector3, time: float, height := 0.15) -> void:
+	state = REACH
+	_set_out(to, n, time, height, true)
+
+
+func _set_out(to: Vector3, n: Vector3, time: float, height: float, carried: bool) -> void:
+	_carried = carried
+	swing_from = tip - root if carried else tip
 	swing_to = to
 	swing_normal = n
 	swing_t = 0.0
-	swing_time = time
+	swing_time = maxf(time, 0.05)
 	swing_height = height
 
 
-## Advance a swing along a smooth arc. Returns true on the frame it lands.
+## Move along the planned path the way a practised hand does: slow away, slow
+## to arrive, no corrections. Returns true once it is there.
+func follow_through(dt: float, up: Vector3) -> bool:
+	swing_t = minf(swing_t + dt / swing_time, 1.0)
+	var t := swing_t
+	var s := t * t * t * (10.0 - 15.0 * t + 6.0 * t * t)
+	var from := root + swing_from if _carried else swing_from
+	target = from.lerp(swing_to, s) + (up + swing_normal).normalized() * sin(PI * s) * swing_height
+	normal = normal.lerp(swing_normal, minf(dt * 8.0, 1.0)).normalized()
+	return swing_t >= 1.0
+
+
+## Advance a step. Returns true on the frame it lands.
 func advance_swing(dt: float, up: Vector3) -> bool:
-	swing_t += dt / swing_time
-	if swing_t >= 1.0:
-		target = swing_to
-		normal = swing_normal
-		state = PLANTED
-		return true
-	var s := swing_t * swing_t * (3.0 - 2.0 * swing_t)
-	var lift := sin(PI * pow(swing_t, 0.8)) * swing_height
-	target = swing_from.lerp(swing_to, s) + (up + swing_normal).normalized() * lift
-	normal = normal.lerp(swing_normal, minf(dt * 12.0, 1.0)).normalized()
-	return false
+	if not follow_through(dt, up):
+		return false
+	target = swing_to
+	normal = swing_normal
+	state = PLANTED
+	return true
 
 
 ## FABRIK from a fresh, pole-biased arc each frame. Starting from the arc
@@ -88,12 +150,14 @@ func solve() -> void:
 	var n := bones.size()
 	var ext := maxf(extension, 0.05)
 	var total := length * ext
-	var d := target - root
+	var raised := normal * heel() * sole
+	var d := target + raised - root
 	var dist := d.length()
 	var dir := d / dist if dist > 0.0001 else pole
 	if dist > total * 0.998:
 		dist = total * 0.998
-	tip = root + dir * dist
+	var end := root + dir * dist
+	tip = end - raised
 	if not primary:
 		return
 	joints[0] = root
@@ -104,7 +168,7 @@ func solve() -> void:
 		var b := bones[1] * ext
 		var along := clampf((a * a - b * b + dist * dist) / maxf(2.0 * dist, 0.001), -a, a)
 		joints[1] = root + dir * along + side * sqrt(maxf(a * a - along * along, 0.0))
-		joints[2] = tip
+		joints[2] = end
 		return
 	var arch := sqrt(maxf(total * total - dist * dist, 0.0)) * 0.55
 	var run := 0.0
@@ -112,13 +176,13 @@ func solve() -> void:
 		run += bones[i - 1]
 		var t := run / length
 		joints[i] = root + dir * dist * t + side * arch * sin(PI * pow(t, 0.8))
-	joints[n] = tip
+	joints[n] = end
 	for _it in 3:
 		for i in range(n - 1, 0, -1):
 			joints[i] = joints[i + 1] + joints[i + 1].direction_to(joints[i]) * bones[i] * ext
 		for i in range(1, n):
 			joints[i] = joints[i - 1] + joints[i - 1].direction_to(joints[i]) * bones[i - 1] * ext
-		joints[n] = tip
+		joints[n] = end
 
 
 ## Come out of (or go into) the folded pose. The shoulder moves first and the
@@ -185,7 +249,7 @@ func clear_of(cave: CaveField) -> void:
 ## Where the hand really is. `tip` is where the limb is working towards, which
 ## is somewhere else while it is still unfolding.
 func hand() -> Vector3:
-	return joints[joints.size() - 1] if primary else tip
+	return joints[joints.size() - 1] - normal * heel() * sole if primary else tip
 
 
 ## Drift the endpoint towards a point: reaching, feeling about, folding away.

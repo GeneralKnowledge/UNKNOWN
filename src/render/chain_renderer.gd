@@ -40,7 +40,7 @@ func style(param: String, value: Variant) -> void:
 	_mat.set_shader_parameter(param, value)
 
 
-func set_limb(i: int, joints: PackedVector3Array, radii: PackedFloat32Array, pole: Vector3, seed_value: float, girth := 1.0) -> void:
+func set_limb(i: int, joints: PackedVector3Array, radii: PackedFloat32Array, pole: Vector3, seed_value: float, leg := false) -> void:
 	var o := i * 2 * columns * 4
 	var n := joints.size()
 	for j in n:
@@ -48,7 +48,7 @@ func set_limb(i: int, joints: PackedVector3Array, radii: PackedFloat32Array, pol
 		_buf[o] = p.x
 		_buf[o + 1] = p.y
 		_buf[o + 2] = p.z
-		_buf[o + 3] = radii[j] * girth
+		_buf[o + 3] = radii[j]
 		o += 4
 	o = (i * 2 + 1) * columns * 4
 	_buf[o] = pole.x
@@ -57,11 +57,12 @@ func set_limb(i: int, joints: PackedVector3Array, radii: PackedFloat32Array, pol
 	_buf[o + 3] = seed_value
 	_buf[o + 4] = 0.0
 	_buf[o + 7] = n
+	_buf[o + 8] = 1.0 if leg else 0.0
 
 
 ## Secondary limb: the vertex shader finds the knee.
 func set_limb_ends(i: int, root: Vector3, tip: Vector3, r0: float, r1: float, pole: Vector3,
-		upper: float, lower: float, seed_value: float) -> void:
+		upper: float, lower: float, seed_value: float, leg := false) -> void:
 	var o := i * 2 * columns * 4
 	_buf[o] = root.x
 	_buf[o + 1] = root.y
@@ -80,6 +81,7 @@ func set_limb_ends(i: int, root: Vector3, tip: Vector3, r0: float, r1: float, po
 	_buf[o + 5] = upper
 	_buf[o + 6] = lower
 	_buf[o + 7] = 3.0
+	_buf[o + 8] = 1.0 if leg else 0.0
 
 
 func set_trunk_joint(j: int, p: Vector3, radius: float, up: Vector3) -> void:

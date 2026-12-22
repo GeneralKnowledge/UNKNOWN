@@ -1,5 +1,5 @@
 class_name Lab
-extends Node3D
+extends Stage
 ## The creature laboratory: a cave, an observer and whatever has been grown.
 
 const HELP := {
@@ -8,17 +8,8 @@ const HELP := {
 	Observer.Mode.WALK: "On foot. It can hear you.  WASD walk, Shift run, Z or Ctrl crouch, Space jump, F torch, G throw a flare.   Esc free the mouse   1 follow  2 fly",
 }
 
-var cave: CaveField
-var creatures: Array[Creature] = []
 var selected: Creature
-var observer := Observer.new()
 var panel := LabPanel.new()
-var synth := Synth.new()
-var environment := Environment.new()
-
-## The browser renderer has no volumetric fog, so it gets a plainer version.
-var lite := RenderingServer.get_current_rendering_method() == "gl_compatibility"
-var touch := OS.has_feature("web") and DisplayServer.is_touchscreen_available()
 
 var _debug_mesh := ImmediateMesh.new()
 var _debug_on := false
@@ -28,30 +19,12 @@ var _grip := 0.0
 
 
 func _ready() -> void:
-	Senses.reset()
-	if OS.has_feature("web"):
-		add_child(WebFit.new())
-	_build_environment()
 	add_child(panel)
 	panel.readout.text = "Carving rock..."
 	await get_tree().process_frame
 	await get_tree().process_frame
-	cave = CaveField.create(CaveLayout.laboratory())
-	var rock := Tissue.material("rock")
-	for m in cave.build_meshes():
-		var mi := MeshInstance3D.new()
-		mi.mesh = m
-		mi.material_override = rock
-		add_child(mi)
+	build(CaveLayout.laboratory())
 	_light_rooms()
-	add_child(synth)
-	observer.cave = cave
-	observer.synth = synth
-	add_child(observer)
-	if lite:
-		observer.torch.light_energy *= 1.6
-		observer.torch.shadow_normal_bias = 3.0
-		observer.torch.shadow_bias = 0.12
 	observer.called.connect(_on_called)
 	observer.mode_changed.connect(func() -> void: panel.help.text = HELP[observer.mode])
 	panel.help.text = HELP[observer.mode]
@@ -77,41 +50,6 @@ func _ready() -> void:
 func _ready_done() -> void:
 	spawn(CreatureConfig.amalgamation(), cave.layout.at("nave"))
 	create_tween().tween_property(panel.veil, "color:a", 0.0, 1.5)
-
-
-func _build_environment() -> void:
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color.BLACK
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.35, 0.45, 0.6)
-	environment.ambient_light_energy = _ambient(false)
-	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
-	environment.tonemap_exposure = 1.1
-	environment.ssao_enabled = not lite
-	environment.ssao_radius = 0.7
-	environment.ssao_intensity = 2.5
-	environment.glow_enabled = true
-	environment.glow_intensity = 0.35
-	environment.volumetric_fog_enabled = not lite
-	environment.volumetric_fog_density = 0.018
-	environment.volumetric_fog_albedo = Color(0.7, 0.75, 0.8)
-	environment.volumetric_fog_length = 48.0
-	environment.volumetric_fog_ambient_inject = 0.0
-	if lite:
-		# This renderer adds the torch after tone mapping, and a filmic curve
-		# would crush everything it lights dimly.
-		environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-		environment.fog_enabled = true
-		environment.fog_light_color = Color(0.16, 0.23, 0.30)
-		environment.fog_light_energy = 0.16
-		environment.fog_density = 0.03
-	var we := WorldEnvironment.new()
-	we.environment = environment
-	add_child(we)
-
-
-func _ambient(work_lights: bool) -> float:
-	return (0.7 if work_lights else 0.6) if lite else (0.35 if work_lights else 0.09)
 
 
 ## Barely-there cold light in the chambers, so that things can be silhouettes.
@@ -140,10 +78,7 @@ func _light_rooms() -> void:
 # --- Creatures -------------------------------------------------------------------
 
 func spawn(cfg: CreatureConfig, at: Vector3) -> Creature:
-	var c := Creature.spawn(cfg, cave, at)
-	add_child(c)
-	synth.attach(c)
-	creatures.append(c)
+	var c := grow(cfg, at)
 	select(c)
 	return c
 
@@ -158,8 +93,7 @@ func select(c: Creature) -> void:
 func remove(c: Creature) -> void:
 	if c == null:
 		return
-	creatures.erase(c)
-	c.queue_free()
+	ungrow(c)
 	select(creatures.back() if not creatures.is_empty() else null)
 
 
@@ -170,9 +104,8 @@ func _on_spawn(cfg: CreatureConfig, keep: bool) -> void:
 		var far := cave.layout.rooms.filter(func(r: CaveLayout.Room) -> bool: return r.radius >= 6.0 and r.pos.distance_to(at) > 15.0)
 		at = far.pick_random().stand
 	elif not keep:
-		for c in creatures:
-			c.queue_free()
-		creatures.clear()
+		while not creatures.is_empty():
+			ungrow(creatures.back())
 	# Big things need big rooms to start in.
 	var here := cave.layout.locate(at)
 	if here.room < 0 or cave.layout.rooms[here.room].radius < 5.0:
@@ -187,12 +120,8 @@ func _on_regrow() -> void:
 	var at := old.eye()
 	var held := old.mind.frozen_goal
 	var goal := old.mind.goal
-	creatures.erase(old)
-	old.queue_free()
-	var c := Creature.spawn(old.cfg, cave, at)
-	add_child(c)
-	synth.attach(c)
-	creatures.append(c)
+	ungrow(old)
+	var c := grow(old.cfg, at)
 	selected = c
 	observer.subject = c
 	if held:
@@ -210,9 +139,7 @@ func _on_option(key: String, value: Variant) -> void:
 	match key:
 		"lights":
 			_work_lights.visible = value
-			environment.ambient_light_energy = _ambient(value)
-			environment.volumetric_fog_enabled = not value and not lite
-			environment.fog_enabled = not value and lite
+			air.clear(value)
 		"debug":
 			_debug_on = value
 			if not value:
@@ -242,8 +169,8 @@ func _on_touch_button(action: String) -> void:
 		"Follow": observer.set_mode(Observer.Mode.FOLLOW)
 		"Fly": observer.set_mode(Observer.Mode.FLY)
 		"On foot": observer.set_mode(Observer.Mode.WALK)
-		"Torch": observer.torch.visible = not observer.torch.visible
-		"Flare": _throw_flare()
+		"Torch": observer.switch_torch()
+		"Flare": throw_flare()
 		"Crouch": observer.crouching = not observer.crouching
 		"Panel": panel.body.visible = not panel.body.visible
 
@@ -256,10 +183,9 @@ func _physics_process(dt: float) -> void:
 	var scaled := dt * _speed
 	if scaled > 0.0:
 		# Slow motion shortens the step, it does not skip any.
-		Senses.tick(scaled)
 		for c in creatures:
 			c.draw_debug = _debug_on
-			c.advance(scaled)
+		advance(scaled)
 	if _debug_on:
 		_draw_debug()
 	_check_caught(dt)
@@ -315,8 +241,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_1: observer.set_mode(Observer.Mode.FOLLOW)
 		KEY_2: observer.set_mode(Observer.Mode.FLY)
 		KEY_3: observer.set_mode(Observer.Mode.WALK)
-		KEY_F: observer.torch.visible = not observer.torch.visible
-		KEY_G: _throw_flare()
+		KEY_F: observer.switch_torch()
+		KEY_G: throw_flare()
 		KEY_L: panel.toggle("lights")
 		KEY_X: panel.toggle("debug")
 		KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -324,12 +250,3 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_C:
 			if not creatures.is_empty():
 				select(creatures[(creatures.find(selected) + 1) % creatures.size()])
-
-
-func _throw_flare() -> void:
-	var f := Flare.new()
-	f.cave = cave
-	f.synth = synth
-	f.position = observer.camera.position - observer.camera.basis.z * 0.5
-	f.velocity = -observer.camera.basis.z * 13.0 + Vector3.UP * 2.0
-	add_child(f)

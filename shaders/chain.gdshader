@@ -5,19 +5,19 @@ render_mode skip_vertex_transform, cull_back, diffuse_burley, specular_schlick_g
 //   row 2i     texel j : joint j position, radius
 //   row 2i + 1 texel 0 : pole (limbs) or up of joint 0 (trunks), seed
 //              texel 1 : mode, upper length, lower length, joint count (limbs)
+//              texel 2 : 1 for a leg, 0 for an arm (limbs)
 //              texel j : up of joint j (trunks)
 //
 // mode 1 = the knee is solved here, from root, tip and pole alone. That is
 // the cheap path for secondary limbs: the CPU only moves the two ends.
 
 #include "flesh.gdshaderinc"
+#include "haze.gdshaderinc"
 
 uniform sampler2D joints : filter_nearest, repeat_disable;
 uniform bool trunk = false;
 uniform int trunk_count = 2;
-uniform float corner = 0.22;    // 0.5 = fully rounded spline, 0 = hard hinges
-uniform float bulge = 0.35;
-uniform float knob = 0.18;
+uniform float corner = 0.15;    // 0.5 = fully rounded spline, 0 = hard hinges
 uniform float ribs = 0.0;
 uniform float flatten = 0.0;
 uniform float tip_cap = 0.04;
@@ -25,6 +25,11 @@ uniform float tip_cap = 0.04;
 varying vec2 tissue;
 varying float seed;
 varying float crease;
+
+float hump(float x, float at, float wide) {
+	x = (x - at) / wide;
+	return exp(-x * x);
+}
 
 vec4 joint(int k, int row, float mode, vec2 lens) {
 	if (mode < 0.5) {
@@ -44,8 +49,9 @@ vec4 joint(int k, int row, float mode, vec2 lens) {
 	return vec4(a.xyz + d * along + side * h, mix(a.w, b.w, 0.45));
 }
 
-// Radius multiplier. ang: 0 = up/pole side.
-float profile(float s, float ang, float n, float sd) {
+// Radius multiplier. ang: 0 = up/pole side. On a limb that is the side the
+// elbow or the kneecap is on: triceps and thigh above, biceps and calf below.
+float profile(float s, float ang, float n, float sd, float leg) {
 	float f = fract(s);
 	if (trunk) {
 		float c = cos(ang);
@@ -63,11 +69,37 @@ float profile(float s, float ang, float n, float sd) {
 		float t = s / (n - 1.0);
 		return body * sqrt(smoothstep(-0.004, 0.03, t)) * smoothstep(1.02, 0.7, t);
 	}
-	float belly = bulge * sin(3.14159 * clamp(f * 1.25, 0.0, 1.0)) * (0.65 - 0.5 * cos(ang + sd));
-	float end = min(f, 1.0 - f);
-	float knuckle = knob * smoothstep(0.13, 0.0, end) * (0.7 + 0.5 * cos(ang));
-	float r = 0.86 + belly + knuckle;
-	r += 0.06 * sin(ang * 3.0 + s * 4.0 + sd * 6.0);
+	float c = cos(ang);
+	float outer = max(c, 0.0);
+	float inner = max(-c, 0.0);
+	float across = 1.0 - c * c;
+	float joint_at = abs(s - 1.0);
+	float r = 0.90 + 0.03 * sin(ang * 3.0 + s * 4.0 + sd * 6.0);
+	if (leg > 0.5) {
+		if (s < 1.0) {
+			r += 0.20 * hump(f, 0.38, 0.26) * (0.45 + 0.55 * c) + 0.20 * hump(f, 0.45, 0.24) * inner;
+			r += 0.22 * hump(f, 0.0, 0.16) * inner;
+			r -= 0.10 * hump(f, 0.86, 0.07) * inner;
+		} else {
+			r += 0.62 * hump(f, 0.27, 0.16) * inner + 0.12 * hump(f, 0.30, 0.20);
+			r += 0.07 * outer * outer * outer * smoothstep(0.08, 0.2, f);
+			r -= 0.16 * across * smoothstep(0.62, 0.85, f);
+		}
+		r += 0.20 * exp(-joint_at * joint_at * 260.0) * outer * outer;
+	} else {
+		if (s < 1.0) {
+			r += 0.42 * hump(f, 0.07, 0.15) * (0.7 + 0.3 * c);
+			r += 0.34 * hump(f, 0.55, 0.19) * inner + 0.22 * hump(f, 0.42, 0.22) * outer;
+			r -= 0.06 * across * hump(f, 0.5, 0.2);
+		} else {
+			r += 0.40 * hump(f, 0.16, 0.17) * (0.75 + 0.25 * across);
+			r += 0.22 * across * smoothstep(0.65, 0.97, f) - 0.12 * smoothstep(0.55, 0.9, f);
+			r += 0.05 * inner * abs(sin(ang * 6.0)) * smoothstep(0.55, 0.8, f);
+		}
+		// Every further joint is another elbow.
+		float hinge = min(f, 1.0 - f) * step(0.5, s);
+		r += 0.26 * exp(-hinge * hinge * 420.0) * outer * outer * outer * step(s, n - 1.5);
+	}
 	float t = s / (n - 1.0);
 	return r * sqrt(clamp((1.0 - t) / tip_cap, 0.0, 1.0) * clamp(t / 0.03, 0.0, 1.0));
 }
@@ -79,6 +111,7 @@ void vertex() {
 	seed = u0.w;
 	float mode = trunk ? 0.0 : meta.x;
 	int n = trunk ? trunk_count : int(meta.w + 0.5);
+	float leg = texelFetch(joints, ivec2(2, row + 1), 0).x;
 	if (n < 2) {
 		VERTEX = vec3(0.0, -1000.0, 0.0);
 	} else {
@@ -119,9 +152,9 @@ void vertex() {
 		vec3 side = normalize(cross(tangent, up) + vec3(1e-5, 0.0, 0.0));
 		up = cross(side, tangent);
 		float nf = float(n);
-		float r = profile(s, ang, nf, seed);
-		float rs = (profile(min(s + 0.03, nf - 1.0), ang, nf, seed) - r) / 0.03;
-		float ra = (profile(s, ang + 0.05, nf, seed) - r) / 0.05;
+		float r = profile(s, ang, nf, seed, leg);
+		float rs = (profile(min(s + 0.03, nf - 1.0), ang, nf, seed, leg) - r) / 0.03;
+		float ra = (profile(s, ang + 0.05, nf, seed, leg) - r) / 0.05;
 		vec3 radial = up * cos(ang) + side * sin(ang);
 		vec3 around = side * cos(ang) - up * sin(ang);
 		float seg = trunk ? 1.0 : max(length(joint(1, row, mode, meta.yz).xyz - joint(0, row, mode, meta.yz).xyz), 0.05);
@@ -132,10 +165,12 @@ void vertex() {
 		tissue = vec2(UV.x * TAU * radius * 1.3, s * seg);
 		crease = clamp((0.95 - r) * (trunk ? 2.2 : 1.1), 0.0, 1.0);
 	}
-	VERTEX = (VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	NORMAL = mat3(VIEW_MATRIX) * NORMAL;
-	TANGENT = mat3(VIEW_MATRIX) * TANGENT;
-	BINORMAL = mat3(VIEW_MATRIX) * BINORMAL;
+	// Creatures work in world space and sit at the origin; carvings do not.
+	mat4 place = VIEW_MATRIX * MODEL_MATRIX;
+	VERTEX = (place * vec4(VERTEX, 1.0)).xyz;
+	NORMAL = mat3(place) * NORMAL;
+	TANGENT = mat3(place) * TANGENT;
+	BINORMAL = mat3(place) * BINORMAL;
 }
 
 void fragment() {
@@ -146,4 +181,7 @@ void fragment() {
 	NORMAL_MAP = f.bump;
 	NORMAL_MAP_DEPTH = 0.9;
 	SSS_STRENGTH = f.sss;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	FOG = surface_haze((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy, TIME);
+#endif
 }

@@ -4,9 +4,10 @@ extends Node3D
 
 var cave: CaveField
 var velocity := Vector3.ZERO
-var synth: Synth
+var out: Acoustics
 var _life := 40.0
-var _light := OmniLight3D.new()
+var _light := Lamp.make(Lamp.Kind.STEADY, Color(1.0, 0.36, 0.18), 3.2, 16.0)
+var _hiss: Acoustics.Voice
 var _beam := Senses.Beam.new()
 var _flicker := RandomNumberGenerator.new()
 
@@ -24,18 +25,17 @@ func _ready() -> void:
 	stick.material_override = mat
 	stick.rotation.z = 1.3
 	add_child(stick)
-	_light.light_color = Color(1.0, 0.36, 0.18)
-	_light.omni_range = 16.0
-	_light.shadow_enabled = true
 	_light.position.y = 0.15
 	add_child(_light)
 	_beam.cos_angle = -1.0
 	_beam.reach = 12.0
 	Senses.beams.append(_beam)
+	_hiss = out.voice("hiss", -8.0)
 
 
 func _exit_tree() -> void:
 	Senses.beams.erase(_beam)
+	out.drop(_hiss)
 
 
 func _physics_process(dt: float) -> void:
@@ -52,7 +52,9 @@ func _physics_process(dt: float) -> void:
 		var into := velocity.dot(n)
 		if into < -1.0:
 			Senses.make_noise(position, 26.0)
-			synth.thud(position, -8.0)
+			out.play("tap", position, -2.0, randf_range(0.6, 0.8))
 		velocity = (velocity - n * into * 1.35) * 0.6
 	_beam.pos = position + Vector3.UP * 0.2
-	_light.light_energy = clampf(_life / 6.0, 0.0, 1.0) * (3.2 + _flicker.randf_range(-0.5, 0.5))
+	_hiss.pos = position
+	_hiss.level = clampf(_life / 6.0, 0.0, 1.0)
+	_light.strength = _hiss.level * (3.2 + _flicker.randf_range(-0.5, 0.5))

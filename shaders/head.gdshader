@@ -6,6 +6,10 @@ render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 // INSTANCE_CUSTOM: mouth open, gaze yaw, gaze pitch, seed + lid * 0.5
 
 #include "flesh.gdshaderinc"
+#include "haze.gdshaderinc"
+
+uniform float clings = 0.0;     // 1 when it is part of a breathing wall
+uniform float perfect = 0.0;    // 1 for the one that came out right
 
 varying float seed;
 varying vec4 mask;
@@ -30,6 +34,9 @@ void vertex() {
 	float r1 = fract(sin(seed * 12.99) * 437.5) - 0.5;
 	float r2 = fract(sin(seed * 78.23) * 437.5) - 0.5;
 	float r3 = fract(sin(seed * 39.35) * 437.5) - 0.5;
+	r1 *= 1.0 - perfect;
+	r2 *= 1.0 - perfect;
+	r3 *= 1.0 - perfect;
 	if (mask.a > 0.5) {
 		vec3 v = VERTEX - CUSTOM0.xyz;
 		float droop = lid * 1.55 * CUSTOM0.w + r1 * 0.35;
@@ -43,7 +50,7 @@ void vertex() {
 		VERTEX = CUSTOM0.xyz + turn(v, INSTANCE_CUSTOM.y + squint, INSTANCE_CUSTOM.z);
 		NORMAL = turn(NORMAL, INSTANCE_CUSTOM.y + squint, INSTANCE_CUSTOM.z);
 	} else {
-		float jaw = (INSTANCE_CUSTOM.x * 0.75 - 0.24) * mask.r;
+		float jaw = (INSTANCE_CUSTOM.x * 0.75 - 0.24 - 0.30 * perfect) * mask.r;
 		vec3 hinge = vec3(0.0, -0.030, -0.005);
 		VERTEX = hinge + turn(VERTEX - hinge, 0.0, jaw);
 		NORMAL = turn(NORMAL, 0.0, jaw);
@@ -51,9 +58,15 @@ void vertex() {
 	// No two alike: skew, stretch and sag the whole head.
 	VERTEX.x *= 1.0 + r1 * 0.30;
 	VERTEX.y *= 1.0 + r2 * 0.35;
-	VERTEX.x += VERTEX.y * r3 * 0.45 + sin(VERTEX.y * 18.0 + seed) * 0.006;
+	VERTEX.x += VERTEX.y * r3 * 0.45 + sin(VERTEX.y * 18.0 + seed) * 0.006 * (1.0 - perfect);
 	VERTEX.y += VERTEX.x * r2 * 0.35;
-	VERTEX.z += sin(VERTEX.x * 25.0 + seed * 3.0) * 0.004;
+	VERTEX.z += sin(VERTEX.x * 25.0 + seed * 3.0) * 0.004 * (1.0 - perfect);
+	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	if (clings > 0.0) {
+		vec3 at = MODEL_MATRIX[3].xyz;
+		vec3 up = normalize(MODEL_MATRIX[2].xyz);
+		POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0) + vec4(mat3(VIEW_MATRIX) * breathe(at, up, air_at(at + up).a, TIME), 0.0));
+	}
 }
 
 void fragment() {
@@ -84,4 +97,7 @@ void fragment() {
 		SPECULAR = 0.55;
 		SSS_STRENGTH = f.sss;
 	}
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	FOG = surface_haze((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy, TIME);
+#endif
 }

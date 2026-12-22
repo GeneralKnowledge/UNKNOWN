@@ -34,7 +34,8 @@ func _ready_done() -> void:
 		_on_option("lights", true)
 	_debug_on = _args.has("debug")
 	observer.torch.visible = not _args.has("notorch")
-	observer.torch.light_energy = _number("torch", 5.5)
+	if _args.has("torch"):
+		observer.torch.light_energy = _number("torch", 5.5)
 	observer.orbit = _number("orbit", 7.0)
 	observer.yaw = _number("yaw", 0.6)
 	observer.pitch = _number("pitch", -0.15)

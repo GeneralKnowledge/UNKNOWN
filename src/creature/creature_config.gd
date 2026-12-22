@@ -3,7 +3,7 @@ extends Resource
 ## Everything that makes one organism different from another.
 ## A creature is a body plan plus these numbers; there are no animations.
 
-enum Plan { MASS, SPINE, HUB }
+enum Plan { MASS, SPINE, HUB, GRAFT }
 enum Gait { ALTERNATING, WAVE, RIPPLE, FREE }
 
 @export var title := "organism"
@@ -15,13 +15,13 @@ enum Gait { ALTERNATING, WAVE, RIPPLE, FREE }
 @export var body_length := 36.0       ## spines only, metres
 @export var segments := 32            ## spines only
 @export var limb_count := 8
-@export var limb_joints := 3          ## bones per limb
-@export var limb_length := 3.0
-@export var limb_thickness := 0.11
+@export var limb_joints := 2          ## 2 as in people; more are extra elbows
+@export var limb_length := 0.88       ## of a leg, hip to ankle; arms are in proportion
+@export var limb_thickness := 0.085   ## radius at the hip
 @export var limb_variation := 0.2     ## spread of lengths and proportions
 @export var asymmetry := 0.2
 @export var face_count := 4
-@export var hands := 1.0              ## 1 = every limb ends in a hand, 0 = bare points
+@export var hands := 0.5              ## share of the limbs that are arms
 
 @export_group("Movement")
 @export var speed := 3.0
@@ -44,30 +44,30 @@ enum Gait { ALTERNATING, WAVE, RIPPLE, FREE }
 
 ## property: [label, group, min, max, step, plans it applies to, needs regrowth]
 const SPECS := {
-	"body_size": ["Body size", "Anatomy", 0.3, 3.5, 0.05, [0, 1, 2], true],
+	"body_size": ["Body size", "Anatomy", 0.3, 3.5, 0.05, [0, 1, 2, 3], true],
 	"body_length": ["Body length (m)", "Anatomy", 6.0, 60.0, 1.0, [1], true],
 	"segments": ["Segments", "Anatomy", 6, 60, 1, [1], true],
-	"limb_count": ["Limbs", "Anatomy", 0, 200, 1, [0, 1, 2], true],
-	"limb_joints": ["Bones per limb", "Anatomy", 2, 7, 1, [0, 1, 2], true],
-	"limb_length": ["Limb length (m)", "Anatomy", 0.5, 8.0, 0.1, [0, 1, 2], true],
-	"limb_thickness": ["Limb thickness", "Anatomy", 0.03, 0.4, 0.01, [0, 1, 2], true],
-	"limb_variation": ["Limb variation", "Anatomy", 0.0, 0.8, 0.05, [0, 1, 2], true],
-	"asymmetry": ["Asymmetry", "Anatomy", 0.0, 1.0, 0.05, [0, 1, 2], true],
-	"face_count": ["Faces", "Anatomy", 0, 30, 1, [0, 1, 2], true],
-	"hands": ["Limbs ending in hands", "Anatomy", 0.0, 1.0, 0.05, [0, 1, 2], true],
-	"speed": ["Speed", "Movement", 0.2, 10.0, 0.1, [0, 1, 2], false],
+	"limb_count": ["Limbs", "Anatomy", 0, 200, 1, [0, 1, 2, 3], true],
+	"limb_joints": ["Bones per limb", "Anatomy", 2, 5, 1, [0, 1, 2, 3], true],
+	"limb_length": ["Leg length (m)", "Anatomy", 0.5, 2.0, 0.02, [0, 1, 2, 3], true],
+	"limb_thickness": ["Limb thickness", "Anatomy", 0.04, 0.16, 0.005, [0, 1, 2, 3], true],
+	"limb_variation": ["Limb variation", "Anatomy", 0.0, 0.8, 0.05, [0, 1, 2, 3], true],
+	"asymmetry": ["Asymmetry", "Anatomy", 0.0, 1.0, 0.05, [0, 1, 2, 3], true],
+	"face_count": ["Faces", "Anatomy", 0, 30, 1, [0, 1, 2, 3], true],
+	"hands": ["Arms rather than legs", "Anatomy", 0.0, 1.0, 0.05, [0, 1, 2, 3], true],
+	"speed": ["Speed", "Movement", 0.2, 10.0, 0.1, [0, 1, 2, 3], false],
 	"step_height": ["Step height", "Movement", 0.05, 2.0, 0.05, [1, 2], false],
 	"step_time": ["Step time (s)", "Movement", 0.08, 1.0, 0.02, [1, 2], false],
 	"ride_height": ["Ride height", "Movement", 0.2, 4.0, 0.05, [1, 2], false],
-	"flexibility": ["Body flexibility", "Movement", 0.05, 1.0, 0.01, [0, 1, 2], false],
+	"flexibility": ["Body flexibility", "Movement", 0.05, 1.0, 0.01, [0, 1, 2, 3], false],
 	"grip": ["Grip", "Movement", 0.0, 3.0, 0.05, [0, 1, 2], false],
 	"full_ik_limbs": ["Full-IK limbs", "Movement", 0, 100, 1, [1, 2], true],
 	"collision_response": ["Collision springiness", "Reaction", 0.0, 1.0, 0.05, [0, 2], false],
 	"brace_skill": ["Bracing skill", "Reaction", 0.0, 1.0, 0.05, [0], false],
-	"curiosity": ["Limb curiosity", "Reaction", 0.0, 1.0, 0.05, [0, 1, 2], false],
-	"hearing": ["Hearing", "Reaction", 0.0, 2.0, 0.05, [0, 1, 2], false],
-	"sight": ["Sight", "Reaction", 0.0, 2.0, 0.05, [0, 1, 2], false],
-	"light_response": ["Response to light", "Reaction", -1.0, 1.0, 0.05, [0, 1, 2], false],
+	"curiosity": ["Limb curiosity", "Reaction", 0.0, 1.0, 0.05, [0, 1, 2, 3], false],
+	"hearing": ["Hearing", "Reaction", 0.0, 2.0, 0.05, [0, 1, 2, 3], false],
+	"sight": ["Sight", "Reaction", 0.0, 2.0, 0.05, [0, 1, 2, 3], false],
+	"light_response": ["Response to light", "Reaction", -1.0, 1.0, 0.05, [0, 1, 2, 3], false],
 	"climbing": ["Climbing urge", "Reaction", 0.0, 1.0, 0.05, [1, 2], false],
 }
 
@@ -81,9 +81,9 @@ func _make(values: Dictionary) -> CreatureConfig:
 static func amalgamation() -> CreatureConfig:
 	return CreatureConfig.new()._make({
 		title = "The Amalgamation", plan = Plan.MASS, rng_seed = 7,
-		body_size = 1.9, limb_count = 46, limb_joints = 3, limb_length = 2.3,
-		limb_thickness = 0.12, limb_variation = 0.4, asymmetry = 0.6, face_count = 13, hands = 1.0,
-		speed = 3.4, flexibility = 0.5, grip = 1.0, collision_response = 0.4, brace_skill = 0.8,
+		body_size = 1.45, limb_count = 72, limb_joints = 2, limb_length = 0.92,
+		limb_thickness = 0.088, limb_variation = 0.5, asymmetry = 0.6, face_count = 24, hands = 0.55,
+		speed = 3.0, flexibility = 0.5, grip = 1.0, collision_response = 0.4, brace_skill = 0.8,
 		curiosity = 0.6, hearing = 0.8, sight = 1.0, light_response = 0.5, climbing = 0.0,
 	})
 
@@ -91,10 +91,10 @@ static func amalgamation() -> CreatureConfig:
 static func long_one() -> CreatureConfig:
 	return CreatureConfig.new()._make({
 		title = "The Long One", plan = Plan.SPINE, rng_seed = 3,
-		body_size = 0.72, body_length = 38.0, segments = 34, limb_count = 68, limb_joints = 3,
-		limb_length = 2.1, limb_thickness = 0.10, limb_variation = 0.15, asymmetry = 0.25,
-		face_count = 11, hands = 1.0, speed = 5.0, gait = Gait.WAVE, step_height = 0.45, step_time = 0.22,
-		ride_height = 1.05, flexibility = 0.32, grip = 1.0, full_ik_limbs = 80, curiosity = 0.6,
+		body_size = 0.26, body_length = 30.0, segments = 41, limb_count = 80, limb_joints = 2,
+		limb_length = 0.88, limb_thickness = 0.082, limb_variation = 0.4, asymmetry = 0.25,
+		face_count = 9, hands = 0.5, speed = 2.7, gait = Gait.WAVE, step_height = 0.16, step_time = 0.18,
+		ride_height = 0.42, flexibility = 0.32, grip = 1.0, full_ik_limbs = 80, curiosity = 0.6,
 		hearing = 1.6, sight = 0.3, light_response = 0.1, climbing = 0.35,
 	})
 
@@ -102,9 +102,9 @@ static func long_one() -> CreatureConfig:
 static func ceiling_crawler() -> CreatureConfig:
 	return CreatureConfig.new()._make({
 		title = "The Ceiling Crawler", plan = Plan.HUB, rng_seed = 12,
-		body_size = 1.0, limb_count = 10, limb_joints = 4, limb_length = 4.4, limb_thickness = 0.15,
-		limb_variation = 0.2, asymmetry = 0.5, face_count = 9, hands = 1.0,
-		speed = 3.6, gait = Gait.ALTERNATING, step_height = 0.7, step_time = 0.26, ride_height = 1.4,
+		body_size = 0.55, limb_count = 20, limb_joints = 2, limb_length = 0.9, limb_thickness = 0.084,
+		limb_variation = 0.5, asymmetry = 0.5, face_count = 8, hands = 0.5,
+		speed = 2.0, gait = Gait.ALTERNATING, step_height = 0.16, step_time = 0.2, ride_height = 0.42,
 		flexibility = 0.4, grip = 1.0, curiosity = 0.5, hearing = 1.1, sight = 1.2,
 		light_response = -0.7, climbing = 1.0,
 	})
@@ -113,16 +113,40 @@ static func ceiling_crawler() -> CreatureConfig:
 static func multitude() -> CreatureConfig:
 	return CreatureConfig.new()._make({
 		title = "The Multitude", plan = Plan.HUB, rng_seed = 21,
-		body_size = 1.5, limb_count = 140, limb_joints = 3, limb_length = 3.0, limb_thickness = 0.055,
-		limb_variation = 0.45, asymmetry = 0.5, face_count = 9, hands = 0.5, full_ik_limbs = 24,
-		speed = 2.6, gait = Gait.WAVE, step_height = 0.35, step_time = 0.24, ride_height = 1.35,
+		body_size = 1.0, limb_count = 120, limb_joints = 2, limb_length = 0.9, limb_thickness = 0.084,
+		limb_variation = 0.45, asymmetry = 0.5, face_count = 34, hands = 0.5, full_ik_limbs = 24,
+		speed = 1.7, gait = Gait.WAVE, step_height = 0.16, step_time = 0.24, ride_height = 0.55,
 		flexibility = 0.8, grip = 1.0, curiosity = 0.8, hearing = 1.0, sight = 0.8,
 		light_response = 0.6, climbing = 0.8,
 	})
 
 
+## Copies that did not come out right. They are not hunting anything.
+
+## It got the parts and the number of parts, but not the order.
+static func attempt() -> CreatureConfig:
+	return CreatureConfig.new()._make({
+		title = "The Attempt", plan = Plan.HUB, rng_seed = 88,
+		body_size = 0.3, limb_count = 7, limb_joints = 3, limb_length = 0.88, limb_thickness = 0.08,
+		limb_variation = 0.8, asymmetry = 1.0, face_count = 5, hands = 0.5,
+		speed = 0.8, gait = Gait.FREE, step_height = 0.15, step_time = 0.42, ride_height = 0.45,
+		flexibility = 0.9, grip = 0.6, curiosity = 1.0, hearing = 0.7, sight = 0.5,
+		light_response = 0.3, climbing = 0.0,
+	})
+
+
+## Several people, begun in the same place, still part of the wall.
+static func choir() -> CreatureConfig:
+	return CreatureConfig.new()._make({
+		title = "The Choir", plan = Plan.GRAFT, rng_seed = 41,
+		body_size = 0.95, limb_count = 16, limb_joints = 2, limb_length = 0.9, limb_thickness = 0.082,
+		limb_variation = 0.7, asymmetry = 0.9, face_count = 9, hands = 0.6,
+		speed = 0.7, flexibility = 0.7, curiosity = 0.9, hearing = 1.0, sight = 1.0, light_response = 0.6,
+	})
+
+
 static func presets() -> Array[CreatureConfig]:
-	return [amalgamation(), long_one(), ceiling_crawler(), multitude()]
+	return [amalgamation(), long_one(), ceiling_crawler(), multitude(), attempt(), choir()]
 
 
 ## For the command line tools: mass, spine, hub, many, or a number to grow from.
@@ -132,6 +156,8 @@ static func by_name(which: String) -> CreatureConfig:
 		"spine": return long_one()
 		"hub": return ceiling_crawler()
 		"many": return multitude()
+		"attempt": return attempt()
+		"choir": return choir()
 	return random(int(which))
 
 
@@ -143,22 +169,22 @@ static func random(p_seed: int) -> CreatureConfig:
 	c.rng_seed = p_seed
 	c.plan = r.randi_range(0, 2) as Plan
 	c.title = "Organism %04d" % (p_seed % 10000)
-	c.body_size = [r.randf_range(0.9, 2.3), r.randf_range(0.3, 0.9), r.randf_range(0.4, 1.6)][c.plan]
+	c.body_size = [r.randf_range(0.9, 2.0), r.randf_range(0.22, 0.45), r.randf_range(0.3, 1.0)][c.plan]
 	c.segments = r.randi_range(9, 40)
-	c.body_length = c.segments * c.body_size * r.randf_range(1.2, 1.9)
-	c.limb_joints = r.randi_range(2, 6)
-	c.limb_length = c.body_size * r.randf_range(1.2, 4.0)
-	c.limb_thickness = clampf(c.limb_length * r.randf_range(0.02, 0.06), 0.03, 0.3)
-	c.limb_count = [r.randi_range(10, 60), c.segments * r.randi_range(1, 3), int(4 + 60 * pow(r.randf(), 2.5))][c.plan]
+	c.body_length = c.segments * r.randf_range(0.66, 0.9)
+	c.limb_joints = 2 if r.randf() < 0.75 else 3
+	c.limb_length = r.randf_range(0.70, 1.05)
+	c.limb_thickness = r.randf_range(0.07, 0.105)
+	c.limb_count = [r.randi_range(24, 90), c.segments * r.randi_range(1, 2), int(5 + 60 * pow(r.randf(), 2.5))][c.plan]
 	c.limb_variation = r.randf_range(0.0, 0.7)
 	c.asymmetry = r.randf()
-	c.face_count = r.randi_range(1, 16)
-	c.hands = r.randf()
-	c.speed = r.randf_range(1.5, 6.0)
+	c.face_count = r.randi_range(3, 24)
+	c.hands = r.randf_range(0.2, 0.8)
+	c.speed = r.randf_range(1.0, 3.4)
 	c.gait = r.randi_range(0, 3) as Gait
 	c.step_height = c.limb_length * r.randf_range(0.1, 0.35)
 	c.step_time = r.randf_range(0.14, 0.45)
-	c.ride_height = c.body_size * 0.6 + c.limb_length * r.randf_range(0.2, 0.45)
+	c.ride_height = c.limb_length * r.randf_range(0.42, 0.56)
 	c.flexibility = r.randf_range(0.2, 0.9)
 	c.grip = r.randf_range(0.5, 1.6)
 	c.collision_response = r.randf()
