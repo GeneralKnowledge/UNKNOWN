@@ -1,11 +1,23 @@
 # UNKNOWN
 
-A procedural creature engine for Godot 4 and a cave laboratory to watch it in.
-Nothing here is animated by hand. Creatures are a body plan and a set of
-numbers; how they move comes out of contacts, weight, reach and joint limits.
+A first-person horror game in Godot 4, set in a cave that is alive, and the
+procedural creature engine underneath it. No creature is animated by hand. Each
+is a body plan and a set of numbers; how it moves comes out of contacts,
+weight, reach and joint limits.
 
-This is a first prototype. It has three creatures (and a fourth with 140 legs),
-one cave, live controls, and a generator for organisms nobody designed.
+**The Hollow** is the game: you come down a rope into a cave where a survey
+team was, hear singing, and walk towards it. About three minutes if you go
+straight there. Two endings. **The creature lab** is where the creatures can be
+watched, taken apart and grown; it opens from the title screen.
+
+Rules everything here follows:
+
+- The player hears a creature before seeing it. Its sounds come from what its
+  body is really doing, never from a loop of monster noise.
+- Every body is built from human anatomy at human size, in the wrong number.
+- A limb moves for a reason, is timed to arrive when it is needed, and is
+  otherwise still.
+- The singing is the map. It gets louder and fuller the nearer you are.
 
 ## Run it
 
@@ -13,8 +25,16 @@ Open the folder in Godot 4.5 or newer and press F5, or:
 
     godot --path .
 
-There are no plugins, no imported assets and nothing to download: the meshes,
-materials, cave and sound are all generated when it starts.
+There are no plugins. Meshes, materials and the caves are generated when it
+starts. The sounds are in `assets/audio`, written by the two scripts in
+`tools/make_*.py`, so they can be changed and made again (Python with NumPy and
+SciPy, and ffmpeg).
+
+In the game: `WASD` and mouse, `Shift` to run (loud), `Z` or `Ctrl` to crouch
+(quiet), `F` torch, `G` flare, `E` to read. On a phone: left thumb walks, right
+thumb looks, and there are buttons for the rest.
+
+In the lab:
 
 | Key | |
 |---|---|
@@ -50,9 +70,10 @@ Install Godot's web export templates, then:
     godot --headless --path . --export-release Web
 
 Serve `build/web` from any web server. It is a single-threaded build, so the
-host needs no special headers, and the download is about 10 MB if the server
-compresses it. It uses Godot's simpler renderer: no volumetric fog, ambient
-occlusion or light passing through skin. On a touchscreen it adds a thumb stick
+host needs no special headers, and the download is about 17 MB if the server
+compresses it. It uses Godot's simpler renderer, which has no volumetric fog,
+ambient occlusion or light passing through skin. Its fog is worked out in a small
+picture each frame and looked up by every surface (`haze_atlas.gdshader`). On a touchscreen it adds a thumb stick
 and buttons (`touch.gd`), and it lowers its own resolution when the frame rate
 is poor (`web_fit.gd`).
 
@@ -81,6 +102,22 @@ still choose and hold real footholds.
 place to be and an urgency. They are imperfect on purpose. The body then does
 what it can, which may not be what the mind asked for.
 
+### The Hollow
+
+| File | What it does |
+|---|---|
+| `src/game/descent.gd` | The game: what was left behind, being caught, the end |
+| `src/game/director.gd` | Decides what is near you, never what it does there. The creatures are on their way to the singing too; noise and light turn a passer-by into something else |
+| `src/audio/chant.gd` | The singing, in five layers mixed by how far there is left to walk, then the climb |
+| `src/audio/acoustics.gd` | Sound comes down tunnels: it is heard from the mouth of whichever one it travelled, as far off as the walk is long, duller for each bend |
+| `src/audio/foley.gd` | Turns contacts, drag, rolling, strain and breath into sound |
+| `src/world/atmosphere.gd` | One coarse map of fog, ground mist and growth, shared by the air, rock, water and dust |
+| `src/world/vermin.gd` | The loose hands |
+| `src/world/wall_people.gd` | Those in the walls |
+| `src/world/sanctum.gd` | What the singing is for |
+| `src/render/crowd.gd` | The people a great body is made of |
+| `src/world/quality.gd` | Low, Medium, High, Ultra: fog, light, particles, shadows, detail of bodies |
+
 ### Adding things
 
 - **A parameter:** add an `@export` and a line in `SPECS` in
@@ -99,19 +136,26 @@ They run the creatures and measure them: planted feet do not slide, spines stay
 within their joint limits, a mass cannot propel itself in mid-air, a stiff
 spine fails a corner that a supple one passes, and so on.
 
+`tools/walk.tscn` plays the whole game by following the singing and prints what
+it met, with either ending (`end=kneel` or `end=leave`). `tools/scout.tscn`
+takes stills of any place in it.
+
 `tools/trial.gd` prints one creature's progress for tuning, and
 `tools/shots.tscn` renders stills and film frames of a staged scene. Both
 explain their arguments at the top of the script.
 
 ## Known limits
 
-- It was built on a machine with no graphics card or speakers. The simulation
-  costs roughly 0.1 to 1.4 ms per creature per step there, but the frame rate
-  on a real GPU, or on a phone in a browser, has not been measured and the sound has never been listened to.
+- It was built on a machine with no graphics card or speakers. Frame rate on a
+  real GPU or phone has not been measured, and nobody had listened to the sound
+  when it was written: its loudness and timing were checked from measurements.
+- One game cave, about three minutes long. It is a vertical slice.
+- Being caught wakes you at the last chamber. There is no health, inventory or
+  saving.
+- Voices in the chant are synthesised. Recorded singers would be better.
+- The browser version is plainer than the desktop one: less fog depth, fewer
+  shadows, simpler bodies at a distance.
 - The Long One at its default stiffness can spend a minute or more working out
-  the crook, and does not always get through.
-- Bracing mainly keeps the Amalgamation from being thrown into disorder. It
-  softens the hardest moment of an impact only slightly.
+  a tight corner, and does not always get through.
 - Limbs do not collide with each other, and creatures do not collide with one
   another.
-- They come to you and crowd you. There is no attack, no death and no game yet.
