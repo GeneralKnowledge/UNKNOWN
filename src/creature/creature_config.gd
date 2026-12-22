@@ -81,7 +81,7 @@ func _make(values: Dictionary) -> CreatureConfig:
 static func amalgamation() -> CreatureConfig:
 	return CreatureConfig.new()._make({
 		title = "The Amalgamation", plan = Plan.MASS, rng_seed = 7,
-		body_size = 1.9, limb_count = 34, limb_joints = 3, limb_length = 2.3,
+		body_size = 1.9, limb_count = 46, limb_joints = 3, limb_length = 2.3,
 		limb_thickness = 0.12, limb_variation = 0.4, asymmetry = 0.6, face_count = 13, hands = 1.0,
 		speed = 3.4, flexibility = 0.5, grip = 1.0, collision_response = 0.4, brace_skill = 0.8,
 		curiosity = 0.6, hearing = 0.8, sight = 1.0, light_response = 0.5, climbing = 0.0,

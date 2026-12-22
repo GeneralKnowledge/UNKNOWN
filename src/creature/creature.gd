@@ -129,8 +129,7 @@ func _draw_limbs(box: AABB) -> void:
 		var l := limbs[i]
 		var hand_dir: Vector3
 		if l.primary:
-			# A limb being drawn in thins to a nub and is swallowed.
-			limb_view.set_limb(i, l.joints, l.radii, l.pole, i * 0.37, smoothstep(0.08, 0.6, l.extension))
+			limb_view.set_limb(i, l.joints, l.radii, l.pole, i * 0.37)
 			var n := l.joints.size()
 			hand_dir = l.joints[n - 1] - l.joints[n - 2]
 		else:
@@ -138,7 +137,7 @@ func _draw_limbs(box: AABB) -> void:
 					l.length * l.extension * 0.55, l.length * l.extension * 0.45, i * 0.37)
 			hand_dir = l.tip - l.root - l.pole * l.length * 0.5
 		if l.has_hand and hand_view:
-			var size := l.radii[l.radii.size() - 1] * 8.6 * clampf(l.extension * 1.6, 0.1, 1.0)
+			var size := l.radii[l.radii.size() - 1] * 8.6
 			var y := hand_dir.normalized()
 			var z := l.normal
 			var gripping := l.state == Limb.PLANTED
@@ -151,7 +150,7 @@ func _draw_limbs(box: AABB) -> void:
 				z = z.normalized() if z.length_squared() > 0.001 else y.cross(Vector3.RIGHT).normalized()
 			var x := y.cross(z).normalized()
 			z = x.cross(y)
-			hand_view.put(h, Basis(x * size, y * size, z * size), l.tip + (z * 0.06 - y * 0.18) * size * float(gripping),
+			hand_view.put(h, Basis(x * size, y * size, z * size), l.hand() + (z * 0.06 - y * 0.18) * size * float(gripping),
 					l.curl, 0.5 if gripping else 0.15, i * 0.61, 0.0)
 			h += 1
 	limb_view.upload(box)

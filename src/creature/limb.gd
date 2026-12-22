@@ -13,6 +13,10 @@ var target: Vector3           ## where the endpoint wants to be
 var normal := Vector3.UP      ## surface normal at the contact
 var pole := Vector3.UP        ## knees bend this way
 var extension := 1.0          ## 0 = drawn into the body, 1 = full length
+var tuck := 0.0               ## 1 = folded away against the body, 0 = free
+var _dirs: PackedVector3Array  ## where each bone pointed last step
+var _held: Vector3
+var folded: PackedVector3Array ## where each joint lies when folded away
 
 var bones: PackedFloat32Array
 var radii: PackedFloat32Array ## one per joint
@@ -115,6 +119,73 @@ func solve() -> void:
 		for i in range(1, n):
 			joints[i] = joints[i - 1] + joints[i - 1].direction_to(joints[i]) * bones[i - 1] * ext
 		joints[n] = tip
+
+
+## Come out of (or go into) the folded pose. The shoulder moves first and the
+## hand last, and every bone keeps its length all the way.
+func unfold() -> void:
+	if tuck <= 0.0:
+		return
+	var n := bones.size()
+	var from := joints[0]
+	for i in range(1, n + 1):
+		# Outer joints lag behind inner ones.
+		var late := 0.45 * (i - 1) / maxf(n - 1, 1)
+		var free := clampf(((1.0 - tuck) - late) / 0.55, 0.0, 1.0)
+		free = free * free * (3.0 - 2.0 * free)
+		# Each bone turns from where it lay to where it is needed, by way of
+		# outwards, so that it opens like an arm and never passes through.
+		var lay := folded[i - 1].direction_to(folded[i])
+		var need := from.direction_to(joints[i])
+		from = joints[i]
+		var dir := lay.lerp(need, free) + pole * sin(PI * free) * 0.7
+		joints[i] = joints[i - 1] + dir.normalized() * bones[i - 1]
+
+
+## Muscle has a top speed: no bone may swing faster than `rate` (rad/s).
+func limber(dt: float, rate: float) -> void:
+	var n := bones.size()
+	if _dirs.size() != n:
+		_dirs.resize(n)
+		for i in n:
+			_dirs[i] = joints[i].direction_to(joints[i + 1])
+	for i in n:
+		var want := joints[i + 1] - (joints[i] if i == 0 else _held)
+		_held = joints[i + 1]
+		want = want.normalized()
+		var a := _dirs[i].angle_to(want)
+		if a > rate * dt:
+			var axis := _dirs[i].cross(want)
+			axis = axis.normalized() if axis.length_squared() > 1e-6 else _dirs[i].cross(pole + Vector3(0.01, 0.02, 0.03)).normalized()
+			want = _dirs[i].rotated(axis, rate * dt)
+		_dirs[i] = want
+		joints[i + 1] = joints[i] + want * bones[i]
+
+
+## Keep elbows out of the rock without stretching the arm.
+func clear_of(cave: CaveField) -> void:
+	var n := bones.size()
+	var moved := false
+	for j in range(1, n):
+		var s := cave.probe(joints[j])
+		if s.w < 0.08:
+			joints[j] += Vector3(s.x, s.y, s.z) * minf(0.08 - s.w, bones[j - 1] * 0.5)
+			moved = true
+	if not moved:
+		return
+	var end := joints[n]
+	for _it in 2:
+		joints[n] = end
+		for i in range(n - 1, 0, -1):
+			joints[i] = joints[i + 1] + joints[i + 1].direction_to(joints[i]) * bones[i]
+		for i in range(1, n + 1):
+			joints[i] = joints[i - 1] + joints[i - 1].direction_to(joints[i]) * bones[i - 1]
+
+
+## Where the hand really is. `tip` is where the limb is working towards, which
+## is somewhere else while it is still unfolding.
+func hand() -> Vector3:
+	return joints[joints.size() - 1] if primary else tip
 
 
 ## Drift the endpoint towards a point: reaching, feeling about, folding away.
