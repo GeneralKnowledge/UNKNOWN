@@ -1,7 +1,8 @@
 // The air. A coarse map of the cave says, for every place, how thick the fog
 // is, where the floor is, how much mist lies on it, and how far the growths
 // have got. Forward+ feeds it to volumetric fog. The browser renderer has none
-// of that, so there each surface marches the air in front of it instead.
+// of that, so there it is worked out in a small picture (haze_atlas) and every
+// surface looks up how much of it lies in front.
 
 global uniform sampler3D haze_map;
 global uniform sampler3D haze_noise;
@@ -10,6 +11,7 @@ global uniform vec3 haze_extent;
 global uniform vec3 torch_at;
 global uniform vec3 torch_to;
 global uniform float torch_power;
+global uniform sampler2D haze_atlas : filter_linear, repeat_disable;
 global uniform int haze_steps;
 global uniform float pulse;         // the heartbeat, 1 on the beat and fading
 global uniform vec4 glow_at_0;      // position, radius
@@ -20,6 +22,9 @@ global uniform vec4 glow_color_0;   // colour * strength
 global uniform vec4 glow_color_1;
 global uniform vec4 glow_color_2;
 global uniform vec4 glow_color_3;
+
+const float AIR_REACH = 55.0;       // metres the atlas covers
+const float AIR_GROWN = 1.04;       // each tile sees a little past the edges
 
 vec4 air_at(vec3 p) {
 	return textureLod(haze_map, (p - haze_origin) / haze_extent, 0.0);
@@ -53,6 +58,12 @@ float torch_on(vec3 p) {
 	return torch_power * smoothstep(0.86, 0.985, c) / (1.0 + len * len * 0.045) * smoothstep(0.0, 1.2, len);
 }
 
+vec3 light_in(vec3 p) {
+	return vec3(0.007, 0.011, 0.014) + vec3(0.10) * torch_on(p)
+			+ glow(glow_at_0, glow_color_0, p) + glow(glow_at_1, glow_color_1, p)
+			+ glow(glow_at_2, glow_color_2, p) + glow(glow_at_3, glow_color_3, p);
+}
+
 // rgb: light arriving from the air along the ray. a: how much is hidden by it.
 vec4 haze(vec3 from, vec3 dir, float dist, float jitter, float time) {
 	float reach = min(dist, 55.0);
@@ -67,10 +78,7 @@ vec4 haze(vec3 from, vec3 dir, float dist, float jitter, float time) {
 		vec4 air = air_at(p);
 		float seg = 1.0 - exp(-thickness(p, air, time) * (next - last));
 		last = next;
-		vec3 lit = vec3(0.007, 0.011, 0.014) + vec3(0.10) * torch_on(p);
-		lit += glow(glow_at_0, glow_color_0, p) + glow(glow_at_1, glow_color_1, p)
-				+ glow(glow_at_2, glow_color_2, p) + glow(glow_at_3, glow_color_3, p);
-		light += through * seg * lit * air_colour(air.a);
+		light += through * seg * light_in(p) * air_colour(air.a);
 		through *= 1.0 - seg;
 	}
 	return vec4(light, 1.0 - through);
@@ -90,9 +98,13 @@ float grain(vec2 pixel) {
 }
 
 // Assign to FOG in a fragment shader, browser renderer only.
-vec4 surface_haze(vec3 world, vec3 eye, vec2 pixel, float time) {
-	vec3 d = world - eye;
-	float len = length(d);
-	vec4 h = haze(eye, d / max(len, 0.001), len, grain(pixel), time);
+vec4 surface_haze(vec3 world, vec3 eye, vec2 screen) {
+	float at = sqrt(min(distance(world, eye) / AIR_REACH, 1.0)) * 16.0 - 1.0;
+	float slice = floor(at);
+	vec2 uv = (screen - 0.5) / AIR_GROWN + 0.5;
+	vec4 a = slice < 0.0 ? vec4(0.0) : textureLod(haze_atlas, (uv + vec2(mod(slice, 4.0), floor(slice * 0.25))) * 0.25, 0.0);
+	float after = min(slice + 1.0, 15.0);
+	vec4 b = textureLod(haze_atlas, (uv + vec2(mod(after, 4.0), floor(after * 0.25))) * 0.25, 0.0);
+	vec4 h = mix(vec4(a.rgb * a.rgb, a.a), vec4(b.rgb * b.rgb, b.a), at - slice);
 	return vec4(h.rgb / max(h.a, 0.001), h.a);
 }

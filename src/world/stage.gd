@@ -18,12 +18,16 @@ var lite := Quality.lite()
 var touch := Quality.touch()
 
 var _ears := {}               ## Creature -> Foley
+var _noticed := {}            ## Creature -> worth full attention
+var _tick := 0
 
 
 func build(layout: CaveLayout) -> void:
 	Senses.reset()
 	if OS.has_feature("web"):
 		add_child(WebFit.new())
+		# A slow machine should get a slower cave, not a slideshow.
+		Engine.max_physics_steps_per_frame = 2
 	cave = CaveField.create(layout)
 	var rock := Tissue.material("rock")
 	for m in cave.build_meshes():
@@ -67,6 +71,7 @@ func build(layout: CaveLayout) -> void:
 func grow(cfg: CreatureConfig, at: Vector3) -> Creature:
 	var c := Creature.spawn(cfg, cave, at)
 	add_child(c)
+	c.shown_by_stage = true
 	creatures.append(c)
 	debris.watch(c)
 	_ears[c] = Foley.new(c, acoustics)
@@ -76,6 +81,7 @@ func grow(cfg: CreatureConfig, at: Vector3) -> Creature:
 func ungrow(c: Creature) -> void:
 	_ears[c].close()
 	_ears.erase(c)
+	_noticed.erase(c)
 	creatures.erase(c)
 	c.queue_free()
 
@@ -83,10 +89,36 @@ func ungrow(c: Creature) -> void:
 ## One step of everything that lives.
 func advance(dt: float) -> void:
 	Senses.tick(dt)
-	for c in creatures:
-		if c.visible:
+	_tick += 1
+	for i in creatures.size():
+		var c := creatures[i]
+		if not c.visible:
+			continue
+		if (_tick + i * 7) % 24 == 0:
+			_noticed[c] = _matters(c)
+		# What is far off round a corner lives at half speed.
+		if _noticed.get(c, true) or (_tick + i) % 2 == 0:
 			c.advance(dt)
 			_ears[c].tick(dt)
+
+
+func _matters(c: Creature) -> bool:
+	var eye := observer.camera.global_position
+	var d := c.distance_to(eye)
+	return d < 22.0 or cave.sees(eye, c.centre())
+
+
+## Draw only what the camera could be looking at.
+func _present() -> void:
+	var planes := observer.camera.get_frustum()
+	for c in creatures:
+		if not c.visible:
+			continue
+		var box := c.extent()
+		var middle := box.get_center()
+		var reach := box.size.length() * 0.5
+		if planes.all(func(p: Plane) -> bool: return p.distance_to(middle) < reach):
+			c.present()
 
 
 ## Metres from p to the nearest part of anything.
@@ -105,9 +137,13 @@ func _process(dt: float) -> void:
 	if people:
 		people.tick(dt, observer.torch)
 		vermin.tick(dt, observer.camera.global_position, -observer.camera.global_basis.z, observer.torch)
+	_present()
 	# Wiring fails near them, and the small lives in the wall go quiet.
-	for l: Lamp in get_tree().get_nodes_in_group("lamps"):
-		l.trouble = lerpf(l.trouble, clampf(1.2 - nearest(l.global_position) / 14.0, 0.0, 1.0), 1.0 - exp(-2.0 * dt))
+	var lamps := get_tree().get_nodes_in_group("lamps")
+	for i in lamps.size():
+		if (i + Engine.get_process_frames()) % 8 == 0:
+			var l: Lamp = lamps[i]
+			l.trouble = lerpf(l.trouble, clampf(1.2 - nearest(l.global_position) / 14.0, 0.0, 1.0), 1.0 - exp(-16.0 * dt))
 	var by := Vector4(0, -100, 0, 9)
 	var close := INF
 	for c in creatures:

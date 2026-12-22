@@ -111,6 +111,6 @@ void fragment() {
 		EMISSION += haze(wp, dir, 16.0, 0.5, TIME).rgb * pool * 1.2;
 	}
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, FRAGCOORD.xy, TIME);
+	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, SCREEN_UV);
 #endif
 }

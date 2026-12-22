@@ -105,6 +105,9 @@ func _scatter(mesh: Mesh, material: Material, where: Array) -> void:
 		mi.multimesh = mm
 		mi.material_override = material
 		mi.visibility_range_end = 60.0
+		if Quality.lite():
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = 34.0
 		add_child(mi)
 
 
@@ -148,7 +151,7 @@ func _spike(k: int) -> ArrayMesh:
 
 
 func _lump() -> ArrayMesh:
-	var ico := MeshForge.icosphere(2)
+	var ico := MeshForge.icosphere(1 if Quality.lite() else 2)
 	var v := PackedVector3Array()
 	for p: Vector3 in ico.points:
 		# Broken along a few planes, then worn.

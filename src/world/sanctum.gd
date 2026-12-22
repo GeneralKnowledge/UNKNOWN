@@ -30,6 +30,7 @@ var _robes: ShaderMaterial
 var _kneeling: MultiMesh
 var _standing: MultiMesh
 var _where: Array[Transform3D] = []
+var _on_the_way: Array = []     ## seen before the doors are
 var _turned: PackedFloat32Array = []
 var _lamps: Array[Lamp] = []
 var _rng := RandomNumberGenerator.new()
@@ -125,13 +126,13 @@ func _half_disc(side: float) -> ArrayMesh:
 ## still in the space of `to`.
 func _carve_people(to: Node3D, trunks: Array[Transform3D], limbs: Array, m: Material = null, heads := true) -> void:
 	var tr := PartRenderer.new()
-	tr.setup(MeshForge.torso(), "hand", trunks.size(), 9)
+	tr.setup(MeshForge.torso(false), "hand", trunks.size(), 9)
 	to.add_child(tr)
 	for i in trunks.size():
 		tr.put(i, trunks[i].basis, trunks[i].origin, 0, 0, i * 0.7, 0)
 	if heads:
 		var hd := PartRenderer.new()
-		hd.setup(MeshForge.head(), "head", trunks.size(), 9)
+		hd.setup(MeshForge.head(Quality.current().crowd), "head", trunks.size(), 9)
 		to.add_child(hd)
 		for i in trunks.size():
 			var f := Face.new(_rng, i)
@@ -179,6 +180,8 @@ func _carve_people(to: Node3D, trunks: Array[Transform3D], limbs: Array, m: Mate
 
 func _still(r: MultiMeshInstance3D, m: Material) -> void:
 	r.top_level = false
+	if Quality.lite():
+		r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	r.transform = Transform3D.IDENTITY
 	if m:
 		r.material_override = m
@@ -301,6 +304,7 @@ func _gather(room: CaveLayout.Room) -> void:
 	_robes = Tissue.material("robe")
 	var up: Array[Transform3D] = []
 	var down: Array[Transform3D] = []
+	var late: Array[Transform3D] = []
 	var candles: Array[Transform3D] = []
 	var share: float = Quality.current().clutter
 	# Rows, facing it, with a way left open down the middle.
@@ -325,13 +329,14 @@ func _gather(room: CaveLayout.Room) -> void:
 	# Some have not reached the doors yet.
 	for q: Vector3 in [Vector3(13.4, 1, -52), Vector3(18.8, 1, -56), Vector3(13.6, 1, -61), Vector3(24, 1, -38), Vector3(36, 1, -13), Vector3(44.5, 1, -17), Vector3(-14, 1, -42), Vector3(-7, 1.5, -11)]:
 		var foot := _floor(q)
-		down.append(Transform3D(Basis(Vector3.UP, atan2(room.pos.x - foot.x, room.pos.z - foot.z)), foot))
+		late.append(Transform3D(Basis(Vector3.UP, atan2(room.pos.x - foot.x, room.pos.z - foot.z)), foot))
 		candles.append(Transform3D(Basis.IDENTITY, _floor(q + Vector3(0.5, 0, -0.5))))
 	_kneeling = _crowd(MeshForge.pilgrim(false), down)
 	_standing = _crowd(MeshForge.pilgrim(true), up)
 	_where = down + up
 	_turned.resize(_where.size())
-	_light_candles(candles)
+	_on_the_way = [_many(MeshForge.pilgrim(false), _robes, late)]
+	_on_the_way += _light_candles(candles)
 
 
 func _floor(p: Vector3) -> Vector3:
@@ -353,11 +358,13 @@ func _many(mesh: Mesh, m: Material, where: Array[Transform3D]) -> MultiMeshInsta
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = m
+	if Quality.lite():
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	return mi
 
 
-func _light_candles(where: Array[Transform3D]) -> void:
+func _light_candles(where: Array[Transform3D]) -> Array:
 	var stub := CylinderMesh.new()
 	stub.top_radius = 0.028
 	stub.bottom_radius = 0.05
@@ -369,7 +376,7 @@ func _light_candles(where: Array[Transform3D]) -> void:
 	wax.set_shader_parameter("decay", 0.2)
 	wax.set_shader_parameter("shine", Color(0.9, 0.5, 0.2))
 	wax.set_shader_parameter("shine_power", 0.10)
-	_many(stub, wax, where)
+	var stubs := _many(stub, wax, where)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.34, 0.34)
 	quad.center_offset = Vector3(0, 0.15, 0)
@@ -378,7 +385,9 @@ func _light_candles(where: Array[Transform3D]) -> void:
 	var up: Array[Transform3D] = []
 	for t in where:
 		up.append(t.translated(Vector3(0, 0.08, 0)))
-	_many(quad, flame, up).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var flames := _many(quad, flame, up)
+	flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return [stubs, flames]
 
 
 func _light() -> void:
@@ -411,6 +420,10 @@ func _light() -> void:
 
 func tick(dt: float) -> void:
 	var here := out.ear.distance_to(_at)
+	# Nobody sees what is behind the doors until they move.
+	for n in get_children():
+		if n is Node3D:
+			n.visible = n in _on_the_way or (here < 95.0 if n in _doors else (here < 110.0 and (open > 0.0 or n is Lamp)))
 	if here > 90.0 and glory <= 0.0:
 		return
 	if chant.climbing >= 0.0:

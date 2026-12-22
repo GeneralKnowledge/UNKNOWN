@@ -44,10 +44,12 @@ func setup(rest: PackedVector3Array, count: int, rng: RandomNumberGenerator, com
 	_limbs.setup(count * 4, 3, 14, 7, complexion)
 	_hands.setup(MeshForge.hand(), "hand", count * 2, complexion)
 	_feet.setup(MeshForge.foot(), "hand", count * 2, complexion)
-	_trunks.setup(MeshForge.torso(), "hand", count, complexion)
-	_heads.setup(MeshForge.head(), "head", count, complexion)
+	_trunks.setup(MeshForge.torso(not Quality.lite()), "hand", count, complexion)
+	_heads.setup(MeshForge.head(Quality.current().crowd), "head", count, complexion)
 	for n: Node in [_limbs, _hands, _feet, _trunks, _heads]:
 		add_child(n)
+		if Quality.lite():
+			(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _lay_down(u: Vector3, rest: PackedVector3Array, rng: RandomNumberGenerator) -> Person:

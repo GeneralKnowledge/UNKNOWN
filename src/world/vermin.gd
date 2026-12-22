@@ -67,6 +67,8 @@ func setup(p_cave: CaveField, p_out: Acoustics) -> void:
 	_view = PartRenderer.new()
 	_view.setup(MeshForge.hand(), "hand", _all.size(), 23)
 	(_view.material_override as ShaderMaterial).set_shader_parameter("clings", 1.0)
+	if Quality.lite():
+		_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_view)
 	_rustle = out.voice("rustle", -13.0)
 

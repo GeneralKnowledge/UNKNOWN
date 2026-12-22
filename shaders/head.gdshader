@@ -98,6 +98,6 @@ void fragment() {
 		SSS_STRENGTH = f.sss;
 	}
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	FOG = surface_haze((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy, TIME);
+	FOG = surface_haze((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, SCREEN_UV);
 #endif
 }

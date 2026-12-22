@@ -51,8 +51,14 @@ func _built() -> void:
 			advance(1.0 / 60.0)
 			if k % 3 == 0:
 				vermin.tick(0.05, cam.position, -cam.basis.z, observer.torch)
-		for k in int(_args.get("wait", "6")):
+		var frames := int(_args.get("wait", "6"))
+		var began := 0
+		for k in frames:
 			await RenderingServer.frame_post_draw
+			if k == 2:
+				began = Time.get_ticks_usec()
+		print("%s  %.0f ms a frame, %d draws, %d k triangles" % [f[0], (Time.get_ticks_usec() - began) / 1000.0 / maxf(frames - 3, 1),
+				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0])
 		get_viewport().get_texture().get_image().save_jpg("%s_%d.jpg" % [_args.out, i], 0.92)
 		i += 1
 	get_tree().quit()

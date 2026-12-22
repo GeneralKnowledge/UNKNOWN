@@ -2,9 +2,9 @@ class_name MeshForge
 ## Every mesh in the project is made here, from code.
 
 static var _hand: ArrayMesh
-static var _head: ArrayMesh
+static var _heads := {}
 static var _foot: ArrayMesh
-static var _torso: ArrayMesh
+static var _torsos := {}
 static var _pilgrims := {}
 
 
@@ -199,10 +199,11 @@ static func _wrap(i: int) -> void:
 		face_sdf(p + Vector3(0, 0, e)) - face_sdf(p - Vector3(0, 0, e))).normalized()
 
 
-static func head() -> ArrayMesh:
-	if _head:
-		return _head
-	var ico := icosphere(5)
+## detail 5 is for one face filling the screen, 3 for one among many.
+static func head(detail := 5) -> ArrayMesh:
+	if _heads.has(detail):
+		return _heads[detail]
+	var ico := icosphere(detail)
 	_dirs = ico.points
 	# Crowd the vertices towards the face.
 	for i in _dirs.size():
@@ -227,7 +228,7 @@ static func head() -> ArrayMesh:
 		var socket := smoothstep(0.034, 0.018, Vector3(absf(p.x), p.y, p.z).distance_to(Vector3(0.032, 0.008, 0.080)))
 		col.append(Color(jaw, maxf(inside, socket * 0.45), lips, 0.0))
 		c0.append_array(PackedFloat32Array([0, 0, 0, 0]))
-	var ball := icosphere(3)
+	var ball := icosphere(clampi(detail - 2, 1, 3))
 	for side in [-1.0, 1.0]:
 		var c := Vector3(EYE.x * side, EYE.y, EYE.z)
 		var first := v.size()
@@ -254,10 +255,10 @@ static func head() -> ArrayMesh:
 				for b in 12:
 					var i := first + a * 13 + b
 					idx.append_array(PackedInt32Array([i, i + 13, i + 1, i + 1, i + 13, i + 14]))
-	_head = _commit(v, n, idx, {Mesh.ARRAY_CUSTOM0: c0, Mesh.ARRAY_CUSTOM1: col.to_byte_array().to_float32_array()},
+	_heads[detail] = _commit(v, n, idx, {Mesh.ARRAY_CUSTOM0: c0, Mesh.ARRAY_CUSTOM1: col.to_byte_array().to_float32_array()},
 			(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 			| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
-	return _head
+	return _heads[detail]
 
 
 # --- Feet and torsos: wrapped round an axis instead of a point ------------------
@@ -371,18 +372,18 @@ static func torso_sdf(q: Vector3) -> float:
 
 
 ## Pelvis at -Y, neck at +Y, chest facing +Z.
-static func torso() -> ArrayMesh:
-	if _torso:
-		return _torso
+static func torso(fine := true) -> ArrayMesh:
+	if _torsos.has(fine):
+		return _torsos[fine]
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var idx := PackedInt32Array()
-	_wrap_rings(torso_sdf, -0.342, 0.405, func(y: float) -> float: return lerpf(-0.008, 0.008, y), 0.30, 72, 40, v, n, uv, idx, 1.6)
+	_wrap_rings(torso_sdf, -0.342, 0.405, func(y: float) -> float: return lerpf(-0.008, 0.008, y), 0.30, 72 if fine else 34, 40 if fine else 20, v, n, uv, idx, 1.6)
 	var uv2 := PackedVector2Array()
 	uv2.resize(v.size())
-	_torso = _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2})
-	return _torso
+	_torsos[fine] = _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2})
+	return _torsos[fine]
 
 
 ## Someone in a robe, on their knees or on their feet, hands together, facing +Z.
@@ -415,6 +416,6 @@ static func pilgrim(standing: bool) -> ArrayMesh:
 		var uv := PackedVector2Array()
 		var idx := PackedInt32Array()
 		var top := 1.27 + (0.42 if standing else 0.0)
-		_wrap_rings(pilgrim_sdf.bind(standing), 0.0, top, func(y: float) -> float: return lerpf(-0.12, 0.07, smoothstep(0.1, 0.9, y)) if not standing else lerpf(-0.02, 0.07, smoothstep(1.0, 1.4, y)), 0.72, 46, 30, v, n, uv, idx, 1.0)
+		_wrap_rings(pilgrim_sdf.bind(standing), 0.0, top, func(y: float) -> float: return lerpf(-0.12, 0.07, smoothstep(0.1, 0.9, y)) if not standing else lerpf(-0.02, 0.07, smoothstep(1.0, 1.4, y)), 0.72, 26 if Quality.lite() else 46, 18 if Quality.lite() else 30, v, n, uv, idx, 1.0)
 		_pilgrims[standing] = _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv})
 	return _pilgrims[standing]

@@ -46,11 +46,15 @@ func setup(p_cave: CaveField, p_out: Acoustics) -> void:
 		_hand_at.append(_in_the_wall(spots, _rng.randf_range(0.18, 0.21)))
 		_hand_seed.append(_rng.randf() * 40.0)
 	_view = PartRenderer.new()
-	_view.setup(MeshForge.head(), "head", _faces.size(), 5)
+	_view.setup(MeshForge.head(Quality.current().crowd), "head", _faces.size(), 5)
 	add_child(_view)
+	if Quality.lite():
+		_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_hands = PartRenderer.new()
 	_hands.setup(MeshForge.hand(), "hand", _hand_at.size(), 5)
 	add_child(_hands)
+	if Quality.lite():
+		_hands.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(_hands.material_override as ShaderMaterial).set_shader_parameter("clings", 1.0)
 	(_view.material_override as ShaderMaterial).set_shader_parameter("clings", 1.0)
 	for i in _faces.size():
