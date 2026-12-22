@@ -186,7 +186,7 @@ func _end_basis(l: Limb, along: Vector3) -> Basis:
 	var free := _frame(y, z)
 	if l.sole <= 0.0:
 		return free
-	return free.slerp(_frame(l.heading, l.normal, true), l.sole)
+	return free.orthonormalized().slerp(_frame(l.heading, l.normal, true).orthonormalized(), l.sole)
 
 
 static func _frame(y: Vector3, z: Vector3, keep_z := false) -> Basis:

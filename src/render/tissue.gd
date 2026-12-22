@@ -57,7 +57,7 @@ static func complexion(m: ShaderMaterial, rng_seed: int) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = rng_seed
 	var hue := r.randf_range(0.03, 0.10)
-	m.set_shader_parameter("pale", Color.from_hsv(hue, r.randf_range(0.13, 0.26), r.randf_range(0.40, 0.52)))
+	m.set_shader_parameter("pale", Color.from_hsv(hue, r.randf_range(0.20, 0.34), r.randf_range(0.42, 0.54)))
 	m.set_shader_parameter("raw", Color.from_hsv(wrapf(hue - 0.05, 0.0, 1.0), 0.68, r.randf_range(0.24, 0.34)))
 	m.set_shader_parameter("bruise", Color.from_hsv(r.randf_range(0.68, 0.92), 0.38, 0.17))
 	m.set_shader_parameter("wetness", r.randf_range(0.4, 0.8))

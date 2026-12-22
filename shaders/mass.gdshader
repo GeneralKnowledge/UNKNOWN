@@ -14,11 +14,12 @@ uniform vec4 cage_nrm[162];
 uniform float relief = 1.0;
 uniform float seed_offset = 0.0;
 
-varying vec2 tissue;
+varying vec3 tissue;
 varying float crease;
 varying float strain;
 
 void vertex() {
+	tissue = VERTEX;
 	int a = int(CUSTOM0.x + 0.5);
 	int b = int(CUSTOM0.y + 0.5);
 	int c = int(CUSTOM0.z + 0.5);
@@ -46,7 +47,6 @@ void vertex() {
 	TANGENT = normalize(e1 - NORMAL * dot(e1, NORMAL));
 	BINORMAL = cross(NORMAL, TANGENT);
 	crease = CUSTOM2.w;
-	tissue = UV;
 	VERTEX = (VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = mat3(VIEW_MATRIX) * NORMAL;
 	TANGENT = mat3(VIEW_MATRIX) * TANGENT;
@@ -54,7 +54,15 @@ void vertex() {
 }
 
 void fragment() {
-	Flesh f = flesh(tissue, seed_offset, crease);
+	// Two projections of the resting shape, each used where the other smears.
+	vec3 q = tissue + 0.03 * sin(tissue.yzx * 4.0);
+	Flesh f = flesh(q.xy + q.z * vec2(0.30, -0.22), seed_offset, crease);
+	Flesh g = flesh(q.zy + q.x * vec2(-0.22, 0.30), seed_offset + 0.6, crease);
+	vec3 way = abs(normalize(tissue));
+	float side = smoothstep(-0.15, 0.15, way.x - way.z);
+	f.albedo = mix(f.albedo, g.albedo, side);
+	f.roughness = mix(f.roughness, g.roughness, side);
+	f.bump = mix(f.bump, g.bump, side);
 	// Stretched skin blanches, compressed skin floods with blood.
 	f.albedo = mix(f.albedo, pale * 1.15, clamp(strain * 1.6, 0.0, 0.5));
 	f.albedo = mix(f.albedo, raw, clamp(-strain * 2.0, 0.0, 0.6));

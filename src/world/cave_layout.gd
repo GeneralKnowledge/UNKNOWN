@@ -225,7 +225,7 @@ static func hollow() -> CaveLayout:
 	l.pits = [[Vector3(-3, 0.2, -1), 11.0, 0.32], [Vector3(-11, 0.1, -9), 7.0, 0.36]]
 	l.water_level = -0.42
 	l.rocks = [
-		[Vector3(-25, -1, -6), Vector3(-24, 26, -8), 2.1],
+		[Vector3(-23, -1, -11), Vector3(-22, 26, -12), 2.1],
 		[Vector3(-19, -1, 19), Vector3(-17.5, 26, 20), 1.7],
 		[Vector3(2, -3, 21), Vector3(1, 26, 22), 1.8],
 		[Vector3(-9, -3, -8), Vector3(-9.6, 7, -8.4), 1.3],

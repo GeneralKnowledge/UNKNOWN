@@ -146,7 +146,7 @@ func _appear(o: One, eye: Vector3, look: Vector3) -> void:
 func _notice(o: One, away: float, to: Vector3, seen: bool, torch: SpotLight3D, _eye: Vector3) -> void:
 	if o.nerve > 0.0 or (o.state == RUN and o.scared):
 		return
-	var lit := torch.visible and away < 9.0 and (-torch.global_basis.z).dot(to) > 0.90
+	var lit := torch.visible and away < 9.0 and (-torch.basis.z).dot(to) > 0.90
 	var close := away < 1.6 + 2.2 * _loud
 	if close or (lit and (seen or away < 4.0)):
 		o.nerve = _rng.randf_range(0.04, 0.45) * (1.0 if close else 1.8)
@@ -254,14 +254,14 @@ func _stand(o: One, blend: float) -> void:
 
 
 func _draw(i: int, o: One) -> void:
-	var curl := 0.40
+	var curl := 0.52
 	var phase := 0.0001 + o.walked * 34.0
 	if o.state == RITE:
 		var beat := _rites[o.rite].beat if o.rite >= 0 else 0.0
-		curl = 0.36 + 0.16 * pow(maxf(sin(beat * 2.6), 0.0), 8.0)
+		curl = 0.46 + 0.16 * pow(maxf(sin(beat * 2.6), 0.0), 8.0)
 		phase = 0.0
 	elif o.state == STILL:
 		# One finger, now and then.
-		curl = 0.40 + 0.03 * sin(Senses.now * 0.7 + o.seed)
-	var b := Basis(o.dir.cross(o.n), o.dir, o.n) * Basis(Vector3.RIGHT, 0.22)
-	_view.put(i, b * Basis.from_scale(Vector3(o.side, 1, 1) * o.size), o.pos + o.n * o.size * 0.30 - o.dir * o.size * 0.4, curl, 0.9, o.seed, phase)
+		curl = 0.52 + 0.03 * sin(Senses.now * 0.7 + o.seed)
+	var b := Basis(o.dir.cross(o.n), o.dir, o.n) * Basis(Vector3.RIGHT, 0.42)
+	_view.put(i, b * Basis.from_scale(Vector3(o.side, 1, 1) * o.size), o.pos + o.n * o.size * 0.36 - o.dir * o.size * 0.4, curl, 0.9, o.seed, phase)

@@ -25,6 +25,7 @@ uniform float tip_cap = 0.04;
 varying vec2 tissue;
 varying float seed;
 varying float crease;
+varying float ending;
 
 float hump(float x, float at, float wide) {
 	x = (x - at) / wide;
@@ -100,6 +101,8 @@ float profile(float s, float ang, float n, float sd, float leg) {
 		float hinge = min(f, 1.0 - f) * step(0.5, s);
 		r += 0.26 * exp(-hinge * hinge * 420.0) * outer * outer * outer * step(s, n - 1.5);
 	}
+	// Down to the bone at the ankle and the wrist, to go into the foot.
+	r *= 1.0 - (leg > 0.5 ? 0.34 : 0.16) * smoothstep(n - 1.38, n - 1.05, s);
 	float t = s / (n - 1.0);
 	return r * sqrt(clamp((1.0 - t) / tip_cap, 0.0, 1.0) * clamp(t / 0.03, 0.0, 1.0));
 }
@@ -163,6 +166,7 @@ void vertex() {
 		TANGENT = around;
 		BINORMAL = tangent;
 		tissue = vec2(UV.x * TAU * radius * 1.3, s * seg);
+		ending = trunk ? 0.0 : smoothstep(nf - 1.35, nf - 1.05, s);
 		crease = clamp((0.95 - r) * (trunk ? 2.2 : 1.1), 0.0, 1.0);
 	}
 	// Creatures work in world space and sit at the origin; carvings do not.
@@ -175,7 +179,7 @@ void vertex() {
 
 void fragment() {
 	Flesh f = flesh(tissue, seed, crease);
-	ALBEDO = f.albedo;
+	ALBEDO = mix(f.albedo, pale * 0.92, ending * 0.75);
 	ROUGHNESS = f.roughness;
 	SPECULAR = 0.55;
 	NORMAL_MAP = f.bump;

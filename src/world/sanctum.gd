@@ -250,14 +250,15 @@ func _pose(dt: float) -> void:
 	_arms.upload(box)
 	_palms.upload(box)
 	# It has not moved its face in a very long time. It opens its eyes.
-	_face.lid = lerpf(0.99, 0.42, smoothstep(0.0, 1.0, awake))
-	_face.mouth = 0.0
+	_face.lid = lerpf(0.99, 0.24, smoothstep(0.0, 1.0, awake))
+	# While it sings its mouth is open. Then it closes it.
+	_face.mouth = 0.45 * ease * (1.0 - awake)
 	var eye := out.ear - _brow
-	var want := Vector2(clampf(atan2(eye.x, eye.z), -0.5, 0.5), clampf(atan2(eye.y, eye.z), -0.45, 0.2)) * awake
+	var want := Vector2(clampf(atan2(eye.x, eye.z), -0.5, 0.5), clampf(atan2(eye.y, eye.z) + 0.3, -0.4, 0.4)) * awake
 	_look = _look.lerp(want, 1.0 - exp(-0.8 * dt))
 	_face.gaze = _look
 	var bow := 0.10 + 0.20 * awake
-	_head.put(0, Basis(Vector3.RIGHT, bow) * Basis.from_scale(Vector3.ONE * HEAD), _brow, 0.0, _look.x, -_look.y, floorf(_face.seed_value) + clampf(_face.lid, 0.0, 0.99) * 0.5)
+	_head.put(0, Basis(Vector3.RIGHT, bow) * Basis.from_scale(Vector3.ONE * HEAD), _brow, _face.mouth, _look.x, -_look.y, floorf(_face.seed_value) + clampf(_face.lid, 0.0, 0.99) * 0.5)
 	_head.upload(box)
 
 

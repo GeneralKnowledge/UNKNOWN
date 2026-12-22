@@ -57,6 +57,9 @@ var _on_ground := 0
 var _pose := Basis.IDENTITY  ## best rigid fit of the flesh to its rest shape
 
 
+var _crowd: Crowd
+
+
 func centre() -> Vector3:
 	return com
 
@@ -210,6 +213,9 @@ func _dress() -> void:
 	_surface = MassSurface.new()
 	_surface.setup(rng, _rest, cfg.body_size, 46)
 	add_child(_surface)
+	_crowd = Crowd.new()
+	_crowd.setup(_rest, roundi(cfg.body_size * cfg.body_size * 26.0 * 0.85 * Quality.current().clutter), rng, cfg.rng_seed)
+	add_child(_crowd)
 
 
 func _live(dt: float) -> void:
@@ -723,6 +729,7 @@ func _fit_pose(points: PackedVector3Array, c: Vector3) -> void:
 
 func _draw_body() -> void:
 	_surface.upload(p, normals, _strain, extent())
+	_crowd.upload(p, normals, extent())
 	for k in torsos.size():
 		var t := torsos[k]
 		var n := normals[t.host]

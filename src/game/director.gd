@@ -72,8 +72,9 @@ func enter_room(room: String) -> void:
 			if _once(room):
 				send(Part.CRAWLER, ["station"])
 		"nest", "gut":
+			# It is in the next passage, whichever way the player came.
 			if _once("deep"):
-				send(Part.MASS, ["gut", "cathedral", "nest", "maw"])
+				send(Part.MASS, [room, "cathedral", "nest", "maw"])
 
 
 func tick(dt: float) -> void:
