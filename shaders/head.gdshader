@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 // One face. Sculpted with the mouth open; the jaw weight closes it.
-// COLOR: r jaw weight, g mouth cavity / crease, b lips, a part
+// CUSTOM1: r jaw weight, g mouth cavity / crease, b lips, a part
 //        (0 skin, 0.33 eyeball, 0.66 eyelid). CUSTOM0.xyz = eye centre.
 // INSTANCE_CUSTOM: mouth open, gaze yaw, gaze pitch, seed + lid * 0.5
 
@@ -24,18 +24,18 @@ void vertex() {
 	float whole = floor(INSTANCE_CUSTOM.w);
 	float lid = (INSTANCE_CUSTOM.w - whole) * 2.0;
 	seed = whole;
-	mask = COLOR;
+	mask = CUSTOM1;
 	rest = VERTEX;
 	eye_dir = vec3(0.0);
 	float r1 = fract(sin(seed * 12.99) * 437.5) - 0.5;
 	float r2 = fract(sin(seed * 78.23) * 437.5) - 0.5;
 	float r3 = fract(sin(seed * 39.35) * 437.5) - 0.5;
-	if (COLOR.a > 0.5) {
+	if (mask.a > 0.5) {
 		vec3 v = VERTEX - CUSTOM0.xyz;
 		float droop = lid * 1.55 * CUSTOM0.w + r1 * 0.35;
 		VERTEX = CUSTOM0.xyz + turn(v, 0.0, -droop);
 		NORMAL = turn(NORMAL, 0.0, -droop);
-	} else if (COLOR.a > 0.15) {
+	} else if (mask.a > 0.15) {
 		vec3 v = VERTEX - CUSTOM0.xyz;
 		eye_dir = normalize(v);
 		// Eyes on one face never quite agree.
@@ -43,7 +43,7 @@ void vertex() {
 		VERTEX = CUSTOM0.xyz + turn(v, INSTANCE_CUSTOM.y + squint, INSTANCE_CUSTOM.z);
 		NORMAL = turn(NORMAL, INSTANCE_CUSTOM.y + squint, INSTANCE_CUSTOM.z);
 	} else {
-		float jaw = (INSTANCE_CUSTOM.x * 0.75 - 0.24) * COLOR.r;
+		float jaw = (INSTANCE_CUSTOM.x * 0.75 - 0.24) * mask.r;
 		vec3 hinge = vec3(0.0, -0.030, -0.005);
 		VERTEX = hinge + turn(VERTEX - hinge, 0.0, jaw);
 		NORMAL = turn(NORMAL, 0.0, jaw);

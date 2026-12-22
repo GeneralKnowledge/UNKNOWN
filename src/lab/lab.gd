@@ -5,7 +5,7 @@ extends Node3D
 const HELP := {
 	Observer.Mode.FOLLOW: "Following.  Right-drag look, wheel zoom, click rock to call it there.   1 follow  2 fly  3 on foot   L lights  X x-ray  F torch  G flare  Tab panel",
 	Observer.Mode.FLY: "Flying.  WASD move, Q/E down and up, Shift fast, right-drag look, click rock to call it there.   1 follow  2 fly  3 on foot   L lights  X x-ray  F torch  G flare  Tab panel",
-	Observer.Mode.WALK: "On foot. It can hear you.  WASD walk, Shift run, Ctrl crouch, Space jump, F torch, G throw a flare.   Esc free the mouse   1 follow  2 fly",
+	Observer.Mode.WALK: "On foot. It can hear you.  WASD walk, Shift run, Z or Ctrl crouch, Space jump, F torch, G throw a flare.   Esc free the mouse   1 follow  2 fly",
 }
 
 var cave: CaveField
@@ -16,6 +16,10 @@ var panel := LabPanel.new()
 var synth := Synth.new()
 var environment := Environment.new()
 
+## The browser renderer has no volumetric fog, so it gets a plainer version.
+var lite := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+var touch := OS.has_feature("web") and DisplayServer.is_touchscreen_available()
+
 var _debug_mesh := ImmediateMesh.new()
 var _debug_on := false
 var _work_lights := Node3D.new()
@@ -25,6 +29,8 @@ var _grip := 0.0
 
 func _ready() -> void:
 	Senses.reset()
+	if OS.has_feature("web"):
+		add_child(WebFit.new())
 	_build_environment()
 	add_child(panel)
 	panel.readout.text = "Carving rock..."
@@ -42,9 +48,15 @@ func _ready() -> void:
 	observer.cave = cave
 	observer.synth = synth
 	add_child(observer)
+	if lite:
+		observer.torch.light_energy *= 1.6
+		observer.torch.shadow_normal_bias = 3.0
+		observer.torch.shadow_bias = 0.12
 	observer.called.connect(_on_called)
 	observer.mode_changed.connect(func() -> void: panel.help.text = HELP[observer.mode])
 	panel.help.text = HELP[observer.mode]
+	if touch:
+		_add_touch_controls()
 	panel.spawn_requested.connect(_on_spawn)
 	panel.regrow_requested.connect(_on_regrow)
 	panel.remove_requested.connect(func() -> void: remove(selected))
@@ -72,22 +84,34 @@ func _build_environment() -> void:
 	environment.background_color = Color.BLACK
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.35, 0.45, 0.6)
-	environment.ambient_light_energy = 0.09
+	environment.ambient_light_energy = _ambient(false)
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 	environment.tonemap_exposure = 1.1
-	environment.ssao_enabled = true
+	environment.ssao_enabled = not lite
 	environment.ssao_radius = 0.7
 	environment.ssao_intensity = 2.5
 	environment.glow_enabled = true
 	environment.glow_intensity = 0.35
-	environment.volumetric_fog_enabled = true
+	environment.volumetric_fog_enabled = not lite
 	environment.volumetric_fog_density = 0.018
 	environment.volumetric_fog_albedo = Color(0.7, 0.75, 0.8)
 	environment.volumetric_fog_length = 48.0
 	environment.volumetric_fog_ambient_inject = 0.0
+	if lite:
+		# This renderer adds the torch after tone mapping, and a filmic curve
+		# would crush everything it lights dimly.
+		environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		environment.fog_enabled = true
+		environment.fog_light_color = Color(0.16, 0.23, 0.30)
+		environment.fog_light_energy = 0.16
+		environment.fog_density = 0.03
 	var we := WorldEnvironment.new()
 	we.environment = environment
 	add_child(we)
+
+
+func _ambient(work_lights: bool) -> float:
+	return (0.7 if work_lights else 0.6) if lite else (0.35 if work_lights else 0.09)
 
 
 ## Barely-there cold light in the chambers, so that things can be silhouettes.
@@ -99,9 +123,9 @@ func _light_rooms() -> void:
 		faint.light_color = Color(0.42, 0.62, 0.78)
 		faint.light_energy = 2.6 if r.radius > 6.0 else 0.9
 		faint.light_specular = 0.8
-		faint.shadow_enabled = r.radius > 8.0
+		faint.shadow_enabled = r.radius > 8.0 and not lite
 		faint.distance_fade_enabled = true
-		faint.distance_fade_begin = 45.0
+		faint.distance_fade_begin = 25.0 if lite else 45.0
 		add_child(faint)
 		var work := OmniLight3D.new()
 		work.position = r.pos + Vector3.UP * r.radius * 0.3 * r.flat
@@ -186,8 +210,9 @@ func _on_option(key: String, value: Variant) -> void:
 	match key:
 		"lights":
 			_work_lights.visible = value
-			environment.ambient_light_energy = 0.35 if value else 0.09
-			environment.volumetric_fog_enabled = not value
+			environment.ambient_light_energy = _ambient(value)
+			environment.volumetric_fog_enabled = not value and not lite
+			environment.fog_enabled = not value and lite
 		"debug":
 			_debug_on = value
 			if not value:
@@ -200,6 +225,27 @@ func _on_option(key: String, value: Variant) -> void:
 					selected.mind.command(selected.mind.goal)
 		"time":
 			_speed = value
+
+
+func _add_touch_controls() -> void:
+	var t := TouchControls.new()
+	t.observer = observer
+	add_child(t)
+	panel.help.visible = false
+	panel.body.visible = false
+	panel.body.offset_bottom = -120
+	t.pressed.connect(_on_touch_button)
+
+
+func _on_touch_button(action: String) -> void:
+	match action:
+		"Follow": observer.set_mode(Observer.Mode.FOLLOW)
+		"Fly": observer.set_mode(Observer.Mode.FLY)
+		"On foot": observer.set_mode(Observer.Mode.WALK)
+		"Torch": observer.torch.visible = not observer.torch.visible
+		"Flare": _throw_flare()
+		"Crouch": observer.crouching = not observer.crouching
+		"Panel": panel.body.visible = not panel.body.visible
 
 
 # --- Loop ------------------------------------------------------------------------

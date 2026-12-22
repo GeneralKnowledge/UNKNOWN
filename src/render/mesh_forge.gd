@@ -251,6 +251,7 @@ static func head() -> ArrayMesh:
 				for b in 12:
 					var i := first + a * 13 + b
 					idx.append_array(PackedInt32Array([i, i + 13, i + 1, i + 1, i + 13, i + 14]))
-	_head = _commit(v, n, idx, {Mesh.ARRAY_COLOR: col, Mesh.ARRAY_CUSTOM0: c0},
-			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	_head = _commit(v, n, idx, {Mesh.ARRAY_CUSTOM0: c0, Mesh.ARRAY_CUSTOM1: col.to_byte_array().to_float32_array()},
+			(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+			| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
 	return _head
