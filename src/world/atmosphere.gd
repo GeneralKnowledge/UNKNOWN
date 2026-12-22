@@ -14,6 +14,7 @@ var _motes := MultiMeshInstance3D.new()
 var _water: ShaderMaterial
 var _rings: PackedVector4Array = []
 var _ring := 0
+var _atlas: ShaderMaterial
 var _clock := 0.0
 
 
@@ -39,7 +40,9 @@ func setup(p_cave: CaveField) -> void:
 	var we := WorldEnvironment.new()
 	we.environment = environment
 	add_child(we)
-	if not Quality.lite():
+	if Quality.lite():
+		_build_atlas()
+	else:
 		var fog := FogVolume.new()
 		fog.shape = RenderingServer.FOG_VOLUME_SHAPE_WORLD
 		var m := ShaderMaterial.new()
@@ -162,6 +165,34 @@ func _bake() -> void:
 	RenderingServer.global_shader_parameter_set("haze_extent", b.size)
 
 var _keep := []
+
+
+## The browser renderer's air: see haze_atlas.gdshader.
+func _build_atlas() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(272, 152)
+	view.disable_3d = true
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_atlas = ShaderMaterial.new()
+	_atlas.shader = load("res://shaders/haze_atlas.gdshader")
+	var r := ColorRect.new()
+	r.size = view.size
+	r.material = _atlas
+	view.add_child(r)
+	add_child(view)
+	RenderingServer.global_shader_parameter_set("haze_atlas", view.get_texture())
+
+
+## Where the camera is as this frame is drawn.
+func _process(_dt: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if _atlas == null or camera == null:
+		return
+	var s := get_viewport().get_visible_rect().size
+	var tall := tan(deg_to_rad(camera.fov) * 0.5)
+	_atlas.set_shader_parameter("view_to_world", Projection(camera.global_transform))
+	_atlas.set_shader_parameter("half_view", Vector2(tall * s.x / s.y, tall))
 
 
 func _fill_pools() -> void:

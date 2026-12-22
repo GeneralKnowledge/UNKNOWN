@@ -2,7 +2,8 @@ extends Descent
 ## Somebody plays the whole thing. They follow the singing, as intended, and
 ## this prints what met them.
 ##   godot --headless --fixed-fps 60 --path . res://tools/walk.tscn -- end=kneel
-## end=kneel|leave, notorch=1, run=1, seconds=<give up after>. With out=/tmp/x
+## end=kneel|leave, notorch=1, run=1, seconds=<give up after>.
+## still=<seconds> stops walking then, until something comes. With out=/tmp/x
 ## and a renderer it also saves a picture every `every` seconds.
 
 const WAY := ["kink", "cathedral", "station", "nest", "maw"]
@@ -83,6 +84,9 @@ func _physics_process(dt: float) -> void:
 func _walk_on(dt: float, eye: Vector3) -> void:
 	observer.stick = Vector2.ZERO
 	if not playing or _ending:
+		return
+	# Stand there and see what happens.
+	if _args.has("still") and _deaths == 0 and _t > float(_args.still):
 		return
 	if finale and not chant.over and _step >= _path.size() - 1 and sanctum.open < 0.5:
 		observer.yaw = lerp_angle(observer.yaw, 0.0, dt)

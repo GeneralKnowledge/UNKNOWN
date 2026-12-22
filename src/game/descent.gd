@@ -199,7 +199,7 @@ func _check_paper(eye: Vector3) -> void:
 	if hud.reading():
 		return
 	var close: bool = _papers.any(func(p: Array) -> bool: return p[0].distance_to(eye) < 2.3)
-	if close:
+	if close and (hud._hint.text.is_empty() or hud._hint.text.ends_with("read")):
 		hud.hint("Tap Use to read" if touch else "E  read")
 	elif hud._hint.text.ends_with("read") and not hud._hint.text.begins_with("WASD"):
 		hud.hint("")

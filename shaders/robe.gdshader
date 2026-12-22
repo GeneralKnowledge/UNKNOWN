@@ -32,6 +32,6 @@ void fragment() {
 	ROUGHNESS = 0.93;
 	SPECULAR = 0.2;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, FRAGCOORD.xy, TIME);
+	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, SCREEN_UV);
 #endif
 }

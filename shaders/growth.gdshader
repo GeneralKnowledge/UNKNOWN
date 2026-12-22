@@ -39,6 +39,6 @@ void fragment() {
 	float beat = 0.35 + 0.25 * sin(TIME * 0.9 + seed * 6.0) + 0.6 * pulse;
 	EMISSION = vec3(0.30, 0.27, 0.055) * smoothstep(0.70, 1.0, tip) * beat * calm * pow(seed, 3.0) * 0.30;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, FRAGCOORD.xy, TIME);
+	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, SCREEN_UV);
 #endif
 }

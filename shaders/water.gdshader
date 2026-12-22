@@ -38,6 +38,6 @@ void fragment() {
 	EMISSION = haze(wp, dir, 30.0, grain(FRAGCOORD.xy), TIME).rgb * (0.15 + fresnel * 1.6);
 	ALPHA = clamp(0.80 + fresnel, 0.0, 1.0);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, FRAGCOORD.xy, TIME);
+	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, SCREEN_UV);
 #endif
 }

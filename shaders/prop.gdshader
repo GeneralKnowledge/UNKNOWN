@@ -34,6 +34,6 @@ void fragment() {
 	ROUGHNESS = mix(0.45, 0.9, max(rot, b * 0.6));
 	EMISSION = shine * shine_power;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, FRAGCOORD.xy, TIME);
+	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, SCREEN_UV);
 #endif
 }

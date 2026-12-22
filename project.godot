@@ -63,6 +63,10 @@ torch_power={
 "type": "float",
 "value": 0.0
 }
+haze_atlas={
+"type": "sampler2D",
+"value": ""
+}
 haze_steps={
 "type": "int",
 "value": 8

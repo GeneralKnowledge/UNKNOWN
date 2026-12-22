@@ -33,7 +33,7 @@ func _ready() -> void:
 	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(veil)
-	_text(_hint, 15, Control.PRESET_CENTER_BOTTOM, -90)
+	_text(_hint, 15, Control.PRESET_CENTER_BOTTOM, -118 if Quality.touch() else -90)
 	_text(_line, 19, Control.PRESET_CENTER_BOTTOM, -150)
 	var sheet := StyleBoxFlat.new()
 	sheet.bg_color = Color(0.56, 0.52, 0.41)

@@ -6,11 +6,11 @@ const NAMES := ["Low", "Medium", "High", "Ultra"]
 const TABLE := {
 	# volumetric fog grid, fog reach, march steps, motes, lamp shadows, shadow
 	# atlas, ambient occlusion, reflections on wet rock, resolution, stalactites,
-	# loose hands
-	LOW: {fog = 0, reach = 40.0, steps = 6, motes = 220, shadows = 0, atlas = 1024, ssao = false, ssr = false, scale = 0.75, clutter = 0.5, hands = 50},
-	MEDIUM: {fog = 56, reach = 44.0, steps = 9, motes = 500, shadows = 1, atlas = 2048, ssao = false, ssr = false, scale = 1.0, clutter = 0.75, hands = 90},
-	HIGH: {fog = 88, reach = 52.0, steps = 12, motes = 900, shadows = 3, atlas = 4096, ssao = true, ssr = false, scale = 1.0, clutter = 1.0, hands = 150},
-	ULTRA: {fog = 128, reach = 60.0, steps = 16, motes = 1500, shadows = 6, atlas = 4096, ssao = true, ssr = true, scale = 1.0, clutter = 1.0, hands = 220},
+	# loose hands, detail of a face, detail of one face among many
+	LOW: {fog = 0, reach = 40.0, steps = 6, motes = 220, shadows = 0, atlas = 1024, ssao = false, ssr = false, scale = 0.75, clutter = 0.5, hands = 50, face = 4, crowd = 3},
+	MEDIUM: {fog = 56, reach = 44.0, steps = 9, motes = 500, shadows = 1, atlas = 2048, ssao = false, ssr = false, scale = 1.0, clutter = 0.75, hands = 90, face = 4, crowd = 3},
+	HIGH: {fog = 88, reach = 52.0, steps = 12, motes = 900, shadows = 3, atlas = 4096, ssao = true, ssr = false, scale = 1.0, clutter = 1.0, hands = 150, face = 5, crowd = 4},
+	ULTRA: {fog = 128, reach = 60.0, steps = 16, motes = 1500, shadows = 6, atlas = 4096, ssao = true, ssr = true, scale = 1.0, clutter = 1.0, hands = 220, face = 5, crowd = 4},
 }
 const SAVE := "user://settings.cfg"
 

@@ -25,6 +25,7 @@ var status := ""              ## what the body is doing, for the lab readout
 var draw_debug := false
 var debug_lines := PackedVector3Array()
 var debug_colors := PackedColorArray()
+var shown_by_stage := false
 var headless := false         ## skip drawing entirely (tests)
 var sim_usec := 0
 var _voice := 4.0
@@ -104,19 +105,25 @@ func _dress() -> void:
 		if handed > 0:
 			hand_view = PartRenderer.new()
 			hand_view.setup(MeshForge.hand(), "hand", handed, cfg.rng_seed)
+			hand_view.cast_shadow = _small_shadow()
 			add_child(hand_view)
 		if handed < limbs.size():
 			foot_view = PartRenderer.new()
 			foot_view.setup(MeshForge.foot(), "hand", limbs.size() - handed, cfg.rng_seed)
+			foot_view.cast_shadow = _small_shadow()
 			add_child(foot_view)
 	if not torsos.is_empty():
 		torso_view = PartRenderer.new()
-		torso_view.setup(MeshForge.torso(), "hand", torsos.size(), cfg.rng_seed)
+		torso_view.setup(MeshForge.torso(not Quality.lite()), "hand", torsos.size(), cfg.rng_seed)
 		add_child(torso_view)
 	if not faces.is_empty():
 		head_view = PartRenderer.new()
-		head_view.setup(MeshForge.head(), "head", faces.size(), cfg.rng_seed)
+		head_view.setup(MeshForge.head(Quality.current().face), "head", faces.size(), cfg.rng_seed)
 		add_child(head_view)
+
+
+static func _small_shadow() -> GeometryInstance3D.ShadowCastingSetting:
+	return GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Quality.lite() else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func advance(dt: float) -> void:
@@ -132,14 +139,20 @@ func advance(dt: float) -> void:
 		_voice = rng.randf_range(5.0, 14.0)
 		voiced.emit(eye(), distress)
 	sim_usec = Time.get_ticks_usec() - t
-	if not headless:
-		_draw_body()
-		var box := extent()
-		_draw_limbs(box)
-		if head_view:
-			head_view.upload(box)
-		if torso_view:
-			torso_view.upload(box)
+	if not headless and not shown_by_stage:
+		present()
+
+
+## Put the pose on the screen. The simulation does not need it, so whoever
+## knows what can be seen decides when.
+func present() -> void:
+	_draw_body()
+	var box := extent()
+	_draw_limbs(box)
+	if head_view:
+		head_view.upload(box)
+	if torso_view:
+		torso_view.upload(box)
 
 
 func _draw_limbs(box: AABB) -> void:
