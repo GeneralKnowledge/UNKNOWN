@@ -113,14 +113,14 @@ func _grow(at: Vector3) -> void:
 			if score > best:
 				best = score
 				f.host = c
-		f.scale = cfg.body_size * rng.randf_range(2.2, 3.8) * (1.0 if i > 0 else 1.25)
+		f.scale = cfg.body_size * rng.randf_range(2.6, 4.4) * (1.0 if i > 0 else 1.25)
 		f.roll = rng.randfn() * 1.2
 
 
 func _dress() -> void:
 	super()
 	_surface = MassSurface.new()
-	_surface.setup(rng, _rest, cfg.body_size, 9)
+	_surface.setup(rng, _rest, cfg.body_size, 22)
 	add_child(_surface)
 
 

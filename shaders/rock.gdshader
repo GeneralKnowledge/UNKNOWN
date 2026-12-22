@@ -38,7 +38,7 @@ void fragment() {
 	// Strata, seep stains, and damp where water would gather.
 	float strata = texture(rock_noise, vec2(wp.y * 0.13 + a * 0.2, 0.3)).r;
 	vec3 c = mix(vec3(0.105, 0.095, 0.085), vec3(0.24, 0.205, 0.165), strata);
-	c = mix(c, vec3(0.07, 0.075, 0.07), smoothstep(0.5, 0.7, a) * 0.8);
+	c = mix(c, vec3(0.07, 0.075, 0.07), smoothstep(0.45, 0.75, a) * 0.5);
 	c *= 0.6 + b * 0.8;
 	float damp = smoothstep(0.50, 0.70, a + max(n.y, 0.0) * 0.06);
 	ALBEDO = c * (1.0 - damp * 0.35);

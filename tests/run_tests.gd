@@ -1,0 +1,250 @@
+extends SceneTree
+## Movement tests. Every claim the README makes about the creatures is checked
+## here by running them.
+##   godot --headless --path . -s tests/run_tests.gd               all
+##   godot --headless --path . -s tests/run_tests.gd -- mass spine  some
+
+const DT := 1.0 / 60.0
+
+var cave: CaveField
+var failures := 0
+
+
+func _init() -> void:
+	cave = CaveField.create(CaveLayout.laboratory())
+	var only := OS.get_cmdline_user_args()
+	for m in get_method_list():
+		var n: String = m.name
+		if not n.begins_with("test_"):
+			continue
+		if not only.is_empty() and not Array(only).any(func(o: String) -> bool: return n.contains(o)):
+			continue
+		Senses.reset()
+		var before := failures
+		call(n)
+		print("%s  %s" % ["ok  " if failures == before else "FAIL", n.trim_prefix("test_").replace("_", " ")])
+	print("%d failures" % failures)
+	quit(1 if failures else 0)
+
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		failures += 1
+		print("      not true: ", what)
+
+
+func grow(cfg: CreatureConfig, at: Vector3, to := Vector3.INF) -> Creature:
+	var c := Creature.spawn(cfg, cave, at, true)
+	if to != Vector3.INF:
+		c.mind.command(to)
+	return c
+
+
+## Runs until `until` returns true. Returns seconds taken, or -1.
+func run(c: Creature, seconds: float, until := Callable()) -> float:
+	for i in int(seconds / DT):
+		Senses.tick(DT)
+		c.advance(DT)
+		if until.is_valid() and until.call():
+			return i * DT
+	return -1.0
+
+
+func test_cave_tunnels_are_open() -> void:
+	for t in cave.layout.tunnels:
+		var least := INF
+		for i in 21:
+			least = minf(least, cave.dist(t.from.lerp(t.to, i / 20.0)))
+		check(least > 0.5, "%s to %s has %.2f m of clearance" % [cave.layout.rooms[t.a].name, cave.layout.rooms[t.b].name, least])
+
+
+func test_hub_walks_onto_the_ceiling() -> void:
+	var c := grow(CreatureConfig.ceiling_crawler(), cave.layout.at("nave"), cave.layout.at("south gallery")) as HubPlan
+	var slid := [0.0]
+	var stretched := [0.0]
+	var held := {}
+	var t := run(c, 40.0, func() -> bool:
+		for l in c.limbs:
+			if l.state == Limb.PLANTED:
+				if held.has(l.index):
+					slid[0] = maxf(slid[0], l.target.distance_to(held[l.index]))
+				held[l.index] = l.target
+			else:
+				held.erase(l.index)
+			for j in l.bones.size():
+				stretched[0] = maxf(stretched[0], absf(l.joints[j].distance_to(l.joints[j + 1]) / l.bones[j] - 1.0))
+		return c.frame.y.y < -0.7)
+	check(t > 0.0, "it hung upside down within 40 s")
+	check(slid[0] < 0.001, "planted feet never slide (moved %.3f m)" % slid[0])
+	check(stretched[0] < 0.12, "bones keep their length (worst %.0f%%)" % (stretched[0] * 100.0))
+	print("      upside down after %.1f s, falls %d" % [t, c.falls])
+
+
+func test_hub_falls_when_it_cannot_hold_its_weight() -> void:
+	var c := grow(CreatureConfig.ceiling_crawler(), cave.layout.at("nave"), cave.layout.at("south gallery")) as HubPlan
+	run(c, 40.0, func() -> bool: return c.frame.y.y < -0.7)
+	var high := c.pos.y
+	var falls := c.falls
+	c.cfg.grip = 0.04
+	run(c, 3.0)
+	check(c.falls > falls, "weak grip makes it fall")
+	check(c.pos.y < high - 2.0, "it came down (%.1f to %.1f)" % [high, c.pos.y])
+	c.cfg.grip = 1.0
+	var t := run(c, 6.0, func() -> bool: return not c.falling and c.planted >= 5)
+	check(t >= 0.0, "it gets back on its feet")
+
+
+func test_hub_with_140_legs() -> void:
+	var c := grow(CreatureConfig.multitude(), cave.layout.at("nave"), cave.layout.at("pillar hall")) as HubPlan
+	var usec := [0]
+	var t := run(c, 40.0, func() -> bool:
+		usec[0] += c.sim_usec
+		return c.pos.distance_to(cave.layout.at("pillar hall")) < 6.0)
+	check(t > 0.0, "it crosses the low gallery")
+
+
+func test_spine_respects_its_joints() -> void:
+	var c := grow(CreatureConfig.long_one(), cave.layout.at("east gate"), cave.layout.at("sump")) as SpinePlan
+	var worst := [0.0, 0.0, 0.0]
+	var over := [0, 0]
+	run(c, 20.0, func() -> bool:
+		for i in c.n - 1:
+			worst[0] = maxf(worst[0], absf(c.p[i].distance_to(c.p[i + 1]) / c.seg_len - 1.0))
+			if i > 0:
+				var bend := (c.p[i - 1] - c.p[i]).angle_to(c.p[i] - c.p[i + 1]) / c.max_bend()
+				worst[1] = maxf(worst[1], bend)
+				over[0] += int(bend > 1.15)
+				over[1] += 1
+			worst[2] = maxf(worst[2], c.radius[i] - cave.dist(c.p[i]))
+		return false)
+	check(worst[0] < 0.25, "segments stay connected (worst stretch %.0f%%)" % (worst[0] * 100.0))
+	var share: float = 100.0 * over[0] / over[1]
+	check(worst[1] < 2.0 and share < 2.0, "joints respect their limit (worst %.2fx, over it %.1f%% of the time)" % [worst[1], share])
+	check(worst[2] < 0.35, "body stays out of the rock (worst %.2f m)" % worst[2])
+	print("      stretch %.0f%%, bend %.2fx limit at worst and over it %.1f%% of the time, overlap %.2f m" % [worst[0] * 100.0, worst[1], share, worst[2]])
+
+
+## The heart of the Long One: same animal, same corner, different spine.
+func test_spine_stiffness_decides_which_corners_it_can_take() -> void:
+	var times := {}
+	for flex in [0.6, 0.05]:
+		var cfg := CreatureConfig.long_one()
+		cfg.flexibility = flex
+		var c := grow(cfg, cave.layout.at("east gate"), cave.layout.at("cellar")) as SpinePlan
+		times[flex] = run(c, 60.0, func() -> bool: return minf(c.p[0].distance_to(cave.layout.at("cellar")), c.p[c.n - 1].distance_to(cave.layout.at("cellar"))) < 5.0)
+		print("      turning circle %.1f m: %s, %d jams, %d corners given up on" % [c.turning_radius(),
+				"arrived in %.0f s" % times[flex] if times[flex] >= 0.0 else "never arrived", c.jams, c.refused.size() / 2])
+	check(times[0.6] >= 0.0, "a supple one gets through the crook")
+	check(times[0.05] < 0.0 or times[0.05] > times[0.6] * 1.3, "a stiff one is beaten or badly delayed")
+
+
+## No hidden engine: in free fall it must not be able to go anywhere.
+func test_mass_cannot_propel_itself_in_mid_air() -> void:
+	var c := grow(CreatureConfig.amalgamation(), cave.layout.at("nave"), cave.layout.at("east gate")) as MassPlan
+	for i in MassPlan.N:
+		c.p[i] += Vector3.UP * 12.0
+	c.com += Vector3.UP * 12.0
+	c.v.fill(Vector3.ZERO)
+	c.com_v = Vector3.ZERO
+	c.spin = Vector3.ZERO
+	var fastest := [0.0]
+	run(c, 0.9, func() -> bool:
+		if c.limbs.all(func(l: Limb) -> bool: return l.state != Limb.PLANTED):
+			fastest[0] = maxf(fastest[0], Vector2(c.com_v.x, c.com_v.z).length())
+		return false)
+	check(fastest[0] < 0.05, "no sideways speed without contact (%.3f m/s)" % fastest[0])
+
+
+func test_mass_travels_by_rolling() -> void:
+	var c := grow(CreatureConfig.amalgamation(), cave.layout.at("nave"), cave.layout.at("east bend")) as MassPlan
+	var turned := [0.0]
+	var t := run(c, 40.0, func() -> bool:
+		turned[0] += c.spin.length() * DT
+		return c.com.distance_to(cave.layout.at("east bend")) < 6.0)
+	check(t > 0.0, "it arrives")
+	check(turned[0] > TAU * 1.5, "it turned over %.1f times on the way" % (turned[0] / TAU))
+	print("      42 m in %.0f s, %.1f revolutions" % [t, turned[0] / TAU])
+
+
+func test_mass_squeezes_through_a_tunnel_narrower_than_itself() -> void:
+	var c := grow(CreatureConfig.amalgamation(), cave.layout.at("elbow"), cave.layout.at("crook")) as MassPlan
+	var thin := [1.0]
+	var t := run(c, 40.0, func() -> bool:
+		thin[0] = minf(thin[0], c.squeeze)
+		return c.com.distance_to(cave.layout.at("crook")) < 5.5)
+	check(t > 0.0, "it gets through")
+	check(thin[0] < 0.85, "it had to thin itself to %.0f%%" % (thin[0] * 100.0))
+
+
+func test_mass_bracing_softens_a_collision() -> void:
+	var result := []
+	for skill in [0.0, 1.0]:
+		var disorder := 0.0
+		var used := 0
+		for s in range(2, 6):
+			var cfg := CreatureConfig.amalgamation()
+			cfg.rng_seed = s
+			cfg.brace_skill = skill
+			var c := grow(cfg, Vector3(2, 3, -2), Vector3(2, 1.5, -2)) as MassPlan
+			run(c, 1.0)
+			var push := Vector3(-0.75, 0, 0.66).normalized() * 8.0
+			for i in MassPlan.N:
+				c.v[i] += push
+			c.com_v += push
+			var worst := [0.0, 0]
+			run(c, 4.0, func() -> bool:
+				worst[0] = maxf(worst[0], c.disorder)
+				worst[1] = maxi(worst[1], c.braced)
+				return false)
+			disorder += worst[0] / 4.0
+			used = maxi(used, worst[1])
+		result.append(disorder)
+		print("      skill %.0f: up to %d arms out, left %.0f%% disorganised" % [skill, used, disorder * 100.0])
+	check(result[1] < result[0] * 0.7, "bracing leaves it less stunned")
+
+
+func test_mind_hears_then_listens_then_investigates() -> void:
+	var c := grow(CreatureConfig.long_one(), cave.layout.at("nave"))
+	run(c, 0.5)
+	var where := c.eye() + Vector3(-6, 1, 0)
+	Senses.make_noise(where, 20.0)
+	var t := run(c, 1.0, func() -> bool: return c.mind.state == Mind.LISTEN)
+	check(t >= 0.0, "it stops to listen")
+	t = run(c, 4.0, func() -> bool: return c.mind.state == Mind.INVESTIGATE)
+	check(t >= 0.0 and c.mind.goal.distance_to(where) < 0.1, "then goes to the place")
+
+
+func test_mind_light_repels_the_crawler_and_draws_the_mass() -> void:
+	for pair in [[CreatureConfig.ceiling_crawler(), Mind.RECOIL], [CreatureConfig.amalgamation(), Mind.PURSUE]]:
+		Senses.reset()
+		var c := grow(pair[0], cave.layout.at("nave"))
+		var b := Senses.Beam.new()
+		b.pos = c.centre() + Vector3(0, 1, 7)
+		b.dir = b.pos.direction_to(c.centre())
+		b.cos_angle = 0.9
+		b.reach = 30.0
+		Senses.beams.append(b)
+		var t := run(c, 3.0, func() -> bool: return c.mind.state == pair[1])
+		check(t >= 0.0, "%s should be %s" % [c.cfg.title, Mind.NAMES[pair[1]]])
+
+
+## Things nobody designed still have to obey the world.
+func test_unknown_organisms_survive() -> void:
+	for s in range(100, 118):
+		Senses.reset()
+		var c := grow(CreatureConfig.random(s), cave.layout.at("nave"))
+		run(c, 8.0)
+		var at := c.centre()
+		check(at.is_finite(), "organism %d stays finite" % s)
+		check(cave.dist(at) > -0.2, "organism %d stays inside the cave (%.2f)" % [s, cave.dist(at)])
+
+
+func test_mind_all_three_reach_someone_standing_still() -> void:
+	for cfg: CreatureConfig in [CreatureConfig.amalgamation(), CreatureConfig.long_one(), CreatureConfig.ceiling_crawler()]:
+		Senses.reset()
+		var c := grow(cfg, cave.layout.at("nave"))
+		Senses.prey_present = true
+		Senses.prey = Vector3(-9, 1.6, 1)
+		var t := run(c, 45.0, func() -> bool: return c.distance_to(Senses.prey) < 0.9)
+		check(t >= 0.0, "%s gets there" % cfg.title)
+		print("      %s: %.0f s" % [cfg.title, t])

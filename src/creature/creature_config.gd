@@ -102,9 +102,9 @@ static func long_one() -> CreatureConfig:
 static func ceiling_crawler() -> CreatureConfig:
 	return CreatureConfig.new()._make({
 		title = "The Ceiling Crawler", plan = Plan.HUB, rng_seed = 12,
-		body_size = 1.0, limb_count = 10, limb_joints = 4, limb_length = 4.4, limb_thickness = 0.12,
+		body_size = 1.0, limb_count = 10, limb_joints = 4, limb_length = 4.4, limb_thickness = 0.15,
 		limb_variation = 0.2, asymmetry = 0.5, face_count = 9, hands = 1.0,
-		speed = 3.6, gait = Gait.ALTERNATING, step_height = 0.7, step_time = 0.26, ride_height = 1.5,
+		speed = 3.6, gait = Gait.ALTERNATING, step_height = 0.7, step_time = 0.26, ride_height = 1.4,
 		flexibility = 0.4, grip = 1.0, curiosity = 0.5, hearing = 1.1, sight = 1.2,
 		light_response = -0.7, climbing = 1.0,
 	})
@@ -123,6 +123,16 @@ static func multitude() -> CreatureConfig:
 
 static func presets() -> Array[CreatureConfig]:
 	return [amalgamation(), long_one(), ceiling_crawler(), multitude()]
+
+
+## For the command line tools: mass, spine, hub, many, or a number to grow from.
+static func by_name(which: String) -> CreatureConfig:
+	match which:
+		"mass": return amalgamation()
+		"spine": return long_one()
+		"hub": return ceiling_crawler()
+		"many": return multitude()
+	return random(int(which))
 
 
 ## An organism nobody designed.

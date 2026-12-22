@@ -44,7 +44,7 @@ static func sculpt_anatomy(rng: RandomNumberGenerator, count: int) -> Array:
 			var a := u
 			for k in 3:
 				var b := (a + t * rng.randf_range(0.28, 0.42)).normalized()
-				caps.append([a, b, lerpf(0.085, 0.05, k / 2.0), 0.075])
+				caps.append([a, b, lerpf(0.095, 0.06, k / 2.0), 0.10])
 				a = b
 				t = t.rotated(a, rng.randf_range(0.6, 2.2) * (1.0 if k == 0 else -1.0))
 		elif kind < 0.75:
@@ -53,19 +53,19 @@ static func sculpt_anatomy(rng: RandomNumberGenerator, count: int) -> Array:
 			var bend := rng.randf_range(-0.12, 0.12)
 			for k in 7:
 				var b := (a + t * 0.095).normalized()
-				caps.append([b, b, 0.036, 0.062])
+				caps.append([b, b, 0.036, 0.080])
 				caps.append([a, b, 0.05, 0.03])
 				var side := b.cross(t).normalized()
 				for s in [-1.0, 1.0]:
 					var m: Vector3 = (b + side * s * 0.17 - t * 0.05).normalized()
 					var e: Vector3 = (m + side * s * 0.12 - t * 0.09).normalized()
-					caps.append([b, m, 0.026, 0.040])
-					caps.append([m, e, 0.024, 0.030])
+					caps.append([b, m, 0.026, 0.052])
+					caps.append([m, e, 0.024, 0.042])
 				a = b
 				t = (t.rotated(a, bend) - a * t.dot(a)).normalized()
 		else:
 			# A swollen lobe: shoulder, belly, skull under skin.
-			caps.append([u, u, rng.randf_range(0.16, 0.30), rng.randf_range(0.06, 0.12)])
+			caps.append([u, u, rng.randf_range(0.16, 0.30), rng.randf_range(0.08, 0.17)])
 	return caps
 
 
@@ -123,7 +123,7 @@ func setup(rng: RandomNumberGenerator, rest: PackedVector3Array, scale_m: float,
 				c0.append_array(PackedFloat32Array([ia, ib, ic]))
 				c1.append_array(PackedFloat32Array([wa, wb, wc]))
 				c2.append_array(PackedFloat32Array([h * scale_m, (h1 - h) / e * scale_m, (h2 - h) / e * scale_m,
-						clampf(0.55 - h * 14.0, 0.0, 0.55)]))
+						clampf(0.75 - h * 13.0, 0.0, 0.75)]))
 		var row := 0
 		for i in steps:
 			var len_i := steps + 1 - i
