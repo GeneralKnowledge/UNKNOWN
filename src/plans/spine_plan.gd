@@ -38,6 +38,7 @@ var _back_time := 0.0
 var _cooldown := 0.0
 var _replan := 0.0
 var _rethink := false
+var _turning_for := 0.0
 var _turning := 0.0          ## side chosen for turning right round
 var _goal := Vector3.INF
 var _roam := 0.0
@@ -100,6 +101,10 @@ func _grow(at: Vector3) -> void:
 		radius.append(cfg.body_size * (0.82 + 0.18 * sin(PI * pow(t, 0.6)) + 0.30 * exp(-t * 28.0)) * lerpf(1.0, 0.45, smoothstep(0.75, 1.0, t))
 				* (1.0 + rng.randf_range(-0.2, 0.2) * cfg.asymmetry))
 	_q = p.duplicate()
+	# The tunnels may turn more sharply than it can. Settle before it wakes.
+	for _i in 80:
+		_satisfy(1.0)
+	v.fill(Vector3.ZERO)
 	_frames(1.0)
 	var pairs := maxi(cfg.limb_count / 2, 1)
 	for i in cfg.limb_count:
@@ -218,6 +223,9 @@ func _navigate(dt: float) -> void:
 	elif _goal.distance_to(mind.goal) > 3.0 or _rethink:
 		_rethink = false
 		_plan(true)
+	elif _turning_for > 4.5:
+		# Swinging round is not working. Do anything else.
+		_plan(true, true)
 	elif _replan <= 0.0:
 		_plan(false)
 	var l := lead()
@@ -241,6 +249,7 @@ func _plan(may_swap: bool, must_change := false) -> void:
 	_replan = 6.0
 	_goal = mind.goal
 	_turning = 0.0
+	_turning_for = 0.0
 	var r := turning_radius()
 	var width := cfg.body_size * 1.3
 	var end := lead()
@@ -376,6 +385,7 @@ func _drive_segments(dt: float) -> void:
 				_turning = -1.0 if cave.trace(p[i], s, 12.0) > cave.trace(p[i], -s, 12.0) else 1.0
 			elif a < 1.6:
 				_turning = 0.0
+			_turning_for = _turning_for + dt if _turning != 0.0 else 0.0
 			if _turning != 0.0:
 				dir = spine.rotated(ups[i], _turning * bend)
 			else:
@@ -415,7 +425,7 @@ func _satisfy(dt: float) -> void:
 			var d := _q[i + 2] - _q[i]
 			var len := maxf(d.length(), 0.001)
 			if len < min_span:
-				var c := d * (0.25 * (min_span - len) / len)
+				var c := d * (0.3 * (min_span - len) / len)
 				_q[i] -= c
 				_q[i + 2] += c
 				_q[i + 1] += (( _q[i] + _q[i + 2]) * 0.5 - _q[i + 1]) * 0.12

@@ -22,9 +22,9 @@ Flesh flesh(vec2 uv, float seed, float depth) {
 	float vein = 1.0 - abs(texture(skin_noise, q * 0.55 + 0.71).r * 2.0 - 1.0);
 	vein = smoothstep(0.90, 0.99, vein);
 	Flesh f;
-	f.albedo = mix(pale, raw, smoothstep(0.48, 0.78, broad) * 0.5);
-	f.albedo = mix(f.albedo, bruise, smoothstep(0.50, 0.72, mid) * 0.45);
-	f.albedo = mix(f.albedo, bruise * vec3(0.8, 0.7, 1.1), vein * 0.45);
+	f.albedo = mix(pale, raw, smoothstep(0.46, 0.66, broad) * 0.62);
+	f.albedo = mix(f.albedo, bruise, smoothstep(0.46, 0.68, mid) * 0.62);
+	f.albedo = mix(f.albedo, bruise * vec3(0.8, 0.7, 1.1), vein * 0.6);
 	f.albedo = mix(f.albedo, raw * 0.55, clamp(depth, 0.0, 1.0) * 0.85);
 	f.albedo *= 0.75 + 0.5 * mid;
 	f.roughness = clamp(0.88 - wetness * (0.25 + 0.65 * smoothstep(0.45, 0.68, mid)), 0.24, 1.0);

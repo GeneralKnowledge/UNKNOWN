@@ -40,7 +40,7 @@ func style(param: String, value: Variant) -> void:
 	_mat.set_shader_parameter(param, value)
 
 
-func set_limb(i: int, joints: PackedVector3Array, radii: PackedFloat32Array, pole: Vector3, seed_value: float) -> void:
+func set_limb(i: int, joints: PackedVector3Array, radii: PackedFloat32Array, pole: Vector3, seed_value: float, girth := 1.0) -> void:
 	var o := i * 2 * columns * 4
 	var n := joints.size()
 	for j in n:
@@ -48,7 +48,7 @@ func set_limb(i: int, joints: PackedVector3Array, radii: PackedFloat32Array, pol
 		_buf[o] = p.x
 		_buf[o + 1] = p.y
 		_buf[o + 2] = p.z
-		_buf[o + 3] = radii[j]
+		_buf[o + 3] = radii[j] * girth
 		o += 4
 	o = (i * 2 + 1) * columns * 4
 	_buf[o] = pole.x

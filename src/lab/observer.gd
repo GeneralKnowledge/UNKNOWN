@@ -41,8 +41,8 @@ func _ready() -> void:
 	torch.spot_angle = 40.0
 	torch.spot_angle_attenuation = 2.2
 	torch.spot_attenuation = 0.9
-	torch.light_energy = 8.0
-	torch.light_color = Color(1.0, 0.93, 0.82)
+	torch.light_energy = 5.5
+	torch.light_color = Color(0.93, 0.96, 1.0)
 	torch.light_volumetric_fog_energy = 1.6
 	torch.shadow_enabled = true
 	torch.shadow_blur = 1.2

@@ -87,7 +87,7 @@ func _dress() -> void:
 		for l in limbs:
 			most = maxi(most, l.joints.size())
 		limb_view = ChainRenderer.new()
-		limb_view.setup(limbs.size(), most, 26 if limbs.size() < 60 else 18, 10 if limbs.size() < 60 else 7, cfg.rng_seed)
+		limb_view.setup(limbs.size(), most, 44 if limbs.size() < 60 else 20, 10 if limbs.size() < 60 else 7, cfg.rng_seed)
 		add_child(limb_view)
 		var handed := 0
 		for l in limbs:
@@ -129,7 +129,8 @@ func _draw_limbs(box: AABB) -> void:
 		var l := limbs[i]
 		var hand_dir: Vector3
 		if l.primary:
-			limb_view.set_limb(i, l.joints, l.radii, l.pole, i * 0.37)
+			# A limb being drawn in thins to a nub and is swallowed.
+			limb_view.set_limb(i, l.joints, l.radii, l.pole, i * 0.37, smoothstep(0.08, 0.6, l.extension))
 			var n := l.joints.size()
 			hand_dir = l.joints[n - 1] - l.joints[n - 2]
 		else:

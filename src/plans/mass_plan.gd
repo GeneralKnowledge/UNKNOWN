@@ -144,7 +144,7 @@ func _closest(u: Vector3, taken: Dictionary) -> int:
 func _dress() -> void:
 	super()
 	_surface = MassSurface.new()
-	_surface.setup(rng, _rest, cfg.body_size, 26)
+	_surface.setup(rng, _rest, cfg.body_size, 46)
 	add_child(_surface)
 
 
