@@ -40,6 +40,9 @@ var _contact: PackedByteArray = []
 var _contact_n: PackedVector3Array = []
 var _push: PackedVector3Array = []
 var _job: PackedInt32Array = []
+var _lie: Array[PackedInt32Array] = []       ## per limb, 3 skin points per joint
+var _lie_w: Array[PackedFloat32Array] = []   ## and their weights
+var _sunk: PackedFloat32Array = []           ## how far each is pressed into the flesh
 var _lead := Vector3.FORWARD
 var _err := Vector3.ZERO      ## horizontal velocity it wants minus what it has
 var _impact_until := 0.0
@@ -114,7 +117,7 @@ func _grow(at: Vector3) -> void:
 		l.group = _closest(u, taken)
 		taken[l.group] = true
 		l.has_hand = rng.randf() < cfg.hands
-		l.extension = 0.1
+		l.tuck = 1.0
 		l.root = p[l.group]
 		l.tip = l.root
 		l.target = l.root
@@ -122,12 +125,65 @@ func _grow(at: Vector3) -> void:
 		l.timer = rng.randf() * 1.5
 		limbs.append(l)
 		_job.append(Job.PULL)
+		_plan_fold(l)
 	for i in faces.size():
 		var f := faces[i]
 		f.host = _closest(Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), taken)
 		taken[f.host] = true
 		f.scale = cfg.body_size * rng.randf_range(1.4, 2.9)
 		f.roll = rng.randf() * TAU
+
+
+## Choose how a limb lies when it is folded away: along the skin from the
+## shoulder, back on itself at the elbow, back again at the wrist.
+func _plan_fold(l: Limb) -> void:
+	var u := MassSurface.cage_points[l.group]
+	var t := u.cross(Vector3(rng.randfn(), rng.randfn(), rng.randfn())).normalized()
+	var turn := 1.0 if rng.randf() < 0.5 else -1.0
+	var at := PackedInt32Array([l.group, l.group, l.group])
+	var weights := PackedFloat32Array([1.0, 0.0, 0.0])
+	for b in l.bones:
+		var axis := u.cross(t).normalized()
+		var angle := b / cfg.body_size
+		u = u.rotated(axis, angle)
+		t = t.rotated(axis, angle)
+		# The three nearest skin points carry this joint.
+		var near := []
+		for i in N:
+			near.append([MassSurface.cage_points[i].distance_squared_to(u), i])
+		near.sort_custom(func(a: Array, c: Array) -> bool: return a[0] < c[0])
+		var sum := 0.0
+		for k in 3:
+			sum += 1.0 / (near[k][0] + 0.002)
+		for k in 3:
+			at.append(near[k][1])
+			weights.append(1.0 / (near[k][0] + 0.002) / sum)
+		t = t.rotated(u, turn * rng.randf_range(2.35, 2.85))
+		turn *= -1.0 if rng.randf() < 0.75 else 1.0
+	_lie.append(at)
+	_lie_w.append(weights)
+	_sunk.append(0.0)
+	l.folded.resize(l.joints.size())
+
+
+## Lay the folded pose on the skin as it is now.
+func _lay(i: int, l: Limb, dt: float) -> void:
+	var at := _lie[i]
+	var w := _lie_w[i]
+	var pressed := 0.0
+	for j in range(1, l.folded.size()):
+		var a := at[j * 3]
+		var b := at[j * 3 + 1]
+		var c := at[j * 3 + 2]
+		var n := normals[a] * w[j * 3] + normals[b] * w[j * 3 + 1] + normals[c] * w[j * 3 + 2]
+		if _contact[a] == 1:
+			pressed = 1.0
+		# Each fold lies on top of the one before; under its own weight the
+		# body presses them into itself.
+		var lift := lerpf(0.055 * cfg.body_size + l.radii[j] * (0.5 + 0.8 * (j - 1)), -l.radii[j], _sunk[i])
+		l.folded[j] = p[a] * w[j * 3] + p[b] * w[j * 3 + 1] + p[c] * w[j * 3 + 2] + n * lift
+	l.folded[0] = l.root
+	_sunk[i] = move_toward(_sunk[i], pressed, dt * 5.0)
 
 
 func _closest(u: Vector3, taken: Dictionary) -> int:
@@ -247,20 +303,22 @@ func _work_limbs(dt: float) -> void:
 		l.timer -= dt
 		match l.state:
 			Limb.FOLDED:
-				l.extension = move_toward(l.extension, 0.12, dt * 2.2)
-				l.ease_towards(l.root + out * l.length * 0.1, 10.0, dt)
-				l.curl = lerpf(l.curl, 0.9, minf(dt * 5.0, 1.0))
-				if l.timer <= 0.0:
+				l.tuck = move_toward(l.tuck, 1.0, dt * 1.9)
+				# Swing it in from outside; through the shoulder there is no way.
+				var aside := l.root.direction_to(l.tip)
+				l.target = l.root + aside.slerp(out, minf(dt * 5.0, 1.0)) * maxf(l.root.distance_to(l.tip), l.length * 0.5) if aside.dot(out) > -0.95 else l.root + out * l.length * 0.5
+				l.curl = lerpf(l.curl, 0.75, minf(dt * 5.0, 1.0))
+				if l.timer <= 0.0 and l.tuck > 0.55:
 					l.timer = rng.randf_range(0.05, 0.3)
 					_wake(i, l, out, busy < most and mind.drive > 0.05)
 			Limb.SWING:
 				if l.delay > 0.0:
 					l.delay -= dt
 				else:
-					l.extension = move_toward(l.extension, 1.0, dt * (6.0 if _job[i] == Job.BRACE else 3.5))
+					l.tuck = move_toward(l.tuck, 0.0, dt * (6.5 if _job[i] == Job.BRACE else 2.9))
 					l.target = l.tip.move_toward(l.swing_to, dt * (13.0 if _job[i] == Job.BRACE else 7.5))
 					l.curl = lerpf(l.curl, 0.05, minf(dt * 12.0, 1.0))
-					if l.tip.distance_to(l.swing_to) < 0.12:
+					if l.tuck <= 0.0 and l.tip.distance_to(l.swing_to) < 0.12 and l.hand().distance_to(l.swing_to) < 0.3:
 						l.state = Limb.PLANTED
 						l.target = l.swing_to
 						l.normal = l.swing_normal
@@ -268,16 +326,16 @@ func _work_limbs(dt: float) -> void:
 					elif l.timer <= 0.0 or l.root.distance_to(l.swing_to) > l.length * 1.6 + 2.0:
 						_fold(l)
 			Limb.PLANTED:
-				l.extension = 1.0
+				l.tuck = 0.0
 				_exert(i, l)
 			Limb.REACH:
-				l.extension = move_toward(l.extension, 0.95, dt * 1.6)
+				l.tuck = move_toward(l.tuck, 0.0, dt * 1.5)
 				_feel(l, out, i, dt)
 				if l.timer <= 0.0:
 					_fold(l)
 			Limb.LIMP:
 				# Hangs from the body, or trails behind it.
-				l.extension = move_toward(l.extension, 0.75, dt)
+				l.tuck = move_toward(l.tuck, 0.0, dt * 2.0)
 				var hang := l.root + (Vector3.DOWN + out * 0.5 - com_v * 0.15).normalized() * l.length * 0.7
 				var s := cave.probe(hang)
 				if s.w < 0.05:
@@ -287,12 +345,13 @@ func _work_limbs(dt: float) -> void:
 				if l.timer <= 0.0:
 					_fold(l)
 		l.solve()
+		if l.tuck > 0.0:
+			_lay(i, l, dt)
+			l.unfold()
+		l.limber(dt, 30.0 if l.state == Limb.PLANTED or _job[i] == Job.BRACE else 13.0)
 		# Flesh does not let skin and rock share space with an elbow.
 		if l.state != Limb.FOLDED:
-			for j in range(1, l.joints.size() - 1):
-				var s := cave.probe(l.joints[j])
-				if s.w < 0.08:
-					l.joints[j] += Vector3(s.x, s.y, s.z) * (0.08 - s.w)
+			l.clear_of(cave)
 		if draw_debug and l.state != Limb.FOLDED:
 			var c := Color.GREEN
 			if l.state == Limb.LIMP:

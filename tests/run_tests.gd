@@ -248,3 +248,32 @@ func test_mind_all_three_reach_someone_standing_still() -> void:
 		var t := run(c, 45.0, func() -> bool: return c.distance_to(Senses.prey) < 0.9)
 		check(t >= 0.0, "%s gets there" % cfg.title)
 		print("      %s: %.0f s" % [cfg.title, t])
+
+
+## Arms may not sprout. Every bone keeps its length whether the limb is folded
+## away, unfolding or at work, and no joint jumps.
+func test_mass_limbs_unfold_at_full_length() -> void:
+	var c: MassPlan = Creature.spawn(CreatureConfig.amalgamation(), cave, cave.layout.at("nave"), true)
+	c.mind.command(cave.layout.at("east bend"))
+	var worst := 0.0
+	var jump := 0.0
+	var who := ""
+	var was: Array[Vector3] = []
+	for l in c.limbs:
+		was.append(l.hand() - c.com)
+	for i in 600:
+		Senses.tick(DT)
+		c.advance(DT)
+		for k in c.limbs.size():
+			var l := c.limbs[k]
+			for j in l.bones.size():
+				worst = maxf(worst, absf(l.joints[j].distance_to(l.joints[j + 1]) / l.bones[j] - 1.0))
+			if i > 5:
+				var d := (l.hand() - c.com).distance_to(was[k])
+				if d > jump:
+					jump = d
+					who = "limb %d state %d tuck %.2f step %d" % [k, l.state, l.tuck, i]
+			was[k] = l.hand() - c.com
+	print("      bones off by %d%% at worst, fastest hand %.2f m per step (%s)" % [roundi(worst * 100.0), jump, who])
+	check(worst < 0.25, "a bone changed length by %d%%" % roundi(worst * 100.0))
+	check(jump < 0.6, "a hand jumped %.2f m in one step" % jump)
