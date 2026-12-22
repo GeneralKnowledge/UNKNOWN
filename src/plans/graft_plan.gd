@@ -24,6 +24,7 @@ var _host: PackedInt32Array = []
 var _effort := 0.0
 var _heave_in := 2.0
 var _surface: MassSurface
+var _crowd: Crowd
 
 
 func centre() -> Vector3:
@@ -144,6 +145,9 @@ func _dress() -> void:
 	_surface = MassSurface.new()
 	_surface.setup(rng, _rest, cfg.body_size, 34)
 	add_child(_surface)
+	_crowd = Crowd.new()
+	_crowd.setup(_rest, roundi(17.0 * cfg.body_size * Quality.current().clutter), rng, cfg.rng_seed, func(u: Vector3) -> bool: return u.z > 0.25)
+	add_child(_crowd)
 
 
 func _live(dt: float) -> void:
@@ -237,6 +241,7 @@ func _plan_reach(l: Limb, n: Vector3, near: float, noticed: bool) -> void:
 
 func _draw_body() -> void:
 	_surface.upload(_cage, _cage_n, _stretch, extent())
+	_crowd.upload(_cage, _cage_n, extent())
 	for k in torsos.size():
 		_put_torso(k, _torso_at(torsos[k]), faces[k] if k < faces.size() else null, 1.0 / 60.0)
 	for i in range(torsos.size(), faces.size()):

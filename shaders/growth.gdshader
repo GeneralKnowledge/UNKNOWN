@@ -30,14 +30,14 @@ void vertex() {
 
 void fragment() {
 	Flesh f = flesh(vec2(UV.x * 1.4, UV.y * 1.2), seed * 9.0, 1.0 - tip);
-	ALBEDO = mix(f.albedo * vec3(0.75, 0.8, 0.6), vec3(0.25, 0.24, 0.10), smoothstep(0.75, 1.0, tip) * 0.5);
+	ALBEDO = mix(f.albedo * vec3(0.75, 0.8, 0.6), vec3(0.22, 0.13, 0.08), smoothstep(0.6, 1.0, tip) * 0.6);
 	ROUGHNESS = 0.32;
 	SPECULAR = 0.6;
 	NORMAL_MAP = f.bump;
 	NORMAL_MAP_DEPTH = 0.8;
 	SSS_STRENGTH = 0.5;
 	float beat = 0.35 + 0.25 * sin(TIME * 0.9 + seed * 6.0) + 0.6 * pulse;
-	EMISSION = vec3(0.30, 0.27, 0.055) * smoothstep(0.70, 1.0, tip) * beat * calm * (0.25 + seed) * 0.55;
+	EMISSION = vec3(0.30, 0.27, 0.055) * smoothstep(0.70, 1.0, tip) * beat * calm * pow(seed, 3.0) * 0.30;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, FRAGCOORD.xy, TIME);
 #endif

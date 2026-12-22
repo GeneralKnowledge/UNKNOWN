@@ -189,9 +189,6 @@ func _check_caught(dt: float) -> void:
 	await get_tree().create_timer(2.6).timeout
 	hud.say(AGAIN[mini(_deaths, AGAIN.size() - 1)], 6.0)
 	_deaths += 1
-	for c in creatures:
-		if c.cfg.plan == CreatureConfig.Plan.HUB:
-			continue
 	observer.stand_at(cave.layout.at(_safe if _safe != "maw" else "nest"), observer.yaw)
 	observer.held = false
 	playing = true

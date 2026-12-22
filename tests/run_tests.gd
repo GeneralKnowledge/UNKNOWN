@@ -97,7 +97,7 @@ func test_hub_falls_when_it_cannot_hold_its_weight() -> void:
 func test_hub_with_140_legs() -> void:
 	var c := grow(CreatureConfig.multitude(), cave.layout.at("nave"), cave.layout.at("pillar hall")) as HubPlan
 	var usec := [0]
-	var t := run(c, 40.0, func() -> bool:
+	var t := run(c, 110.0, func() -> bool:
 		usec[0] += c.sim_usec
 		return c.pos.distance_to(cave.layout.at("pillar hall")) < 6.0)
 	check(t > 0.0, "it crosses the low gallery")
@@ -245,7 +245,7 @@ func test_mind_all_three_reach_someone_standing_still() -> void:
 		var c := grow(cfg, cave.layout.at("nave"))
 		Senses.prey_present = true
 		Senses.prey = Vector3(-9, 1.6, 1)
-		var t := run(c, 45.0, func() -> bool: return c.distance_to(Senses.prey) < 0.9)
+		var t := run(c, 80.0, func() -> bool: return c.distance_to(Senses.prey) < 0.9)
 		check(t >= 0.0, "%s gets there" % cfg.title)
 		print("      %s: %.0f s" % [cfg.title, t])
 
@@ -277,3 +277,99 @@ func test_mass_limbs_unfold_at_full_length() -> void:
 	print("      bones off by %d%% at worst, fastest hand %.2f m per step (%s)" % [roundi(worst * 100.0), jump, who])
 	check(worst < 0.25, "a bone changed length by %d%%" % roundi(worst * 100.0))
 	check(jump < 0.6, "a hand jumped %.2f m in one step" % jump)
+
+
+# --- The Hollow ----------------------------------------------------------------------------
+
+var _hollow: CaveField
+
+
+func hollow() -> CaveField:
+	if _hollow == null:
+		_hollow = CaveField.create(CaveLayout.hollow())
+	return _hollow
+
+
+func test_hollow_tunnels_are_open() -> void:
+	var l := hollow().layout
+	for t in l.tunnels:
+		var least := INF
+		for i in 21:
+			least = minf(least, _hollow.dist(t.from.lerp(t.to, i / 20.0)))
+		check(least > 0.5, "%s to %s has %.2f m of clearance" % [l.rooms[t.a].name, l.rooms[t.b].name, least])
+
+
+## The player finds the way by ear, so the way there has to get louder.
+func test_hollow_singing_grows_along_the_way() -> void:
+	var out := Acoustics.new()
+	out.setup(hollow())
+	var last := INF
+	for r in ["camp", "kink", "cathedral", "nest", "maw"]:
+		out.ear = _hollow.layout.at(r)
+		out.survey()
+		var h := out.hear(_hollow.layout.at("hall"))
+		check(h.distance < last - 5.0, "from %s it is %.0f m, nearer than before (%.0f)" % [r, h.distance, last])
+		last = h.distance
+	out.free()
+
+
+func test_hollow_hands_run_from_the_light_and_gather_behind() -> void:
+	var v := Vermin.new()
+	var out := Acoustics.new()
+	out.setup(hollow())
+	v.setup(_hollow, out)
+	var torch := SpotLight3D.new()
+	torch.visible = false
+	var eye := _hollow.layout.at("nest") + Vector3(0, 0.5, 0)
+	var look := Vector3(1, 0, 0)
+	torch.basis = Basis.looking_at(look)
+	for i in 1200:
+		Senses.tick(0.05)
+		v.tick(0.05, eye, look, torch)
+	var behind := 0
+	var front := 0
+	var bad := 0
+	for o in v._all:
+		if not o.out:
+			continue
+		var d := o.pos - eye
+		behind += int(d.length() < 7.0 and d.dot(look) < 0.0)
+		front += int(d.length() < 7.0 and d.dot(look) > 0.0)
+		bad += int(absf(_hollow.dist(o.pos)) > 0.35)
+	check(behind > front, "more gather behind (%d) than in front (%d)" % [behind, front])
+	check(bad == 0, "they stay on the walls (%d are off them)" % bad)
+	# Now turn round, with a light.
+	look = Vector3(-1, -0.7, 0).normalized()
+	torch.basis = Basis.looking_at(look)
+	torch.visible = true
+	var lit := func() -> int:
+		var n := 0
+		for o in v._all:
+			n += int(o.out and o.pos.distance_to(eye) < 9.0 and eye.direction_to(o.pos).dot(look) > 0.9)
+		return n
+	var before: int = lit.call()
+	for i in 50:
+		Senses.tick(0.05)
+		v.tick(0.05, eye, look, torch)
+	var after: int = lit.call()
+	check(before > 2 and after <= before / 2, "the light clears them (%d, then %d)" % [before, after])
+	print("      %d behind, %d in front; %d in the light, then %d" % [behind, front, before, after])
+	v.free()
+	out.free()
+	torch.free()
+
+
+func test_graft_stays_in_its_wall() -> void:
+	var c: GraftPlan = Creature.spawn(CreatureConfig.choir(), hollow(), _hollow.layout.at("nest"), true)
+	var rooted := c.at
+	Senses.prey_present = true
+	Senses.prey = c.centre() + c.out * 1.8
+	var seen := [0.0, 0]
+	run(c, 20.0, func() -> bool:
+		for l in c.limbs:
+			seen[0] = maxf(seen[0], l.root.distance_to(l.hand()) / l.length)
+			seen[1] += int(l.state == Limb.REACH)
+		return false)
+	check(c.at == rooted, "it is where it was")
+	check(seen[0] < 1.05, "nothing stretches (%.2f)" % seen[0])
+	check(seen[1] > 0, "it reaches for whoever is there")

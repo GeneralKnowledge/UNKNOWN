@@ -148,11 +148,24 @@ func _spike(k: int) -> ArrayMesh:
 
 
 func _lump() -> ArrayMesh:
-	var ico := MeshForge.icosphere(1)
+	var ico := MeshForge.icosphere(2)
 	var v := PackedVector3Array()
 	for p: Vector3 in ico.points:
-		v.append(p * (1.0 + 0.35 * sin(p.x * 7.0 + p.y * 5.0) * cos(p.z * 6.0)))
-	return MeshForge._commit(v, ico.points, ico.faces)
+		# Broken along a few planes, then worn.
+		var r := 1.0 + 0.10 * sin(p.x * 7.0 + p.y * 5.0) * cos(p.z * 6.0)
+		for c: Vector3 in [Vector3(0.8, 0.5, 0.3), Vector3(-0.6, 0.7, -0.4), Vector3(0.1, -0.5, 0.86), Vector3(-0.3, 0.4, 0.86), Vector3(0.5, 0.2, -0.84), Vector3(-0.9, -0.2, 0.3)]:
+			r = minf(r, 0.72 / maxf(p.dot(c.normalized()), 0.01))
+		v.append(p * r)
+	var n := PackedVector3Array()
+	n.resize(v.size())
+	for f in range(0, ico.faces.size(), 3):
+		var m := (v[ico.faces[f + 2]] - v[ico.faces[f]]).cross(v[ico.faces[f + 1]] - v[ico.faces[f]])
+		m = m if m.dot(v[ico.faces[f]]) > 0.0 else -m
+		for e in 3:
+			n[ico.faces[f + e]] += m
+	for i in n.size():
+		n[i] = n[i].normalized()
+	return MeshForge._commit(v, n, ico.faces)
 
 
 ## A stalk with a swollen, open end, or a sealed pod.
