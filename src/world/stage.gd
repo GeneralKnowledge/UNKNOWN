@@ -1,0 +1,127 @@
+class_name Stage
+extends Node3D
+## A cave with its air, its sound, whoever is watching and whatever lives there.
+## The laboratory and the game are both one of these.
+
+var cave: CaveField
+var creatures: Array[Creature] = []
+var observer := Observer.new()
+var acoustics := Acoustics.new()
+var ambience := Ambience.new()
+var air := Atmosphere.new()
+var debris := Debris.new()
+var dressing := Dressing.new()
+var drips := Drips.new()
+var vermin: Vermin            ## likewise
+var people: WallPeople        ## only where the walls are alive enough to have any
+var lite := Quality.lite()
+var touch := Quality.touch()
+
+var _ears := {}               ## Creature -> Foley
+
+
+func build(layout: CaveLayout) -> void:
+	Senses.reset()
+	if OS.has_feature("web"):
+		add_child(WebFit.new())
+	cave = CaveField.create(layout)
+	var rock := Tissue.material("rock")
+	for m in cave.build_meshes():
+		var mi := MeshInstance3D.new()
+		mi.mesh = m
+		mi.material_override = rock
+		add_child(mi)
+	add_child(air)
+	air.setup(cave)
+	add_child(acoustics)
+	acoustics.setup(cave)
+	add_child(ambience)
+	ambience.setup(cave, acoustics)
+	add_child(dressing)
+	dressing.setup(cave)
+	add_child(debris)
+	debris.setup(cave, acoustics, air)
+	add_child(drips)
+	drips.setup(cave)
+	ambience.dripped.connect(func(from: Vector3, to: Vector3) -> void:
+		air.ripple(to, 0.15)
+		drips.drop(from, to))
+	ambience.cracked.connect(func(at: Vector3) -> void: debris.fall(at, 0.7))
+	if layout.rooms.any(func(r: CaveLayout.Room) -> bool: return r.growth > 0.25):
+		people = WallPeople.new()
+		add_child(people)
+		people.setup(cave, acoustics)
+		vermin = Vermin.new()
+		add_child(vermin)
+		vermin.setup(cave, acoustics)
+	observer.cave = cave
+	observer.out = acoustics
+	observer.waded.connect(air.ripple)
+	add_child(observer)
+	if lite:
+		observer.torch.light_energy *= 1.6
+		observer.torch.shadow_normal_bias = 3.0
+		observer.torch.shadow_bias = 0.12
+
+
+func grow(cfg: CreatureConfig, at: Vector3) -> Creature:
+	var c := Creature.spawn(cfg, cave, at)
+	add_child(c)
+	creatures.append(c)
+	debris.watch(c)
+	_ears[c] = Foley.new(c, acoustics)
+	return c
+
+
+func ungrow(c: Creature) -> void:
+	_ears[c].close()
+	_ears.erase(c)
+	creatures.erase(c)
+	c.queue_free()
+
+
+## One step of everything that lives.
+func advance(dt: float) -> void:
+	Senses.tick(dt)
+	for c in creatures:
+		if c.visible:
+			c.advance(dt)
+			_ears[c].tick(dt)
+
+
+## Metres from p to the nearest part of anything.
+func nearest(p: Vector3) -> float:
+	var best := INF
+	for c in creatures:
+		if c.visible:
+			best = minf(best, c.distance_to(p))
+	return best
+
+
+func _process(dt: float) -> void:
+	if cave == null:
+		return
+	air.follow(observer.torch, dt)
+	if people:
+		people.tick(dt, observer.torch)
+		vermin.tick(dt, observer.camera.global_position, -observer.camera.global_basis.z, observer.torch)
+	# Wiring fails near them, and the small lives in the wall go quiet.
+	for l: Lamp in get_tree().get_nodes_in_group("lamps"):
+		l.trouble = lerpf(l.trouble, clampf(1.2 - nearest(l.global_position) / 14.0, 0.0, 1.0), 1.0 - exp(-2.0 * dt))
+	var by := Vector4(0, -100, 0, 9)
+	var close := INF
+	for c in creatures:
+		var d := c.centre().distance_to(observer.camera.global_position)
+		if c.visible and d < close:
+			close = d
+			by = Vector4(c.centre().x, c.centre().y, c.centre().z, 9)
+	dressing.growth_material.set_shader_parameter("hush", by)
+
+
+func throw_flare() -> void:
+	var f := Flare.new()
+	f.cave = cave
+	f.out = acoustics
+	f.position = observer.camera.position - observer.camera.basis.z * 0.5
+	f.velocity = -observer.camera.basis.z * 13.0 + Vector3.UP * 2.0
+	add_child(f)

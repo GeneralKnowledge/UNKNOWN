@@ -13,6 +13,7 @@ const TAP_TIME := 260          ## milliseconds
 const TAP_SLOP := 12.0
 
 var observer: Observer
+var in_game := false           ## on foot only: no modes, no panel
 var _fingers := {}             ## index -> where it is now
 var _down_at := Vector2.ZERO
 var _down_time := 0
@@ -36,13 +37,14 @@ func _ready() -> void:
 	_buttons.add_theme_constant_override("h_separation", 6)
 	_buttons.add_theme_constant_override("v_separation", 6)
 	add_child(_buttons)
-	for m in ["Follow", "Fly", "On foot"]:
-		_mode_buttons.append(_button(m))
+	if not in_game:
+		for m in ["Follow", "Fly", "On foot"]:
+			_mode_buttons.append(_button(m))
 	_button("Torch")
 	_button("Flare")
 	_on_foot.append(_button("Crouch"))
 	_on_foot.back().toggle_mode = true
-	_button("Panel")
+	_button("Use" if in_game else "Panel")
 	observer.mode_changed.connect(_show_mode)
 	_show_mode()
 

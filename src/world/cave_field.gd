@@ -61,6 +61,8 @@ func _carve_slab(k: int) -> void:
 	var z := origin.z + k * CELL
 	for r in layout.rooms:
 		_carve_capsule(out, z, r.pos, r.pos, r.radius, r.flat)
+	for pit in layout.pits:
+		_carve_capsule(out, z, pit[0], pit[0], pit[1], pit[2])
 	for t in layout.tunnels:
 		_carve_capsule(out, z, t.from, t.to, t.radius, t.flat)
 	for j in ny:

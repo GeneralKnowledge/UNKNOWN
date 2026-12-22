@@ -4,6 +4,7 @@ extends Node3D
 
 signal called(point: Vector3)   ## clicked a place in fly or follow mode
 signal mode_changed
+signal waded(at: Vector3, strength: float)
 
 enum Mode { FOLLOW, FLY, WALK }
 
@@ -13,14 +14,17 @@ const CROUCH_HEIGHT := 0.75
 var mode := Mode.FOLLOW
 var cave: CaveField
 var subject: Creature
-var synth: Synth
+var out: Acoustics
 var camera := Camera3D.new()
 var torch := SpotLight3D.new()
 var yaw := 0.6
 var pitch := -0.25
 var orbit := 11.0
 var caught := 0.0
+var fear := 0.0                 ## 0..1, quickens the breath
 var stick := Vector2.ZERO        ## touch: x right, y back
+var held := false              ## may look but not walk
+var barrier := Callable()       ## more things in the way: point -> bool
 var crouching := false          ## touch: crouch is held for you
 
 var _feet := Vector3.ZERO
@@ -31,6 +35,9 @@ var _stride := 0.0
 var _focus := Vector3.ZERO
 var _beam := Senses.Beam.new()
 var _torch_lag := Basis.IDENTITY
+var _winded := 0.0
+var _breath := 0.0
+var _drew := false
 
 
 func _ready() -> void:
@@ -87,6 +94,19 @@ func _unhandled_input(e: InputEvent) -> void:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			else:
 				call_to(e.position)
+
+
+func switch_torch() -> void:
+	torch.visible = not torch.visible
+	out.play("switch", camera.position + Vector3.DOWN * 0.3, -14.0)
+
+
+## Stand at p, facing along yaw.
+func stand_at(p: Vector3, facing: float) -> void:
+	camera.position = p
+	yaw = facing
+	pitch = 0.0
+	set_mode(Mode.WALK)
 
 
 func turn(by: Vector2) -> void:
@@ -159,17 +179,20 @@ func _walk(dt: float, look: Basis) -> void:
 	# Z as well as Ctrl, because Ctrl+W closes a browser tab.
 	var crouch := crouching or Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_Z)
 	var run := (Input.is_physical_key_pressed(KEY_SHIFT) or stick.length() > 0.95) and not crouch
-	var w := _wish(Basis(Vector3.UP, yaw)).limit_length(1.0)
-	var pace := 1.5 if crouch else (6.0 if run else 3.1)
+	var w := _wish(Basis(Vector3.UP, yaw)).limit_length(1.0) * float(not held)
+	var pace := 1.1 if crouch else (4.3 if run else 2.2)
 	var flat := Vector3(_vel.x, 0, _vel.z).lerp(w * pace, 1.0 - exp(-(12.0 if _grounded else 2.0) * dt))
 	_vel = Vector3(flat.x, _vel.y - 14.0 * dt, flat.z)
 	if _grounded and Input.is_physical_key_pressed(KEY_SPACE):
 		_vel.y = 5.0
 		Senses.make_noise(_feet, 10.0)
+	var before := _feet
 	_feet += _vel * dt
 	_grounded = false
 	var want := CROUCH_HEIGHT if crouch else EYE_HEIGHT
 	_height = lerpf(_height, want, 1.0 - exp(-10.0 * dt))
+	if barrier.is_valid() and barrier.call(_feet + Vector3.UP):
+		_feet = before
 	for _i in 3:
 		for h in [0.32, _height * 0.55, _height]:
 			var s := cave.probe(_feet + Vector3.UP * h)
@@ -182,9 +205,42 @@ func _walk(dt: float, look: Basis) -> void:
 	var speed := Vector2(_vel.x, _vel.z).length()
 	if _grounded and speed > 0.5:
 		_stride += speed * dt
-		if _stride > (1.0 if crouch else 1.7):
+		if _stride > (0.7 if crouch else (1.25 if run else 0.85)):
 			_stride = 0.0
 			Senses.make_noise(_feet, 3.0 if crouch else (24.0 if run else 11.0))
-			synth.thud(_feet, -26.0 if crouch else (-8.0 if run else -16.0))
-	var bob := sin(_stride / 1.7 * TAU) * 0.03 * minf(speed / 3.0, 1.0)
+			_footstep(-27.0 if crouch else (-9.0 if run else -16.0))
+	_breathe(dt, run and speed > 3.0)
+	var bob := sin(_stride / 0.85 * PI) * 0.03 * minf(speed / 2.0, 1.0)
 	camera.position = _feet + Vector3.UP * (_height + bob)
+
+
+## What a boot sounds like depends on what it is standing on.
+func _footstep(db: float) -> void:
+	var alive := cave.layout.growth_at(_feet + Vector3.UP * 0.5)
+	if _feet.y < cave.layout.water_level + 0.05:
+		out.play("splash", _feet, db + 1.0, randf_range(0.9, 1.2))
+		waded.emit(_feet, 0.5)
+	elif randf() < alive * 1.3 - 0.3:
+		out.play("boot_wet", _feet, db + 1.0, randf_range(0.7, 0.9))
+		out.play("squelch", _feet, db - 6.0, randf_range(1.1, 1.5))
+	else:
+		out.play("boot", _feet, db, randf_range(0.9, 1.1))
+
+
+func is_crouched() -> bool:
+	return _height < 1.1
+
+
+## You can hear yourself, once you have run or been frightened.
+func _breathe(dt: float, running: bool) -> void:
+	_winded = move_toward(_winded, 1.0 if running else fear * 0.7, dt * (0.12 if running else 0.07))
+	_breath += dt / lerpf(4.2, 1.25, _winded)
+	if _winded < 0.12:
+		return
+	if not _drew and _breath >= 0.5:
+		_drew = true
+		out.play("inhale", camera.position + camera.basis * Vector3(0, -0.12, -0.15), -30.0 + 11.0 * _winded, randf_range(1.45, 1.6))
+	elif _breath >= 1.0:
+		_breath = 0.0
+		_drew = false
+		out.play("exhale", camera.position + camera.basis * Vector3(0, -0.12, -0.15), -29.0 + 11.0 * _winded, randf_range(1.45, 1.6))

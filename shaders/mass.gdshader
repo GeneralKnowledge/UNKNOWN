@@ -6,6 +6,7 @@ render_mode skip_vertex_transform, diffuse_burley, specular_schlick_ggx;
 // its slope stored along two cage edges so it stays right under deformation.
 
 #include "flesh.gdshaderinc"
+#include "haze.gdshaderinc"
 
 const int CAGE = 162;
 uniform vec4 cage_pos[162];     // xyz, strain
@@ -63,4 +64,7 @@ void fragment() {
 	NORMAL_MAP = f.bump;
 	NORMAL_MAP_DEPTH = 1.0;
 	SSS_STRENGTH = f.sss;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	FOG = surface_haze((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy, TIME);
+#endif
 }

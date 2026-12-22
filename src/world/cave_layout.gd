@@ -12,6 +12,11 @@ class Room:
 	var radius: float
 	var flat: float       ## vertical squash, < 1 gives low ceilings
 	var high := false     ## only climbers can get here
+	# What it is like to be there. Atmosphere, Acoustics and Dressing read these.
+	var fog := 0.35       ## how thick the air is, 0..1
+	var mist := 0.3       ## how much of that lies on the floor
+	var damp := 0.4       ## standing water, dripping, shine
+	var growth := 0.0     ## how far the living things have got
 
 class Tunnel:
 	var a: int
@@ -39,6 +44,9 @@ var tunnels: Array[Tunnel] = []
 var links: Array[PackedInt32Array] = []
 ## Solid lumps left standing: [a, b, radius].
 var rocks: Array = []
+## Hollows in a floor, for water to lie in: [centre, radius, flat].
+var pits: Array = []
+var water_level := -INF
 var bounds := AABB(Vector3(-62, -6, -60), Vector3(124, 34, 116))
 
 
@@ -70,6 +78,13 @@ func tunnel(a: int, b: int, radius: float, flat := 1.0) -> int:
 	return tunnels.size() - 1
 
 
+func mood(id: int, fog: float, mist: float, damp: float, growth := 0.0) -> void:
+	rooms[id].fog = fog
+	rooms[id].mist = mist
+	rooms[id].damp = damp
+	rooms[id].growth = growth
+
+
 func _floor(i: int) -> Vector3:
 	return rooms[i].pos - Vector3.UP * rooms[i].radius * rooms[i].flat * 0.55
 
@@ -83,6 +98,15 @@ func find(p_name: String) -> int:
 
 func at(p_name: String) -> Vector3:
 	return rooms[find(p_name)].stand
+
+
+## How alive the walls are around p, 0..1.
+func growth_at(p: Vector3) -> float:
+	var here := locate(p)
+	if here.room >= 0:
+		return rooms[here.room].growth
+	var t := tunnels[here.tunnel]
+	return lerpf(rooms[t.a].growth, rooms[t.b].growth, clampf((p - t.from).dot(t.to - t.from) / maxf(t.length * t.length, 0.01), 0.0, 1.0))
 
 
 ## The test cave. Every region exists to stress one physical limitation.
@@ -150,6 +174,70 @@ static func laboratory() -> CaveLayout:
 		[Vector3(47, -0.7, 43), Vector3(45, -0.4, 47), 1.2],
 		[Vector3(-4, -1, 40), Vector3(-4, 9, 41), 0.9],
 		[Vector3(8, -0.8, -42), Vector3(9, -0.5, -40), 1.1],
+	]
+	return l
+
+
+## The Hollow: one place, meant to be walked through in the dark.
+## A camp in the rock, a squeeze, a cavern too big for a torch, a survey station
+## that should not still have power. The further in, the less of it is stone, and
+## at the end of it there is a hall, and somebody singing.
+static func hollow() -> CaveLayout:
+	var l := CaveLayout.new()
+	l.bounds = AABB(Vector3(-62, -7, -128), Vector3(124, 48, 184))
+	var camp := l.room("camp", -50, 1.5, 45, 5.0, 0.75)
+	l.mood(camp, 0.22, 0.25, 0.3)
+	var kink := l.room("kink", -52, 1, 24, 2.2)
+	l.mood(kink, 0.4, 0.5, 0.6, 0.30)
+	var cathedral := l.room("cathedral", -12, 0, 6, 21.0, 0.74)
+	l.mood(cathedral, 0.55, 0.9, 0.8, 0.47)
+	var station := l.room("station", 32, 1, 25, 7.5, 0.66)
+	l.mood(station, 0.30, 0.3, 0.35, 0.50)
+	var nest := l.room("nest", 40, 0, -18, 9.5, 0.62)
+	l.mood(nest, 0.75, 0.8, 0.7, 1.0)
+	var maw := l.room("maw", 16, 0, -47, 7.0, 0.8)
+	l.mood(maw, 0.6, 0.7, 0.6, 1.0)
+	var gut := l.room("gut", -20, 0, -46, 6.5, 0.8)
+	l.mood(gut, 0.5, 0.6, 0.5, 0.9)
+	var shaft := l.room("shaft", -46, 0, -20, 5.5, 1.3)
+	l.mood(shaft, 0.35, 0.5, 0.7, 0.45)
+	var loft := l.room("loft", -44, 15, -10, 4.5, 0.8)
+	l.mood(loft, 0.3, 0.1, 0.3, 0.6)
+	# Behind the doors.
+	var hall := l.room("hall", 16, 0, -98, 27.0, 0.94)
+	l.mood(hall, 0.16, 0.35, 0.3, 1.0)
+	l.tunnel(camp, kink, 2.1)
+	l.tunnel(kink, cathedral, 2.3)
+	# The loop. Wide enough for forty metres of anything.
+	l.tunnel(cathedral, station, 3.0, 0.9)
+	l.tunnel(station, nest, 3.4)
+	l.tunnel(nest, cathedral, 4.4)
+	l.tunnel(nest, maw, 4.4)
+	l.tunnel(maw, gut, 4.3)
+	l.tunnel(maw, hall, 4.6)
+	l.tunnel(gut, cathedral, 4.5)
+	l.tunnel(gut, shaft, 3.6)
+	l.tunnel(shaft, cathedral, 3.0)
+	for id in [l.tunnel(shaft, loft, 3.4), l.tunnel(loft, cathedral, 3.2)]:
+		l.tunnels[id].climb = true
+	l.tunnels[l.links[loft][1]].to.y = 15.0
+	l.rooms[loft].high = true
+	l.pits = [[Vector3(-3, 0.2, -1), 11.0, 0.32], [Vector3(-11, 0.1, -9), 7.0, 0.36]]
+	l.water_level = -0.42
+	l.rocks = [
+		[Vector3(-25, -1, -6), Vector3(-24, 26, -8), 2.1],
+		[Vector3(-19, -1, 19), Vector3(-17.5, 26, 20), 1.7],
+		[Vector3(2, -3, 21), Vector3(1, 26, 22), 1.8],
+		[Vector3(-9, -3, -8), Vector3(-9.6, 7, -8.4), 1.3],
+		[Vector3(-14, -1, 10), Vector3(-13.7, 3.2, 10), 1.0],
+		[Vector3(-28, -1, 11), Vector3(-28, 2.4, 11), 1.1],
+		[Vector3(-16, -2, -1), Vector3(-15.8, 2.6, -1), 0.8],
+		[Vector3(2, -3, -4), Vector3(2.2, 1.7, -4), 0.8],
+		[Vector3(-6, -1, 21), Vector3(-5, 0.6, 22), 1.6],
+		[Vector3(45, -2, -24), Vector3(44, 9, -25), 1.3],
+		[Vector3(46, -2, -14), Vector3(47, 8, -13), 1.1],
+		[Vector3(14, -2, -50), Vector3(14, 8, -51), 0.9],
+		[Vector3(-22, -1, -49), Vector3(-22, 7, -50), 0.9],
 	]
 	return l
 

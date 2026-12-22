@@ -1,0 +1,302 @@
+class_name Props
+extends Node3D
+## What the survey left behind. Built from boxes, tubes and folded sheets.
+
+var cave: CaveField
+var out: Acoustics
+var _mats := {}
+
+
+func setup(p_cave: CaveField, p_out: Acoustics) -> void:
+	cave = p_cave
+	out = p_out
+
+
+func paint(colour: Color, metal := 0.0, decay := 0.6) -> ShaderMaterial:
+	var key := [colour, metal, decay]
+	if not _mats.has(key):
+		var m := Tissue.material("prop")
+		m.set_shader_parameter("paint", colour)
+		m.set_shader_parameter("metal", metal)
+		m.set_shader_parameter("decay", decay)
+		_mats[key] = m
+	return _mats[key]
+
+
+## A frame of reference standing on the floor below p.
+func ground(p: Vector3, turn := 0.0, sink := 0.0) -> Node3D:
+	var n := Node3D.new()
+	var down := cave.trace(p, Vector3.DOWN, 30.0)
+	n.position = p + Vector3.DOWN * (down + sink)
+	n.rotation.y = turn
+	add_child(n)
+	return n
+
+
+func add(to: Node3D, mesh: Mesh, m: Material, at: Vector3, turn := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = m
+	mi.position = at
+	mi.rotation = turn
+	to.add_child(mi)
+	return mi
+
+
+func box(to: Node3D, size: Vector3, m: Material, at: Vector3, turn := Vector3.ZERO) -> MeshInstance3D:
+	var b := BoxMesh.new()
+	b.size = size
+	return add(to, b, m, at, turn)
+
+
+func rod(to: Node3D, a: Vector3, b: Vector3, r: float, m: Material) -> void:
+	var c := CylinderMesh.new()
+	c.top_radius = r
+	c.bottom_radius = r
+	c.height = a.distance_to(b)
+	c.radial_segments = 8
+	c.rings = 1
+	var mi := add(to, c, m, (a + b) * 0.5)
+	var y := (b - a).normalized()
+	var x := y.cross(Vector3(0.3, 0.1, 0.9)).normalized()
+	mi.basis = Basis(x, y, x.cross(y))
+
+
+func crate(p: Vector3, turn: float, size := 0.6) -> void:
+	var n := ground(p, turn, 0.03)
+	var wood := paint(Color(0.17, 0.15, 0.10), 0.0, 0.7)
+	box(n, Vector3(size * 1.4, size * 0.8, size), wood, Vector3(0, size * 0.4, 0))
+	for s in [-1.0, 1.0]:
+		box(n, Vector3(0.05, size * 0.84, size * 1.05), paint(Color(0.10, 0.11, 0.11), 1.0, 0.8), Vector3(s * size * 0.5, size * 0.4, 0))
+
+
+## A tent that something leaned on.
+func tent(p: Vector3, turn: float, collapse: float) -> void:
+	var n := ground(p, turn)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var w := 14
+	var h := 10
+	var pt := func(i: int, j: int) -> Vector3:
+		var u := float(i) / w
+		var v := float(j) / h
+		var ridge := 1.45 * (1.0 - collapse * smoothstep(0.25, 0.9, u))
+		var side := v * 2.0 - 1.0
+		var y := ridge * (1.0 - pow(absf(side), 1.15))
+		y -= 0.16 * sin(u * PI * 3.0) * sin(v * PI) * (0.4 + collapse)
+		return Vector3((u - 0.5) * 2.7, maxf(y, 0.02 + 0.05 * sin(u * 20.0) * collapse), side * 1.15)
+	for i in w:
+		for j in h:
+			var a: Vector3 = pt.call(i, j)
+			var b: Vector3 = pt.call(i + 1, j)
+			var c: Vector3 = pt.call(i + 1, j + 1)
+			var d: Vector3 = pt.call(i, j + 1)
+			for q: Vector3 in [a, c, b, a, d, c]:
+				st.add_vertex(q)
+	st.index()
+	st.generate_normals()
+	add(n, st.commit(), paint(Color(0.24, 0.19, 0.08), 0.0, 0.75), Vector3.ZERO)
+	rod(n, Vector3(-1.3, 0, 0), Vector3(-1.3, 1.5, 0), 0.02, paint(Color(0.3, 0.3, 0.3), 1.0, 0.4))
+
+
+func bedroll(p: Vector3, turn: float) -> void:
+	var n := ground(p, turn)
+	var c := CapsuleMesh.new()
+	c.radius = 0.28
+	c.height = 1.9
+	var mi := add(n, c, paint(Color(0.09, 0.11, 0.12), 0.0, 0.5), Vector3(0, 0.07, 0), Vector3(PI / 2, 0, 0))
+	mi.scale.z = 0.45
+
+
+func lantern(p: Vector3, lamp: Lamp) -> void:
+	var n := ground(p)
+	var iron := paint(Color(0.12, 0.12, 0.11), 1.0, 0.7)
+	var glass := paint(Color(0.5, 0.45, 0.3), 0.0, 0.2).duplicate()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.07
+	c.bottom_radius = 0.07
+	c.height = 0.16
+	add(n, c, glass, Vector3(0, 0.17, 0))
+	for y in [0.05, 0.28]:
+		var r := CylinderMesh.new()
+		r.top_radius = 0.09
+		r.bottom_radius = 0.10
+		r.height = 0.06
+		add(n, r, iron, Vector3(0, y, 0))
+	lamp.bulb = glass
+	lamp.position = Vector3(0, 0.35, 0)
+	n.add_child(lamp)
+	lamp.wire(out)
+
+
+## Tripod work light. Returns the node so that a beam can be hung on it.
+func work_light(p: Vector3, turn: float, lamp: Lamp) -> Node3D:
+	var n := ground(p, turn)
+	var iron := paint(Color(0.30, 0.24, 0.05), 1.0, 0.6)
+	for k in 3:
+		var a := TAU * k / 3.0
+		rod(n, Vector3(0, 1.5, 0), Vector3(cos(a) * 0.6, 0, sin(a) * 0.6), 0.018, iron)
+	rod(n, Vector3(0, 1.4, 0), Vector3(0, 2.1, 0), 0.02, iron)
+	var glass := paint(Color(0.4, 0.4, 0.36), 0.0, 0.2).duplicate()
+	for s in [-1.0, 1.0]:
+		box(n, Vector3(0.40, 0.28, 0.14), iron, Vector3(s * 0.26, 2.1, 0.05))
+		box(n, Vector3(0.34, 0.22, 0.02), glass, Vector3(s * 0.26, 2.1, -0.03))
+	lamp.bulb = glass
+	lamp.position = Vector3(0, 2.1, -0.35)
+	n.add_child(lamp)
+	lamp.wire(out)
+	return n
+
+
+## A strip light hanging by what is left of its chain.
+func strip_light(p: Vector3, turn: float, lamp: Lamp) -> void:
+	var up := cave.trace(p, Vector3.UP, 30.0)
+	var n := Node3D.new()
+	n.position = p
+	n.rotation = Vector3(0, turn, 0.16)
+	add_child(n)
+	var iron := paint(Color(0.22, 0.24, 0.23), 1.0, 0.7)
+	var glass := paint(Color(0.4, 0.42, 0.4), 0.0, 0.3).duplicate()
+	box(n, Vector3(1.5, 0.07, 0.24), iron, Vector3.ZERO)
+	var c := CylinderMesh.new()
+	c.top_radius = 0.025
+	c.bottom_radius = 0.025
+	c.height = 1.35
+	add(n, c, glass, Vector3(0, -0.06, 0), Vector3(0, 0, PI / 2))
+	for s in [-0.6, 0.6]:
+		rod(n, Vector3(s, 0, 0), Vector3(s * 0.9, minf(up, 6.0), 0), 0.008, iron)
+	lamp.bulb = glass
+	lamp.position = Vector3(0, -0.25, 0)
+	n.add_child(lamp)
+	lamp.wire(out)
+
+
+func beacon(p: Vector3, lamp: Lamp) -> void:
+	var n := Node3D.new()
+	n.position = p
+	add_child(n)
+	var glass := paint(Color(0.25, 0.03, 0.02), 0.0, 0.2).duplicate()
+	var s := SphereMesh.new()
+	s.radius = 0.09
+	s.height = 0.18
+	add(n, s, glass, Vector3.ZERO)
+	lamp.bulb = glass
+	lamp.position = Vector3(0, 0.0, 0)
+	n.add_child(lamp)
+	lamp.wire(out)
+
+
+func generator(p: Vector3, turn: float) -> Node3D:
+	var n := ground(p, turn)
+	var body := paint(Color(0.20, 0.17, 0.05), 1.0, 0.65)
+	var dark := paint(Color(0.06, 0.06, 0.06), 1.0, 0.5)
+	box(n, Vector3(1.5, 0.8, 0.75), body, Vector3(0, 0.55, 0))
+	box(n, Vector3(1.6, 0.08, 0.85), dark, Vector3(0, 0.12, 0))
+	var c := CylinderMesh.new()
+	c.top_radius = 0.24
+	c.bottom_radius = 0.24
+	c.height = 0.7
+	add(n, c, dark, Vector3(0.35, 1.05, 0), Vector3(0, 0, PI / 2))
+	rod(n, Vector3(-0.55, 0.9, 0.2), Vector3(-0.55, 1.7, 0.2), 0.05, dark)
+	for k in 5:
+		box(n, Vector3(0.9, 0.03, 0.02), dark, Vector3(-0.15, 0.35 + k * 0.09, 0.385))
+	return n
+
+
+## Racks of equipment, some lights still answering.
+func rack(p: Vector3, turn: float, lean := 0.0) -> void:
+	var n := ground(p, turn)
+	n.rotation.z = lean
+	var steel := paint(Color(0.13, 0.15, 0.15), 1.0, 0.55)
+	box(n, Vector3(0.7, 1.9, 0.6), steel, Vector3(0, 0.95, 0))
+	for k in 7:
+		var led := paint(Color(0.02, 0.02, 0.02), 0.0, 0.0).duplicate()
+		led.set_shader_parameter("shine", Color(0.6, 0.05, 0.02) if (k * 7) % 3 else Color(0.35, 0.4, 0.05))
+		led.set_shader_parameter("shine_power", 1.4 if (k * 5) % 4 else 0.0)
+		box(n, Vector3(0.6, 0.16, 0.02), paint(Color(0.07, 0.08, 0.08), 1.0, 0.4), Vector3(0, 0.35 + k * 0.22, 0.31))
+		box(n, Vector3(0.02, 0.02, 0.02), led, Vector3(-0.22 + 0.06 * (k % 4), 0.35 + k * 0.22, 0.325))
+
+
+func table(p: Vector3, turn: float) -> Node3D:
+	var n := ground(p, turn)
+	var steel := paint(Color(0.18, 0.18, 0.16), 1.0, 0.7)
+	box(n, Vector3(1.7, 0.05, 0.8), steel, Vector3(0, 0.78, 0))
+	for x in [-0.78, 0.78]:
+		for z in [-0.34, 0.34]:
+			rod(n, Vector3(x, 0, z), Vector3(x, 0.78, z), 0.025, steel)
+	return n
+
+
+func hoist(p: Vector3) -> Node3D:
+	var n := ground(p)
+	var steel := paint(Color(0.26, 0.20, 0.05), 1.0, 0.7)
+	box(n, Vector3(2.0, 0.08, 2.0), steel, Vector3(0, 0.06, 0))
+	for x in [-0.95, 0.95]:
+		for z in [-0.95, 0.95]:
+			rod(n, Vector3(x, 0, z), Vector3(x, 2.5, z), 0.045, steel)
+		for y in [0.5, 1.0]:
+			rod(n, Vector3(x, y, -0.95), Vector3(x, y, 0.95), 0.025, steel)
+	box(n, Vector3(2.0, 0.06, 2.0), steel, Vector3(0, 2.5, 0))
+	var up := cave.trace(n.position + Vector3.UP * 3.0, Vector3.UP, 30.0)
+	rod(n, Vector3(0, 2.5, 0), Vector3(0, 3.0 + up, 0), 0.03, paint(Color(0.08, 0.08, 0.08), 1.0, 0.4))
+	return n
+
+
+## A cable laid along the floor by someone who wanted to find the way back.
+func cable(way: PackedVector3Array) -> void:
+	var pts := PackedVector3Array()
+	for i in way.size() - 1:
+		var n := maxi(int(way[i].distance_to(way[i + 1]) / 0.9), 1)
+		for k in n:
+			var p := way[i].lerp(way[i + 1], float(k) / n)
+			p += Vector3(sin(pts.size() * 0.6) * 0.5, 0, cos(pts.size() * 0.43) * 0.5)
+			p.y += 0.5
+			if cave.dist(p) > 0.05:
+				pts.append(p + Vector3.DOWN * (cave.trace(p, Vector3.DOWN, 12.0) - 0.02))
+	if pts.size() < 3:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in pts.size():
+		var d := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var x := d.cross(Vector3.UP).normalized()
+		var y := x.cross(d)
+		for k in 6:
+			var a := TAU * k / 5.0
+			var o := x * cos(a) + y * sin(a)
+			st.set_normal(o)
+			st.add_vertex(pts[i] + o * 0.022)
+	for i in pts.size() - 1:
+		for k in 5:
+			var o := i * 6 + k
+			for q in [o, o + 1, o + 6, o + 1, o + 7, o + 6]:
+				st.add_index(q)
+	add(self, st.commit(), paint(Color(0.30, 0.06, 0.02), 0.0, 0.35), Vector3.ZERO)
+
+
+## Paper. Pale enough to catch a torch.
+func paper(p: Vector3, turn: float) -> Vector3:
+	var n := ground(p, turn)
+	var q := BoxMesh.new()
+	q.size = Vector3(0.24, 0.006, 0.32)
+	add(n, q, paint(Color(0.62, 0.58, 0.46), 0.0, 0.25), Vector3(0, 0.03, 0), Vector3(0.05, 0, 0.04))
+	return n.position
+
+
+## Marks cut into a wall: a tally somebody kept, that stops making sense.
+func tally(from: Vector3, dir: Vector3, count: int) -> void:
+	var p := from + dir * cave.trace(from, dir, 20.0)
+	var s := cave.probe(p + (from - p).normalized() * 0.2)
+	var n := Vector3(s.x, s.y, s.z)
+	var x := Vector3.UP.cross(n).normalized()
+	var y := n.cross(x)
+	var chalk := paint(Color(0.55, 0.54, 0.48), 0.0, 0.3)
+	for i in count:
+		var col := i % 20
+		var row := i / 20
+		var at := p + x * (col * 0.075 + (col / 5) * 0.06 - 0.9) + y * (0.35 - row * 0.24)
+		at = cave.to_surface(at)
+		var b := BoxMesh.new()
+		b.size = Vector3(0.012, 0.17 + 0.03 * sin(i * 3.0), 0.05)
+		var mi := add(self, b, chalk, at)
+		mi.basis = Basis(x, y, n).rotated(n, 1.05 if i % 5 == 4 else 0.08 * sin(i * 5.0))

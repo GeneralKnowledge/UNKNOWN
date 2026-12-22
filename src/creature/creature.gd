@@ -14,9 +14,12 @@ var mind: Mind
 var nav: Navigator
 var limbs: Array[Limb] = []
 var faces: Array[Face] = []
+var torsos: Array[Torso] = []
 var limb_view: ChainRenderer
 var hand_view: PartRenderer
+var foot_view: PartRenderer
 var head_view: PartRenderer
+var torso_view: PartRenderer
 var distress := 0.0           ## 0 calm, 1 overwhelmed; shows on the faces
 var status := ""              ## what the body is doing, for the lab readout
 var draw_debug := false
@@ -32,6 +35,7 @@ static func spawn(p_cfg: CreatureConfig, p_cave: CaveField, at: Vector3, p_headl
 	match p_cfg.plan:
 		CreatureConfig.Plan.MASS: c = MassPlan.new()
 		CreatureConfig.Plan.SPINE: c = SpinePlan.new()
+		CreatureConfig.Plan.GRAFT: c = GraftPlan.new()
 		_: c = HubPlan.new()
 	c.cfg = p_cfg
 	c.cave = p_cave
@@ -77,6 +81,11 @@ func distance_to(_q: Vector3) -> float:
 	return INF
 
 
+## Spreads arms and legs evenly through a count, by the share that are arms.
+func _is_arm(i: int) -> bool:
+	return int((i + 1) * cfg.hands + 0.001) > int(i * cfg.hands + 0.001)
+
+
 func extent() -> AABB:
 	return AABB(centre() - Vector3.ONE * 8.0, Vector3.ONE * 16.0)
 
@@ -96,6 +105,14 @@ func _dress() -> void:
 			hand_view = PartRenderer.new()
 			hand_view.setup(MeshForge.hand(), "hand", handed, cfg.rng_seed)
 			add_child(hand_view)
+		if handed < limbs.size():
+			foot_view = PartRenderer.new()
+			foot_view.setup(MeshForge.foot(), "hand", limbs.size() - handed, cfg.rng_seed)
+			add_child(foot_view)
+	if not torsos.is_empty():
+		torso_view = PartRenderer.new()
+		torso_view.setup(MeshForge.torso(), "hand", torsos.size(), cfg.rng_seed)
+		add_child(torso_view)
 	if not faces.is_empty():
 		head_view = PartRenderer.new()
 		head_view.setup(MeshForge.head(), "head", faces.size(), cfg.rng_seed)
@@ -108,6 +125,8 @@ func advance(dt: float) -> void:
 		debug_lines.clear()
 		debug_colors.clear()
 	_live(dt)
+	for l in limbs:
+		l.settle(dt)
 	_voice -= dt * (1.0 + distress * 3.0)
 	if _voice <= 0.0:
 		_voice = rng.randf_range(5.0, 14.0)
@@ -119,43 +138,83 @@ func advance(dt: float) -> void:
 		_draw_limbs(box)
 		if head_view:
 			head_view.upload(box)
+		if torso_view:
+			torso_view.upload(box)
 
 
 func _draw_limbs(box: AABB) -> void:
 	if limb_view == null:
 		return
-	var h := 0
+	var hands := 0
+	var feet := 0
 	for i in limbs.size():
 		var l := limbs[i]
-		var hand_dir: Vector3
+		var along: Vector3
+		var end: Vector3
 		if l.primary:
-			limb_view.set_limb(i, l.joints, l.radii, l.pole, i * 0.37)
+			limb_view.set_limb(i, l.joints, l.radii, l.pole, i * 0.37, not l.has_hand)
 			var n := l.joints.size()
-			hand_dir = l.joints[n - 1] - l.joints[n - 2]
+			end = l.joints[n - 1]
+			along = l.joints[n - 2].direction_to(end)
 		else:
-			limb_view.set_limb_ends(i, l.root, l.tip, l.radii[0], l.radii[l.radii.size() - 1], l.pole,
-					l.length * l.extension * 0.55, l.length * l.extension * 0.45, i * 0.37)
-			hand_dir = l.tip - l.root - l.pole * l.length * 0.5
-		if l.has_hand and hand_view:
-			var size := l.radii[l.radii.size() - 1] * 8.6
-			var y := hand_dir.normalized()
-			var z := l.normal
-			var gripping := l.state == Limb.PLANTED
-			if gripping:
-				# Palm flat on the rock, fingers pointing on from the arm.
-				y = (y - z * y.dot(z))
-				y = y.normalized() if y.length_squared() > 0.01 else z.cross(l.pole).normalized()
-			else:
-				z = l.pole - y * l.pole.dot(y)
-				z = z.normalized() if z.length_squared() > 0.001 else y.cross(Vector3.RIGHT).normalized()
-			var x := y.cross(z).normalized()
-			z = x.cross(y)
-			hand_view.put(h, Basis(x * size, y * size, z * size), l.hand() + (z * 0.06 - y * 0.18) * size * float(gripping),
-					l.curl, 0.5 if gripping else 0.15, i * 0.61, 0.0)
-			h += 1
+			end = l.tip + l.normal * l.heel() * l.sole
+			limb_view.set_limb_ends(i, l.root, end, l.radii[0], l.radii[2], l.pole, l.bones[0], l.bones[1], i * 0.37, not l.has_hand)
+			along = l.root.direction_to(end) - l.pole * 0.4
+		var b := _end_basis(l, along.normalized()) * Basis.from_scale(Vector3(l.side, 1, 1) * l.end_size())
+		if l.has_hand:
+			hand_view.put(hands, b, end, l.curl, 0.15 + 0.35 * l.sole, i * 0.61, 0.0)
+			hands += 1
+		else:
+			foot_view.put(feet, b, end, 0.10 + l.curl * 0.25 * (1.0 - l.sole), 0.1, i * 0.61, 0.0)
+			feet += 1
 	limb_view.upload(box)
 	if hand_view:
 		hand_view.upload(box)
+	if foot_view:
+		foot_view.upload(box)
+
+
+## Y along the fingers or toes, Z out of the back of the hand or top of the
+## foot. In the air they follow the limb; on the rock they lie flat.
+func _end_basis(l: Limb, along: Vector3) -> Basis:
+	var y := along
+	var z := l.pole
+	if not l.has_hand:
+		# Toes forward of the shin, a little pointed.
+		y = (along * 0.8 + (l.pole - along * l.pole.dot(along)).normalized() * 0.75).normalized()
+		z = -along
+	var free := _frame(y, z)
+	if l.sole <= 0.0:
+		return free
+	return free.slerp(_frame(l.heading, l.normal, true), l.sole)
+
+
+static func _frame(y: Vector3, z: Vector3, keep_z := false) -> Basis:
+	if keep_z:
+		y -= z * y.dot(z)
+		y = y.normalized() if y.length_squared() > 0.0001 else z.cross(Vector3(0.31, 0.2, 0.93)).normalized()
+	else:
+		z -= y * z.dot(y)
+		z = z.normalized() if z.length_squared() > 0.0001 else y.cross(Vector3(0.31, 0.2, 0.93)).normalized()
+	return Basis(y.cross(z), y, z)
+
+
+## A trunk, and the head on its neck, which turns to look as far as a neck can.
+func _put_torso(k: int, xf: Transform3D, f: Face, dt: float) -> void:
+	var t := torsos[k]
+	var breath := 1.0 + 0.018 * sin(Senses.now * 1.7 + k * 1.9)
+	torso_view.put(k, xf.basis * Basis.from_scale(Vector3(breath, 1.0, breath * breath) * t.size), xf.origin, 0.0, 0.0, k * 0.83 + 0.2, 0.0)
+	if f == null:
+		return
+	var neck := xf.translated_local((Torso.NECK + Vector3(0, 0.055, 0)) * t.size)
+	var want := neck.basis.inverse() * neck.origin.direction_to(mind.attention)
+	var yaw := clampf(atan2(want.x, maxf(want.z, 0.05)), -1.2, 1.2)
+	var pitch := clampf(asin(clampf(want.y, -1.0, 1.0)), -0.7, 1.1)
+	f.neck = f.neck.lerp(Vector2(yaw, pitch), 1.0 - exp(-1.1 * dt))
+	neck.basis = neck.basis * Basis(Vector3.UP, f.neck.x) * Basis(Vector3.RIGHT, -f.neck.y) * Basis.from_scale(Vector3.ONE * f.scale)
+	neck = neck.translated_local(Vector3(0, 0.03, 0.0))
+	f.tick(dt, neck, mind.attention, distress)
+	f.put(head_view, faces.find(f), neck)
 
 
 func _line(a: Vector3, b: Vector3, c: Color) -> void:

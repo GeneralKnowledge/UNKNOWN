@@ -4,8 +4,8 @@ config_version=5
 [application]
 
 config/name="UNKNOWN"
-config/description="A creature laboratory: procedural anatomy, procedural locomotion."
-run/main_scene="res://scenes/lab.tscn"
+config/description="A cave that is alive, and what sings at the end of it."
+run/main_scene="res://scenes/hollow.tscn"
 config/features=PackedStringArray("4.5", "Forward Plus")
 boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/show_image=false
@@ -32,3 +32,74 @@ environment/volumetric_fog/volume_size=48
 environment/volumetric_fog/volume_depth=48
 lights_and_shadows/positional_shadow/atlas_size=2048
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)
+
+[shader_globals]
+
+haze_map={
+"type": "sampler3D",
+"value": ""
+}
+haze_noise={
+"type": "sampler3D",
+"value": ""
+}
+haze_origin={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+haze_extent={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+torch_at={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+torch_to={
+"type": "vec3",
+"value": Vector3(0, 0, -1)
+}
+torch_power={
+"type": "float",
+"value": 0.0
+}
+haze_steps={
+"type": "int",
+"value": 8
+}
+glow_at_0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+glow_at_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+glow_at_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+glow_at_3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+glow_color_0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+glow_color_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+glow_color_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+glow_color_3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pulse={
+"type": "float",
+"value": 0.0
+}

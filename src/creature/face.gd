@@ -11,6 +11,7 @@ var scale := 1.0
 ## the body plan wants it to mean.
 var host := 0
 var offset := Vector3.ZERO
+var neck := Vector2.ZERO      ## how far the neck is turned
 var roll := 0.0
 
 var _want := Vector2.ZERO
