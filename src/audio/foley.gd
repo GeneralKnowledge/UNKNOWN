@@ -63,6 +63,14 @@ func close() -> void:
 			out.drop(v)
 
 
+## The body is out of the story for now: nothing of it goes on sounding.
+func hush() -> void:
+	for v: Acoustics.Voice in [_scraping, _flesh, _grind] + _legs:
+		if v:
+			v.level = 0.0
+	_drag = 0.0
+
+
 ## Call after the body has moved.
 func tick(dt: float) -> void:
 	_turn += 1

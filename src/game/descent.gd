@@ -158,10 +158,21 @@ func _physics_process(dt: float) -> void:
 			_safe = _room
 	observer.fear = director.dread
 	ambience.dread = maxf(director.dread, chant.nearness * 0.6)
+	_mix(dt)
 	hud.feel(maxf(director.dread * 0.6, _grip))
 	_check_caught(dt)
 	_check_paper(eye)
 	_finish(dt, eye)
+
+
+## The nearer the singing, the more the cave holds its breath for it. When it
+## stops there is almost nothing: water, somewhere, and you.
+func _mix(dt: float) -> void:
+	var back := 5.0 * smoothstep(0.55, 0.9, chant.nearness)
+	if chant.climbing >= 0.0:
+		back = 14.0 if not chant.over else 20.0
+	acoustics.trim = move_toward(acoustics.trim, -9.0 - back, dt * (3.0 if not chant.over else 40.0))
+	ambience.hold = move_toward(ambience.hold, -back * 0.8, dt * (3.0 if not chant.over else 40.0))
 
 
 func _process(dt: float) -> void:

@@ -14,6 +14,7 @@ const DRIPS := 46
 
 var out: Acoustics
 var cave: CaveField
+var hold := 0.0               ## dB taken off the bed of the cave
 var dread := 0.0              ## 0..1, set by whoever is telling the story
 
 var _drips: Array = []        ## [roof point, where it lands, seconds between, next]
@@ -95,7 +96,8 @@ func _process(dt: float) -> void:
 	if _turn <= 0.0:
 		_turn = 0.5
 		_place_wind()
-	_hollow.volume_db = lerpf(_hollow.volume_db, lerpf(-34.0, -9.0, dread), 1.0 - exp(-0.7 * dt))
+	_rumble.volume_db = -17.0 + hold
+	_hollow.volume_db = lerpf(_hollow.volume_db, lerpf(-36.0, -15.0, dread) + hold, 1.0 - exp(-0.7 * dt))
 	_crack_in -= dt
 	if _crack_in <= 0.0:
 		_crack_in = _rng.randf_range(22.0, 70.0)

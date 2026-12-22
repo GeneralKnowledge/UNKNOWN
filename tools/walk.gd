@@ -26,6 +26,7 @@ func _built() -> void:
 		if "=" in a:
 			_args[a.get_slice("=", 0)] = a.substr(a.find("=") + 1)
 	seed(int(_args.get("seed", "1")))
+	process_priority = 100    # after everything that sets a volume
 	_begin.call_deferred()
 
 
@@ -44,6 +45,22 @@ func _begin() -> void:
 func _leg(from: Vector3, to: Vector3) -> void:
 	_path.append_array(cave.layout.route(from, to).points)
 	_path.append(to)
+
+
+## Hear one part alone: solo=chant, solo=near (feet, breath, the bed of the
+## cave) or solo=rest (all that has a place). blind=1 draws nothing, which makes
+## a recording with --write-movie quick.
+func _process(dt: float) -> void:
+	super(dt)
+	if _args.has("blind"):
+		observer.camera.cull_mask = 0
+	var solo: String = _args.get("solo", "")
+	if solo.is_empty() or cave == null:
+		return
+	for part: Array in [["chant", chant], ["near", ambience], ["rest", acoustics]]:
+		if part[0] != solo:
+			for a in part[1].get_children():
+				a.volume_db = -80.0
 
 
 func note(what: String) -> void:

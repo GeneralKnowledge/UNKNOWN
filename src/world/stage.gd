@@ -93,6 +93,7 @@ func advance(dt: float) -> void:
 	for i in creatures.size():
 		var c := creatures[i]
 		if not c.visible:
+			_ears[c].hush()
 			continue
 		if (_tick + i * 7) % 24 == 0:
 			_noticed[c] = _matters(c)
