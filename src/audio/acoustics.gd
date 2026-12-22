@@ -31,6 +31,7 @@ const UNIT := 5.0
 
 var cave: CaveField
 var ear := Vector3.ZERO
+var trim := -9.0               ## dB on everything that has a place
 var _pool: Array[AudioStreamPlayer3D] = []
 var _loudness: PackedFloat32Array = []
 var _voices: Array[Voice] = []
@@ -53,6 +54,10 @@ func setup(p_cave: CaveField) -> void:
 	if AudioServer.get_bus_index("Cave") < 0:
 		_bus("Cave", [_echo, _reverb])
 		_bus("Deep", [_far_reverb])
+		# Something very large, very close, should not crackle.
+		var ceiling := AudioEffectHardLimiter.new()
+		ceiling.ceiling_db = -0.6
+		AudioServer.add_bus_effect(0, ceiling)
 	else:
 		_echo = AudioServer.get_bus_effect(AudioServer.get_bus_index("Cave"), 0)
 		_reverb = AudioServer.get_bus_effect(AudioServer.get_bus_index("Cave"), 1)
@@ -207,7 +212,7 @@ func _start(stream: AudioStream, h: Heard, db: float, pitch: float, loud: float)
 	var a := _pool[pick]
 	_loudness[pick] = loud
 	a.stream = stream
-	a.volume_db = db - h.muffle * 12.0
+	a.volume_db = db + trim - h.muffle * 12.0
 	a.pitch_scale = maxf(pitch, 0.05)
 	_place(a, h.at, h.muffle)
 	a.play()
@@ -274,7 +279,7 @@ func _follow(v: Voice, dt: float, listen: bool) -> void:
 		if not v.player.playing:
 			v.player.global_position = h.at
 	_place(v.player, v.player.global_position.lerp(v._heard, 1.0 - exp(-7.0 * dt)), v._muffle)
-	v.player.volume_db = v.gain + linear_to_db(v._now) - v._muffle * 12.0
+	v.player.volume_db = v.gain + linear_to_db(v._now) + trim - v._muffle * 12.0
 	v.player.pitch_scale = clampf(v.pitch, 0.1, 4.0)
 	if not v.player.playing:
 		v.player.play(randf() * 6.0)

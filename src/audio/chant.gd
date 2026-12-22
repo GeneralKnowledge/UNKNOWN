@@ -12,11 +12,11 @@ signal ended                  ## the last chord has been cut off
 
 ## name: [starts to be heard at, all there by (metres to walk), dB at full]
 const LAYERS := {
-	"chant_far": [260.0, 120.0, -15.0],
-	"chant_drone": [150.0, 45.0, -11.0],
-	"chant_low": [135.0, 40.0, -7.0],
-	"chant_fifth": [85.0, 24.0, -9.0],
-	"chant_high": [52.0, 12.0, -8.0],
+	"chant_far": [260.0, 120.0, -12.0],
+	"chant_drone": [150.0, 45.0, -8.0],
+	"chant_low": [135.0, 40.0, -4.0],
+	"chant_fifth": [85.0, 24.0, -6.0],
+	"chant_high": [52.0, 12.0, -5.0],
 }
 const CLIMB := 36.0           ## seconds from the first chord to the silence
 
@@ -48,7 +48,7 @@ func setup(out: Acoustics, at: Vector3) -> void:
 		add_child(a)
 		_players[key] = a
 	_glory.stream = load(SoundBank.DIR + "glory.ogg")
-	_glory.volume_db = -1.0
+	_glory.volume_db = 0.5
 	add_child(_glory)
 	for a: AudioStreamPlayer3D in _players.values():
 		a.play()
@@ -71,10 +71,8 @@ func _process(dt: float) -> void:
 		away = h.distance
 		_dir = _out.ear.direction_to(h.at)
 	nearness = lerpf(nearness, clampf(1.0 - away / 230.0, 0.0, 1.0), 1.0 - exp(-dt))
-	var give_way := 0.0
 	if climbing >= 0.0:
 		climbing += dt
-		give_way = clampf(climbing / 7.0, 0.0, 1.0)
 		if climbing > CLIMB and not over:
 			over = true
 			ended.emit()
@@ -84,6 +82,9 @@ func _process(dt: float) -> void:
 		var here := clampf(inverse_lerp(l[0], l[1], away), 0.0, 1.0)
 		if key == "chant_far":
 			here *= 1.0 - 0.8 * clampf(inverse_lerp(90.0, 40.0, away), 0.0, 1.0)
+		# The climb starts from almost nothing, so the voices that led here
+		# stay until it has overtaken them, the low ones longest.
+		var give_way := clampf((climbing - 4.0) / (16.0 if key == "chant_drone" else 10.0), 0.0, 1.0)
 		var want: float = l[2] + 26.0 * (pow(here, 0.7) - 1.0) - give_way * 30.0 if here > 0.01 and not over else -80.0
 		a.volume_db = lerpf(a.volume_db, want, 1.0 - exp(-1.2 * dt))
 		# At arm's length in the right direction: loudness is set above.
