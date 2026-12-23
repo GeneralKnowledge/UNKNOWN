@@ -149,23 +149,40 @@ places and records frame times, slowest 1%, draws, triangles, creatures,
 lights, memory and load time. `docs/baseline.json` is the game before the long
 way. `docs/long-way.json` is after.
 
-Both versions run one after the other on a software renderer, milliseconds a
-frame at Medium. Only the comparison means anything; no graphics card has been
-measured.
+Measured in a browser on a GTX 1060 Max-Q laptop, 1600x900, Medium, sound on,
+no frame limit. Frames a second; "before" is the game before the long way
+(8e9c7ea), "after" is b1f3c3f:
 
-| Place | Before | After | Triangles before | after |
-|---|---|---|---|---|
-| Camp | 223 | 90 | 379 k | 137 k |
-| Narrow way | 252 | 154 | 457 k | 184 k |
-| Great cavern | 436 | 341 | 1736 k | 629 k |
-| Station | 149 | 277 | 1030 k | 1037 k |
-| Nest | 256 | 311 | 597 k | 440 k |
-| The mass, close | 613 | 665 | 1510 k | 1338 k |
-| Hall | 252 | 285 | 860 k | 915 k |
+| Place | Before | After | Slowest 1% after |
+|---|---|---|---|
+| Camp | 71 | 130 | 21 |
+| Narrow way | 70 | 117 | 17 |
+| Great cavern | 24 | 61 | 31 |
+| Station | 27 | 64 | 28 |
+| Nest | 26 | 52 | 25 |
+| The mass, close | 25 | 44 | 22 |
+| Hall | 41 | 74 | 39 |
+| The void | new | 69 | 39 |
+| Skitters | new | 90 | 63 |
+| Upright Ones | new | 155 | 102 |
+| Everything at once | new | 44 | 33 |
 
-The station is slower chiefly because a new passage opens off it, so there is
-more cave to see. The fullest new scene (nine creatures awake together) takes
-about 420 to 470 ms. A single run can be out by 15% or so.
+The target is 60, and never long below 45. What it took, and what to keep in mind:
+
+- **The processor is the limit there, not the graphics card.** Timings from a
+  software renderer say nothing about it. Measure on real hardware.
+- **Measure with sound on.** A browser stays silent until somebody presses
+  something, and silence is much cheaper. In a browser, open
+  `index.html?bench=1&quality=1&frames=120` and click once while it loads.
+  `&only=nest,mass` picks places and `&why=1` prices each part of the picture.
+- **`web/shell.html` holds two of the biggest savings**: it stops the engine
+  sending 344 messages a second for every sound, and stops it waiting for the
+  drawing at the end of every frame. Keep both when changing the page.
+- **Starting an Ogg costs half a millisecond.** Short sounds are kept as QOA in
+  `assets/audio/quick`. After `tools/make_sounds.py`, run `tools/quicken.gd`.
+- **Anything done for the first time makes the picture stop.** `Rehearsal`
+  draws every surface under every kind of light, and reads the short sounds,
+  behind the title. A surface that is only created later is not covered.
 
 ### Adding things
 
@@ -195,9 +212,9 @@ explain their arguments at the top of the script.
 
 ## Known limits
 
-- It was built on a machine with no graphics card or speakers. Frame rate on a
-  real GPU or phone has not been measured, and nobody had listened to the sound
-  when it was written: its loudness and timing were checked from measurements.
+- It was built on a machine with no graphics card or speakers. Frame rate has
+  been measured on one laptop and on no phone. The sound's loudness and timing
+  were checked from measurements, not by ear.
 - One game cave, about three minutes long. It is a vertical slice.
 - Being caught wakes you at the last chamber. There is no health, inventory or
   saving.
