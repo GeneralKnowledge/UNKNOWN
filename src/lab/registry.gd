@@ -81,18 +81,33 @@ static func _about(o: Organism) -> String:
 
 # --- Passing them on -------------------------------------------------------------------------------
 
+## As text, because text gets through wherever a file might not.
 func hand_out(o: Organism) -> void:
+	desk.show_page(self)
+	clear()
+	Kit.empty(_tools)
 	var text := JSON.stringify(o.to_data())
 	var file := "%s.organism.json" % o.name.to_lower().validate_filename().replace(" ", "-")
-	if OS.has_feature("web"):
-		JavaScriptBridge.download_buffer(text.to_utf8_buffer(), file, "application/json")
-		desk.tell("Downloaded as %s" % file)
-	else:
-		DirAccess.make_dir_recursive_absolute("user://exported")
-		var f := FileAccess.open("user://exported/" + file, FileAccess.WRITE)
-		f.store_string(text)
+	Kit.say(_tools, "This is all of %s. Copy it somewhere, and Import in the catalogue will grow it again." % o.name, Kit.INK)
+	var f := Kit.flow(_tools)
+	Kit.button(f, "Copy", func() -> void:
 		DisplayServer.clipboard_set(text)
-		desk.tell("Copied, and saved as %s" % ProjectSettings.globalize_path("user://exported/" + file), 7.0)
+		desk.tell("Copied"))
+	Kit.button(f, "Save as a file", func() -> void:
+		if OS.has_feature("web"):
+			JavaScriptBridge.download_buffer(text.to_utf8_buffer(), file, "application/json")
+			return
+		DirAccess.make_dir_recursive_absolute("user://exported")
+		var to := FileAccess.open("user://exported/" + file, FileAccess.WRITE)
+		to.store_string(text)
+		desk.tell("Saved as %s" % ProjectSettings.globalize_path("user://exported/" + file), 7.0))
+	Kit.button(f, "Back to the table", close)
+	var box := TextEdit.new()
+	box.text = text
+	box.editable = false
+	box.custom_minimum_size.y = 220
+	box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	_tools.add_child(box)
 
 
 func _import() -> void:

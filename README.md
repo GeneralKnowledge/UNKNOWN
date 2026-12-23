@@ -118,6 +118,44 @@ what it can, which may not be what the mind asked for.
 | `src/render/crowd.gd` | The people a great body is made of |
 | `src/world/quality.gd` | Low, Medium, High, Ultra: fog, light, particles, shadows, detail of bodies |
 
+### The Creature Laboratory
+
+*Creature lab* on the title screen. The bodies on the table are grown, moved and
+drawn by the same code as the ones in the cave.
+
+- **Specimen:** turn it, zoom to a fingernail, look from below. Studio, cave,
+  silhouette, wireframe and skeleton views. Stand, walk, an obstacle course,
+  crawl, climb, feed, react, rest. Pause, slow down, step a frame at a time in
+  either direction. *Contacts* shows what each limb holds and where the weight
+  falls. Tap a limb to read its joints or change it.
+- **Shape:** randomise appearance, anatomy, movement, behaviour or everything,
+  with any part or single trait locked, or set it all by hand.
+- **Mutate:** 46 changes. Each works on the blueprint, and what it does to the
+  way the animal moves is found out by growing it. *Let it practise* has it try
+  small changes to how it walks and keep what works.
+- **Evolve:** twenty variations at a time, eight things to ask of them, and the
+  next twenty from the ones you choose. There is no overall score.
+- **Compare:** two bodies doing the same thing at the same moment, with live
+  measurements, trials and a list of every difference.
+- **Catalogue:** save, duplicate, export, import, and a family tree. *Release
+  into the cave* makes a specimen one of those who live in the game.
+- **Cost:** triangles, bones, joints, IK, memory and time, and the frame rate at
+  each level of detail on your machine.
+
+| File | What it does |
+|---|---|
+| `src/life/organism.gd` | One individual: its genes, parents, history and what it managed. Genes are whatever differs from the defaults in `creature_config.gd`, so a new trait there needs nothing here |
+| `src/life/mutation.gd` | What can change, and randomising with locks |
+| `src/life/trials.gd` | The real body put through something, measured without being drawn; practice |
+| `src/life/catalogue.gd` | Everybody on record, in `user://catalogue.json` |
+| `src/life/census.gd` | Who lives in the cave. A creature you have seen well is written down, and it is the same one next time |
+| `src/life/vivarium.gd` | The room, the course and the trial grounds |
+| `src/lab/laboratory.gd`, `desk.gd` | The table, and the instruments round it |
+
+`tests/life.gd` checks it: records survive being saved, relatives keep in common
+what did not change, every mutation works on every body it is offered to, and
+weight has consequences.
+
 ### Adding things
 
 - **A parameter:** add an `@export` and a line in `SPECS` in
