@@ -43,6 +43,187 @@ $GODOT_HEAD_INCLUDE
 	});
 })();
 
+// The engine builds one graphics program for every surface under every mix of
+// lights, 280 of them, and stands still while the browser works on each. On a
+// first visit that is a third of a second a time, over a minute in all, and a
+// third of them are never drawn with. So the page answers "ready" at once and
+// notes down what the engine wants of the program. The browser builds the ones
+// that turn out to be needed, several at a time, while the game goes on. A
+// surface whose program is not there yet is left out of the picture until it is.
+(function () {
+	if (!window.WebGL2RenderingContext) return;
+	const real = WebGL2RenderingContext.prototype;
+	const AT_ONCE = 6;
+	const NONE = 0xFFFFFFFF;
+	let waiting = () => 0;
+	let missed = 0, built = 0;
+	window.unknownPrograms = {
+		waiting: () => waiting(),
+		built: () => built,
+		missed: () => { const n = missed; missed = 0; return n; },   // draws left out since last asked
+	};
+
+	window.unknownPatience = (gl) => {
+		const parallel = gl.getExtension('KHR_parallel_shader_compile');
+		const queue = [], building = [];
+		let going = false;
+		let now = null;             // the program the engine thinks is in use
+
+		const make = (p) => {
+			for (const h of p.parts) {
+				h.made = real.createShader.call(gl, h.kind);
+				real.shaderSource.call(gl, h.made, h.text);
+				real.compileShader.call(gl, h.made);
+				real.attachShader.call(gl, p, h.made);
+			}
+			real.linkProgram.call(gl, p);
+		};
+		// Waits for it if it has to. After this it is an ordinary program.
+		const finish = (p) => {
+			const ok = real.getProgramParameter.call(gl, p, gl.LINK_STATUS);
+			for (const h of p.parts) {
+				if (!ok) console.error('shader: ' + (real.getShaderInfoLog.call(gl, h.made) || ''));
+				real.deleteShader.call(gl, h.made);
+			}
+			if (!ok) console.error('program: ' + real.getProgramInfoLog.call(gl, p));
+			p.parts = null;
+			built++;
+		};
+		const start = (p) => { p.late.state = 1; building.push(p); make(p); };
+		const drop = (list, p) => { const i = list.indexOf(p); if (i >= 0) list.splice(i, 1); };
+		const land = (p) => { drop(building, p); finish(p); p.late.state = 2; };
+		const wanted = (p) => { if (p.late.state === 0 && !p.late.asked++) queue.push(p); };
+		// What is in front of the player is asked for in every picture, what is being
+		// rehearsed only once.
+		const next = () => {
+			let best = 0;
+			for (let i = 1; i < queue.length; i++) if (queue[i].late.asked > queue[best].late.asked) best = i;
+			return queue.splice(best, 1)[0];
+		};
+		const pump = () => {
+			for (const p of building.slice()) {
+				if (!parallel || real.getProgramParameter.call(gl, p, parallel.COMPLETION_STATUS_KHR)) land(p);
+			}
+			while (queue.length && building.length < (parallel ? AT_ONCE : 1)) start(next());
+			requestAnimationFrame(pump);
+		};
+
+		// Tell the finished program everything it was told while it was not there.
+		const settle = (p) => {
+			const late = p.late;
+			p.late = null;
+			real.useProgram.call(gl, p);
+			for (const [name, slot] of late.blocks) {
+				const i = real.getUniformBlockIndex.call(gl, p, name);
+				if (i !== NONE) real.uniformBlockBinding.call(gl, p, i, slot);
+			}
+			for (const [name, [how, args]] of late.told) {
+				const at = real.getUniformLocation.call(gl, p, name);
+				if (at) real[how].call(gl, at, ...args);
+			}
+		};
+		// Something only the real program can answer.
+		const force = (p) => {
+			if (p.late.state === 0) { drop(queue, p); start(p); }
+			if (p.late.state === 1) land(p);
+		};
+		const ready = () => {
+			if (!now || !now.late) return true;
+			const late = now.late;
+			if (late.state < 2) {
+				if (!late.urgent) { wanted(now); missed++; return false; }
+				force(now);
+			}
+			settle(now);
+			return true;
+		};
+
+		gl.createShader = (kind) => ({ kind, text: '' });
+		gl.shaderSource = (h, text) => { h.text = text; };
+		gl.getShaderSource = (h) => h.text;
+		gl.compileShader = () => {};
+		gl.deleteShader = () => {};
+		gl.getShaderParameter = (h, what) => what === gl.SHADER_TYPE ? h.kind : true;
+		gl.getShaderInfoLog = () => '';
+		gl.attachShader = (p, h) => { (p.parts = p.parts || []).push(h); };
+		gl.linkProgram = (p) => {
+			const text = p.parts.map((h) => h.text).join('\n');
+			const names = new Map();
+			for (const m of text.matchAll(/\buniform\s+(?:(?:low|medium|high)p\s+)?\w+(?:\[(\d+)\])?\s+(\w+)\s*(?:\[(\w+)\])?\s*[;=]/g)) {
+				const many = m[1] || m[3];
+				names.set(m[2], many ? { name: m[2] + '[0]', size: +many || 64, type: 0 } : { name: m[2], size: 1, type: 0 });
+			}
+			const blocks = [...text.matchAll(/\buniform\s+(\w+)\s*\{/g)].map((m) => m[1]);
+			if (!going) {
+				going = true;
+				waiting = () => queue.length + building.length;
+				requestAnimationFrame(pump);
+			}
+			p.late = {
+				state: 0, asked: 0,
+				// The small ones (copies, blurs, the title) are quick and nothing shows without
+				// them. Shadows are drawn once and kept, so a hole in one would stay.
+				urgent: !/uniform\s+SceneDataBlock/.test(text) || /#define MODE_RENDER_DEPTH/.test(text),
+				names: [...names.values()], blockNames: blocks, blocks: new Map(), told: new Map(),
+			};
+		};
+		gl.getProgramParameter = (p, what) => {
+			if (!p.late) return real.getProgramParameter.call(gl, p, what);
+			return what === gl.ACTIVE_UNIFORMS ? p.late.names.length : true;
+		};
+		gl.getProgramInfoLog = (p) => p.late ? '' : real.getProgramInfoLog.call(gl, p);
+		gl.getActiveUniform = (p, i) => p.late ? p.late.names[i] : real.getActiveUniform.call(gl, p, i);
+		gl.getUniformBlockIndex = (p, name) => {
+			if (!p.late) return real.getUniformBlockIndex.call(gl, p, name);
+			const i = p.late.blockNames.indexOf(name);
+			return i < 0 ? NONE : i;
+		};
+		gl.uniformBlockBinding = (p, i, slot) => {
+			if (p.late) p.late.blocks.set(p.late.blockNames[i], slot);
+			else real.uniformBlockBinding.call(gl, p, i, slot);
+		};
+		gl.getUniformLocation = (p, name) => p.late ? { of: p, name, at: undefined } : real.getUniformLocation.call(gl, p, name);
+		for (const how of Object.getOwnPropertyNames(real).filter((k) => /^uniform(Matrix)?\d/.test(k))) {
+			const tell = real[how];
+			gl[how] = (at, a, b, c, d) => {
+				if (at && at.of) {
+					const late = at.of.late;
+					if (late) {
+						// A view of the engine's memory: keep what is in it now.
+						if (ArrayBuffer.isView(a)) late.told.set(at.name, [how, [a.slice(b || 0, c ? (b || 0) + c : undefined)]]);
+						else if (ArrayBuffer.isView(b)) late.told.set(at.name, [how, [a, b.slice(c || 0, d ? (c || 0) + d : undefined)]]);
+						else late.told.set(at.name, [how, [a, b, c, d].filter((x) => x !== undefined)]);
+						return;
+					}
+					if (at.at === undefined) at.at = real.getUniformLocation.call(gl, at.of, at.name);
+					at = at.at;
+				}
+				if (at) tell.call(gl, at, a, b, c, d);
+			};
+		}
+		gl.getAttribLocation = (p, name) => {
+			if (p.late) force(p);
+			return real.getAttribLocation.call(gl, p, name);
+		};
+		gl.useProgram = (p) => {
+			now = p;
+			if (p && p.late) {
+				if (p.late.state < 2) return;
+				settle(p);
+			} else real.useProgram.call(gl, p);
+		};
+		gl.beginTransformFeedback = (a) => { ready(); real.beginTransformFeedback.call(gl, a); };
+		gl.deleteProgram = (p) => {
+			if (p) { drop(queue, p); drop(building, p); }
+			real.deleteProgram.call(gl, p);
+		};
+		for (const how of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+			const draw = real[how];
+			gl[how] = (a, b, c, d, e) => { if (ready()) draw.call(gl, a, b, c, d, e); };
+		}
+	};
+})();
+
 // At the end of every frame the engine asks the browser which switches are set and
 // what it is drawing into. The browser has to finish all the drawing before it can
 // answer, so the game stood still for up to a third of each frame. The page keeps
@@ -79,6 +260,7 @@ $GODOT_HEAD_INCLUDE
 			if (what === gl.FRAMEBUFFER_BINDING) return target;
 			return gl2.getParameter.call(gl, what);
 		};
+		window.unknownPatience(gl);
 		return gl;
 	};
 })();

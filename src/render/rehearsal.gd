@@ -7,14 +7,11 @@ extends Node
 ## while it does. So while the title is up, one small copy of every surface is
 ## shown to every kind of light in a viewport nobody sees, a few at a time, and
 ## the short sounds are read in between.
+##
+## In a browser nothing waits for a program (see web/shell.html), so there all of
+## it is asked for at once and built while the game goes on.
 
 signal finished
-
-## Nobody can see the cave just now, so it need not be drawn meanwhile.
-var in_the_dark := false:
-	set(v):
-		in_the_dark = v
-		get_viewport().disable_3d = v and not done
 
 const FAR := Vector3(0, 900, 0)
 const AT_ONCE := 4                ## surfaces met in one picture
@@ -30,6 +27,8 @@ var _torch := SpotLight3D.new()
 var _shadowed := OmniLight3D.new()
 var _parts: Array[GeometryInstance3D] = []
 var _met := {}
+var _asked := false             ## everything has been asked for
+var _whole := 0                 ## pictures in a row with nothing missing
 
 
 func setup(of: Node) -> void:
@@ -100,15 +99,36 @@ func _cast(from: GeometryInstance3D, mesh: Mesh, m: Material, many: MultiMesh) -
 	_parts.append(copy)
 
 
+## How many programs the browser has still to build.
+static func waiting() -> int:
+	return int(JavaScriptBridge.eval("unknownPrograms.waiting()", true)) if OS.has_feature("web") else 0
+
+
+## True once everything in front of the camera has been drawn, with nothing left
+## out for want of a program.
+func seen() -> bool:
+	if not OS.has_feature("web"):
+		return done
+	if not _asked:
+		return false
+	_whole = _whole + 1 if int(JavaScriptBridge.eval("unknownPrograms.missed()", true)) == 0 else 0
+	return _whole > 3
+
+
 func _run() -> void:
+	var web := OS.has_feature("web")
+	var at_once := _parts.size() if web else AT_ONCE
+	# What the title is standing in front of comes first.
+	for _i in 4:
+		await RenderingServer.frame_post_draw
 	for lit: Array in LIGHTS:
 		if lit[2] and Quality.current().shadows == 0:
 			continue
 		_lamp.visible = lit[0]
 		_torch.visible = lit[1]
 		_shadowed.visible = lit[2]
-		for i in range(0, _parts.size(), AT_ONCE):
-			var now := _parts.slice(i, i + AT_ONCE)
+		for i in range(0, _parts.size(), at_once):
+			var now := _parts.slice(i, i + at_once)
 			for p in now:
 				p.visible = true
 			_view.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -117,8 +137,10 @@ func _run() -> void:
 			for p in now:
 				p.visible = false
 	_view.queue_free()
+	_asked = true
 	while SoundBank.get_one_ready():
 		await get_tree().process_frame
+	while waiting() > 0:
+		await get_tree().create_timer(0.1).timeout
 	done = true
-	in_the_dark = false
 	finished.emit()

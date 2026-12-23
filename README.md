@@ -175,14 +175,16 @@ The target is 60, and never long below 45. What it took, and what to keep in min
   something, and silence is much cheaper. In a browser, open
   `index.html?bench=1&quality=1&frames=120` and click once while it loads.
   `&only=nest,mass` picks places and `&why=1` prices each part of the picture.
-- **`web/shell.html` holds two of the biggest savings**: it stops the engine
-  sending 344 messages a second for every sound, and stops it waiting for the
-  drawing at the end of every frame. Keep both when changing the page.
+- **`web/shell.html` holds the biggest savings**: it stops the engine sending
+  344 messages a second for every sound, stops it waiting for the drawing at the
+  end of every frame, and builds graphics programs in the background, only those
+  that are used. Keep all three when changing the page.
 - **Starting an Ogg costs half a millisecond.** Short sounds are kept as QOA in
   `assets/audio/quick`. After `tools/make_sounds.py`, run `tools/quicken.gd`.
 - **Anything done for the first time makes the picture stop.** `Rehearsal`
   draws every surface under every kind of light, and reads the short sounds,
-  behind the title. A surface that is only created later is not covered.
+  from the title on. In a browser a surface it has not met yet is missing from
+  the picture for a moment instead.
 
 ### Adding things
 
