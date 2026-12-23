@@ -10,6 +10,7 @@ const CELL := 0.7
 const SOLID := -4.0
 
 var layout: CaveLayout
+var baked: CaveBake           ## if this one was worked out beforehand
 var origin: Vector3
 var nx: int
 var ny: int
@@ -22,7 +23,7 @@ var _broad: FastNoiseLite
 var _fine: FastNoiseLite
 
 
-static func create(p_layout: CaveLayout) -> CaveField:
+static func create(p_layout: CaveLayout, fresh := false) -> CaveField:
 	var f := CaveField.new()
 	f.layout = p_layout
 	f.origin = p_layout.bounds.position
@@ -31,7 +32,11 @@ static func create(p_layout: CaveLayout) -> CaveField:
 	f.nz = int(p_layout.bounds.size.z / CELL) + 1
 	f._sy = f.nx
 	f._sz = f.nx * f.ny
-	f._carve()
+	f.baked = null if fresh else CaveBake.find(p_layout)
+	if f.baked:
+		f.data = f.baked.unpack()
+	else:
+		f._carve()
 	return f
 
 
@@ -227,6 +232,8 @@ var _meshes: Array = []
 
 ## Naive surface nets, one mesh per chunk, built on worker threads.
 func build_meshes() -> Array[ArrayMesh]:
+	if baked:
+		return baked.meshes
 	_chunks.clear()
 	for k in range(1, nz - 1, CHUNK):
 		for j in range(1, ny - 1, CHUNK):
@@ -240,7 +247,7 @@ func build_meshes() -> Array[ArrayMesh]:
 	for arrays in _meshes:
 		if arrays != null:
 			var m := ArrayMesh.new()
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 			out.append(m)
 	_meshes.clear()
 	return out

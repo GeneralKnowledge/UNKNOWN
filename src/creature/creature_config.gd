@@ -3,7 +3,7 @@ extends Resource
 ## Everything that makes one organism different from another.
 ## A creature is a body plan plus these numbers; there are no animations.
 
-enum Plan { MASS, SPINE, HUB, GRAFT }
+enum Plan { MASS, SPINE, HUB, GRAFT, UPRIGHT, BURROW }
 enum Gait { ALTERNATING, WAVE, RIPPLE, FREE }
 
 @export var title := "organism"
@@ -42,33 +42,43 @@ enum Gait { ALTERNATING, WAVE, RIPPLE, FREE }
 @export var light_response := 0.0     ## -1 flees light, +1 is drawn to it
 @export var climbing := 0.5           ## preference for walls and ceilings
 
+@export_group("Temperament")
+@export var fear := 0.5               ## how little it takes to send it away
+@export var nosiness := 0.5           ## how much it wants to see what you are
+@export var territorial := 0.0        ## how far it will go to be left alone
+@export var social := 0.3             ## whether it would rather be with its own
+
 ## property: [label, group, min, max, step, plans it applies to, needs regrowth]
 const SPECS := {
-	"body_size": ["Body size", "Anatomy", 0.3, 3.5, 0.05, [0, 1, 2, 3], true],
+	"body_size": ["Body size", "Anatomy", 0.3, 3.5, 0.05, [0, 1, 2, 3, 4, 5], true],
 	"body_length": ["Body length (m)", "Anatomy", 6.0, 60.0, 1.0, [1], true],
 	"segments": ["Segments", "Anatomy", 6, 60, 1, [1], true],
-	"limb_count": ["Limbs", "Anatomy", 0, 200, 1, [0, 1, 2, 3], true],
-	"limb_joints": ["Bones per limb", "Anatomy", 2, 5, 1, [0, 1, 2, 3], true],
-	"limb_length": ["Leg length (m)", "Anatomy", 0.5, 2.0, 0.02, [0, 1, 2, 3], true],
-	"limb_thickness": ["Limb thickness", "Anatomy", 0.04, 0.16, 0.005, [0, 1, 2, 3], true],
-	"limb_variation": ["Limb variation", "Anatomy", 0.0, 0.8, 0.05, [0, 1, 2, 3], true],
-	"asymmetry": ["Asymmetry", "Anatomy", 0.0, 1.0, 0.05, [0, 1, 2, 3], true],
-	"face_count": ["Faces", "Anatomy", 0, 30, 1, [0, 1, 2, 3], true],
-	"hands": ["Arms rather than legs", "Anatomy", 0.0, 1.0, 0.05, [0, 1, 2, 3], true],
-	"speed": ["Speed", "Movement", 0.2, 10.0, 0.1, [0, 1, 2, 3], false],
+	"limb_count": ["Limbs", "Anatomy", 0, 200, 1, [0, 1, 2, 3, 4, 5], true],
+	"limb_joints": ["Bones per limb", "Anatomy", 2, 5, 1, [0, 1, 2, 3, 4, 5], true],
+	"limb_length": ["Leg length (m)", "Anatomy", 0.5, 2.0, 0.02, [0, 1, 2, 3, 4, 5], true],
+	"limb_thickness": ["Limb thickness", "Anatomy", 0.04, 0.16, 0.005, [0, 1, 2, 3, 4, 5], true],
+	"limb_variation": ["Limb variation", "Anatomy", 0.0, 0.8, 0.05, [0, 1, 2, 3, 4, 5], true],
+	"asymmetry": ["Asymmetry", "Anatomy", 0.0, 1.0, 0.05, [0, 1, 2, 3, 4, 5], true],
+	"face_count": ["Faces", "Anatomy", 0, 30, 1, [0, 1, 2, 3, 4, 5], true],
+	"hands": ["Arms rather than legs", "Anatomy", 0.0, 1.0, 0.05, [0, 1, 2, 3, 4, 5], true],
+	"speed": ["Speed", "Movement", 0.2, 10.0, 0.1, [0, 1, 2, 3, 4, 5], false],
 	"step_height": ["Step height", "Movement", 0.05, 2.0, 0.05, [1, 2], false],
 	"step_time": ["Step time (s)", "Movement", 0.08, 1.0, 0.02, [1, 2], false],
 	"ride_height": ["Ride height", "Movement", 0.2, 4.0, 0.05, [1, 2], false],
-	"flexibility": ["Body flexibility", "Movement", 0.05, 1.0, 0.01, [0, 1, 2, 3], false],
+	"flexibility": ["Body flexibility", "Movement", 0.05, 1.0, 0.01, [0, 1, 2, 3, 4, 5], false],
 	"grip": ["Grip", "Movement", 0.0, 3.0, 0.05, [0, 1, 2], false],
 	"full_ik_limbs": ["Full-IK limbs", "Movement", 0, 100, 1, [1, 2], true],
 	"collision_response": ["Collision springiness", "Reaction", 0.0, 1.0, 0.05, [0, 2], false],
 	"brace_skill": ["Bracing skill", "Reaction", 0.0, 1.0, 0.05, [0], false],
-	"curiosity": ["Limb curiosity", "Reaction", 0.0, 1.0, 0.05, [0, 1, 2, 3], false],
-	"hearing": ["Hearing", "Reaction", 0.0, 2.0, 0.05, [0, 1, 2, 3], false],
-	"sight": ["Sight", "Reaction", 0.0, 2.0, 0.05, [0, 1, 2, 3], false],
-	"light_response": ["Response to light", "Reaction", -1.0, 1.0, 0.05, [0, 1, 2, 3], false],
+	"curiosity": ["Limb curiosity", "Reaction", 0.0, 1.0, 0.05, [0, 1, 2, 3, 4, 5], false],
+	"hearing": ["Hearing", "Reaction", 0.0, 2.0, 0.05, [0, 1, 2, 3, 4, 5], false],
+	"sight": ["Sight", "Reaction", 0.0, 2.0, 0.05, [0, 1, 2, 3, 4, 5], false],
+	"light_response": ["Response to light", "Reaction", -1.0, 1.0, 0.05, [0, 1, 2, 3, 4, 5], false],
 	"climbing": ["Climbing urge", "Reaction", 0.0, 1.0, 0.05, [1, 2], false],
+	"fear": ["Fear", "Temperament", 0.0, 1.0, 0.05, [2, 4, 5], false],
+	"nosiness": ["Curiosity", "Temperament", 0.0, 1.0, 0.05, [2, 4, 5], false],
+	"territorial": ["Territoriality", "Temperament", 0.0, 1.0, 0.05, [2, 4, 5], false],
+	"social": ["Sociability", "Temperament", 0.0, 1.0, 0.05, [2, 4, 5], false],
 }
 
 
@@ -145,8 +155,66 @@ static func choir() -> CreatureConfig:
 	})
 
 
+## About as tall as you, on two legs. The rest of the arms are for the walls.
+static func upright() -> CreatureConfig:
+	return CreatureConfig.new()._make({
+		title = "An Upright One", plan = Plan.UPRIGHT, rng_seed = 5,
+		body_size = 0.32, limb_count = 6, limb_joints = 3, limb_length = 0.96, limb_thickness = 0.062,
+		limb_variation = 0.12, asymmetry = 0.35, face_count = 1, hands = 0.67,
+		speed = 0.95, step_height = 0.09, step_time = 0.46, curiosity = 0.6, hearing = 1.2, sight = 1.2,
+		climbing = 0.0, fear = 0.5, nosiness = 0.6, social = 0.2,
+	})
+
+
+## Mostly reach. It would rather be above you than near you.
+static func wall_walker() -> CreatureConfig:
+	return CreatureConfig.new()._make({
+		title = "A Wall Walker", plan = Plan.HUB, rng_seed = 52,
+		body_size = 0.3, limb_count = 7, limb_joints = 4, limb_length = 0.90, limb_thickness = 0.050,
+		limb_variation = 0.15, asymmetry = 0.7, face_count = 2, hands = 0.75,
+		speed = 0.75, gait = Gait.FREE, step_height = 0.22, step_time = 0.75, ride_height = 0.62,
+		flexibility = 0.5, grip = 5.0, curiosity = 0.15, hearing = 1.3, sight = 1.0,
+		light_response = -0.3, climbing = 1.0, fear = 0.6, nosiness = 0.5,
+	})
+
+
+## Low, blind and very strong in front. The floor is where it lives.
+static func burrower() -> CreatureConfig:
+	return CreatureConfig.new()._make({
+		title = "A Burrower", plan = Plan.BURROW, rng_seed = 9,
+		body_size = 0.34, limb_count = 6, limb_joints = 2, limb_length = 0.86, limb_thickness = 0.10,
+		limb_variation = 0.15, asymmetry = 0.3, face_count = 1, hands = 0.67,
+		speed = 1.5, step_height = 0.10, step_time = 0.24, curiosity = 0.3, hearing = 1.8, sight = 0.0,
+		climbing = 0.0, fear = 0.45, nosiness = 0.2, territorial = 0.8,
+	})
+
+
 static func presets() -> Array[CreatureConfig]:
-	return [amalgamation(), long_one(), ceiling_crawler(), multitude(), attempt(), choir()]
+	return [amalgamation(), long_one(), ceiling_crawler(), multitude(), attempt(), choir(), upright(), wall_walker(), burrower()]
+
+
+## Another of the same kind. Numbers of arms differ, and so do natures.
+func sibling(p_seed: int) -> CreatureConfig:
+	var r := RandomNumberGenerator.new()
+	r.seed = p_seed
+	var c: CreatureConfig = duplicate()
+	c.rng_seed = p_seed
+	match plan:
+		Plan.UPRIGHT:
+			c.limb_count = 2 + [3, 4, 4, 5, 6][r.randi() % 5]
+			c.limb_length *= r.randf_range(0.92, 1.12)
+			c.limb_joints = 2 if r.randf() < 0.3 else 3
+			c.speed *= r.randf_range(0.8, 1.2)
+		Plan.HUB:
+			c.limb_count += r.randi_range(-1, 2)
+			c.limb_joints = r.randi_range(3, 5)
+			c.speed *= r.randf_range(0.7, 1.3)
+		_:
+			c.limb_length *= r.randf_range(0.9, 1.1)
+			c.body_size *= r.randf_range(0.9, 1.15)
+	for k: String in ["fear", "nosiness", "territorial", "social"]:
+		c.set(k, clampf(float(get(k)) + r.randfn() * 0.22, 0.0, 1.0))
+	return c
 
 
 ## For the command line tools: mass, spine, hub, many, or a number to grow from.
@@ -158,6 +226,9 @@ static func by_name(which: String) -> CreatureConfig:
 		"many": return multitude()
 		"attempt": return attempt()
 		"choir": return choir()
+		"upright": return upright()
+		"walker": return wall_walker()
+		"burrower": return burrower()
 	return random(int(which))
 
 

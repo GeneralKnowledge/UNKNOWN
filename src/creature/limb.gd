@@ -28,6 +28,7 @@ var side := 1.0               ## -1 left, +1 right
 var sole := 0.0               ## 1 = palm or sole flat on the rock
 var heading := Vector3.FORWARD ## where fingers or toes point when it is
 var curl := 0.4
+var stretch := 1.0            ## fingers that went on growing
 var primary := true           ## solved on the CPU with every joint
 
 # Swing
@@ -78,7 +79,7 @@ func build(p_index: int, bone_count: int, leg_length: float, thickness: float, r
 
 ## Size of the hand or foot, in units of its mesh.
 func end_size() -> float:
-	return bones[0] / ARM[0] * 0.19 if has_hand else bones[0] / LEG[0] * 0.25
+	return bones[0] / ARM[0] * 0.19 * stretch if has_hand else bones[0] / LEG[0] * 0.25
 
 
 ## Height of the wrist or ankle above the rock it stands on.

@@ -61,7 +61,7 @@ func setup(p_cave: CaveField) -> void:
 	_motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_motes)
 	_rings.resize(8)
-	if not cave.layout.pits.is_empty():
+	if not cave.layout.pits.is_empty() or not cave.layout.waters.is_empty():
 		_fill_pools()
 	apply_quality()
 
@@ -97,14 +97,19 @@ func clear(on: bool) -> void:
 		RenderingServer.global_shader_parameter_set("haze_steps", 0)
 
 
-func _bake() -> void:
+static func grid(b: AABB) -> Vector3i:
+	return Vector3i(b.size / STEP)
+
+
+## What the air is like everywhere, four bytes a cell: fog, floor, mist, growth.
+static func chart(cave: CaveField) -> PackedByteArray:
 	var l := cave.layout
 	var b := l.bounds
-	var nx := int(b.size.x / STEP)
-	var ny := int(b.size.y / STEP)
-	var nz := int(b.size.z / STEP)
+	var nx := grid(b).x
+	var ny := grid(b).y
+	var nz := grid(b).z
+	var out := PackedByteArray()
 	# What each column of each room or tunnel is like, blended by nearness.
-	var slices: Array[Image] = []
 	var spots := []
 	for r in l.rooms:
 		spots.append([r.pos, r.pos, r.radius, r.fog, r.mist, r.growth])
@@ -129,8 +134,8 @@ func _bake() -> void:
 					floor_y = y + STEP * 0.5
 				elif j == 0 or cave.dist(p - Vector3.UP * STEP) <= 0.0:
 					floor_y = y - cave.trace(p, Vector3.DOWN, STEP * 1.5)
-				if floor_y < l.water_level and d > 0.0:
-					floor_y = maxf(floor_y, l.water_level)
+				if d > 0.0:
+					floor_y = maxf(floor_y, minf(l.water_at(p), y + STEP))
 				var fog := 0.0
 				var mist := 0.0
 				var growth := 0.0
@@ -149,9 +154,20 @@ func _bake() -> void:
 				bytes[o + 1] = int(clampf((floor_y - b.position.y) / b.size.y, 0.0, 1.0) * 255.0)
 				bytes[o + 2] = int(clampf(mist / sum, 0.0, 1.0) * 255.0)
 				bytes[o + 3] = int(clampf(growth / sum, 0.0, 1.0) * 255.0)
-		slices.append(Image.create_from_data(nx, ny, false, Image.FORMAT_RGBA8, bytes))
+		out.append_array(bytes)
+	return out
+
+
+func _bake() -> void:
+	var b := cave.layout.bounds
+	var g := grid(b)
+	var slab := g.x * g.y * 4
+	var all := cave.baked.air.decompress(slab * g.z, FileAccess.COMPRESSION_ZSTD) if cave.baked else chart(cave)
+	var slices: Array[Image] = []
+	for k in g.z:
+		slices.append(Image.create_from_data(g.x, g.y, false, Image.FORMAT_RGBA8, all.slice(k * slab, (k + 1) * slab)))
 	var map := ImageTexture3D.new()
-	map.create(Image.FORMAT_RGBA8, nx, ny, nz, false, slices)
+	map.create(Image.FORMAT_RGBA8, g.x, g.y, g.z, false, slices)
 	var n := FastNoiseLite.new()
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	n.frequency = 0.07
@@ -198,17 +214,26 @@ func _process(_dt: float) -> void:
 
 func _fill_pools() -> void:
 	_water = Tissue.material("water")
-	var box := AABB(cave.layout.pits[0][0], Vector3.ZERO)
+	var low := AABB(Vector3.INF, Vector3.ZERO)
 	for pit in cave.layout.pits:
-		if pit[0].y - pit[1] * pit[2] * 0.55 > cave.layout.water_level:
+		if pit[0].y - pit[1] * pit[2] * 0.55 > cave.layout.water_level or pit[0].y > cave.layout.water_level + 3.0:
 			continue
-		box = box.expand(pit[0] + Vector3(pit[1], 0, pit[1])).expand(pit[0] - Vector3(pit[1], 0, pit[1]))
+		if low.position == Vector3.INF:
+			low.position = pit[0]
+		low = low.expand(pit[0] + Vector3(pit[1], 0, pit[1])).expand(pit[0] - Vector3(pit[1], 0, pit[1]))
+	if low.position != Vector3.INF:
+		_flood(Vector3(low.get_center().x, cave.layout.water_level, low.get_center().z), Vector2(low.size.x, low.size.z))
+	for w: Array in cave.layout.waters:
+		_flood(w[0], Vector2.ONE * w[1] * 2.0)
+
+
+func _flood(at: Vector3, size: Vector2) -> void:
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(box.size.x, box.size.z)
+	plane.size = size
 	var mi := MeshInstance3D.new()
 	mi.mesh = plane
 	mi.material_override = _water
-	mi.position = Vector3(box.get_center().x, cave.layout.water_level, box.get_center().z)
+	mi.position = at
 	add_child(mi)
 
 

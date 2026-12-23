@@ -77,7 +77,7 @@ func _in_the_wall(spots: Array, size: float) -> Transform3D:
 		n = Vector3(g.x, g.y, g.z)
 		# At a height where they can be met, and never underfoot.
 		var up := cave.trace(p + n * 0.3, Vector3.DOWN, 30.0)
-		if n.y < 0.5 and up > 0.4 and up < 4.5 and p.y > cave.layout.water_level + 0.2:
+		if n.y < 0.5 and up > 0.4 and up < 4.5 and p.y > cave.layout.water_at(p) + 0.2:
 			break
 	var y := (Vector3.UP - n * n.y).normalized().rotated(n, _rng.randfn() * 0.8)
 	return Transform3D(Basis(y.cross(n), y, n) * Basis.from_scale(Vector3.ONE * size), p - n * 0.035 * size)

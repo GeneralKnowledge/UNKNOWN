@@ -125,7 +125,7 @@ func _footfall(i: int, l: Limb, speed: float, girth: float) -> void:
 		_leg_rate[part] += 1.0
 	else:
 		_leg_rate[0] += 1.0
-	if l.tip.y < body.cave.layout.water_level:
+	if l.tip.y < body.cave.layout.water_at(l.tip):
 		out.play("splash", l.tip, -12.0 + speed * 0.8, randf_range(0.9, 1.4) * _low)
 		return
 	if _budget < 1.0:

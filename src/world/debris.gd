@@ -82,7 +82,7 @@ func _process(dt: float) -> void:
 
 
 func _on_step(p: Vector3, weight: float, _c: Creature) -> void:
-	if p.y < cave.layout.water_level + 0.1:
+	if p.y < cave.layout.water_at(p) + 0.1:
 		air.ripple(p, weight * 0.6)
 		return
 	if _allow < 1.0 or p.distance_to(out.ear) > 34.0:
@@ -112,7 +112,7 @@ func fall(p: Vector3, size: float) -> void:
 	var drop := cave.trace(p - Vector3.UP * 0.3, Vector3.DOWN, 40.0)
 	var land := p + Vector3.DOWN * drop
 	var wait := sqrt(2.0 * maxf(drop, 0.1) / 5.5)
-	if land.y < cave.layout.water_level:
+	if land.y < cave.layout.water_at(land):
 		out.play_in(wait, "splash", land, -14.0, randf_range(1.2, 1.7))
 	else:
 		out.play_in(wait, "pebbles", land, -13.0 + 8.0 * size, randf_range(0.85, 1.35))

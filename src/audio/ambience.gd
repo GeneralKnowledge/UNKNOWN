@@ -56,7 +56,7 @@ func setup(p_cave: CaveField, p_out: Acoustics) -> void:
 				var up := cave.trace(p, Vector3.UP, 40.0)
 				var down := cave.trace(p, Vector3.DOWN, 40.0)
 				var floor_p := p + Vector3.DOWN * down
-				floor_p.y = maxf(floor_p.y, l.water_level)
+				floor_p.y = maxf(floor_p.y, l.water_at(floor_p))
 				_drips.append([p + Vector3.UP * up, floor_p, _rng.randf_range(1.2, 9.0) / (0.4 + r.damp), _rng.randf() * 6.0])
 		if r.growth > 0.3:
 			var h := out.voice("hive", -6.0)
@@ -84,7 +84,7 @@ func _process(dt: float) -> void:
 			d[3] = d[2] * _rng.randf_range(0.75, 1.3)
 			if out.ear.distance_to(d[1]) < 45.0:
 				var fall := sqrt(2.0 * maxf(d[0].y - d[1].y, 0.1) / 9.8)
-				out.play_in(fall, "drip", d[1], -9.0, _rng.randf_range(0.85, 1.2) * (0.75 if d[1].y <= cave.layout.water_level + 0.01 else 1.0))
+				out.play_in(fall, "drip", d[1], -9.0, _rng.randf_range(0.85, 1.2) * (0.75 if d[1].y <= cave.layout.water_at(d[1]) + 0.01 else 1.0))
 				dripped.emit(d[0], d[1])
 	if _heart != Vector3.INF:
 		_beat(dt)
