@@ -3,6 +3,7 @@ render_mode blend_mix, depth_draw_always, cull_back, specular_schlick_ggx, diffu
 // Black water. It shows the lit air above it, broken up by whatever disturbs it.
 
 #include "haze.gdshaderinc"
+#include "settled.gdshaderinc"
 
 uniform sampler2D rock_bump : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform vec4 rings[8];      // xz, time it started, strength

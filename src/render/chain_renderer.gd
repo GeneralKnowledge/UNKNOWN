@@ -11,12 +11,16 @@ var _buf: PackedFloat32Array
 var _image: Image
 var _texture: ImageTexture
 var _mat: ShaderMaterial
+var _rings: int
+var _sides: int
 
 
 func setup(p_chains: int, max_joints: int, rings: int, sides: int, rng_seed: int, p_trunk := false) -> void:
 	chains = maxi(p_chains, 1)
 	columns = maxi(max_joints, 3)
 	trunk = p_trunk
+	_rings = rings
+	_sides = sides
 	_buf.resize(columns * chains * 2 * 4)
 	_buf.fill(0.0)
 	_image = Image.create_from_data(columns, chains * 2, false, Image.FORMAT_RGBAF, _buf.to_byte_array())
@@ -34,6 +38,10 @@ func setup(p_chains: int, max_joints: int, rings: int, sides: int, rng_seed: int
 	for i in chains:
 		multimesh.set_instance_transform(i, Transform3D.IDENTITY)
 	top_level = true
+
+
+func coarse(on: bool) -> void:
+	multimesh.mesh = MeshForge.tube(maxi(_rings / 3, 8), mini(_sides, 6)) if on else MeshForge.tube(_rings, _sides)
 
 
 func style(param: String, value: Variant) -> void:

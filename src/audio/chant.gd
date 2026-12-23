@@ -25,6 +25,10 @@ var away := 999.0             ## metres left to walk
 var nearness := 0.0           ## 0 far off, 1 at the source
 var climbing := -1.0          ## seconds into the climb, -1 before it
 var over := false
+var carries := 1.0            ## how much further than usual the faintest of it reaches
+var tides := false            ## it comes and goes, and what lives here answers to it
+var _tide_in := 55.0
+var _tide := -1.0             ## seconds into one
 
 var _out: Acoustics
 var _players := {}
@@ -61,6 +65,24 @@ func climb() -> void:
 		_glory.play()
 
 
+## Every minute or two it rises, holds, and sinks again. Everything stops for it.
+func _turn_tide(dt: float) -> void:
+	if not tides or climbing >= 0.0:
+		Life.swell = move_toward(Life.swell, 0.0, dt)
+		return
+	_tide_in -= dt
+	if _tide_in <= 0.0:
+		_tide_in = randf_range(70.0, 130.0)
+		_tide = 0.0
+	if _tide >= 0.0:
+		_tide += dt
+		Life.swell = smoothstep(0.0, 6.0, _tide) * (1.0 - smoothstep(12.0, 20.0, _tide))
+		if _tide > 20.0:
+			_tide = -1.0
+	else:
+		Life.swell = move_toward(Life.swell, 0.0, dt * 0.2)
+
+
 func _process(dt: float) -> void:
 	if _out == null:
 		return
@@ -70,16 +92,22 @@ func _process(dt: float) -> void:
 		var h := _out.hear(source)
 		away = h.distance
 		_dir = _out.ear.direction_to(h.at)
+		Life.singing = h.at
 	nearness = lerpf(nearness, clampf(1.0 - away / 230.0, 0.0, 1.0), 1.0 - exp(-dt))
 	if climbing >= 0.0:
 		climbing += dt
 		if climbing > CLIMB and not over:
 			over = true
 			ended.emit()
+	_turn_tide(dt)
 	for key: String in LAYERS:
 		var l: Array = LAYERS[key]
 		var a: AudioStreamPlayer3D = _players[key]
-		var here := clampf(inverse_lerp(l[0], l[1], away), 0.0, 1.0)
+		var on := carries if key == "chant_far" else 1.0
+		var here := clampf(inverse_lerp(l[0] * on, l[1] * on, away), 0.0, 1.0)
+		if key in ["chant_far", "chant_drone", "chant_low"] and tides:
+			# From very far off a tide is a thing you are not sure you heard.
+			here = clampf(here + Life.swell * (0.30 if key == "chant_far" else 0.22), 0.0, 1.0)
 		if key == "chant_far":
 			here *= 1.0 - 0.8 * clampf(inverse_lerp(90.0, 40.0, away), 0.0, 1.0)
 		# The climb starts from almost nothing, so the voices that led here

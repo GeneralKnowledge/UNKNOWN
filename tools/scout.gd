@@ -5,6 +5,8 @@ extends Descent
 ## notorch=1, clear=1 (work lights), wait=<frames between views>,
 ## seconds=<simulated before each>, lamp=1 (a lamp by the camera).
 ## quality=<0 to 3>, noshadow=1, shadow=1 (the torch's), scale=<3D resolution>.
+## deep=1 for the whole cave; there, a view may end in :kind+kind to bring some of
+## upright, walker, burrower, skitter, drifter. @upright and so on looks at one.
 ## A room of @CHOIR, @MASS and so on is that creature, looked at from the
 ## offset; @HAND is the nearest loose hand to the last place looked from.
 
@@ -12,6 +14,7 @@ var _args := {}
 
 
 func _init() -> void:
+	deep = "deep=1" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("quality="):
 			Quality.level = int(a.get_slice("=", 1))
@@ -57,6 +60,10 @@ func _built() -> void:
 		if f[0].begins_with("@"):
 			_look_at(f[0].substr(1), Vector3(o[0], o[1], o[2]))
 		observer.torch.transform = cam.transform.translated_local(Vector3(0.18, -0.16, 0))
+		if f.size() > 4:
+			(director as Ecology).explored = 20
+			for kind in f[4].split("+"):
+				print("%s at %v" % [kind, (director as Ecology).summon(kind, cam.position - cam.basis.z * 3.0)])
 		if not f[0].begins_with("@"):
 			director.enter_room(f[0])
 		for k in (0 if f[0].begins_with("@") else int(float(_args.get("seconds", "0")) * 60.0)):
@@ -72,9 +79,34 @@ func _built() -> void:
 				began = Time.get_ticks_usec()
 		print("%s  %.0f ms a frame, %d draws, %d k triangles" % [f[0], (Time.get_ticks_usec() - began) / 1000.0 / maxf(frames - 3, 1),
 				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0])
+		if _args.has("top"):
+			_weigh()
 		get_viewport().get_texture().get_image().save_jpg("%s_%d.jpg" % [_args.out, i], 0.92)
 		i += 1
 	get_tree().quit()
+
+
+## What the triangles are spent on, heaviest first.
+func _weigh() -> void:
+	var all := []
+	var planes := observer.camera.get_frustum()
+	for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if not g.is_visible_in_tree():
+			continue
+		var box: AABB = g.custom_aabb if g.custom_aabb.has_volume() else g.get_aabb()
+		box = g.global_transform * box
+		if planes.any(func(p: Plane) -> bool: return p.distance_to(box.get_center()) > box.size.length() * 0.5):
+			continue
+		var mesh: Mesh = g.get("mesh") if g is MeshInstance3D else null
+		var times := 1
+		if g is MultiMeshInstance3D:
+			mesh = g.multimesh.mesh
+			times = g.multimesh.instance_count if g.multimesh.visible_instance_count < 0 else g.multimesh.visible_instance_count
+		if mesh:
+			all.append([mesh.get_faces().size() / 3 * times / 1000.0, times, g.get_parent().get_script().get_global_name() if g.get_parent().get_script() else g.get_parent().name, box.get_center()])
+	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for i in mini(12, all.size()):
+		print("   %7.1f k  x%d  %s  %v" % all[i])
 
 
 func _look_at(who: String, from: Vector3) -> void:
@@ -87,6 +119,24 @@ func _look_at(who: String, from: Vector3) -> void:
 			if h.out and h.pos.distance_to(cam.position) < best:
 				best = h.pos.distance_to(cam.position)
 				at = h.pos
+	elif who == "skitter" or who == "drifter":
+		var eco := director as Ecology
+		var best := INF
+		for s in eco.skitters.sites:
+			for o in s.ones:
+				if who == "skitter" and o.state != Skitters.HID and o.pos.distance_to(cam.position) < best:
+					best = o.pos.distance_to(cam.position)
+					at = o.pos + o.n * 0.05
+		for o in eco.drifters.all:
+			if who == "drifter" and o.pos.distance_to(cam.position) < best:
+				best = o.pos.distance_to(cam.position)
+				at = o.pos
+	elif who == who.to_lower():
+		var best := INF
+		for h: Habit in (director as Ecology).habits:
+			if h.kind == who and h.on and h.body.centre().distance_to(cam.position) < best:
+				best = h.body.centre().distance_to(cam.position)
+				at = h.body.centre()
 	else:
 		at = director.cast[Director.Part[who]].centre()
 	var dir := from.normalized()

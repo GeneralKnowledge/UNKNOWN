@@ -13,6 +13,7 @@ render_mode skip_vertex_transform, cull_back, diffuse_burley, specular_schlick_g
 
 #include "flesh.gdshaderinc"
 #include "haze.gdshaderinc"
+#include "settled.gdshaderinc"
 
 uniform sampler2D joints : filter_nearest, repeat_disable;
 uniform bool trunk = false;

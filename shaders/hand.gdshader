@@ -7,6 +7,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 #include "flesh.gdshaderinc"
 #include "haze.gdshaderinc"
+#include "settled.gdshaderinc"
 
 uniform float clings = 0.0;    // 1 for what lives on a breathing wall
 

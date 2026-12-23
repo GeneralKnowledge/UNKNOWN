@@ -226,7 +226,6 @@ func test_census() -> void:
 	check(census._homes.has(o.id), "a released specimen has somewhere to live")
 	# Seen: written down once, not every half second.
 	var c := stage.grow(o.express(), Vector3(0, 1, 0))
-	census.watch(c)
 	stage.observer.camera.look_at_from_position(Vector3(0, 1.5, 6), Vector3(0, 0.5, 0))
 	for _i in 60:
 		census.tick(0.1)

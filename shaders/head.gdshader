@@ -7,6 +7,7 @@ render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 
 #include "flesh.gdshaderinc"
 #include "haze.gdshaderinc"
+#include "settled.gdshaderinc"
 
 uniform float clings = 0.0;     // 1 when it is part of a breathing wall
 uniform float perfect = 0.0;    // 1 for the one that came out right

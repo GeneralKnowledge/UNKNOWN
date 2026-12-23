@@ -4,6 +4,7 @@ extends Node3D
 
 var cave: CaveField
 var out: Acoustics
+var sight: Sightlines
 var _mats := {}
 
 
@@ -30,6 +31,8 @@ func ground(p: Vector3, turn := 0.0, sink := 0.0) -> Node3D:
 	n.position = p + Vector3.DOWN * (down + sink)
 	n.rotation.y = turn
 	add_child(n)
+	if sight:
+		sight.watch(n, AABB(n.position - Vector3(1.2, 0.5, 1.2), Vector3(2.4, 3.2, 2.4)))
 	return n
 
 
@@ -300,3 +303,183 @@ func tally(from: Vector3, dir: Vector3, count: int) -> void:
 		b.size = Vector3(0.012, 0.17 + 0.03 * sin(i * 3.0), 0.05)
 		var mi := add(self, b, chalk, at)
 		mi.basis = Basis(x, y, n).rotated(n, 1.05 if i % 5 == 4 else 0.08 * sin(i * 5.0))
+
+
+# --- The older expeditions -------------------------------------------------------------
+
+func _tube(to: Node3D, at: PackedVector3Array, r: Callable, m: Material, sides := 8) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x := Vector3.RIGHT
+	for i in at.size():
+		var d := (at[mini(i + 1, at.size() - 1)] - at[maxi(i - 1, 0)]).normalized()
+		x = (x - d * x.dot(d)).normalized() if absf(x.dot(d)) < 0.95 else d.cross(Vector3.UP).normalized()
+		var y := d.cross(x)
+		for k in sides + 1:
+			var a := TAU * k / sides
+			var o := x * cos(a) + y * sin(a)
+			st.set_normal(o)
+			st.set_uv(Vector2(float(k) / sides, i * 0.1))
+			st.add_vertex(at[i] + o * float(r.call(float(i) / (at.size() - 1))))
+	for i in at.size() - 1:
+		for k in sides:
+			var o := i * (sides + 1) + k
+			for q in [o, o + sides + 1, o + 1, o + 1, o + sides + 1, o + sides + 2]:
+				st.add_index(q)
+	add(to, st.commit(), m, Vector3.ZERO)
+
+
+## A surveyor's pole, banded so that it can be found again. Returns its foot.
+func pole(p: Vector3) -> Vector3:
+	var n := ground(p, 0.0, 0.05)
+	n.rotation.z = 0.05
+	for k in 7:
+		rod(n, Vector3(0, k * 0.24, 0), Vector3(0, (k + 1) * 0.24, 0), 0.017,
+				paint(Color(0.50, 0.06, 0.04) if k % 2 else Color(0.62, 0.60, 0.54), 0.0, 0.3))
+	return n.position
+
+
+func coil(p: Vector3) -> Node3D:
+	var n := ground(p)
+	var hemp := paint(Color(0.40, 0.33, 0.20), 0.0, 0.5)
+	for k in 5:
+		var pts := PackedVector3Array()
+		for i in 25:
+			var a := TAU * i / 24.0
+			var r := 0.20 + 0.02 * sin(k * 2.0)
+			pts.append(Vector3(cos(a) * r + 0.012 * sin(k * 3.0), 0.02 + k * 0.026 + 0.008 * sin(a * 3.0 + k), sin(a) * r))
+		_tube(n, pts, func(_t: float) -> float: return 0.014, hemp, 6)
+	return n
+
+
+## Down from an anchor at the lip to whatever is underneath.
+func rope(d: CaveLayout.Pitch) -> Node3D:
+	var n := Node3D.new()
+	add_child(n)
+	var line := paint(Color(0.55, 0.50, 0.36), 0.0, 0.35)
+	var end := d.line + Vector3.DOWN * (cave.trace(d.line, Vector3.DOWN, 60.0) - 0.1)
+	var from := d.top + (d.line - d.top).normalized() * 0.6
+	from += Vector3.DOWN * (cave.trace(from, Vector3.DOWN, 5.0) - 0.05)
+	var lip := d.line + (d.top - d.line).normalized() * minf(d.hole * 0.8, d.line.distance_to(d.top))
+	rod(n, from, lip + Vector3.UP * 0.1, 0.012, line)
+	rod(n, lip + Vector3.UP * 0.1, d.line, 0.012, line)
+	rod(n, d.line, end, 0.012, line)
+	rod(n, from + Vector3.UP * 0.12, from - Vector3.UP * 0.2, 0.02, paint(Color(0.3, 0.3, 0.3), 1.0, 0.4))
+	return n
+
+
+func helmet(p: Vector3, turn: float) -> void:
+	var n := ground(p, turn)
+	var shell := SphereMesh.new()
+	shell.radius = 0.15
+	shell.height = 0.17
+	shell.is_hemisphere = true
+	add(n, shell, paint(Color(0.45, 0.30, 0.06), 0.0, 0.55), Vector3(0, 0.02, 0), Vector3(0.25, 0, 0.1))
+	box(n, Vector3(0.05, 0.05, 0.04), paint(Color(0.1, 0.1, 0.1), 1.0, 0.4), Vector3(0, 0.10, -0.14))
+
+
+func chair(p: Vector3, turn: float) -> void:
+	var n := ground(p, turn)
+	var wood := paint(Color(0.16, 0.10, 0.05), 0.0, 0.6)
+	box(n, Vector3(0.42, 0.04, 0.42), wood, Vector3(0, 0.45, 0))
+	box(n, Vector3(0.40, 0.14, 0.03), wood, Vector3(0, 0.86, 0.20))
+	for x in [-0.18, 0.18]:
+		rod(n, Vector3(x, 0, -0.18), Vector3(x, 0.45, -0.18), 0.018, wood)
+		rod(n, Vector3(x, 0, 0.18), Vector3(x, 0.95, 0.20), 0.018, wood)
+
+
+func ledger(p: Vector3, turn: float) -> void:
+	var n := ground(p, turn)
+	box(n, Vector3(0.42, 0.012, 0.28), paint(Color(0.10, 0.05, 0.03), 0.0, 0.6), Vector3(0, 0.01, 0))
+	for s in [-1.0, 1.0]:
+		box(n, Vector3(0.19, 0.03, 0.26), paint(Color(0.60, 0.54, 0.40), 0.0, 0.4), Vector3(s * 0.1, 0.03, 0), Vector3(0, 0, s * 0.10))
+
+
+func boots(p: Vector3, turn: float, pairs := 1) -> void:
+	var leather := paint(Color(0.09, 0.06, 0.04), 0.0, 0.7)
+	for k in pairs:
+		var n := ground(p + Vector3(k * 0.36, 0, 0.05 * sin(k * 2.0)).rotated(Vector3.UP, turn), turn)
+		for s in [-0.07, 0.07]:
+			box(n, Vector3(0.09, 0.07, 0.27), leather, Vector3(s, 0.035, 0))
+			box(n, Vector3(0.09, 0.20, 0.11), leather, Vector3(s, 0.15, 0.08))
+
+
+## Writing on rock. It was there before the rock closed over the end of it.
+func writing(from: Vector3, dir: Vector3, text: String, size := 0.09, colour := Color(0.62, 0.60, 0.52)) -> void:
+	var p := from + dir * cave.trace(from, dir, 24.0)
+	var s := cave.probe(p + (from - p).normalized() * 0.4)
+	var n := Vector3(s.x, s.y * 0.4, s.z).normalized()
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = 64
+	l.pixel_size = size / 64.0
+	l.line_spacing = -10.0
+	l.modulate = colour
+	l.outline_size = 0
+	l.shaded = true
+	l.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var x := Vector3.UP.cross(n).normalized()
+	l.basis = Basis(x, n.cross(x), n).rotated(n, 0.22 * sin(p.x * 13.0 + p.y * 9.0)) * Basis(Vector3.RIGHT, Vector3(0.25 * sin(p.z * 17.0), 1, 0), Vector3.BACK)
+	l.position = p + n * 0.07
+	l.visibility_range_end = 14.0
+	add_child(l)
+
+
+## Hexagonal, and all of them leaning one way.
+func crystals(centre: Vector3, radius: float, lean: Vector3, count: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for k in 6:
+		var a := Vector3(cos(k * TAU / 6), 0, sin(k * TAU / 6))
+		var b := Vector3(cos((k + 1) * TAU / 6), 0, sin((k + 1) * TAU / 6))
+		var up := Vector3.UP * 0.82
+		for q: Vector3 in [a, b + up, b, a, a + up, b + up, a + up, Vector3(0.15, 1, 0.1), b + up]:
+			st.add_vertex(q)
+	st.generate_normals()
+	var where: Array[Transform3D] = []
+	for _i in count:
+		var dir := Vector3(rng.randfn(), rng.randfn() * 0.7, rng.randfn()).normalized()
+		var at := centre + dir * cave.trace(centre, dir, radius * 2.0)
+		if at.distance_to(centre) > radius * 1.7:
+			continue
+		var long := 0.3 + 2.3 * pow(rng.randf(), 2.6)
+		if dir.y < -0.5 and at.distance_to(centre) < radius * 0.45:
+			long = minf(long, 0.2)
+		var y := (lean + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * 0.10).normalized()
+		var x := y.cross(Vector3(0.3, 0.2, 0.9)).normalized()
+		var w := long * rng.randf_range(0.06, 0.11) + 0.02
+		where.append(Transform3D(Basis(x * w, y * long, x.cross(y) * w), at - y * long * 0.25))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = st.commit()
+	mm.instance_count = where.size()
+	for i in where.size():
+		mm.set_instance_transform(i, where[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = paint(Color(0.42, 0.50, 0.54), 0.35, 0.0)
+	mi.visibility_range_end = 50.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## Pairs of ribs down a chamber, each as tall as the roof lets it be.
+func ribs(a: Vector3, b: Vector3, pairs: int, m: Material) -> void:
+	var along := (b - a).normalized()
+	var side := along.cross(Vector3.UP).normalized()
+	for k in pairs:
+		var c := a.lerp(b, (k + 0.5) / pairs)
+		var foot := c + Vector3.DOWN * cave.trace(c, Vector3.DOWN, 12.0)
+		var tall := minf(cave.trace(c, Vector3.UP, 20.0) + c.y - foot.y, 8.0) * lerpf(0.72, 0.9, sin(PI * (k + 0.5) / pairs))
+		var wide := minf(minf(cave.trace(c, side, 12.0), cave.trace(c, -side, 12.0)) * 0.72, 4.2)
+		for s in [-1.0, 1.0]:
+			var pts := PackedVector3Array()
+			for i in 15:
+				var t := i / 14.0
+				var arc := t * 2.35
+				pts.append(foot + side * s * wide * (sin(arc) * 0.95 + 0.12) + Vector3.UP * (tall * 0.5 * (1.0 - cos(arc)) * 1.12 - 0.3) + along * (0.35 * t * t + 0.1 * sin(k * 2.0)))
+			_tube(self, pts, func(t: float) -> float: return (0.17 - 0.10 * t) * (1.0 + 0.08 * sin(t * 30.0)), m, 9)

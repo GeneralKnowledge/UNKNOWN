@@ -18,6 +18,7 @@ func _init() -> void:
 		b.meshes = cave.build_meshes()
 		b.air_size = Atmosphere.grid(l.bounds)
 		b.air = Atmosphere.chart(cave).compress(FileAccess.COMPRESSION_ZSTD)
+		b.sight = Sightlines.new(cave).survey()
 		var err := ResourceSaver.save(b, CaveBake.path(l.name), ResourceSaver.FLAG_COMPRESS)
 		print("%s: %s, %d meshes, field %.1f MB, file %.1f MB, %.1f s" % [l.name, error_string(err), b.meshes.size(), b.field.size() / 1e6,
 				FileAccess.get_file_as_bytes(CaveBake.path(l.name)).size() / 1e6, (Time.get_ticks_msec() - began) / 1000.0])

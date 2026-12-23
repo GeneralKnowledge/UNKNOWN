@@ -38,8 +38,7 @@ func _init() -> void:
 			_args[a.get_slice("=", 0)] = a.substr(a.find("=") + 1)
 	if _args.has("quality"):
 		Quality.level = int(_args.quality)
-	if "deep" in self:
-		set("deep", true)
+	short_way = false
 
 
 func _built() -> void:

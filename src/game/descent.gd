@@ -2,6 +2,10 @@ class_name Descent
 extends Stage
 ## The game. Somebody comes down a rope into a cave where a survey team was,
 ## hears singing, and walks towards it.
+##
+## There are two ways to do that. The long way is the whole cave: a survey to
+## finish, things that live there, and The Hollow at the bottom of it. The short
+## way is The Hollow alone, in about three minutes.
 
 const NOTES := {
 	"camp": "Day 9\n\nInes came back up from the lower passage at six. Ines was already here, making tea.\n\nNeither of them would say anything about it.",
@@ -17,11 +21,18 @@ const AGAIN := [
 	"You wake up. This time it remembered the scar.",
 ]
 
+static var short_way := false
+static var carry_on := false
+static var at_once := false    ## a way was chosen; do not show the title again
+
+var deep := true
+var trip: Expedition          ## only on the long way
+var book := SurveyBook.new()
 var hud := Hud.new()
 var chant := Chant.new()
 var sanctum := Sanctum.new()
-var director := Director.new()
 var census := Census.new()
+var director: Director
 var props := Props.new()
 var playing := false
 var finale := false           ## past the point where anything hunts
@@ -34,11 +45,14 @@ var _safe := "camp"
 var _silence := 0.0
 var _ending := false
 var _warmth := 0.0
+var _start := "camp"
+var _offered := ""
 
 
 func _ready() -> void:
 	add_child(hud)
-	hud.begun.connect(_begin)
+	deep = deep and not short_way
+	hud.begun.connect(_choose)
 	hud.quality_picked.connect(func(i: int) -> void:
 		Quality.choose(i)
 		if cave:
@@ -46,27 +60,44 @@ func _ready() -> void:
 	hud.lab_wanted.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/laboratory.tscn"))
 	await get_tree().process_frame
 	await get_tree().process_frame
-	build(CaveLayout.hollow())
+	build(CaveLayout.deep() if deep else CaveLayout.hollow())
 	add_child(chant)
 	add_child(sanctum)
 	chant.setup(acoustics, cave.layout.at("hall"))
+	if deep:
+		chant.carries = 1.35
+		chant.tides = true
 	sanctum.setup(cave, acoustics, chant)
-	observer.barrier = sanctum.blocks
+	observer.barrier = _blocks
 	add_child(props)
+	props.sight = sight
 	props.setup(cave, acoustics)
 	_furnish()
+	director = Ecology.new() if deep else Director.new()
 	add_child(director)
 	director.setup(self)
 	add_child(census)
 	census.setup(self)
-	for c: Creature in director.cast.values():
-		census.watch(c)
-	var at := cave.layout.at("camp")
+	if deep:
+		_start = "mouth"
+		_go_exploring()
+	for l: Lamp in get_tree().get_nodes_in_group("lamps"):
+		if not sanctum.is_ancestor_of(l):
+			# A lamp can be out of sight and what it lights not be.
+			var at_most := Vector3.ONE * l.omni_range
+			sight.watch(l.get_parent() if props.is_ancestor_of(l) else l, AABB(l.global_position - at_most * 0.8, at_most * 1.6))
+	_safe = _start
+	_room = _start
+	var at := cave.layout.at(_start)
 	observer.camera.position = at + Vector3(1.5, 0, 1.5)
 	observer.camera.look_at(at + Vector3(-1, -0.6, -4))
 	observer.held = true
-	hud.ready_to_begin()
-	hud.darken(0.45, 3.0)
+	if at_once:
+		at_once = false
+		_begin.call_deferred()
+	else:
+		hud.ready_to_begin(Expedition.saved())
+		hud.darken(0.45, 3.0)
 	_built()
 
 
@@ -74,22 +105,56 @@ func _built() -> void:
 	pass
 
 
+## Which way down. The cave is built already for one of them.
+func _choose(way: String) -> void:
+	carry_on = way == "carry on"
+	if way == "measure":
+		get_tree().change_scene_to_file("res://scenes/bench.tscn")
+	elif (way == "short") == deep:
+		short_way = way == "short"
+		at_once = true
+		get_tree().reload_current_scene()
+	else:
+		_begin()
+
+
 func _begin() -> void:
 	hud.hide_title()
 	hud.darken(0.0, 4.0)
 	observer.held = false
-	observer.stand_at(cave.layout.at("camp") + Vector3(1.0, 0.0, 1.5), 0.15)
+	observer.stand_at(cave.layout.at(_start) + Vector3(1.0, 0.0, 1.5), 0.15)
+	if deep and carry_on:
+		_start = trip.restore()
+		_safe = _start
+		_room = _start
+		observer.stand_at(trip.landing(_start), 0.0)
+	elif deep:
+		Expedition.forget()
 	playing = true
 	if touch:
 		var t := TouchControls.new()
 		t.observer = observer
 		t.in_game = true
+		t.has_book = deep
 		add_child(t)
 		t.pressed.connect(_on_touch)
 		hud.hint("Left thumb walks, right thumb looks")
 	else:
-		hud.hint("WASD walk    Shift run    Z crouch    F torch    G flare    E read")
+		hud.hint("WASD walk    Shift run    Z crouch    F torch    G flare    E use" + ("    B book" if deep else ""))
 	get_tree().create_timer(9.0).timeout.connect(func() -> void: hud.hint(""))
+
+
+## Rock is not the only thing in the way.
+func _blocks(p: Vector3) -> bool:
+	return sanctum.blocks(p) or over_a_drop(p, 0.0)
+
+
+## Would somebody at p be stepping off an edge?
+func over_a_drop(p: Vector3, margin := 0.6) -> bool:
+	for d in cave.layout.pitches:
+		if p.y > d.top.y - 2.0 and p.y < d.top.y + 4.0 and Vector2(p.x - d.line.x, p.z - d.line.z).length() < d.hole + margin:
+			return true
+	return false
 
 
 # --- What was left behind ------------------------------------------------------------------
@@ -143,6 +208,25 @@ func _furnish() -> void:
 		add_child(glow)
 
 
+## Everything above The Hollow.
+func _go_exploring() -> void:
+	trip = Expedition.new()
+	add_child(trip)
+	trip.setup(self)
+	trip.changed.connect(func() -> void: (director as Ecology).explored = trip.done.size())
+	hud.add_child(book)
+	var l := cave.layout
+	for q: Array in [["mouth", Vector3(1.2, 0, -1.6)], ["names", Vector3(-1.4, 0, 1.6)], ["office", Vector3(1.8, 0, 1.5)], ["ribs", Vector3(-3.2, 0, 2.0)],
+			["balcony", Vector3(0.8, 0, 1.2)], ["old camp", Vector3(0.6, 0, -0.9)], ["drain", Vector3(-1.6, 0, 0.8)], ["fossil", Vector3(1.4, 0, 1.8)],
+			["pasture", Vector3(3.0, 0, 2.2)], ["lair", Vector3(-1.8, 0, -1.6)]]:
+		_papers.append([props.paper(l.at(q[0]) + q[1], q[1].x), Expedition.NOTES[q[0] if q[0] != "old camp" else "old"]])
+	# Light of a kind, for the large shapes to pass in front of.
+	for q: Array in [["chasm", Vector3(9, 5, 4), 3.4, 22.0], ["chasm", Vector3(-9, 2, -8), 2.6, 18.0], ["chasm", Vector3(2, 13, -12), 1.8, 18.0], ["pasture", Vector3(3, 1.5, -3), 1.8, 14.0], ["roost", Vector3(-2, 3, 2), 1.2, 11.0]]:
+		var glow := Lamp.make(Lamp.Kind.LIVING, Color(0.46, 0.70, 0.40), q[2], q[3])
+		glow.position = l.at(q[0]) + q[1]
+		add_child(glow)
+
+
 func _paper(p: Vector3, turn: float, note: String) -> void:
 	_papers.append([props.paper(p, turn), NOTES[note]])
 
@@ -161,7 +245,7 @@ func _physics_process(dt: float) -> void:
 	if here.room >= 0 and cave.layout.rooms[here.room].name != _room:
 		_room = cave.layout.rooms[here.room].name
 		director.enter_room(_room)
-		if _room in ["camp", "cathedral", "station", "nest", "maw"]:
+		if _room in ["camp", "cathedral", "station", "nest", "maw"] or trip and Expedition.STATIONS.has(_room):
 			_safe = _room
 	observer.fear = director.dread
 	ambience.dread = maxf(director.dread, chant.nearness * 0.6)
@@ -191,7 +275,7 @@ func _process(dt: float) -> void:
 func _check_caught(dt: float) -> void:
 	var near := INF
 	for c in creatures:
-		if c.visible and c != director.cast[Director.Part.ATTEMPT]:
+		if c.visible and director.takes(c):
 			near = minf(near, c.distance_to(observer.camera.position))
 	_grip = clampf(_grip + (dt * 1.1 if near < 0.55 and not finale else -dt * 0.5), 0.0, 1.0)
 	if _grip < 1.0 or _ending:
@@ -207,32 +291,62 @@ func _check_caught(dt: float) -> void:
 	await get_tree().create_timer(2.6).timeout
 	hud.say(AGAIN[mini(_deaths, AGAIN.size() - 1)], 6.0)
 	_deaths += 1
-	observer.stand_at(cave.layout.at(_safe if _safe != "maw" else "nest"), observer.yaw)
+	_safe = _safe if _safe != "maw" else "nest"
+	observer.stand_at(trip.landing(_safe) if trip else cave.layout.at(_safe), observer.yaw)
 	observer.held = false
 	playing = true
 	hud.darken(0.0, 4.0)
 
 
+## What there is to do here, in as few words as possible.
 func _check_paper(eye: Vector3) -> void:
-	if hud.reading():
+	if hud.reading() or book.visible or observer.rope:
 		return
-	var close: bool = _papers.any(func(p: Array) -> bool: return p[0].distance_to(eye) < 2.3)
-	if close and (hud._hint.text.is_empty() or hud._hint.text.ends_with("read")):
-		hud.hint("Tap Use to read" if touch else "E  read")
-	elif hud._hint.text.ends_with("read") and not hud._hint.text.begins_with("WASD"):
-		hud.hint("")
+	var text := ""
+	var o := trip.offer(eye) if trip else []
+	if not o.is_empty():
+		text = ("Use  " if touch else "E  ") + o[0]
+	elif _papers.any(func(p: Array) -> bool: return p[0].distance_to(eye) < 2.3):
+		text = ("Use  " if touch else "E  ") + "read"
+	elif trip:
+		text = trip.warning(eye)
+	if text != _offered and (text != "" or hud._hint.text == _offered):
+		hud.hint(text)
+		_offered = text
 
 
 func use() -> void:
+	if book.visible:
+		book.visible = false
+		return
 	if hud.reading():
 		hud.put_down()
 		return
+	if observer.rope:
+		return
+	hud.hint("")
+	_offered = ""
+	# A note stays where it is, so anything else there is to do comes first.
+	var o := trip.offer(observer.camera.global_position) if trip else []
+	if not o.is_empty():
+		o[1].call()
+		return
 	for p: Array in _papers:
 		if p[0].distance_to(observer.camera.global_position) < 2.3:
-			hud.hint("")
 			hud.read(p[1])
 			acoustics.play("scrape", p[0], -20.0, 1.8)
 			return
+
+
+func open_book() -> void:
+	if trip == null:
+		return
+	if book.visible:
+		book.visible = false
+	else:
+		hud.put_down()
+		book.open(trip)
+		acoustics.play("scrape", observer.camera.position, -22.0, 1.9)
 
 
 # --- The end -------------------------------------------------------------------------------
@@ -272,6 +386,8 @@ func _end(words: String, colour: Color, time: float) -> void:
 		create_tween().tween_property(hud.veil, "color", Color.BLACK, 3.0)
 	hud.say(words, 9.0)
 	await get_tree().create_timer(10.0).timeout
+	if deep:
+		Expedition.forget()
 	get_tree().reload_current_scene()
 
 
@@ -283,6 +399,7 @@ func _on_touch(action: String) -> void:
 		"Flare": throw_flare()
 		"Crouch": observer.crouching = not observer.crouching
 		"Use": use()
+		"Book": open_book()
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -292,4 +409,5 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_F: observer.switch_torch()
 		KEY_G: throw_flare()
 		KEY_E: use()
+		KEY_B, KEY_TAB: open_book()
 		KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

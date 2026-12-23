@@ -2,10 +2,15 @@ extends Descent
 ## Somebody plays the whole thing. They follow the singing, as intended, and
 ## this prints what met them.
 ##   godot --headless --fixed-fps 60 --path . res://tools/walk.tscn -- end=kneel
+## deep=1 plays the long way: every station, a rope, two climbs. from=<room>
+## starts part of the way through it.
 ## end=kneel|leave, notorch=1, run=1, seconds=<give up after>.
 ## still=<seconds> stops walking then, until something comes. With out=/tmp/x
 ## and a renderer it also saves a picture every `every` seconds.
 
+## The long way. "!" is a drop to be climbed, from the end it is reached at.
+const LONG_WAY := ["mouth", "names", "bellows", "ribs", "balcony", "ribs", "names", "office", "crystal", "office", "brink", "!brink", "wade", "sump", "old camp",
+		"sump", "drain", "!drain", "pasture", "diggings", "lair", "chasm", "fossil", "roost", "fossil", "chasm", "lair", "cathedral", "nest", "maw"]
 const WAY := ["kink", "cathedral", "station", "nest", "maw"]
 
 var _args := {}
@@ -19,6 +24,13 @@ var _taken := 0
 var _times := 0
 var _shots := 0
 var _path := PackedVector3Array()
+var _do := {}                 ## step -> what to do on getting there
+var _planned := []
+var _met := {}
+
+
+func _init() -> void:
+	deep = "deep=1" in OS.get_cmdline_user_args()
 
 
 func _built() -> void:
@@ -35,11 +47,64 @@ func _begin() -> void:
 	if _args.has("notorch"):
 		observer.torch.visible = false
 	var from := cave.layout.at("camp")
-	for r: String in WAY:
+	if deep:
+		from = _plan_long_way()
+	for r: String in WAY if not deep else []:
 		_leg(from, cave.layout.at(r))
 		from = cave.layout.at(r)
 	_path.append(sanctum.threshold())
 	_path.append(sanctum.threshold() + Vector3(0, 0, -24))
+
+
+func _plan_long_way() -> Vector3:
+	var start: String = _args.get("from", "mouth")
+	var from := cave.layout.at(start)
+	if start != "mouth":
+		observer.stand_at(from, 0.0)
+	for r: String in LONG_WAY.slice(LONG_WAY.find(start)):
+		if r[0] == "!":
+			for d in cave.layout.pitches:
+				if d.name == r.substr(1):
+					_leg(from, d.top)
+					_do[_path.size() - 1] = _use_rope.bind(d)
+					from = d.bottom
+			continue
+		var at := cave.layout.at(r)
+		_leg(from, at)
+		from = at
+		if r in _planned or not Expedition.STATIONS.has(r):
+			continue
+		_planned.append(r)
+		_path.append(trip._poles[r])
+		_do[_path.size() - 1] = _work_here.bind(r)
+		for f: Array in trip._finds:
+			if Expedition.FINDS[f[1]][0] == r:
+				_path.append(f[0])
+				_do[_path.size() - 1] = use
+		if trip._coils.get(r):
+			_path.append(trip._coils[r].position)
+			_do[_path.size() - 1] = use
+		_path.append(at)
+	return from
+
+
+func _work_here(r: String) -> void:
+	if not r in trip.done:
+		use()
+	if not r in trip.done:
+		note("could not survey " + r)
+	var about := {}
+	for h: Habit in (director as Ecology).habits:
+		if h.on:
+			about[h.kind] = about.get(h.kind, 0) + 1
+	note("%d stations, %d finds, %d ways on, about: %s" % [trip.done.size(), trip.found.size(), trip.leads(), about])
+
+
+func _use_rope(d: CaveLayout.Pitch) -> void:
+	if not d.rigged:
+		use()
+	use()
+	note("on the rope: %s" % (observer.rope != null))
 
 
 func _leg(from: Vector3, to: Vector3) -> void:
@@ -84,6 +149,16 @@ func _physics_process(dt: float) -> void:
 			if band > _near.get(part, 0):
 				note("%s at %.0f m%s" % [Director.Part.keys()[part], d, ", hunting" if director._angry[part] > 0 else ""])
 			_near[part] = band
+	for h: Habit in (director as Ecology).habits if deep else []:
+		if not h.on:
+			_met.erase(h)
+			continue
+		var d := h.body.distance_to(eye)
+		var what := "%s %s" % [Habit.Act.keys()[h.act], "near" if d < 8.0 else "far"]
+		if _met.get(h, "") != what and d < 24.0:
+			if cave.sees(eye, h.body.eye()):
+				note("%s at %.0f m: %s" % [h.kind, d, Habit.Act.keys()[h.act]])
+			_met[h] = what
 	if fmod(_t, 15.0) < dt:
 		var hands := 0
 		for o in vermin._all:
@@ -93,7 +168,7 @@ func _physics_process(dt: float) -> void:
 		get_viewport().get_texture().get_image().save_jpg("%s_%02d.jpg" % [_args.out, _shots])
 		_shots += 1
 	_walk_on(dt, eye)
-	if _t > float(_args.get("seconds", "420")):
+	if _t > float(_args.get("seconds", "1500" if deep else "420")):
 		note("gave up at %v, step %d of %d" % [eye, _step, _path.size()])
 		get_tree().quit(1)
 
@@ -118,9 +193,14 @@ func _walk_on(dt: float, eye: Vector3) -> void:
 		_path[_step] = sanctum.threshold() + Vector3(0, 0, 4)
 	if _step >= _path.size():
 		return
+	if observer.rope:
+		observer.stick = Vector2(0, -1)
+		return
 	var to := _path[_step] - eye
 	to.y = 0.0
-	if to.length() < 1.8:
+	if to.length() < (1.5 if _do.has(_step) else 1.8):
+		if _do.has(_step):
+			_do[_step].call()
 		_next()
 		return
 	# After being taken, start again from the nearest place on the way.

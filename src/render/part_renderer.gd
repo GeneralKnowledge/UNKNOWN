@@ -4,6 +4,7 @@ extends MultiMeshInstance3D
 
 var count: int
 var _buf: PackedFloat32Array
+var _near: ArrayMesh
 
 
 func setup(mesh: Mesh, shader_name: String, p_count: int, rng_seed: int) -> void:
@@ -41,8 +42,18 @@ func put(i: int, b: Basis, p: Vector3, c0: float, c1: float, c2: float, c3: floa
 	_buf[o + 15] = c3
 
 
-func upload(box: AABB) -> void:
+## Fewer triangles while it is far off.
+func coarse(on: bool) -> void:
+	if _near == null:
+		_near = multimesh.mesh
+	multimesh.mesh = MeshForge.far(_near) if on else _near
+
+
+## drawn: how many were put this time, if not all.
+func upload(box: AABB, drawn := -1) -> void:
 	if count > 0:
+		multimesh.visible_instance_count = drawn
+		visible = drawn != 0
 		multimesh.buffer = _buf
 		custom_aabb = box
 

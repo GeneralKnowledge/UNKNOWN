@@ -3,6 +3,7 @@ extends Node3D
 ## What time has done to the cave: stalactites, rubble, and what grows there.
 
 var growth_material: ShaderMaterial
+var scattered: Array = []       ## [node, box]
 var _cave: CaveField
 var _rng := RandomNumberGenerator.new()
 
@@ -109,6 +110,7 @@ func _scatter(mesh: Mesh, material: Material, where: Array) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.visibility_range_end = 34.0
 		add_child(mi)
+		scattered.append([mi, AABB(Vector3(key) * 16.0 - Vector3.ONE, Vector3.ONE * 18.0)])
 
 
 ## Turned on a lathe that wobbled. Unit height along Y, tip at 1.
