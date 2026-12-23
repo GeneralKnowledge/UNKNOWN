@@ -11,6 +11,7 @@ var want_low := 0.0           ## 1 = on all fours
 var want_crouch := 0.0        ## 1 = as small as it goes
 var face_to := Vector3.INF    ## a point to stand facing
 var copying := 0.0            ## 1 = holds a hand up the way you hold a torch
+var close_enough := 1.3       ## metres from a goal that count as being there
 var at_wall := false          ## palms on the rock in front of it, and stay
 
 var pos: Vector3              ## the ground between its feet
@@ -110,7 +111,7 @@ func _live(dt: float) -> void:
 	_tick += 1
 	var gap := mind.goal - pos
 	gap.y *= 0.4
-	mind.tick(dt, eye(), gap.length() < 1.3)
+	mind.tick(dt, eye(), gap.length() < close_enough)
 	_move(dt)
 	low = move_toward(low, maxf(want_low, _cramped), dt * 2.4)
 	crouch = move_toward(crouch, want_crouch, dt * 1.6)

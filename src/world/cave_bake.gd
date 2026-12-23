@@ -8,6 +8,7 @@ extends Resource
 @export var size := Vector3i.ZERO
 @export var field: PackedByteArray      ## half floats, compressed
 @export var meshes: Array[ArrayMesh] = []
+@export var sight: PackedByteArray      ## see Sightlines, compressed
 @export var air_size := Vector3i.ZERO
 @export var air: PackedByteArray        ## see Atmosphere.chart, compressed
 

@@ -13,6 +13,7 @@ var falling := false
 var support := 1.0              ## carrying capacity / weight
 var falls := 0
 var planted := 0
+var hangs := false              ## has not arrived until it is overhead
 
 var _gait := GaitClock.new()
 var _sockets: PackedVector3Array = []
@@ -186,7 +187,10 @@ func _live(dt: float) -> void:
 	_tick += 1
 	# From the ceiling, being directly above something is having arrived.
 	var gap := mind.goal - pos
-	mind.tick(dt, pos, gap.length() < 3.0 + cfg.body_size or (Vector2(gap.x, gap.z).length() < 3.0 and cave.sees(pos, mind.goal)))
+	var there := gap.length() < 3.0 + cfg.body_size or (Vector2(gap.x, gap.z).length() < 3.0 and cave.sees(pos, mind.goal))
+	if hangs:
+		there = gap.length() < 1.6 and frame.y.y < -0.3
+	mind.tick(dt, pos, there)
 	var up := frame.y
 	_measure_support(up)
 	_choose_direction(dt, up)

@@ -56,6 +56,11 @@ func _next(part: Part) -> void:
 	c.nav.invalidate()
 
 
+## Is this one that ends things, if it gets hold of you?
+func takes(c: Creature) -> bool:
+	return c != cast[Part.ATTEMPT]
+
+
 func enter_room(room: String) -> void:
 	match room:
 		"kink":

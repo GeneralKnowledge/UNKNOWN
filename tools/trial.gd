@@ -47,6 +47,8 @@ func _describe(c: Creature) -> String:
 	if c is SpinePlan:
 		return "head %s  tail %s  jams %d  backing %s  refused %s" % [
 			c.p[0].snappedf(0.1), c.p[c.n - 1].snappedf(0.1), c.jams, c._backing, c.refused.keys()]
+	if c is UprightPlan or c is BurrowPlan:
+		return "at %s  %.1f m/s  %s  feet %s" % [c.pos.snappedf(0.1), c.vel.length(), c.status, c.limbs.map(func(l: Limb) -> int: return l.state)]
 	return "at %s  up %.2f  planted %d  support %.2f  falls %d" % [
 		c.pos.snappedf(0.1), c.frame.y.y, c.planted, c.support, c.falls]
 
