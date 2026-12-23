@@ -159,8 +159,10 @@ func tick(dt: float) -> void:
 	_giants_shake(dt)
 	for h in habits:
 		h.tick(dt, eye, _looked)
-	for q: Node3D in [skitters, drifters, burrows]:
-		q.visible = not stage.finale
+	skitters.visible = not stage.finale
+	drifters.visible = not stage.finale
+	if _count % 20 == 0:
+		burrows.visible = not stage.finale and burrows.nearest(eye, 40.0) != null
 	if not stage.finale:
 		skitters.tick(dt, eye, _looked, stage.observer.torch)
 		drifters.tick(dt, eye, stage.observer.torch)

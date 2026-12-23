@@ -45,6 +45,9 @@ func _built() -> void:
 	_built_in = Time.get_ticks_msec() - _started
 	hud._title.visible = false
 	hud.darken(0.0, 0.01)
+	if _args.has("nospill"):
+		observer.spill.light_energy = 0.0
+		observer.spill.visible = false
 	observer.set_physics_process(false)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)

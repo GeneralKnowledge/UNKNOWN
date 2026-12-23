@@ -137,7 +137,7 @@ func _live(o: One, dt: float, eye: Vector3, d: float, moved: Vector3, torch: Spo
 	var push := _wind(o.pos) + (o.home - o.pos).limit_length(1.0) * 0.05
 	var bother := 0.0
 	if torch.visible and d < 12.0:
-		var lit := smoothstep(0.90, 0.985, (-torch.global_basis.z).dot(to)) * (1.0 - d / 12.0)
+		var lit := smoothstep(0.90, 0.985, (-torch.basis.z).dot(to)) * (1.0 - d / 12.0)
 		push += (to + Vector3.UP * 0.3) * lit * 0.8
 		bother = lit * 0.55
 	if d < 3.5:

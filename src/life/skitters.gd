@@ -151,6 +151,7 @@ func _dress() -> void:
 		var s := sites[i]
 		var y := s.n.cross(Vector3(_rng.randfn(), 0.1, _rng.randfn())).normalized()
 		meat.put(i, Basis(y.cross(s.n), y, s.n) * Basis.from_scale(Vector3(1.0, 0.9, 0.7)), s.food - s.n * 0.05, 0, 0, i * 1.7 + 30.0, 0)
+	meat.coarse(true)
 	meat.upload(cave.layout.bounds)
 	add_child(meat)
 
@@ -238,7 +239,7 @@ func _notice(s: Site, o: One, eye: Vector3, look: Vector3, torch: SpotLight3D) -
 	if o.state == HID or o.state == FALL or (o.state == RUN and o.homing):
 		return
 	var away := o.pos.distance_to(eye)
-	var lit := torch.visible and away < 13.0 and (-torch.global_basis.z).dot(eye.direction_to(o.pos)) > 0.93 and look.dot(eye.direction_to(o.pos)) > 0.5
+	var lit := torch.visible and away < 13.0 and (-torch.basis.z).dot(eye.direction_to(o.pos)) > 0.93 and look.dot(eye.direction_to(o.pos)) > 0.5
 	var close := away < 2.6 + 4.0 * _loud
 	var other := Life.bigger(o.pos, 4.5, 0.5)
 	var shook := Life.shaken(o.pos)
