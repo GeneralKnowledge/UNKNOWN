@@ -4,10 +4,17 @@ extends Descent
 ## A view is room:offset:yaw:pitch. glory=<seconds into the climb>, awake=1,
 ## notorch=1, clear=1 (work lights), wait=<frames between views>,
 ## seconds=<simulated before each>, lamp=1 (a lamp by the camera).
+## quality=<0 to 3>, noshadow=1, shadow=1 (the torch's), scale=<3D resolution>.
 ## A room of @CHOIR, @MASS and so on is that creature, looked at from the
 ## offset; @HAND is the nearest loose hand to the last place looked from.
 
 var _args := {}
+
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("quality="):
+			Quality.level = int(a.get_slice("=", 1))
 
 
 func _built() -> void:
@@ -18,6 +25,12 @@ func _built() -> void:
 	hud.darken(0.0, 0.01)
 	observer.set_physics_process(false)
 	observer.torch.visible = not _args.has("notorch")
+	if _args.has("noshadow"):
+		observer.torch.shadow_enabled = false
+	if _args.has("shadow"):
+		observer.torch.shadow_enabled = true
+	if _args.has("scale"):
+		get_window().scaling_3d_scale = float(_args.scale)
 	if _args.has("clear"):
 		air.clear(true)
 	if _args.has("glory"):

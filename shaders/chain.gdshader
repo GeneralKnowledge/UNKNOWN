@@ -180,7 +180,7 @@ void vertex() {
 void fragment() {
 	Flesh f = flesh(tissue, seed, crease);
 	ALBEDO = mix(f.albedo, pale * 0.92, ending * 0.75);
-	ROUGHNESS = f.roughness;
+	ROUGHNESS = settled(f.roughness, NORMAL + f.bump * 1.8);
 	SPECULAR = 0.55;
 	NORMAL_MAP = f.bump;
 	NORMAL_MAP_DEPTH = 0.9;

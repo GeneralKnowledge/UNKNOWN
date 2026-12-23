@@ -67,7 +67,7 @@ void fragment() {
 	f.albedo = mix(f.albedo, pale * 1.15, clamp(strain * 1.6, 0.0, 0.5));
 	f.albedo = mix(f.albedo, raw, clamp(-strain * 2.0, 0.0, 0.6));
 	ALBEDO = f.albedo;
-	ROUGHNESS = f.roughness;
+	ROUGHNESS = settled(f.roughness, NORMAL + f.bump * 2.0);
 	SPECULAR = 0.55;
 	NORMAL_MAP = f.bump;
 	NORMAL_MAP_DEPTH = 1.0;

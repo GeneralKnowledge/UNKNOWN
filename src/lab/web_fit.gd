@@ -5,8 +5,12 @@ extends Node
 ## frame rate is poor.
 
 const GOOD_ENOUGH := 40.0
+const WORTH_IT := 1.08    # frames gained by a coarser picture, or it goes back
 
 var _wait := 6.0
+var _floor := 0.5
+var _before := 0.0        # frame rate and resolution before the last step down
+var _sharper := 1.0
 
 
 func _ready() -> void:
@@ -22,6 +26,8 @@ func _fit() -> void:
 	w.content_scale_factor = density
 	# Nobody can see three rendered pixels per point in the dark.
 	w.scaling_3d_scale = minf(w.scaling_3d_scale, 1.0 / minf(density, 1.6) if density > 1.0 else 1.0)
+	# Never coarser than about one rendered pixel per point.
+	_floor = clampf(1.15 / density, 0.4, 0.7)
 	_wait = maxf(_wait, 2.0)
 
 
@@ -35,5 +41,16 @@ func _process(dt: float) -> void:
 		return
 	_wait = 2.0
 	var w := get_window()
-	if Engine.get_frames_per_second() < GOOD_ENOUGH and w.scaling_3d_scale > 0.35:
-		w.scaling_3d_scale = maxf(w.scaling_3d_scale * 0.85, 0.35)
+	var fps := Engine.get_frames_per_second()
+	if _before > 0.0 and fps < _before * WORTH_IT:
+		# Something else is the limit: a phone saving its battery holds every page
+		# to 30 frames, and no amount of blur will change that.
+		w.scaling_3d_scale = _sharper
+		_before = 0.0
+		_wait = 30.0
+		return
+	_before = 0.0
+	if fps < GOOD_ENOUGH and w.scaling_3d_scale > _floor:
+		_before = fps
+		_sharper = w.scaling_3d_scale
+		w.scaling_3d_scale = maxf(w.scaling_3d_scale * 0.8, _floor)

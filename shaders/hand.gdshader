@@ -57,7 +57,7 @@ void fragment() {
 	NORMAL = normalize(vn);
 	Flesh f = flesh(UV, seed, 0.0);
 	ALBEDO = mix(f.albedo, vec3(0.16, 0.12, 0.09), nail * 0.7);
-	ROUGHNESS = mix(f.roughness, 0.25, nail);
+	ROUGHNESS = settled(mix(f.roughness, 0.25, nail), NORMAL);
 	SPECULAR = 0.55;
 	SSS_STRENGTH = f.sss;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY

@@ -104,6 +104,7 @@ void fragment() {
 		// The torn edge where the stone gives out.
 		ALBEDO *= mix(1.0, 0.25, smoothstep(0.0, 0.5, flesh) * smoothstep(1.0, 0.5, flesh));
 	}
+	ROUGHNESS = settled(ROUGHNESS, NORMAL);
 	if (pool > 0.01) {
 		// Still water gives back the lit air above it.
 		vec3 eye = CAMERA_POSITION_WORLD;

@@ -85,6 +85,7 @@ func apply_quality() -> void:
 	for i: int in q.motes:
 		_motes.multimesh.set_instance_transform(i, Transform3D.IDENTITY)
 	get_viewport().positional_shadow_atlas_size = q.atlas
+	get_viewport().msaa_3d = q.smooth
 
 
 ## The laboratory's work lights: see everything, feel nothing.
@@ -230,7 +231,7 @@ func follow(torch: SpotLight3D, dt: float) -> void:
 		_water.set_shader_parameter("rings", now)
 	RenderingServer.global_shader_parameter_set("torch_at", torch.global_position)
 	RenderingServer.global_shader_parameter_set("torch_to", -torch.global_basis.z)
-	RenderingServer.global_shader_parameter_set("torch_power", torch.light_energy * 0.18 if torch.visible else 0.0)
+	RenderingServer.global_shader_parameter_set("torch_power", torch.light_energy * (0.18 if torch.shadow_enabled else 0.18 / Quality.UNSHADOWED) if torch.visible else 0.0)
 	var lamps := get_tree().get_nodes_in_group("lamps")
 	var eye := torch.global_position
 	lamps.sort_custom(func(a: Lamp, b: Lamp) -> bool:

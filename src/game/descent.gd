@@ -239,7 +239,7 @@ func _finish(dt: float, eye: Vector3) -> void:
 		return
 	# A torch means nothing in there.
 	_warmth = maxf(_warmth, sanctum.glory)
-	observer.torch.light_energy = lerpf(5.5, 0.6, _warmth) * (1.6 if lite else 1.0)
+	observer.torch.light_energy = lerpf(5.5, 0.6, _warmth) * (1.6 * Quality.UNSHADOWED if lite else 1.0)
 	if not chant.over or _ending:
 		return
 	_silence += dt
