@@ -84,8 +84,9 @@ func _grow(from: Vector3) -> void:
 		torsos.append(t)
 	for i in cfg.limb_count:
 		var l := Limb.new()
-		l.build(i, cfg.limb_joints + int(rng.randf() < cfg.limb_variation * 0.25), cfg.limb_length, cfg.limb_thickness, rng, cfg.limb_variation,
+		l.build(i, cfg.limb_joints + int(rng.randf() < cfg.limb_variation * 0.25), cfg.limb_length, cfg.limb_thickness, _dice("limb", i), cfg.limb_variation,
 				i < torsos.size() * 2 or _is_arm(i))
+		l.edit(_edit(i), cfg.joint_range)
 		_host.append(torsos[i / 2].host if i < torsos.size() * 2 else _pick(taken))
 		_socket(i, l)
 		l.tip = l.root + _cage_n[_host[i]] * l.length * 0.6
@@ -250,3 +251,8 @@ func _draw_body() -> void:
 		f.tick(1.0 / 60.0, xf, mind.attention, distress)
 		f.put(head_view, i, xf)
 	status = "%s, straining at %d%%" % [Mind.NAMES[mind.state], roundi(strain * 100.0)]
+
+
+func _eye_seat(k: int) -> Transform3D:
+	var c := (k * 37 + 11) % _cage.size()
+	return Transform3D(_frame(Vector3.UP, _cage_n[c]), _cage[c] + _cage_n[c] * 0.03)

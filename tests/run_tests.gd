@@ -11,7 +11,7 @@ var failures := 0
 
 
 func _init() -> void:
-	cave = CaveField.create(CaveLayout.laboratory())
+	cave = CaveField.create(CaveLayout.laboratory(), true)
 	var only := OS.get_cmdline_user_args()
 	for m in get_method_list():
 		var n: String = m.name

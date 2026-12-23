@@ -5,6 +5,7 @@ extends Resource
 
 enum Plan { MASS, SPINE, HUB, GRAFT, UPRIGHT, BURROW }
 enum Gait { ALTERNATING, WAVE, RIPPLE, FREE }
+enum Habit { NONE, HIDING, HUNTING, SCAVENGING }
 
 @export var title := "organism"
 @export var plan := Plan.HUB
@@ -22,6 +23,17 @@ enum Gait { ALTERNATING, WAVE, RIPPLE, FREE }
 @export var asymmetry := 0.2
 @export var face_count := 4
 @export var hands := 0.5              ## share of the limbs that are arms
+@export var tails := 0
+@export var tail_length := 1.2        ## metres; the weight of it is carried behind
+@export var eyes := 0                 ## loose ones, besides those in the faces
+@export var feelers := 0              ## thin arms that only ever touch
+@export var limb_edits := {}          ## limb index -> what is odd about it, see Limb.edit
+@export var heritable := false        ## parts keep their own dice: relatives share what did not change
+
+@export_group("Physique")
+@export var density := 1.0            ## weight for its size
+@export var strength := 1.0           ## what one limb can carry
+@export var joint_range := 1.0        ## below 1 a limb never quite straightens
 
 @export_group("Movement")
 @export var speed := 3.0
@@ -41,17 +53,37 @@ enum Gait { ALTERNATING, WAVE, RIPPLE, FREE }
 @export var sight := 1.0
 @export var light_response := 0.0     ## -1 flees light, +1 is drawn to it
 @export var climbing := 0.5           ## preference for walls and ceilings
+@export var vibration := 0.0          ## hears through the rock it stands on
+@export var sealed := 0               ## 1 = the eyes in its faces have closed over
+@export var nocturnal := 0.0          ## slows down and turns away in the light
 
 @export_group("Temperament")
 @export var fear := 0.5               ## how little it takes to send it away
 @export var nosiness := 0.5           ## how much it wants to see what you are
 @export var territorial := 0.0        ## how far it will go to be left alone
 @export var social := 0.3             ## whether it would rather be with its own
+@export var habit := Habit.NONE       ## what it does with its time
+
+## skin_light = 0 leaves the complexion to the seed, as it was before anyone chose.
+@export_group("Surface")
+@export var skin_tone := 0.06
+@export var skin_depth := 0.27
+@export var skin_light := 0.0
+@export var blood_tone := 0.01
+@export var bruise_tone := 0.8
+@export var wetness := 0.6
+@export var mottling := 1.0
+@export var veins := 1.0
+@export var markings := 0.0
+@export var marking_size := 0.35
+
+@export_group("Identity")
+@export var organism_id := ""         ## the blueprint it was grown from, if any
 
 ## property: [label, group, min, max, step, plans it applies to, needs regrowth]
 const SPECS := {
 	"body_size": ["Body size", "Anatomy", 0.3, 3.5, 0.05, [0, 1, 2, 3, 4, 5], true],
-	"body_length": ["Body length (m)", "Anatomy", 6.0, 60.0, 1.0, [1], true],
+	"body_length": ["Body length (m)", "Anatomy", 2.0, 60.0, 1.0, [1], true],
 	"segments": ["Segments", "Anatomy", 6, 60, 1, [1], true],
 	"limb_count": ["Limbs", "Anatomy", 0, 200, 1, [0, 1, 2, 3, 4, 5], true],
 	"limb_joints": ["Bones per limb", "Anatomy", 2, 5, 1, [0, 1, 2, 3, 4, 5], true],
@@ -61,6 +93,13 @@ const SPECS := {
 	"asymmetry": ["Asymmetry", "Anatomy", 0.0, 1.0, 0.05, [0, 1, 2, 3, 4, 5], true],
 	"face_count": ["Faces", "Anatomy", 0, 30, 1, [0, 1, 2, 3, 4, 5], true],
 	"hands": ["Arms rather than legs", "Anatomy", 0.0, 1.0, 0.05, [0, 1, 2, 3, 4, 5], true],
+	"tails": ["Tails", "Anatomy", 0, 4, 1, [0, 1, 2, 3, 4, 5], true],
+	"tail_length": ["Tail length (m)", "Anatomy", 0.4, 3.0, 0.1, [0, 1, 2, 3, 4, 5], true],
+	"eyes": ["Loose eyes", "Anatomy", 0, 60, 1, [0, 1, 2, 3, 4, 5], true],
+	"feelers": ["Feelers", "Anatomy", 0, 12, 1, [0, 1, 2, 3, 4, 5], true],
+	"density": ["Weight for its size", "Physique", 0.3, 4.0, 0.05, [2], false],
+	"strength": ["Limb strength", "Physique", 0.2, 3.0, 0.05, [2], false],
+	"joint_range": ["Joint range", "Physique", 0.5, 1.0, 0.02, [0, 1, 2, 3, 4, 5], true],
 	"speed": ["Speed", "Movement", 0.2, 10.0, 0.1, [0, 1, 2, 3, 4, 5], false],
 	"step_height": ["Step height", "Movement", 0.05, 2.0, 0.05, [1, 2], false],
 	"step_time": ["Step time (s)", "Movement", 0.08, 1.0, 0.02, [1, 2], false],
@@ -75,10 +114,23 @@ const SPECS := {
 	"sight": ["Sight", "Reaction", 0.0, 2.0, 0.05, [0, 1, 2, 3, 4, 5], false],
 	"light_response": ["Response to light", "Reaction", -1.0, 1.0, 0.05, [0, 1, 2, 3, 4, 5], false],
 	"climbing": ["Climbing urge", "Reaction", 0.0, 1.0, 0.05, [1, 2], false],
+	"vibration": ["Feels vibration", "Reaction", 0.0, 2.0, 0.05, [0, 1, 2, 3, 4, 5], false],
+	"sealed": ["Sealed eyelids", "Reaction", 0, 1, 1, [0, 1, 2, 3, 4], false],
+	"nocturnal": ["Nocturnal", "Reaction", 0.0, 1.0, 0.05, [0, 1, 2, 3, 4, 5], false],
 	"fear": ["Fear", "Temperament", 0.0, 1.0, 0.05, [2, 4, 5], false],
 	"nosiness": ["Curiosity", "Temperament", 0.0, 1.0, 0.05, [2, 4, 5], false],
 	"territorial": ["Territoriality", "Temperament", 0.0, 1.0, 0.05, [2, 4, 5], false],
 	"social": ["Sociability", "Temperament", 0.0, 1.0, 0.05, [2, 4, 5], false],
+	"skin_tone": ["Skin tone", "Surface", 0.0, 1.0, 0.005, [0, 1, 2, 3, 4, 5], false],
+	"skin_depth": ["Skin colour", "Surface", 0.0, 1.0, 0.01, [0, 1, 2, 3, 4, 5], false],
+	"skin_light": ["Paleness", "Surface", 0.08, 0.95, 0.01, [0, 1, 2, 3, 4, 5], false],
+	"blood_tone": ["Blood tone", "Surface", 0.0, 1.0, 0.005, [0, 1, 2, 3, 4, 5], false],
+	"bruise_tone": ["Bruise tone", "Surface", 0.0, 1.0, 0.005, [0, 1, 2, 3, 4, 5], false],
+	"wetness": ["Wetness", "Surface", 0.0, 1.0, 0.02, [0, 1, 2, 3, 4, 5], false],
+	"mottling": ["Mottling", "Surface", 0.0, 1.6, 0.05, [0, 1, 2, 3, 4, 5], false],
+	"veins": ["Veins", "Surface", 0.0, 2.0, 0.05, [0, 1, 2, 3, 4, 5], false],
+	"markings": ["Markings", "Surface", 0.0, 1.0, 0.05, [0, 1, 2, 3, 4, 5], false],
+	"marking_size": ["Marking size", "Surface", 0.05, 1.0, 0.05, [0, 1, 2, 3, 4, 5], false],
 }
 
 
@@ -189,8 +241,19 @@ static func burrower() -> CreatureConfig:
 	})
 
 
+## Six limbs and nothing remarkable about any of them. Somewhere to start from.
+static func six() -> CreatureConfig:
+	return CreatureConfig.new()._make({
+		title = "A Six-Limbed Crawler", plan = Plan.HUB, rng_seed = 606,
+		body_size = 0.36, limb_count = 6, limb_joints = 2, limb_length = 0.92, limb_thickness = 0.085,
+		limb_variation = 0.1, asymmetry = 0.15, face_count = 2, hands = 0.5,
+		speed = 1.2, gait = Gait.ALTERNATING, step_height = 0.16, step_time = 0.26, ride_height = 0.34,
+		flexibility = 0.4, grip = 2.2, curiosity = 0.3, climbing = 0.8, heritable = true,
+	})
+
+
 static func presets() -> Array[CreatureConfig]:
-	return [amalgamation(), long_one(), ceiling_crawler(), multitude(), attempt(), choir(), upright(), wall_walker(), burrower()]
+	return [amalgamation(), long_one(), ceiling_crawler(), multitude(), attempt(), choir(), upright(), wall_walker(), burrower(), six()]
 
 
 ## Another of the same kind. Numbers of arms differ, and so do natures.
@@ -229,6 +292,7 @@ static func by_name(which: String) -> CreatureConfig:
 		"upright": return upright()
 		"walker": return wall_walker()
 		"burrower": return burrower()
+		"six": return six()
 	return random(int(which))
 
 
@@ -276,7 +340,7 @@ func mutated(p_seed: int, amount := 0.25) -> CreatureConfig:
 	c.rng_seed = p_seed
 	for k: String in SPECS:
 		var s: Array = SPECS[k]
-		if k == "full_ik_limbs" or plan not in s[5]:
+		if k == "full_ik_limbs" or plan not in s[5] or s[1] == "Surface" or k in ["tails", "eyes", "feelers", "sealed"]:
 			continue
 		var v: float = get(k)
 		v = v * (1.0 + r.randfn() * amount) + r.randfn() * amount * 0.08 * (float(s[3]) - float(s[2])) * (0.0 if s[4] == 1 else 0.3)

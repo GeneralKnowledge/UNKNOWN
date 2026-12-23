@@ -115,7 +115,8 @@ func _grow(at: Vector3) -> void:
 		var a := i * 2.39996 + rng.randf_range(-1, 1) * cfg.asymmetry
 		var u := Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y))
 		var l := Limb.new()
-		l.build(i, cfg.limb_joints, cfg.limb_length, cfg.limb_thickness, rng, cfg.limb_variation, _is_arm(i))
+		l.build(i, _edit(i).get("joints", cfg.limb_joints), cfg.limb_length, cfg.limb_thickness, _dice("limb", i), cfg.limb_variation, _edit(i).get("arm", _is_arm(i)))
+		l.edit(_edit(i), cfg.joint_range)
 		l.group = _closest(u, taken)
 		taken[l.group] = true
 		l.tuck = 1.0
@@ -487,7 +488,7 @@ func _exert(i: int, l: Limb) -> void:
 		_fold(l)
 		return
 	# Drawn thin, it rolls badly and has to haul.
-	var full := N * G * 0.085 * (1.0 + 2.5 * (1.0 - squeeze)) * cfg.grip * pow(cfg.limb_thickness / 0.085, 2.0) * (0.75 if l.has_hand else 1.3)
+	var full := N * G * 0.085 * (1.0 + 2.5 * (1.0 - squeeze)) * cfg.grip * pow(cfg.limb_thickness / 0.085, 2.0) * l.power * (0.75 if l.has_hand else 1.3)
 	var force := Vector3.ZERO
 	if _job[i] == Job.BRACE:
 		braced += 1
@@ -754,3 +755,16 @@ func _draw_body() -> void:
 	elif squeeze < 0.8:
 		doing = "squeezing through"
 	status = "%s, rolling at %.1f m/s, %d impacts (%d foreseen)" % [doing, com_v.length(), impacts, braces]
+
+
+func _eye_seat(k: int) -> Transform3D:
+	var c := (k * 37 + 11) % p.size()
+	return Transform3D(_frame(Vector3.UP, normals[c]), p[c] + normals[c] * 0.03)
+
+
+func _tail_mount() -> Transform3D:
+	return Transform3D(HubPlan._basis_from_up(Vector3.UP, -_lead), com - _lead * cfg.body_size * 0.8)
+
+
+func _head_mount() -> Transform3D:
+	return Transform3D(HubPlan._basis_from_up(Vector3.UP, _lead), com + _lead * cfg.body_size * 0.9)

@@ -33,6 +33,14 @@ func _init(cfg: CreatureConfig, cave: CaveField, rng: RandomNumberGenerator, at:
 	_timer = _rng.randf_range(0.5, 1.5)
 
 
+## A feeler has found somebody. No need of eyes.
+func touched(p: Vector3) -> void:
+	if frozen_goal or state == PURSUE or state == RECOIL:
+		return
+	alert = 1.0
+	_meet(p, p + Vector3.UP * 0.01)
+
+
 func command(p: Vector3) -> void:
 	frozen_goal = true
 	goal = p
@@ -92,23 +100,27 @@ func _perceive(eye: Vector3) -> void:
 	lit = Senses.light_at(eye, _cave)
 	if lit > 0.12 and not Senses.beams.is_empty():
 		attention = Senses.beams[0].pos
-		if _cfg.light_response < -0.2 and state != RECOIL and _rng.randf() < -_cfg.light_response * lit * 1.5:
+		drive *= 1.0 - 0.6 * _cfg.nocturnal * float(state != RECOIL)
+		var likes := _cfg.light_response - 0.6 * _cfg.nocturnal
+		if likes < -0.2 and state != RECOIL and _rng.randf() < -likes * lit * 1.5:
 			_recoil(eye)
 			return
-		if _cfg.light_response > 0.2 and state != PURSUE and state != RECOIL:
+		if likes > 0.2 and state != PURSUE and state != RECOIL:
 			_hunt(Senses.beams[0].pos, 4.0)
 			return
 	if Senses.prey_present:
 		var d := eye.distance_to(Senses.prey)
-		var range_m := 22.0 * _cfg.sight
+		var range_m := 22.0 * _cfg.sight * (1.0 - _cfg.sealed) + 1.6 * minf(_cfg.eyes, 10)
 		if d < range_m and state != RECOIL and _cave.sees(eye, Senses.prey):
-			_hunt(Senses.prey, 3.0)
+			_meet(Senses.prey, eye)
 			return
 	for n in Senses.noises:
 		if n.time <= _heard_at:
 			continue
 		var d := eye.distance_to(n.pos)
 		var loud: float = n.loudness * _cfg.hearing
+		if d < n.loudness * _cfg.vibration * 0.6:
+			loud = INF
 		if d > loud:
 			continue
 		# Rock swallows most of it.
@@ -140,8 +152,31 @@ func _hunt(p: Vector3, memory: float) -> void:
 	_timer = memory
 
 
-func _recoil(eye: Vector3) -> void:
-	var away := (eye - Senses.beams[0].pos).normalized()
+## Someone is here. Those with a way of life of their own weigh it up; the
+## rest do what they have always done.
+func _meet(at: Vector3, eye: Vector3) -> void:
+	if _cfg.habit == CreatureConfig.Habit.NONE:
+		_hunt(at, 3.0)
+		return
+	var d := eye.distance_to(at)
+	attention = at
+	var flee := _cfg.fear * (1.5 if _cfg.habit == CreatureConfig.Habit.HIDING else 1.0) * clampf(1.6 - d / 14.0, 0.2, 1.4)
+	var drive_off := _cfg.territorial * clampf(1.5 - d / 9.0, 0.0, 1.3) + 0.5 * float(_cfg.habit == CreatureConfig.Habit.HUNTING)
+	if flee > maxf(drive_off, _cfg.nosiness):
+		_recoil(eye, at)
+	elif drive_off > _cfg.nosiness:
+		_hunt(at, 3.0)
+	elif d > 4.0:
+		state = INVESTIGATE
+		goal = at
+		drive = 0.5
+		_timer = 2.0
+	else:
+		_pause(1.5, at)
+
+
+func _recoil(eye: Vector3, from := Vector3.INF) -> void:
+	var away := (eye - (Senses.beams[0].pos if from == Vector3.INF else from)).normalized()
 	var best := -INF
 	for r in _cave.layout.rooms:
 		var d := r.pos - eye
@@ -167,6 +202,21 @@ func _wander() -> void:
 	drive = _rng.randf_range(0.4, 0.7)
 	_timer = _rng.randf_range(20.0, 40.0)
 	goal = _cave.layout.rooms[0].stand
+	if _cfg.habit == CreatureConfig.Habit.HIDING:
+		# The smallest place it knows of, and stay there.
+		var least := INF
+		for r in _cave.layout.rooms:
+			var s := r.radius + _rng.randf() * 4.0
+			if s < least and (climbs or not r.high):
+				least = s
+				goal = r.stand
+		drive *= 0.6
+		attention = goal
+		return
+	if _cfg.habit == CreatureConfig.Habit.SCAVENGING and not Senses.food.is_empty():
+		goal = Senses.food[_rng.randi_range(0, Senses.food.size() - 1)]
+		attention = goal
+		return
 	for _i in 8:
 		var r: CaveLayout.Room = _cave.layout.rooms[_rng.randi_range(0, _cave.layout.rooms.size() - 1)]
 		if climbs or not r.high:

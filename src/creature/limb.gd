@@ -29,6 +29,8 @@ var sole := 0.0               ## 1 = palm or sole flat on the rock
 var heading := Vector3.FORWARD ## where fingers or toes point when it is
 var curl := 0.4
 var stretch := 1.0            ## fingers that went on growing
+var bend := 1.0               ## -1 = the joint goes the other way
+var power := 1.0              ## share of the usual load it can take
 var primary := true           ## solved on the CPU with every joint
 
 # Swing
@@ -75,6 +77,28 @@ func build(p_index: int, bone_count: int, leg_length: float, thickness: float, r
 		length += bones[i]
 	for i in bone_count + 1:
 		radii[i] = girth * (ARM_GIRTH if arm else LEG_GIRTH)[2 if i == bone_count else mini(i, 1)]
+
+
+## What sets this one apart from the rest of its set: length and girth as
+## factors, knee = how far the joint has moved along the limb (-1..1),
+## bend = -1 for a joint that folds the wrong way.
+func edit(e: Dictionary, joint_range := 1.0) -> void:
+	var longer: float = e.get("length", 1.0)
+	var thicker: float = e.get("girth", 1.0)
+	var knee: float = clampf(e.get("knee", 0.0), -0.7, 0.7)
+	bend = e.get("bend", 1.0)
+	power = thicker * thicker
+	if longer != 1.0 or knee != 0.0:
+		var upper := bones[0]
+		var rest := length - upper
+		var moved := knee * (rest if knee > 0.0 else upper)
+		for i in bones.size():
+			bones[i] = (upper + moved if i == 0 else bones[i] * (rest - moved) / rest) * longer
+		length *= longer
+	if thicker != 1.0:
+		for i in radii.size():
+			radii[i] *= thicker
+	length *= joint_range
 
 
 ## Size of the hand or foot, in units of its mesh.
@@ -162,7 +186,7 @@ func solve() -> void:
 	if not primary:
 		return
 	joints[0] = root
-	var side := (pole - dir * pole.dot(dir))
+	var side := (pole - dir * pole.dot(dir)) * bend
 	side = side.normalized() if side.length_squared() > 0.0001 else dir.cross(Vector3.RIGHT).normalized()
 	if n == 2:
 		var a := bones[0] * ext
