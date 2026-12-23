@@ -73,18 +73,18 @@ func setup(p_cave: CaveField, p_out: Acoustics) -> void:
 	_rustle = out.voice("rustle", -13.0)
 
 
-func tick(dt: float, eye: Vector3, look: Vector3, torch: SpotLight3D) -> void:
+func tick(each_dt: float, eye: Vector3, look: Vector3, torch: SpotLight3D) -> void:
 	_turn += 1
-	var pace := eye.distance_to(_was) / maxf(dt, 0.001)
+	var pace := eye.distance_to(_was) / maxf(each_dt, 0.001)
 	_was = eye
-	_loud = lerpf(_loud, clampf(pace / 4.0, 0.0, 1.0), 1.0 - exp(-4.0 * dt))
+	_loud = lerpf(_loud, clampf(pace / 4.0, 0.0, 1.0), 1.0 - exp(-4.0 * each_dt))
 	var alive := cave.layout.growth_at(eye)
 	var wanted := int(_all.size() * clampf(0.06 + alive * 1.1, 0.0, 1.0))
 	var moving := 0
 	var shown := 0
 	var heard := Vector3.ZERO
 	for r in _rites:
-		r.beat += dt
+		r.beat += each_dt
 	for i in _all.size():
 		var o := _all[i]
 		var away := o.pos.distance_to(eye)
@@ -94,6 +94,16 @@ func tick(dt: float, eye: Vector3, look: Vector3, torch: SpotLight3D) -> void:
 				_appear(o, eye, look)
 			if not o.out:
 				continue
+		var dt := each_dt
+		if away > 9.0:
+			# At that distance every other picture is often enough.
+			if (i + _turn) % 2:
+				_draw(shown, o)
+				shown += 1
+				moving += int(o.state == RUN)
+				heard += o.pos if o.state == RUN else Vector3.ZERO
+				continue
+			dt *= 2.0
 		var to := eye.direction_to(o.pos)
 		var seen := look.dot(to) > 0.45
 		if (i + _turn) % 4 == 0:
@@ -114,7 +124,7 @@ func tick(dt: float, eye: Vector3, look: Vector3, torch: SpotLight3D) -> void:
 	_view.upload(AABB(eye - Vector3.ONE * 40, Vector3.ONE * 80), shown)
 	_rustle.level = clampf(moving / 26.0, 0.0, 1.0)
 	_rustle.pitch = 1.5
-	_tap_in -= dt
+	_tap_in -= each_dt
 	if moving > 0:
 		_rustle.pos = heard / moving
 		if _tap_in <= 0.0:

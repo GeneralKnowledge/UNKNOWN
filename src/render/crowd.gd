@@ -16,6 +16,8 @@ class Person:
 	var mouth := 0.0
 
 var _people: Array[Person] = []
+var _half := 0
+var _begun := false           ## everybody has been placed once
 var _limbs := ChainRenderer.new()
 var _hands := PartRenderer.new()
 var _feet := PartRenderer.new()
@@ -102,8 +104,11 @@ func _spot(o: Person, rest: PackedVector3Array, u: Vector3) -> void:
 		o.weights.append(1.0 / (near[k][0] + 0.002) / sum)
 
 
-func upload(skin: PackedVector3Array, normals: PackedVector3Array, box: AABB) -> void:
-	for i in _people.size():
+## shared: this comes every picture, so half of them can wait for the next.
+func upload(skin: PackedVector3Array, normals: PackedVector3Array, box: AABB, shared := false) -> void:
+	var some := shared and _begun
+	_half = 1 - _half if some else 0
+	for i in range(_half, _people.size(), 2 if some else 1):
 		var o := _people[i]
 		var at := PackedVector3Array()
 		var up := PackedVector3Array()
@@ -141,5 +146,6 @@ func upload(skin: PackedVector3Array, normals: PackedVector3Array, box: AABB) ->
 			var flat := Creature._frame((along - pole * 0.4).normalized(), up[2 + k], true)
 			var scale := Vector3(s, 1, 1) * (0.19 if arm else 0.25) * o.size
 			(_hands if arm else _feet).put(i * 2 + k % 2, flat * Basis.from_scale(scale), tip, 0.25 + 0.05 * k, 0.4, i * 0.61 + k, 0)
+	_begun = true
 	for r: Node in [_limbs, _hands, _feet, _trunks, _heads]:
 		r.upload(box)

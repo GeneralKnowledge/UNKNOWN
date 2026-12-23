@@ -27,6 +27,7 @@ var debug_lines := PackedVector3Array()
 var debug_colors := PackedColorArray()
 var shown_by_stage := false
 var unveiled := true
+var every_picture := false     ## posed as often as the screen is drawn
 var _far_off := false
 var headless := false         ## skip drawing entirely (tests)
 var tails: Array[Tail] = []

@@ -231,6 +231,28 @@ func unfold() -> void:
 		joints[i] = joints[i - 1] + dir.normalized() * bones[i - 1]
 
 
+## solve, unfold and limber in one, for a limb that is folded right away.
+func lie(dt: float, rate: float) -> void:
+	tip = target
+	var n := bones.size()
+	if _dirs.size() != n:
+		solve()
+		unfold()
+		limber(dt, rate)
+		return
+	joints[0] = root
+	# A turn this small needs no limiting: cos of rate * dt, near enough.
+	var still := 1.0 - 0.5 * rate * rate * dt * dt
+	for i in n:
+		var want := folded[i].direction_to(folded[i + 1])
+		if _dirs[i].dot(want) < still:
+			var axis := _dirs[i].cross(want)
+			axis = axis.normalized() if axis.length_squared() > 1e-6 else _dirs[i].cross(pole + Vector3(0.01, 0.02, 0.03)).normalized()
+			want = _dirs[i].rotated(axis, rate * dt)
+		_dirs[i] = want
+		joints[i + 1] = joints[i] + want * bones[i]
+
+
 ## Muscle has a top speed: no bone may swing faster than `rate` (rad/s).
 func limber(dt: float, rate: float) -> void:
 	var n := bones.size()

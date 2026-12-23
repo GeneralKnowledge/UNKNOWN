@@ -48,6 +48,83 @@ func add(to: Node3D, mesh: Mesh, m: Material, at: Vector3, turn := Vector3.ZERO)
 	return mi
 
 
+static func _ink(m: ShaderMaterial, what: String) -> Color:
+	var c: Variant = m.get_shader_parameter(what)
+	if not c is Color:
+		return Color.BLACK
+	# Only the desktop renderer works in linear light.
+	return c if Quality.lite() else c.srgb_to_linear()
+
+
+## Each thing here is made of ten or twenty pieces, and every piece is a separate
+## order to the graphics card. Once everything stands where it will stay, the
+## pieces of a thing become one mesh that carries its own paint. A lamp's glass
+## is left alone, because it changes.
+func combine() -> void:
+	var glass := {}
+	for l: Lamp in find_children("*", "Lamp", true, false):
+		glass[l.bulb] = true
+	var one := Tissue.material("prop").duplicate() as ShaderMaterial
+	one.set_shader_parameter("painted", 1.0)
+	for n in get_children():
+		if n is MeshInstance3D or n is Label3D or n.is_queued_for_deletion():
+			continue
+		var pieces := n.get_children().filter(func(c: Node) -> bool:
+			return c.get_class() == "MeshInstance3D" and c.get_child_count() == 0 and c.material_override is ShaderMaterial \
+					and c.material_override.shader == one.shader and not glass.has(c.material_override))
+		if pieces.size() < 2:
+			continue
+		var at := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var red_green := PackedVector2Array()
+		var blue_decay := PackedVector2Array()
+		var shine := PackedColorArray()
+		var grain := PackedFloat32Array()
+		var index := PackedInt32Array()
+		for c: MeshInstance3D in pieces:
+			var m: ShaderMaterial = c.material_override
+			var paint_of := _ink(m, "paint")
+			var power: Variant = m.get_shader_parameter("shine_power")
+			var glow := _ink(m, "shine") * (0.0 if power == null else float(power))
+			glow.a = m.get_shader_parameter("metal")
+			var turned := c.transform.basis.inverse().transposed()
+			for s in c.mesh.get_surface_count():
+				var a := c.mesh.surface_get_arrays(s)
+				var first := at.size()
+				for p: Vector3 in a[Mesh.ARRAY_VERTEX]:
+					at.append(c.transform * p)
+					red_green.append(Vector2(paint_of.r, paint_of.g))
+					blue_decay.append(Vector2(paint_of.b, m.get_shader_parameter("decay")))
+					shine.append(glow)
+				# Wear follows each piece, not the whole, as the shader would have it.
+				var was_at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var was_facing: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+				for k in was_at.size():
+					var p := was_at[k]
+					var w := was_facing[k].abs()
+					normals.append((turned * was_facing[k]).normalized())
+					grain.append_array([p.z, p.y] if w.x > w.y and w.x > w.z else ([p.x, p.z] if w.y > w.z else [p.x, p.y]))
+				if a[Mesh.ARRAY_INDEX] == null:
+					index.append_array(range(first, at.size()))
+				else:
+					for i: int in a[Mesh.ARRAY_INDEX]:
+						index.append(first + i)
+			c.free()
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = at
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TEX_UV] = red_green
+		arrays[Mesh.ARRAY_TEX_UV2] = blue_decay
+		arrays[Mesh.ARRAY_COLOR] = shine
+		arrays[Mesh.ARRAY_CUSTOM0] = grain
+		arrays[Mesh.ARRAY_INDEX] = index
+		var whole := ArrayMesh.new()
+		whole.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
+				Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		add(n, whole, one, Vector3.ZERO)
+
+
 func box(to: Node3D, size: Vector3, m: Material, at: Vector3, turn := Vector3.ZERO) -> MeshInstance3D:
 	var b := BoxMesh.new()
 	b.size = size
@@ -296,6 +373,9 @@ func tally(from: Vector3, dir: Vector3, count: int) -> void:
 	var x := Vector3.UP.cross(n).normalized()
 	var y := n.cross(x)
 	var chalk := paint(Color(0.55, 0.54, 0.48), 0.0, 0.3)
+	var wall := Node3D.new()
+	wall.position = p
+	add_child(wall)
 	for i in count:
 		var col := i % 20
 		var row := i / 20
@@ -303,7 +383,7 @@ func tally(from: Vector3, dir: Vector3, count: int) -> void:
 		at = cave.to_surface(at)
 		var b := BoxMesh.new()
 		b.size = Vector3(0.012, 0.17 + 0.03 * sin(i * 3.0), 0.05)
-		var mi := add(self, b, chalk, at)
+		var mi := add(wall, b, chalk, at - p)
 		mi.basis = Basis(x, y, n).rotated(n, 1.05 if i % 5 == 4 else 0.08 * sin(i * 5.0))
 
 

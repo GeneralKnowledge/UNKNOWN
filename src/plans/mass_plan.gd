@@ -387,6 +387,12 @@ func _work_limbs(dt: float) -> void:
 				l.curl = lerpf(l.curl, 0.5, minf(dt * 3.0, 1.0))
 				if l.timer <= 0.0:
 					_fold(l)
+		if l.state == Limb.FOLDED and l.tuck >= 1.0:
+			# Most of them, most of the time: wholly folded, so where the hand
+			# would have been does not come into it.
+			_lay(i, l, dt)
+			l.lie(dt, 9.0)
+			continue
 		l.solve()
 		if l.tuck > 0.0:
 			_lay(i, l, dt)
@@ -730,7 +736,7 @@ func _fit_pose(points: PackedVector3Array, c: Vector3) -> void:
 
 func _draw_body() -> void:
 	_surface.upload(p, normals, _strain, extent())
-	_crowd.upload(p, normals, extent())
+	_crowd.upload(p, normals, extent(), every_picture)
 	for k in torsos.size():
 		var t := torsos[k]
 		var n := normals[t.host]
