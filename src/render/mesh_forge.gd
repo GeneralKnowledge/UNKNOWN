@@ -430,3 +430,151 @@ static func eyeball() -> ArrayMesh:
 		var ball := icosphere(2)
 		_eyeball = _commit(ball.points, ball.points, ball.faces, {})
 	return _eyeball
+
+
+static var _far := {}
+
+
+## The same thing with a fraction of the triangles, for when it is a long way
+## off. Points that share a cell become one of them, so whatever a shader
+## expects to find in the vertices is still there.
+static func far(mesh: ArrayMesh, cell := 0.055) -> ArrayMesh:
+	if _far.has(mesh):
+		return _far[mesh]
+	var a := mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var part: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0] if a[Mesh.ARRAY_CUSTOM0] else PackedFloat32Array()
+	var wide := part.size() / maxi(v.size(), 1)
+	var first := {}
+	var stands_for := PackedInt32Array()
+	for i in v.size():
+		# Never across from one finger to the next.
+		var key := [Vector3i((v[i] / cell).round()), Vector3i((Vector3(part[i * wide], part[i * wide + 1], part[i * wide + 2]) * 60.0).round()) if wide >= 3 else Vector3i.ZERO]
+		stands_for.append(first.get_or_add(key, i))
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var less := PackedInt32Array()
+	for f in range(0, idx.size(), 3):
+		var p := stands_for[idx[f]]
+		var q := stands_for[idx[f + 1]]
+		var r := stands_for[idx[f + 2]]
+		if p != q and q != r and r != p:
+			less.append_array(PackedInt32Array([p, q, r]))
+	a[Mesh.ARRAY_INDEX] = less
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, mesh.surface_get_format(0) & ~0x1fff)
+	_far[mesh] = out
+	return out
+
+
+# --- Small lives ------------------------------------------------------------------
+
+static var _skitters := {}
+static var _drifter: ArrayMesh
+
+
+## The heel of a hand with fingers all the way round. Drawn by hand.gdshader,
+## in the same units as a hand: +Y is the way it runs, +Z is its back.
+static func skitter(fingers: int) -> ArrayMesh:
+	if _skitters.has(fingers):
+		return _skitters[fingers]
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var c0 := PackedFloat32Array()
+	var idx := PackedInt32Array()
+	var ico := icosphere(3)
+	for p: Vector3 in ico.points:
+		# Two heels of the hand grown together, and a knuckle ridge.
+		var ridge := 1.0 + 0.16 * exp(-pow(p.x / 0.25, 2.0)) * maxf(p.z, 0.0) * (0.7 + 0.5 * sin(p.y * 13.0))
+		var waist := 1.0 - 0.22 * exp(-pow((p.y + 0.1) / 0.22, 2.0))
+		v.append(Vector3(p.x * 0.21 * waist, p.y * 0.36, p.z * 0.135) * ridge)
+		n.append(Vector3(p.x / 0.21, p.y / 0.36, p.z / 0.135).normalized())
+		uv.append(Vector2(p.x * 0.3 + p.z * 0.2, p.y * 0.35))
+		uv2.append(Vector2.ZERO)
+		c0.append_array(PackedFloat32Array([0, 0, 0, 0]))
+	idx.append_array(ico.faces)
+	for f in fingers:
+		var side := -1.0 if f % 2 else 1.0
+		var t := (f / 2 + 0.5) / (fingers * 0.5)
+		var a := side * lerpf(0.35, 2.75, t)
+		var base := Vector3(sin(a) * 0.16, cos(a) * 0.29, -0.02)
+		var length := 0.62 + 0.20 * sin(f * 2.3) + 0.12 * absf(cos(a))
+		var radius := 0.034
+		var first := v.size()
+		var rings := 9
+		var sides := 5
+		for r in rings + 1:
+			var s := float(r) / rings
+			var k := radius * (1.0 - 0.35 * s) * (1.0 + 0.35 * exp(-pow((s - 0.38) / 0.08, 2)) + 0.25 * exp(-pow((s - 0.70) / 0.07, 2)))
+			k *= sqrt(clampf((1.0 - s) / 0.08, 0.0, 1.0))
+			for q in sides + 1:
+				var b := TAU * q / sides
+				v.append(base + Vector3(sin(b) * k, s * length, cos(b) * k))
+				n.append(Vector3(sin(b), 0.0, cos(b)))
+				uv.append(Vector2(b * 0.1, s * 0.5 + f))
+				uv2.append(Vector2(s * length, length))
+				# The shader opens the fan by 1.68 at the spread these are given.
+				c0.append_array(PackedFloat32Array([base.x, base.y, base.z, a / 1.68]))
+		for r in rings:
+			for q in sides:
+				var i := first + r * (sides + 1) + q
+				idx.append_array(PackedInt32Array([i, i + sides + 1, i + 1, i + 1, i + sides + 1, i + sides + 2]))
+	_skitters[fingers] = _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2, Mesh.ARRAY_CUSTOM0: c0},
+			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return _skitters[fingers]
+
+
+## A pleated bag, open below, with windpipes hanging out of it. One unit across.
+static func drifter() -> ArrayMesh:
+	if _drifter:
+		return _drifter
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var rings := 14
+	var sides := 28
+	var shape := func(i: float, a: float) -> Vector3:
+		var t := i / rings
+		var r := sin(PI * pow(t, 0.62) * 0.80) * 0.52 + 0.01
+		# Two lobes, and pleats that deepen towards the rim.
+		r *= 1.0 + 0.24 * cos(a * 2.0) * smoothstep(0.1, 0.5, t) + 0.09 * cos(a * 9.0) * t + 0.03 * sin(t * 40.0) * sin(a * 7.0)
+		return Vector3(cos(a) * r, 0.52 - 1.05 * t + 0.05 * cos(a * 9.0) * t * t, sin(a) * r)
+	for i in rings + 1:
+		for k in sides + 1:
+			var a := TAU * k / sides
+			var p: Vector3 = shape.call(float(i), a)
+			var across: Vector3 = shape.call(float(i), a + 0.05) - shape.call(float(i), a - 0.05)
+			var down: Vector3 = shape.call(minf(i + 0.5, rings), a) - shape.call(maxf(i - 0.5, 0.0), a)
+			v.append(p)
+			n.append(across.cross(down).normalized() if i > 0 else Vector3.UP)
+			uv.append(Vector2(a * 0.18, i * 0.05))
+			uv2.append(Vector2.ZERO)
+	for i in rings:
+		for k in sides:
+			var o := i * (sides + 1) + k
+			idx.append_array(PackedInt32Array([o, o + 1, o + sides + 1, o + 1, o + sides + 2, o + sides + 1]))
+	for f in 11:
+		var a := f * 2.39996
+		var from := Vector3(cos(a), 0, sin(a)) * (0.10 + 0.30 * fposmod(f * 0.618, 1.0)) + Vector3(0, -0.10 if f < 3 else -0.45, 0)
+		var length := (2.6 if f < 3 else 1.1 + 0.8 * fposmod(f * 0.37, 1.0))
+		var radius := 0.050 if f < 3 else 0.014
+		var first := v.size()
+		for r in 17:
+			var t := r / 16.0
+			# A windpipe has rings.
+			var k := radius * (1.0 - 0.65 * t) * (1.0 + (0.22 * sin(t * 110.0) if f < 3 else 0.0))
+			for q in 6:
+				var b := TAU * q / 5.0
+				v.append(from + Vector3(cos(b) * k, -t * length, sin(b) * k))
+				n.append(Vector3(cos(b), 0, sin(b)))
+				uv.append(Vector2(b * 0.05, t * 0.6 + f))
+				uv2.append(Vector2(maxf(t * length, 0.001), a))
+		for r in 16:
+			for q in 5:
+				var i := first + r * 6 + q
+				idx.append_array(PackedInt32Array([i, i + 6, i + 1, i + 1, i + 6, i + 7]))
+	_drifter = _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2})
+	return _drifter

@@ -3,6 +3,7 @@ render_mode diffuse_burley, cull_disabled;
 // Things people brought down here. Rust, mould and wet over one flat colour.
 
 #include "haze.gdshaderinc"
+#include "settled.gdshaderinc"
 
 uniform sampler2D rock_noise : repeat_enable, filter_linear_mipmap;
 uniform vec3 paint : source_color = vec3(0.2, 0.2, 0.18);

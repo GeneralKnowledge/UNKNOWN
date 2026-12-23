@@ -81,6 +81,7 @@ func tick(dt: float, eye: Vector3, look: Vector3, torch: SpotLight3D) -> void:
 	var alive := cave.layout.growth_at(eye)
 	var wanted := int(_all.size() * clampf(0.06 + alive * 1.1, 0.0, 1.0))
 	var moving := 0
+	var shown := 0
 	var heard := Vector3.ZERO
 	for r in _rites:
 		r.beat += dt
@@ -92,7 +93,6 @@ func tick(dt: float, eye: Vector3, look: Vector3, torch: SpotLight3D) -> void:
 			if i < wanted and (i + _turn) % 20 == 0:
 				_appear(o, eye, look)
 			if not o.out:
-				_view.put(i, Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0, -900, 0), 0, 0, 0, 0)
 				continue
 		var to := eye.direction_to(o.pos)
 		var seen := look.dot(to) > 0.45
@@ -109,8 +109,9 @@ func tick(dt: float, eye: Vector3, look: Vector3, torch: SpotLight3D) -> void:
 			_move(o, dt)
 			moving += 1
 			heard += o.pos
-		_draw(i, o)
-	_view.upload(AABB(eye - Vector3.ONE * 40, Vector3.ONE * 80))
+		_draw(shown, o)
+		shown += 1
+	_view.upload(AABB(eye - Vector3.ONE * 40, Vector3.ONE * 80), shown)
 	_rustle.level = clampf(moving / 26.0, 0.0, 1.0)
 	_rustle.pitch = 1.5
 	_tap_in -= dt

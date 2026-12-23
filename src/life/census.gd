@@ -5,7 +5,6 @@ extends Node
 ## one that is met. Specimens released from the laboratory live here too.
 ##
 ##   grow(census.identify(CreatureConfig.long_one(), "the long one"), at)
-##   census.watch(creature)
 ##   census.tick(dt)
 
 const NEAR := 45.0              ## closer than this, it exists
@@ -18,7 +17,6 @@ signal met(o: Organism, before: int)
 
 var stage: Stage
 var allowed := true             ## false: nobody comes out
-var _watched: Array[Creature] = []
 var _last := {}                 ## id -> when it was last written down
 var _homes := {}                ## id -> where it is, or was
 var _out := {}                  ## id -> Creature, for those released
@@ -41,10 +39,6 @@ static func identify(cfg: CreatureConfig, key: String) -> CreatureConfig:
 		return o.express()
 	cfg.organism_id = key
 	return cfg
-
-
-func watch(c: Creature) -> void:
-	_watched.append(c)
 
 
 ## Where it was last seen, or somewhere with room for it.
@@ -70,9 +64,8 @@ func tick(dt: float) -> void:
 	_look = 0.5
 	var eye := stage.observer.camera.global_position
 	_come_and_go(eye)
-	_watched = _watched.filter(func(c: Creature) -> bool: return is_instance_valid(c) and not c.is_queued_for_deletion())
-	for c in _watched:
-		if c.visible and _clock - _last.get(c.cfg.organism_id, -INF) > AGAIN and _seen(c, eye):
+	for c in stage.creatures:
+		if c.cfg.organism_id != "" and c.visible and _clock - _last.get(c.cfg.organism_id, -INF) > AGAIN and _seen(c, eye):
 			var here := stage.cave.layout.locate(c.centre())
 			var o := Catalogue.witness(c.cfg, stage.cave.layout.rooms[here.room].name if here.room >= 0 else "a passage")
 			_last[o.id] = _clock
@@ -114,7 +107,6 @@ func _come_and_go(eye: Vector3) -> void:
 				(c as BurrowPlan).enter_at(at + Vector3.DOWN * (stage.cave.trace(at, Vector3.DOWN, 4.0) - 0.25), Vector3.UP)
 			c.mind.release()
 			_out[id] = c
-			watch(c)
 			return
 
 

@@ -319,6 +319,9 @@ static func deep() -> CaveLayout:
 	l.pitch("brink", Vector3(32, 35.6, 95.2), Vector3(32, 35, 92), Vector3(32, 18, 92), 1.9).rigged = true
 	l.pitch("balcony", Vector3(-15.5, 25.6, 86.2), Vector3(-8.6, 25, 86), Vector3(-7.6, 7.6, 86), 4.6)
 	l.pitch("drain", Vector3(40, 19.2, 59.4), Vector3(40, 18.6, 56), Vector3(40, 5.1, 56), 1.9)
+	# Both of these rooms have the hole in the middle: go round, not through.
+	l.rooms[brink].stand = Vector3(32, 36.4, 95.2)
+	l.rooms[drain].stand = Vector3(40, 20.0, 59.4)
 	# Standing water, up to the chest in the middle of the passage.
 	l.waters = [[Vector3(41, 17.6, 84), 21.0]]
 	l.rocks.append_array([

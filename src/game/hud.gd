@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Everything between the player's eye and the cave: grain, darkness at the
 ## edges, and as few words as possible.
 
-signal begun
+signal begun(way: String)
 signal lab_wanted
 signal quality_picked(level: int)
 
@@ -14,6 +14,8 @@ var _lens := ColorRect.new()
 var _glass: ShaderMaterial
 var _title := VBoxContainer.new()
 var _begin := Button.new()
+var _others := HBoxContainer.new()
+var _again := Button.new()
 var _hint := Label.new()
 var _line := Label.new()
 var _paper := PanelContainer.new()
@@ -90,8 +92,22 @@ func _build_title() -> void:
 	_begin.text = "Carving rock"
 	_begin.disabled = true
 	_begin.custom_minimum_size = Vector2(220, 52)
-	_begin.pressed.connect(func() -> void: begun.emit())
+	_begin.pressed.connect(func() -> void: begun.emit("long"))
+	_again.text = "Carry on with the survey"
+	_again.custom_minimum_size = Vector2(220, 52)
+	_again.visible = false
+	_again.pressed.connect(func() -> void: begun.emit("carry on"))
+	_title.add_child(_again)
 	_title.add_child(_begin)
+	_others.alignment = BoxContainer.ALIGNMENT_CENTER
+	_others.modulate.a = 0.0
+	for q: Array in [["The short way, 3 minutes", "short"], ["Measure this machine", "measure"]]:
+		var b := Button.new()
+		b.text = q[0]
+		b.custom_minimum_size.y = 44
+		b.pressed.connect(func() -> void: begun.emit(q[1]))
+		_others.add_child(b)
+	_title.add_child(_others)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_title.add_child(row)
@@ -110,9 +126,11 @@ func _build_title() -> void:
 	row.add_child(lab)
 
 
-func ready_to_begin() -> void:
-	_begin.text = "Go down"
+func ready_to_begin(can_carry_on := false) -> void:
+	_begin.text = "Start again from the top" if can_carry_on else "Go down"
 	_begin.disabled = false
+	_again.visible = can_carry_on
+	_others.modulate.a = 1.0
 
 
 func hide_title() -> void:

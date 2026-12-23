@@ -5,6 +5,7 @@ render_mode diffuse_burley, specular_schlick_ggx, cull_disabled, skip_vertex_tra
 
 #include "flesh.gdshaderinc"
 #include "haze.gdshaderinc"
+#include "settled.gdshaderinc"
 
 uniform vec4 hush = vec4(0.0, -100.0, 0.0, 6.0);   // what they shrink from, how far
 
