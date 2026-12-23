@@ -29,6 +29,8 @@ static func make(p_kind: Kind, colour: Color, p_strength: float, metres: float) 
 	l.reach = metres * 0.6
 	l.omni_attenuation = 1.3
 	l.light_volumetric_fog_energy = 2.2
+	if Quality.lite():
+		l.shadow_opacity = 0.8     # there nothing bounces into them
 	l._t = randf() * 100.0
 	l.add_to_group("lamps")
 	return l

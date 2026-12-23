@@ -182,7 +182,9 @@ func _older_people(props: Props, l: CaveLayout) -> void:
 		props.bedroll(c + Vector3(-1.8 + k * 0.95, 0, -2.0), 0.02 * k)
 	props.tent(c + Vector3(-3.0, 0, 0.4), 1.6, 0.35)
 	props.crate(c + Vector3(3.0, 0, -0.6), 0.5, 0.5)
-	props.lantern(c + Vector3(0.3, 0, 0.5), Lamp.make(Lamp.Kind.FAILING, Color(1.0, 0.66, 0.28), 0.9, 8.0))
+	# Off the floor, or the beds cut its light into a strip.
+	props.crate(c + Vector3(0.3, 0, 0.5), 0.3, 0.7)
+	props.lantern(c + Vector3(0.3, 0, 0.5), Lamp.make(Lamp.Kind.FAILING, Color(1.0, 0.66, 0.28), 0.9, 8.0), 0.53)
 	# The way in.
 	var m := l.at("mouth")
 	var up := m + Vector3.UP * stage.cave.trace(m, Vector3.UP, 20.0)

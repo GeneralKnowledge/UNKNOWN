@@ -8,3 +8,12 @@ float settled(float rough, vec3 n) {
 	float turn = min((dot(across, across) + dot(down, down)) * 0.8, 0.40);
 	return pow(rough * rough * rough * rough + turn, 0.25);
 }
+
+// A bump can lean further over than the surface it is on, and then it faces away
+// from an eye that can plainly see it. By a torch held next to the eye that is a
+// hard black hole in the rock. This leans such a normal back, gently, and leaves
+// the ones that face the eye as they are.
+vec3 facing(vec3 n, vec3 view) {
+	float f = dot(n, view);
+	return normalize(n + view * 0.5 * (sqrt(f * f + 0.09) - f));
+}
