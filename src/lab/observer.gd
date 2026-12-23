@@ -84,7 +84,10 @@ func set_mode(m: Mode) -> void:
 		_feet += Vector3.DOWN * maxf(cave.trace(_feet, Vector3.DOWN, 30.0) - 0.1, 0.0)
 		_vel = Vector3.ZERO
 		_height = EYE_HEIGHT
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		# A captured mouse takes a finger's presses away from the buttons. With a
+		# touchscreen, wait for a click from a real mouse.
+		if not DisplayServer.is_touchscreen_available():
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	mode_changed.emit()

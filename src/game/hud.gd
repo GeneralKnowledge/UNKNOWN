@@ -57,8 +57,13 @@ func _ready() -> void:
 
 func _text(l: Label, size: int, preset: int, up: float) -> void:
 	l.set_anchors_preset(preset)
-	l.offset_left = -320
-	l.offset_right = 320
+	var fit := func() -> void:
+		var half := minf(320.0, get_viewport().get_visible_rect().size.x * 0.5 - 14.0)
+		l.offset_left = -half
+		l.offset_right = half
+	fit.call()
+	get_viewport().size_changed.connect(fit)
+	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	l.offset_top = up
 	l.offset_bottom = up + 40
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

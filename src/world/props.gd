@@ -42,6 +42,8 @@ func add(to: Node3D, mesh: Mesh, m: Material, at: Vector3, turn := Vector3.ZERO)
 	mi.material_override = m
 	mi.position = at
 	mi.rotation = turn
+	# Nobody misses a tin at thirty metres, and there are hundreds of them.
+	mi.visibility_range_end = clampf(mesh.get_aabb().size.length() * 26.0, 12.0, 70.0)
 	to.add_child(mi)
 	return mi
 
