@@ -47,6 +47,10 @@ func _built() -> void:
 		if paint and paint.shader.resource_path.ends_with("/rock.gdshader"):
 			_rock.append(m)
 			_boxes.append((m as MeshInstance3D).mesh.get_aabb().grow(0.02))
+	# Nothing else may stand in the way of it.
+	for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if not _rock.has(g):
+			g.layers = 0
 	if _args.has("lose"):
 		var under := cave.layout.at(_args.lose) + Vector3.UP * 0.5
 		under += Vector3.DOWN * cave.trace(under, Vector3.DOWN, 20.0)
@@ -121,9 +125,13 @@ func _shows(i: int, at: Array, whole: Image) -> bool:
 	_rock[i].layers = 0
 	var without := await _picture()
 	_rock[i].layers = layers
+	# Points near a seam may belong to the next block, so what counts is whether
+	# anything at all goes: taking away what was never drawn changes nothing.
 	var changed := 0
-	for p: Vector2 in at:
-		changed += int(absf(_around(whole, p).get_luminance() - _around(without, p).get_luminance()) > SAME or _far(_around(whole, p), _around(without, p)) > SAME * 3.0)
+	for y in GRID * 2:
+		for x in GRID * 2:
+			var p := Vector2(x + 0.5, y + 0.5) / (GRID * 2)
+			changed += int(_far(_around(whole, p), _around(without, p)) > SAME * 3.0)
 	return changed > at.size() * 0.25
 
 
