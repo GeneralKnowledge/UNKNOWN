@@ -26,6 +26,8 @@ var draw_debug := false
 var debug_lines := PackedVector3Array()
 var debug_colors := PackedColorArray()
 var shown_by_stage := false
+var unveiled := true
+var _far_off := false
 var headless := false         ## skip drawing entirely (tests)
 var sim_usec := 0
 var _voice := 4.0
@@ -160,6 +162,27 @@ func present() -> void:
 		head_view.upload(box)
 	if torso_view:
 		torso_view.upload(box)
+
+
+## Whether to draw it. Separate from `visible`, which is whether it is here.
+func unveil(on: bool) -> void:
+	if on == unveiled:
+		return
+	unveiled = on
+	for n in get_children():
+		if n is Node3D:
+			n.visible = on
+
+
+## Further than you could count its fingers, it is drawn with less.
+func stand_off(metres: float) -> void:
+	var far := metres > (11.0 if _far_off else 14.0)
+	if far == _far_off:
+		return
+	_far_off = far
+	for n in find_children("*", "MultiMeshInstance3D", true, false):
+		if n.has_method("coarse"):
+			n.call("coarse", far)
 
 
 func _draw_limbs(box: AABB) -> void:

@@ -89,10 +89,11 @@ func tick(dt: float, torch: SpotLight3D) -> void:
 	var dir := -torch.global_basis.z
 	var nearest := INF
 	var who := -1
+	var shown := 0
 	for i in _faces.size():
 		var xf := _face_at[i]
 		var d := eye.distance_to(xf.origin)
-		if d > WAKE * 2.2:
+		if d > WAKE * 3.6:
 			continue
 		var lit := torch.visible and d < WAKE and dir.dot(eye.direction_to(xf.origin)) > 0.9
 		_awake[i] = clampf(_awake[i] + (dt * 0.9 if lit else -dt * 0.12), 0.0, 1.0)
@@ -103,19 +104,24 @@ func tick(dt: float, torch: SpotLight3D) -> void:
 			f.mouth = lerpf(f.mouth, 0.08 + 0.05 * sin(Senses.now * 0.9 + i), minf(dt * 2.0, 1.0))
 		# Breathing, in the wall, on and off the beat.
 		var swell := 1.0 + 0.02 * sin(Senses.now * 1.3 + i)
-		f.put(_view, i, xf.scaled_local(Vector3(swell, 1.0, swell)))
+		f.put(_view, shown, xf.scaled_local(Vector3(swell, 1.0, swell)))
 		if _awake[i] > 0.4 and d < nearest:
 			nearest = d
 			who = i
-	_view.upload(cave.layout.bounds)
+		shown += 1
+	_view.upload(cave.layout.bounds, shown)
+	shown = 0
 	for i in _hand_at.size():
 		var xf := _hand_at[i]
+		if eye.distance_to(xf.origin) > WAKE * 3.0:
+			continue
 		var s := _hand_seed[i]
 		var close := clampf(1.0 - eye.distance_to(xf.origin) / 5.0, 0.0, 1.0)
 		var reach := xf.translated_local(Vector3(0, 0, 0.02 + 0.03 * close))
 		reach.basis = reach.basis.rotated(xf.basis.x.normalized(), -0.35 - 0.5 * close + 0.12 * sin(Senses.now * 1.7 + s))
-		_hands.put(i, reach.basis, reach.origin, 0.35 + 0.35 * sin(Senses.now * (0.8 + close * 3.0) + s), 0.3 + close * 0.4, s, 0.0)
-	_hands.upload(cave.layout.bounds)
+		_hands.put(shown, reach.basis, reach.origin, 0.35 + 0.35 * sin(Senses.now * (0.8 + close * 3.0) + s), 0.3 + close * 0.4, s, 0.0)
+		shown += 1
+	_hands.upload(cave.layout.bounds, shown)
 	_mutter_in -= dt
 	if _mutter_in <= 0.0 and who >= 0:
 		_mutter_in = _rng.randf_range(2.5, 7.0)

@@ -10,6 +10,7 @@ var acoustics := Acoustics.new()
 var ambience := Ambience.new()
 var air := Atmosphere.new()
 var debris := Debris.new()
+var sight: Sightlines
 var dressing := Dressing.new()
 var drips := Drips.new()
 var vermin: Vermin            ## likewise
@@ -18,7 +19,7 @@ var lite := Quality.lite()
 var touch := Quality.touch()
 
 var _ears := {}               ## Creature -> Foley
-var _noticed := {}            ## Creature -> worth full attention
+var _noticed := {}            ## Creature -> takes one step in this many
 var _tick := 0
 
 
@@ -29,12 +30,16 @@ func build(layout: CaveLayout) -> void:
 		# A slow machine should get a slower cave, not a slideshow.
 		Engine.max_physics_steps_per_frame = 2
 	cave = CaveField.create(layout)
+	sight = Sightlines.new(cave)
+	if cave.baked:
+		sight.adopt(cave.baked.sight)
 	var rock := Tissue.material("rock")
 	for m in cave.build_meshes():
 		var mi := MeshInstance3D.new()
 		mi.mesh = m
 		mi.material_override = rock
 		add_child(mi)
+		sight.watch(mi, m.get_aabb())
 	add_child(air)
 	air.setup(cave)
 	add_child(acoustics)
@@ -43,6 +48,8 @@ func build(layout: CaveLayout) -> void:
 	ambience.setup(cave, acoustics)
 	add_child(dressing)
 	dressing.setup(cave)
+	for b in dressing.scattered:
+		sight.watch(b[0], b[1])
 	add_child(debris)
 	debris.setup(cave, acoustics, air)
 	add_child(drips)
@@ -100,16 +107,22 @@ func advance(dt: float) -> void:
 			continue
 		if (_tick + i * 7) % 24 == 0:
 			_noticed[c] = _matters(c)
-		# What is far off round a corner lives at half speed.
-		if _noticed.get(c, true) or (_tick + i) % 2 == 0:
+		# What is round a corner lives at half speed, and what is far off round
+		# a corner at a quarter. It is heard, but nobody can see it hurry.
+		var each: int = _noticed.get(c, 1)
+		if (_tick + i) % each == 0:
 			c.advance(dt)
 			_ears[c].tick(dt)
 
 
-func _matters(c: Creature) -> bool:
+func _matters(c: Creature) -> int:
 	var eye := observer.camera.global_position
 	var d := c.distance_to(eye)
-	return d < 22.0 or cave.sees(eye, c.centre())
+	if d < 8.0 or cave.sees(eye, c.centre()):
+		return 1
+	if sight.sees(c.extent()):
+		return 1 if d < 22.0 else 2
+	return 2 if d < 22.0 else 4
 
 
 ## Draw only what the camera could be looking at.
@@ -119,9 +132,13 @@ func _present() -> void:
 		if not c.visible:
 			continue
 		var box := c.extent()
+		# Behind rock it is not drawn at all; behind your back it only keeps
+		# the pose you last saw.
+		c.unveil(sight.sees(box))
+		c.stand_off(c.distance_to(observer.camera.global_position))
 		var middle := box.get_center()
 		var reach := box.size.length() * 0.5
-		if planes.all(func(p: Plane) -> bool: return p.distance_to(middle) < reach):
+		if planes.all(func(p: Plane) -> bool: return p.distance_to(middle) < reach) and c.unveiled:
 			c.present()
 
 
@@ -138,6 +155,7 @@ func _process(dt: float) -> void:
 	if cave == null:
 		return
 	air.follow(observer.torch, dt)
+	sight.look(observer.camera.global_position)
 	if people:
 		people.tick(dt, observer.torch)
 		vermin.tick(dt, observer.camera.global_position, -observer.camera.global_basis.z, observer.torch)

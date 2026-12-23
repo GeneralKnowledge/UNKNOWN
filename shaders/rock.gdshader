@@ -6,6 +6,7 @@ render_mode diffuse_burley;
 // move with a heartbeat.
 
 #include "haze.gdshaderinc"
+#include "settled.gdshaderinc"
 
 uniform sampler2D rock_noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D rock_bump : hint_normal, repeat_enable, filter_linear_mipmap;

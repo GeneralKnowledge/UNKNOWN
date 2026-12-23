@@ -7,6 +7,7 @@ render_mode skip_vertex_transform, diffuse_burley, specular_schlick_ggx;
 
 #include "flesh.gdshaderinc"
 #include "haze.gdshaderinc"
+#include "settled.gdshaderinc"
 
 const int CAGE = 162;
 uniform vec4 cage_pos[162];     // xyz, strain
