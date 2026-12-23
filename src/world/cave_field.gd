@@ -64,6 +64,14 @@ func _carve_slab(k: int) -> void:
 	out.resize(nx * ny)
 	out.fill(SOLID)
 	var z := origin.z + k * CELL
+	if layout.sculpt.is_valid():
+		for j in ny:
+			for i in nx:
+				var edge := i < 2 or j < 2 or k < 2 or i > nx - 3 or j > ny - 3 or k > nz - 3
+				var d: float = layout.sculpt.call(Vector3(origin.x + i * CELL, origin.y + j * CELL, z))
+				out[i + j * nx] = clampf(d, SOLID, -1.0 if edge else INF)
+		_slabs[k] = out
+		return
 	for r in layout.rooms:
 		_carve_capsule(out, z, r.pos, r.pos, r.radius, r.flat)
 	for pit in layout.pits:

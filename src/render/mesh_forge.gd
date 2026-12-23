@@ -419,3 +419,14 @@ static func pilgrim(standing: bool) -> ArrayMesh:
 		_wrap_rings(pilgrim_sdf.bind(standing), 0.0, top, func(y: float) -> float: return lerpf(-0.12, 0.07, smoothstep(0.1, 0.9, y)) if not standing else lerpf(-0.02, 0.07, smoothstep(1.0, 1.4, y)), 0.72, 26 if Quality.lite() else 46, 18 if Quality.lite() else 30, v, n, uv, idx, 1.0)
 		_pilgrims[standing] = _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv})
 	return _pilgrims[standing]
+
+
+static var _eyeball: ArrayMesh
+
+
+## A ball of radius 1, to be scaled. Its front is +Z.
+static func eyeball() -> ArrayMesh:
+	if _eyeball == null:
+		var ball := icosphere(2)
+		_eyeball = _commit(ball.points, ball.points, ball.faces, {})
+	return _eyeball
