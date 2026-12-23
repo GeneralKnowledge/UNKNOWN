@@ -19,8 +19,8 @@ var reel := Reel.new()
 var specimen: Organism           ## what is on the table
 var rival: Organism              ## and beside it, when comparing
 var bodies: Array[Creature] = [] ## one for each of those
-var known := {}                  ## everybody met this session, by id, saved or not
-var past: Array[Organism] = []   ## for taking a step back
+static var known := {}                  ## everybody met this session, by id, saved or not
+static var past: Array[Organism] = []   ## for taking a step back
 var view := View.STUDIO
 var act := "Stand"
 var playing := true

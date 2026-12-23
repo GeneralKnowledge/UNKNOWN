@@ -53,6 +53,7 @@ func _ready() -> void:
 	col.add_theme_constant_override("separation", 6)
 	scroll.add_child(col)
 
+	_button(col, "Back to the table", func() -> void: get_tree().change_scene_to_file("res://scenes/laboratory.tscn"))
 	_heading(col, "Organism")
 	for preset in CreatureConfig.presets():
 		_button(col, preset.title, func() -> void: _spawn(preset.duplicate()))
