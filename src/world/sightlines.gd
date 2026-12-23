@@ -115,6 +115,15 @@ func watch(node: Node3D, box: AABB) -> void:
 	_room = -2
 
 
+## Everything is in sight again. For measuring what this saves.
+func forget() -> void:
+	for w: Array in _watched:
+		if is_instance_valid(w[0]):
+			w[0].set("in_sight" if w[0] is Lamp else "visible", true)
+	sets.clear()
+	_now = PackedByteArray()
+
+
 func sees(box: AABB) -> bool:
 	return _now.is_empty() or _any(_cells(box))
 

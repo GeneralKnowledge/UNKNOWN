@@ -102,7 +102,9 @@ func _ready() -> void:
 
 
 func _built() -> void:
-	pass
+	# index.html?bench=1 goes straight to the measuring.
+	if OS.has_feature("web") and "bench=1" in str(JavaScriptBridge.eval("location.search", true)):
+		_choose.call_deferred("measure")
 
 
 ## Which way down. The cave is built already for one of them.
