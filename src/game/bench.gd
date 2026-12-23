@@ -6,6 +6,10 @@ extends Descent
 ##   against=docs/baseline.json   compares, and says what got slower
 ##   only=nest,hall               some of the places
 ##   quality=0..3                 instead of what this machine would choose
+##   why=1                        in each place, does without one thing at a time and
+##                                says how much time that gave back
+##   scale=1.0                    the 3D resolution, held still throughout
+## In a browser the same go in the address, as in index.html?why=1&only=mass
 ##
 ## The title screen's "Measure this machine" runs it too, and shows the result.
 ## Each place is looked round in, slowly, with everything that belongs there
@@ -30,12 +34,17 @@ var _args := {}
 var _rows := {}
 var _built_in := 0
 var _started := Time.get_ticks_msec()
+var _msaa := Viewport.MSAA_DISABLED
 
 
 func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if "=" in a:
 			_args[a.get_slice("=", 0)] = a.substr(a.find("=") + 1)
+	if OS.has_feature("web"):
+		for a in str(JavaScriptBridge.eval("location.search.substring(1)", true)).split("&"):
+			if "=" in a:
+				_args[a.get_slice("=", 0)] = a.get_slice("=", 1).uri_decode()
 	if _args.has("quality"):
 		Quality.level = int(_args.quality)
 	short_way = false
@@ -45,9 +54,11 @@ func _built() -> void:
 	_built_in = Time.get_ticks_msec() - _started
 	hud._title.visible = false
 	hud.darken(0.0, 0.01)
-	if _args.has("nospill"):
-		observer.spill.light_energy = 0.0
-		observer.spill.visible = false
+	# In a browser the game gives up resolution when it is slow. Here that would
+	# flatter whatever comes after the first slow place.
+	for w in find_children("*", "WebFit", true, false):
+		w.set_process(false)
+	get_window().scaling_3d_scale = float(_args.get("scale", "1.0"))
 	observer.set_physics_process(false)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
@@ -55,6 +66,8 @@ func _built() -> void:
 	for place in only:
 		if cave.layout.find(PLACES[place][0]) >= 0:
 			await _measure(place)
+			if _args.has("why"):
+				await _ask_why(place)
 	_report()
 
 
@@ -86,8 +99,7 @@ func _regrow(part: int, at: Vector3) -> void:
 func _measure(place: String) -> void:
 	var p: Array = PLACES[place]
 	var at: Vector3 = cave.layout.at(p[0]) + p[1]
-	var cam := observer.camera
-	cam.position = at
+	observer.camera.position = at
 	_bring(p[3], cave.layout.at(p[0]))
 	var frames := int(_args.get("frames", "120"))
 	var times := PackedFloat32Array()
@@ -95,12 +107,8 @@ func _measure(place: String) -> void:
 	var was := 0
 	var view := get_viewport().get_viewport_rid()
 	for k in frames + 12:
-		cam.basis = Basis(Vector3.UP, p[2] + 0.5 * sin(k * TAU / frames)) * Basis(Vector3.RIGHT, -0.08)
-		observer.torch.transform = cam.transform.translated_local(Vector3(0.18, -0.16, 0))
 		var t := Time.get_ticks_usec()
-		for _i in 1:
-			director.tick(1.0 / 60.0)
-			advance(1.0 / 60.0)
+		_look_round(place, float(k) / frames)
 		var sim := Time.get_ticks_usec() - t
 		await RenderingServer.frame_post_draw
 		var now := Time.get_ticks_usec()
@@ -145,6 +153,103 @@ func _measure(place: String) -> void:
 			place, r.fps, r.low, r.ms, r.ms_95, r.game_ms, r.draw_ms, r.gpu_ms, r.draws, r.k_triangles, awake, limbs, lights, shadows])
 
 
+## What is each part of the picture costing here? The untouched scene is timed
+## again between them, because laptops get hot.
+func _ask_why(place: String) -> void:
+	var without := {
+		"spill light": _hide.bind(func() -> Array: return [observer.get("spill")]),
+		"torch": _hide.bind(func() -> Array: return [observer.torch]),
+		"lamps": _hide.bind(func() -> Array: return get_tree().get_nodes_in_group("lamps")),
+		"rock": _unlayer.bind(func() -> Array: return _rock()),
+		"rock's shader": _plain_rock,
+		"growths": _unlayer.bind(func() -> Array: return [dressing]),
+		"props": _unlayer.bind(func() -> Array: return find_children("*", "Props", true, false)),
+		"creatures": _unlayer.bind(func() -> Array: return creatures),
+		"small life": _unlayer.bind(func() -> Array: return [director.get("skitters"), director.get("drifters"), director.get("burrows")]),
+		"wall people, hands": _unlayer.bind(func() -> Array: return [people, vermin]),
+		"dust, water": _unlayer.bind(func() -> Array: return [air, drips]),
+		"haze": _no_haze,
+		"screen effects": func(off: bool) -> void: hud.visible = not off,
+		"smooth edges": _no_msaa,
+		"half the pixels": func(off: bool) -> void: get_window().scaling_3d_scale = float(_args.get("scale", "1.0")) * (0.707 if off else 1.0),
+	}
+	var why := {}
+	var plain := await _pace(place)
+	for what: String in without:
+		var set_aside: Callable = without[what]
+		set_aside.call(true)
+		var ms := await _pace(place)
+		set_aside.call(false)
+		var again := await _pace(place)
+		why[what] = snappedf((plain + again) * 0.5 - ms, 0.01)
+		print("    %-20s %+7.2f ms of %.2f" % [what, why[what], (plain + again) * 0.5])
+		plain = again
+	_rows[place].why = why
+
+
+## Milliseconds a frame, the middle one of a slow look round.
+func _pace(place: String) -> float:
+	var frames := int(_args.get("frames", "40"))
+	var times := PackedFloat32Array()
+	var was := 0
+	for k in frames + 6:
+		_look_round(place, float(k) / frames)
+		await RenderingServer.frame_post_draw
+		var now := Time.get_ticks_usec()
+		if k >= 6:
+			times.append((now - was) / 1000.0)
+		was = now
+	times.sort()
+	return times[times.size() / 2]
+
+
+func _look_round(place: String, turn: float) -> void:
+	var cam := observer.camera
+	cam.basis = Basis(Vector3.UP, PLACES[place][2] + 0.5 * sin(turn * TAU)) * Basis(Vector3.RIGHT, -0.08)
+	observer.torch.transform = cam.transform.translated_local(Vector3(0.18, -0.16, 0))
+	director.tick(1.0 / 60.0)
+	advance(1.0 / 60.0)
+
+
+func _rock() -> Array:
+	return find_children("*", "MeshInstance3D", false, false)
+
+
+func _hide(off: bool, what: Callable) -> void:
+	for l: Variant in what.call():
+		if l:
+			l.set_process(not off and l is Lamp)
+			l.visible = not off
+
+
+func _unlayer(off: bool, what: Callable) -> void:
+	for top: Variant in what.call():
+		if top:
+			for g: Node in [top] + top.find_children("*", "VisualInstance3D", true, false):
+				if g is GeometryInstance3D:
+					g.layers = 0 if off else 1
+
+
+func _plain_rock(off: bool) -> void:
+	var plain := StandardMaterial3D.new()
+	plain.albedo_color = Color(0.14, 0.135, 0.12)
+	for m: MeshInstance3D in _rock():
+		m.material_override = plain if off else Tissue.material("rock")
+
+
+func _no_haze(off: bool) -> void:
+	if off:
+		RenderingServer.global_shader_parameter_set("haze_steps", 0)
+	else:
+		air.apply_quality()
+
+
+func _no_msaa(off: bool) -> void:
+	if off:
+		_msaa = get_viewport().msaa_3d
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if off else _msaa
+
+
 func _report() -> void:
 	var all := {
 		places = _rows, built_ms = _built_in,
@@ -153,6 +258,8 @@ func _report() -> void:
 		renderer = RenderingServer.get_current_rendering_method(), gpu = RenderingServer.get_video_adapter_name(),
 		quality = Quality.NAMES[Quality.level], size = str(get_viewport().get_visible_rect().size), scale = get_window().scaling_3d_scale,
 	}
+	if OS.has_feature("web"):
+		print("BENCH ", JSON.stringify(all))
 	print("built in %d ms, %.0f MB, %.0f MB video, %s, %s, %s" % [all.built_ms, all.memory_mb, all.video_mb, all.renderer, all.gpu, all.quality])
 	if _args.has("out"):
 		FileAccess.open(_args.out, FileAccess.WRITE).store_string(JSON.stringify(all, "\t"))
@@ -182,4 +289,9 @@ func _show(all: Dictionary) -> void:
 	var text := "%s, %s detail\nloaded in %.1f s\n\n" % [all.gpu, all.quality, _built_in / 1000.0]
 	for place: String in _rows:
 		text += "%s   %d fps, lowest %d\n" % [place, _rows[place].fps, _rows[place].low]
+		var why: Dictionary = _rows[place].get("why", {})
+		var by := why.keys()
+		by.sort_custom(func(a: String, b: String) -> bool: return why[a] > why[b])
+		for k: String in by.slice(0, 4):
+			text += "      %s %.1f ms\n" % [k, why[k]]
 	hud.read(text + "\nA picture of this page is all I need.")
