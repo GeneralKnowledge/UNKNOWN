@@ -61,7 +61,6 @@ func _built() -> void:
 	hud._title.visible = false
 	hud.darken(0.0, 0.01)
 	if _rehearsal and not _rehearsal.done and not _args.has("cold"):
-		_rehearsal.in_the_dark = true
 		await _rehearsal.finished
 	print("rehearsed after %d ms" % (Time.get_ticks_msec() - _started))
 	# In a browser the game gives up resolution when it is slow. Here that would

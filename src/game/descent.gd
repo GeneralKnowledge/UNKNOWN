@@ -108,6 +108,8 @@ func _ready() -> void:
 
 
 func _built() -> void:
+	if OS.has_feature("web"):
+		print("title after %d ms" % int(JavaScriptBridge.eval("performance.now()", true)))
 	# index.html?bench=1 goes straight to the measuring.
 	if OS.has_feature("web") and "bench=1" in str(JavaScriptBridge.eval("location.search", true)):
 		_choose.call_deferred("measure")
@@ -128,19 +130,9 @@ func _choose(way: String) -> void:
 
 func _begin() -> void:
 	hud.hide_title()
-	if _rehearsal and not _rehearsal.done:
-		# In the dark, so that nothing has to stop for it later. A browser only
-		# gives up the mouse just after a press, so that is asked for first.
-		if not DisplayServer.is_touchscreen_available():
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		await hud.darken(1.0, 0.2).finished
-		if not _rehearsal.done:
-			_rehearsal.in_the_dark = true
-			hud.say("Let your eyes adjust.", 60.0)
-			await _rehearsal.finished
-			hud.say("", 0.1)
-	hud.darken(0.0, 4.0)
-	observer.held = false
+	if not DisplayServer.is_touchscreen_available():
+		# A browser only gives up the mouse just after a press.
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	observer.stand_at(cave.layout.at(_start) + Vector3(1.0, 0.0, 1.5), 0.15)
 	if deep and carry_on:
 		_start = trip.restore()
@@ -149,6 +141,19 @@ func _begin() -> void:
 		observer.stand_at(trip.landing(_start), 0.0)
 	elif deep:
 		Expedition.forget()
+	if _rehearsal and not _rehearsal.seen():
+		# Until all of what is in front of you can be drawn. The rest is made
+		# ready on the way.
+		await hud.darken(1.0, 0.2).finished
+		var dots := 0
+		while not _rehearsal.seen():
+			dots += 1
+			if dots % 20 == 1:
+				hud.say("Let your eyes adjust" + ".".repeat(1 + dots / 20 % 3), 60.0)
+			await get_tree().process_frame
+		hud.say("", 0.1)
+	hud.darken(0.0, 4.0)
+	observer.held = false
 	playing = true
 	if touch:
 		var t := TouchControls.new()
