@@ -14,6 +14,7 @@ class Beam:
 
 static var noises: Array[Sound] = []
 static var beams: Array[Beam] = []
+static var food: PackedVector3Array = []    ## things lying about that can be eaten
 static var now := 0.0
 ## The one who is being hunted. Null while observing.
 static var prey_present := false
@@ -23,6 +24,7 @@ static var prey: Vector3
 static func reset() -> void:
 	noises.clear()
 	beams.clear()
+	food.clear()
 	now = 0.0
 	prey_present = false
 

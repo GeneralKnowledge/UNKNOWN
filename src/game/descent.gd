@@ -31,6 +31,7 @@ var book := SurveyBook.new()
 var hud := Hud.new()
 var chant := Chant.new()
 var sanctum := Sanctum.new()
+var census := Census.new()
 var director: Director
 var props := Props.new()
 var playing := false
@@ -56,7 +57,7 @@ func _ready() -> void:
 		Quality.choose(i)
 		if cave:
 			air.apply_quality())
-	hud.lab_wanted.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/lab.tscn"))
+	hud.lab_wanted.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/laboratory.tscn"))
 	await get_tree().process_frame
 	await get_tree().process_frame
 	build(CaveLayout.deep() if deep else CaveLayout.hollow())
@@ -75,6 +76,8 @@ func _ready() -> void:
 	director = Ecology.new() if deep else Director.new()
 	add_child(director)
 	director.setup(self)
+	add_child(census)
+	census.setup(self)
 	if deep:
 		_start = "mouth"
 		_go_exploring()
@@ -238,6 +241,8 @@ func _physics_process(dt: float) -> void:
 	if cave == null or not playing:
 		return
 	director.tick(dt)
+	census.allowed = not finale
+	census.tick(dt)
 	advance(dt)
 	var eye := observer.camera.global_position
 	var here := cave.layout.locate(eye)

@@ -57,7 +57,8 @@ func _grow(at: Vector3) -> void:
 		var l := Limb.new()
 		var arm := i >= 2
 		var extra := i >= 4
-		l.build(i, cfg.limb_joints if extra or i == 3 and cfg.asymmetry > 0.3 else 2, cfg.limb_length, cfg.limb_thickness * (0.9 if extra else 1.0), rng, cfg.limb_variation, arm)
+		l.build(i, cfg.limb_joints if extra or i == 3 and cfg.asymmetry > 0.3 else 2, cfg.limb_length, cfg.limb_thickness * (0.9 if extra else 1.0), _dice("limb", i), cfg.limb_variation, arm)
+		l.edit(_edit(i), cfg.joint_range)
 		l.stretch = rng.randf_range(1.2, 1.5) if arm else 1.0
 		var s := l.side
 		if not arm:
@@ -264,3 +265,11 @@ func _draw_body() -> void:
 	# Heads turn further than they should.
 	_put_torso(0, _trunk, faces[0] if not faces.is_empty() else null, 1.0 / 60.0, 2.75, 1.5)
 	status = "%s, %s" % [Mind.NAMES[mind.state], "on all fours" if low > 0.5 else "upright"]
+
+
+func _head_mount() -> Transform3D:
+	return Transform3D(HubPlan._basis_from_up(Vector3.UP, _forward()), eye() + Vector3.UP * 0.06)
+
+
+func _tail_mount() -> Transform3D:
+	return Transform3D(HubPlan._basis_from_up(Vector3.UP, -_forward()), _trunk * Vector3(0, Torso.HIP.y, -0.08))

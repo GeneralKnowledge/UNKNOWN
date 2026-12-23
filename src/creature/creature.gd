@@ -29,6 +29,13 @@ var shown_by_stage := false
 var unveiled := true
 var _far_off := false
 var headless := false         ## skip drawing entirely (tests)
+var tails: Array[Tail] = []
+var feelers: Array[Limb] = []
+var feeler_view: ChainRenderer
+var feeler_hands: PartRenderer
+var eye_view: PartRenderer
+var drowse := 0.0             ## 1 = asleep, or as near as it comes
+var show_usec := 0
 var sim_usec := 0
 var _voice := 4.0
 
@@ -50,11 +57,163 @@ static func spawn(p_cfg: CreatureConfig, p_cave: CaveField, at: Vector3, p_headl
 	c.nav = Navigator.new(p_cave)
 	c.mind = Mind.new(p_cfg, p_cave, c.rng, at)
 	for i in p_cfg.face_count:
-		c.faces.append(Face.new(c.rng, i))
+		c.faces.append(Face.new(c._dice("look", i), i))
 	c._grow(at)
+	c._grow_extras()
 	if not p_headless:
 		c._dress()
+		c._dress_extras()
+		c.recolour()
 	return c
+
+
+## The dice for one part. A heritable body keeps a separate set for every part,
+## so that growing one more leg leaves the others as they were.
+func _dice(kind: String, i: int) -> RandomNumberGenerator:
+	if not cfg.heritable:
+		return rng
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([cfg.rng_seed, kind, i])
+	return r
+
+
+func _edit(i: int) -> Dictionary:
+	return cfg.limb_edits.get(i, {})
+
+
+## Where a feeler, a tail or a loose eye is fixed: -Z points away from the body.
+func _head_mount() -> Transform3D:
+	return Transform3D(Basis.IDENTITY, eye())
+
+
+func _tail_mount() -> Transform3D:
+	return Transform3D(Basis.IDENTITY, centre())
+
+
+## Somewhere on the skin, looking out along Z.
+func _eye_seat(k: int) -> Transform3D:
+	# On the limbs, where the skin is thin, looking away from the bone.
+	if limbs.is_empty():
+		return Transform3D(Basis.IDENTITY, centre())
+	var l := limbs[k * 7 % limbs.size()]
+	var j := k % 2
+	var a := l.root
+	var b := l.tip
+	if l.primary:
+		a = l.joints[j]
+		b = l.joints[j + 1]
+	var along := a.direction_to(b)
+	var out := (l.pole - along * l.pole.dot(along)).normalized().rotated(along, sin(k * 2.4) * 1.4)
+	return Transform3D(_frame(along, out), a.lerp(b, 0.25 + 0.5 * fposmod(k * 0.618, 1.0)) + out * l.radii[j] * 0.8)
+
+
+func _grow_extras() -> void:
+	for k in cfg.tails:
+		var t := Tail.new()
+		t.grow(_tail_mount(), cfg, k, _dice("tail", k))
+		tails.append(t)
+	for k in cfg.feelers:
+		var l := Limb.new()
+		var r := _dice("feeler", k)
+		l.build(k, 3, cfg.limb_length * 1.15, cfg.limb_thickness * 0.42, r, 0.4, true)
+		l.stretch = 1.5
+		l.timer = r.randf() * 2.0
+		l.root = _head_mount().origin
+		l.tip = l.root
+		l.target = l.root
+		l.state = Limb.FOLDED
+		feelers.append(l)
+
+
+## Feelers go ahead of the body, one touch at a time, and wait there.
+func _live_extras(dt: float) -> void:
+	for t in tails:
+		t.tick(dt, _tail_mount(), cave)
+	if feelers.is_empty():
+		return
+	var m := _head_mount()
+	var ahead := -m.basis.z
+	var touched := false
+	for k in feelers.size():
+		var l := feelers[k]
+		var a := PI * (k + 0.5) / feelers.size()
+		var out := (m.basis.x * cos(a) + m.basis.y * sin(a) * 0.8).normalized()
+		l.root = m.origin + out * 0.07
+		l.pole = (out + ahead * 0.2).normalized()
+		l.timer -= dt
+		if l.state == Limb.REACH:
+			l.follow_through(dt, out)
+			l.curl = lerpf(0.5, 0.08, smoothstep(0.4, 1.0, l.swing_t))
+			if Senses.prey_present and l.tip.distance_to(Senses.prey) < 1.3:
+				touched = true
+			if l.timer <= 0.0 or l.root.distance_to(l.swing_to) > l.length * 1.05:
+				l.state = Limb.FOLDED
+				l.timer = 0.5 + 0.35 * (k % 3)
+		else:
+			l.ease_towards(l.root + (ahead * 0.55 + out * 0.6) * l.length * 0.7, 3.0, dt)
+			l.curl = lerpf(l.curl, 0.5, minf(dt * 3.0, 1.0))
+			if l.timer <= 0.0 and drowse < 0.5:
+				var to := l.root + (ahead + out * 0.55 - m.basis.y * 0.5).normalized() * l.length * 0.92
+				var n := m.basis.y
+				if Foothold.find(cave, l.root, to, n, l.length, rng, 2, 0.25):
+					to = Foothold.point
+					n = Foothold.normal
+				l.reach(to, n, 0.7, 0.08)
+				l.timer = 2.2 + 0.5 * (k % 4)
+		l.solve()
+		l.settle(dt)
+	if touched:
+		mind.touched(Senses.prey)
+
+
+func _dress_extras() -> void:
+	for t in tails:
+		t.dress(self, cfg)
+	if not feelers.is_empty():
+		feeler_view = ChainRenderer.new()
+		feeler_view.setup(feelers.size(), 4, 24, 6, cfg.rng_seed)
+		add_child(feeler_view)
+		feeler_hands = PartRenderer.new()
+		feeler_hands.setup(MeshForge.hand(), "hand", feelers.size(), cfg.rng_seed)
+		feeler_hands.cast_shadow = _small_shadow()
+		add_child(feeler_hands)
+	if cfg.eyes > 0:
+		eye_view = PartRenderer.new()
+		eye_view.setup(MeshForge.eyeball(), "eye", cfg.eyes, cfg.rng_seed)
+		eye_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(eye_view)
+
+
+func _draw_extras(box: AABB) -> void:
+	for t in tails:
+		t.draw()
+	for i in feelers.size():
+		var l := feelers[i]
+		feeler_view.set_limb(i, l.joints, l.radii, l.pole, i * 0.53 + 0.2)
+		var n := l.joints.size()
+		var b := _end_basis(l, l.joints[n - 2].direction_to(l.joints[n - 1])) * Basis.from_scale(Vector3(l.side, 1, 1) * l.end_size())
+		feeler_hands.put(i, b, l.joints[n - 1], l.curl, 0.5, i * 0.61, 0.0)
+	if feeler_view:
+		feeler_view.upload(box.grow(1.5))
+		feeler_hands.upload(box.grow(1.5))
+	if eye_view:
+		for k in cfg.eyes:
+			var at := _eye_seat(k)
+			var size := 0.016 + 0.016 * fposmod(k * 0.7548, 1.0)
+			var look := (mind.attention - at.origin) * at.basis.orthonormalized()
+			var yaw := clampf(atan2(look.x, maxf(look.z, 0.1)), -0.6, 0.6)
+			var pitch := clampf(atan2(look.y, Vector2(look.x, maxf(look.z, 0.1)).length()), -0.5, 0.5)
+			var blink := maxf(drowse, float(fposmod(Senses.now * 0.23 + k * 0.618, 1.0) < 0.03))
+			eye_view.put(k, at.basis * Basis.from_scale(Vector3.ONE * size), at.origin, blink, yaw, -pitch, k * 1.7)
+		eye_view.upload(box)
+
+
+## Put the colours in the blueprint on everything that has skin.
+func recolour() -> void:
+	for n: Node in find_children("*", "GeometryInstance3D", true, false):
+		var m := (n as GeometryInstance3D).material_override as ShaderMaterial
+		if m:
+			Tissue.dye(m, cfg)
 
 
 ## Build the simulated body around `at`.
@@ -143,6 +302,8 @@ func advance(dt: float) -> void:
 	_live(dt)
 	for l in limbs:
 		l.settle(dt)
+	if cfg.tails + cfg.feelers > 0:
+		_live_extras(dt)
 	_voice -= dt * (1.0 + distress * 3.0)
 	if _voice <= 0.0:
 		_voice = rng.randf_range(5.0, 14.0)
@@ -155,13 +316,18 @@ func advance(dt: float) -> void:
 ## Put the pose on the screen. The simulation does not need it, so whoever
 ## knows what can be seen decides when.
 func present() -> void:
+	var t := Time.get_ticks_usec()
+	for f in faces:
+		f.shut = maxf(drowse, float(cfg.sealed))
 	_draw_body()
 	var box := extent()
 	_draw_limbs(box)
+	_draw_extras(box)
 	if head_view:
 		head_view.upload(box)
 	if torso_view:
 		torso_view.upload(box)
+	show_usec = Time.get_ticks_usec() - t
 
 
 ## Whether to draw it. Separate from `visible`, which is whether it is here.
@@ -195,13 +361,13 @@ func _draw_limbs(box: AABB) -> void:
 		var along: Vector3
 		var end: Vector3
 		if l.primary:
-			limb_view.set_limb(i, l.joints, l.radii, l.pole, i * 0.37, not l.has_hand)
+			limb_view.set_limb(i, l.joints, l.radii, l.pole * l.bend, i * 0.37, not l.has_hand)
 			var n := l.joints.size()
 			end = l.joints[n - 1]
 			along = l.joints[n - 2].direction_to(end)
 		else:
 			end = l.tip + l.normal * l.heel() * l.sole
-			limb_view.set_limb_ends(i, l.root, end, l.radii[0], l.radii[2], l.pole, l.bones[0], l.bones[1], i * 0.37, not l.has_hand)
+			limb_view.set_limb_ends(i, l.root, end, l.radii[0], l.radii[2], l.pole * l.bend, l.bones[0], l.bones[1], i * 0.37, not l.has_hand)
 			along = l.root.direction_to(end) - l.pole * 0.4
 		var b := _end_basis(l, along.normalized()) * Basis.from_scale(Vector3(l.side, 1, 1) * l.end_size())
 		if l.has_hand:

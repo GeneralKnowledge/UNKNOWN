@@ -421,6 +421,17 @@ static func pilgrim(standing: bool) -> ArrayMesh:
 	return _pilgrims[standing]
 
 
+static var _eyeball: ArrayMesh
+
+
+## A ball of radius 1, to be scaled. Its front is +Z.
+static func eyeball() -> ArrayMesh:
+	if _eyeball == null:
+		var ball := icosphere(2)
+		_eyeball = _commit(ball.points, ball.points, ball.faces, {})
+	return _eyeball
+
+
 static var _far := {}
 
 

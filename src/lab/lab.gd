@@ -8,6 +8,9 @@ const HELP := {
 	Observer.Mode.WALK: "On foot. It can hear you.  WASD walk, Shift run, Z or Ctrl crouch, Space jump, F torch, G throw a flare.   Esc free the mouse   1 follow  2 fly",
 }
 
+## Somebody sent here from the laboratory.
+static var guest: CreatureConfig
+
 var selected: Creature
 var panel := LabPanel.new()
 
@@ -48,7 +51,8 @@ func _ready() -> void:
 
 
 func _ready_done() -> void:
-	spawn(CreatureConfig.amalgamation(), cave.layout.at("nave"))
+	spawn(guest if guest else CreatureConfig.amalgamation(), cave.layout.at("nave"))
+	guest = null
 	create_tween().tween_property(panel.veil, "color:a", 0.0, 1.5)
 
 

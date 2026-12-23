@@ -61,3 +61,32 @@ static func complexion(m: ShaderMaterial, rng_seed: int) -> void:
 	m.set_shader_parameter("raw", Color.from_hsv(wrapf(hue - 0.05, 0.0, 1.0), 0.68, r.randf_range(0.24, 0.34)))
 	m.set_shader_parameter("bruise", Color.from_hsv(r.randf_range(0.68, 0.92), 0.38, 0.17))
 	m.set_shader_parameter("wetness", r.randf_range(0.4, 0.8))
+
+
+## Colours somebody chose, or inherited. Without them the seed's stand.
+static func dye(m: ShaderMaterial, cfg: CreatureConfig) -> void:
+	if cfg.skin_light <= 0.0:
+		return
+	m.set_shader_parameter("pale", Color.from_hsv(cfg.skin_tone, cfg.skin_depth, cfg.skin_light))
+	m.set_shader_parameter("raw", Color.from_hsv(cfg.blood_tone, 0.68, 0.10 + cfg.skin_light * 0.4))
+	m.set_shader_parameter("bruise", Color.from_hsv(cfg.bruise_tone, 0.38, 0.05 + cfg.skin_light * 0.26))
+	m.set_shader_parameter("wetness", cfg.wetness)
+	m.set_shader_parameter("mottling", cfg.mottling)
+	m.set_shader_parameter("veins", cfg.veins)
+	m.set_shader_parameter("markings", cfg.markings)
+	m.set_shader_parameter("marking_size", cfg.marking_size)
+
+
+## Write down the complexion a seed gives, so that it can be inherited.
+static func settle_colours(cfg: CreatureConfig) -> void:
+	if cfg.skin_light > 0.0:
+		return
+	var r := RandomNumberGenerator.new()
+	r.seed = cfg.rng_seed
+	cfg.skin_tone = r.randf_range(0.03, 0.10)
+	cfg.skin_depth = r.randf_range(0.20, 0.34)
+	cfg.skin_light = r.randf_range(0.42, 0.54)
+	cfg.blood_tone = wrapf(cfg.skin_tone - 0.05, 0.0, 1.0)
+	r.randf()
+	cfg.bruise_tone = r.randf_range(0.68, 0.92)
+	cfg.wetness = r.randf_range(0.4, 0.8)

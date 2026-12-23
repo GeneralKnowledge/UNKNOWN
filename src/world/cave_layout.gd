@@ -56,6 +56,8 @@ var rocks: Array = []
 ## Hollows in a floor, for water to lie in: [centre, radius, flat].
 var pits: Array = []
 var water_level := -INF
+## A place that is not made of rooms: p -> metres of open air. Optional.
+var sculpt := Callable()
 var name := "laboratory"
 var pitches: Array[Pitch] = []
 ## Water above the lowest level: [centre at the surface, radius].

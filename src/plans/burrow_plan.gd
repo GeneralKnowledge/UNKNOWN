@@ -62,7 +62,8 @@ func _grow(at: Vector3) -> void:
 		var k := i / 2
 		var front := k == 0
 		var arm := k < 2
-		l.build(i, 2, cfg.limb_length * (1.12 if front else 0.82), cfg.limb_thickness * (1.35 if front else 0.9), rng, cfg.limb_variation, arm)
+		l.build(i, 2, cfg.limb_length * (1.12 if front else 0.82), cfg.limb_thickness * (1.35 if front else 0.9), _dice("limb", i), cfg.limb_variation, arm)
+		l.edit(_edit(i), cfg.joint_range)
 		l.stretch = 1.75 if front else 1.1
 		_on.append(mini(k, TRUNKS - 1))
 		var s := Torso.SHOULDER if arm else Torso.HIP
@@ -231,3 +232,11 @@ func _draw_body() -> void:
 		f.mouth = clampf(0.1 + rear * 0.9 + 0.1 * digging, 0.0, 1.0)
 		f.put(head_view, 0, xf)
 	status = "under the rock" if under else ("warning you" if rear > 0.5 else ("digging" if digging > 0.0 else "out"))
+
+
+func _head_mount() -> Transform3D:
+	return Transform3D(HubPlan._basis_from_up(up, _heading()), pos + _heading() * 0.3)
+
+
+func _tail_mount() -> Transform3D:
+	return Transform3D(HubPlan._basis_from_up(_node_up[TRUNKS], _node[TRUNKS - 1].direction_to(_node[TRUNKS])), _node[TRUNKS])
