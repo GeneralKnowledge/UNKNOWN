@@ -42,6 +42,46 @@ $GODOT_HEAD_INCLUDE
 		},
 	});
 })();
+
+// At the end of every frame the engine asks the browser which switches are set and
+// what it is drawing into. The browser has to finish all the drawing before it can
+// answer, so the game stood still for up to a third of each frame. The page keeps
+// note of the answers instead, and the two halves work at the same time.
+(function () {
+	if (!window.WebGL2RenderingContext) return;
+	const gl2 = WebGL2RenderingContext.prototype;
+	const SWITCHES = [gl2.SCISSOR_TEST, gl2.BLEND, gl2.CULL_FACE, gl2.DEPTH_TEST, gl2.STENCIL_TEST];
+	const getContext = HTMLCanvasElement.prototype.getContext;
+	HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+		const gl = getContext.call(this, kind, ...rest);
+		if (kind !== 'webgl2' || !gl || gl.remembers) return gl;
+		gl.remembers = true;
+		const on = new Map();
+		let target = null;
+		const learn = () => {
+			for (const s of SWITCHES) on.set(s, gl2.getParameter.call(gl, s));
+			target = gl2.getParameter.call(gl, gl.FRAMEBUFFER_BINDING);
+		};
+		learn();
+		this.addEventListener('webglcontextrestored', learn);
+		gl.enable = (s) => { if (on.has(s)) on.set(s, true); gl2.enable.call(gl, s); };
+		gl.disable = (s) => { if (on.has(s)) on.set(s, false); gl2.disable.call(gl, s); };
+		gl.bindFramebuffer = (where, what) => {
+			if (where !== gl.READ_FRAMEBUFFER) target = what;
+			gl2.bindFramebuffer.call(gl, where, what);
+		};
+		gl.deleteFramebuffer = (what) => {
+			if (what && what === target) target = null;
+			gl2.deleteFramebuffer.call(gl, what);
+		};
+		gl.getParameter = (what) => {
+			if (on.has(what)) return on.get(what);
+			if (what === gl.FRAMEBUFFER_BINDING) return target;
+			return gl2.getParameter.call(gl, what);
+		};
+		return gl;
+	};
+})();
 </script>
 <script src="$GODOT_URL"></script>
 <script>
