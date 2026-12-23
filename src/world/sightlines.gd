@@ -142,5 +142,6 @@ func look(eye: Vector3) -> void:
 	hidden = 0
 	for w: Array in _watched:
 		if is_instance_valid(w[0]):
-			w[0].visible = _any(w[1])
-			hidden += int(not w[0].visible)
+			var on := _any(w[1])
+			w[0].set("in_sight" if w[0] is Lamp else "visible", on)
+			hidden += int(not on)

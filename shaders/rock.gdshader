@@ -58,14 +58,30 @@ void fragment() {
 	float strata = texture(rock_noise, vec2(wp.y * 0.13 + a * 0.2, 0.3)).r;
 	vec3 c = mix(vec3(0.080, 0.082, 0.080), vec3(0.190, 0.180, 0.155), strata);
 	c = mix(c, vec3(0.055, 0.070, 0.058), smoothstep(0.45, 0.75, a) * 0.6);
+	// Beds, laid down one on another, tilted since. Some are paler, some softer.
+	float bed = dot(wp, vec3(0.10, 1.15, 0.17)) + a * 1.7 + strata * 0.8;
+	float layer = fract(sin(floor(bed) * 12.9898) * 43.7585);
+	float ledge = smoothstep(0.86, 1.0, fract(bed)) * (1.0 - abs(n.y));
+	c *= mix(vec3(0.72, 0.74, 0.80), vec3(1.30, 1.18, 1.00), layer);
+	c *= 1.0 - 0.55 * ledge;
 	c *= 0.55 + b * 0.9;
 	float seam = abs(tri(q * 0.9 + 0.37, w) - 0.5);
-	c *= mix(0.22, 1.0, smoothstep(0.0, 0.018 + b * 0.012, seam));
+	float crack = 1.0 - smoothstep(0.0, 0.018 + b * 0.012, seam);
+	// Where water has been through a crack for long enough it has filled it.
+	float filled = smoothstep(0.46, 0.56, a);
+	float calcite = crack * filled;
+	c *= mix(1.0, 0.22, crack * (1.0 - filled));
+	c = mix(c, vec3(0.40, 0.375, 0.32), calcite * 0.8);
+	// Iron, washed down the walls from somewhere above.
+	float run = texture(rock_noise, vec2((wp.x + wp.z) * 0.11, wp.y * 0.018 + 0.6)).r;
+	float rust = smoothstep(0.55, 0.72, run) * (1.0 - smoothstep(0.55, 0.85, n.y));
+	c = mix(c, vec3(0.175, 0.085, 0.035) * (0.5 + b), rust * 0.55);
 	float wet = smoothstep(0.62, 0.40, a - damp * 0.22 + b * 0.10);
 	wet = max(wet * damp, smoothstep(0.5, 0.7, a) * 0.6);
+	wet = max(wet, rust * 0.5 * damp);
 	c *= 1.0 - wet * 0.45;
 	ALBEDO = c * (1.0 - pool * 0.72);
-	ROUGHNESS = mix(mix(0.92, 0.30, wet), 0.035, pool);
+	ROUGHNESS = mix(mix(mix(0.96, 0.80, layer), 0.30, max(wet, calcite * 0.7)), 0.035, pool);
 	SPECULAR = mix(0.35, 0.6, max(wet, pool));
 	EMISSION = vec3(0.0);
 

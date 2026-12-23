@@ -218,9 +218,13 @@ func _go_exploring() -> void:
 			["pasture", Vector3(3.0, 0, 2.2)], ["lair", Vector3(-1.8, 0, -1.6)]]:
 		_papers.append([props.paper(l.at(q[0]) + q[1], q[1].x), Expedition.NOTES[q[0] if q[0] != "old camp" else "old"]])
 	# Light of a kind, for the large shapes to pass in front of.
-	for q: Array in [["chasm", Vector3(9, 5, 4), 3.4, 22.0], ["chasm", Vector3(-9, 2, -8), 2.6, 18.0], ["chasm", Vector3(2, 13, -12), 1.8, 18.0], ["pasture", Vector3(3, 1.5, -3), 1.8, 14.0], ["roost", Vector3(-2, 3, 2), 1.2, 11.0]]:
+	for q: Array in [["chasm", Vector3(11, 2.5, -8), 13.0, 21.0], ["chasm", Vector3(-5, 3.6, 4), 13.0, 18.0], ["chasm", Vector3(-6, 2.5, -11), 12.0, 20.0], ["pasture", Vector3(3, 1.5, -3), 1.8, 14.0], ["roost", Vector3(-2, 3, 2), 1.2, 11.0]]:
 		var glow := Lamp.make(Lamp.Kind.LIVING, Color(0.46, 0.70, 0.40), q[2], q[3])
 		glow.position = l.at(q[0]) + q[1]
+		if q[0] == "chasm":
+			# These do not mind. What they light would be missed otherwise.
+			glow.nerve = 0.0
+			glow.reach *= 0.45
 		add_child(glow)
 
 

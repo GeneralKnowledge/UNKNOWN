@@ -11,7 +11,7 @@ enum Part { LONG, CRAWLER, MASS, CHOIR, ATTEMPT }
 var stage: Descent
 var cast := {}                ## Part -> Creature
 var dread := 0.0
-var _route := {}              ## Part -> rooms still to visit
+var _route := {}              ## Part -> rooms still to visit, or points
 var _angry := {}              ## Part -> seconds it goes on hunting
 var _cues := {}
 var _think := 0.0
@@ -52,7 +52,8 @@ func _next(part: Part) -> void:
 	if _route[part].is_empty():
 		return
 	var c: Creature = cast[part]
-	c.mind.command(stage.cave.layout.at(_route[part].pop_front()))
+	var to: Variant = _route[part].pop_front()
+	c.mind.command(to if to is Vector3 else stage.cave.layout.at(to))
 	c.nav.invalidate()
 
 

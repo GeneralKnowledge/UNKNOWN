@@ -17,6 +17,7 @@ var subject: Creature
 var out: Acoustics
 var camera := Camera3D.new()
 var torch := SpotLight3D.new()
+var spill := OmniLight3D.new()
 var yaw := 0.6
 var pitch := -0.25
 var orbit := 11.0
@@ -61,6 +62,14 @@ func _ready() -> void:
 	torch.shadow_enabled = true
 	torch.shadow_blur = 1.2
 	add_child(torch)
+	# What the lit rock gives back.
+	spill.light_color = Color(0.86, 0.88, 0.90)
+	spill.omni_range = 9.0
+	spill.omni_attenuation = 0.9
+	spill.light_energy = 0.55
+	spill.light_specular = 0.0
+	spill.light_volumetric_fog_energy = 0.0
+	add_child(spill)
 	_beam.cos_angle = cos(deg_to_rad(24.0))
 	_beam.reach = 32.0
 
@@ -143,6 +152,8 @@ func _physics_process(dt: float) -> void:
 	camera.basis = look
 	_torch_lag = _torch_lag.slerp(look, 1.0 - exp(-14.0 * dt)).orthonormalized()
 	torch.basis = _torch_lag
+	spill.visible = torch.visible and mode == Mode.WALK
+	spill.position = camera.position + look * Vector3(0, 0.1, -minf(cave.trace(camera.position, -look.z, 5.0) * 0.5, 2.0))
 	torch.position = camera.position + look * Vector3(0.18, -0.16, 0.0)
 	Senses.prey_present = mode == Mode.WALK
 	Senses.prey = camera.position

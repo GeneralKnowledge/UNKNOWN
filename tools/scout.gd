@@ -60,10 +60,14 @@ func _built() -> void:
 		if f[0].begins_with("@"):
 			_look_at(f[0].substr(1), Vector3(o[0], o[1], o[2]))
 		observer.torch.transform = cam.transform.translated_local(Vector3(0.18, -0.16, 0))
+		observer.spill.position = cam.position - cam.basis.z
+		observer.spill.visible = observer.torch.visible
 		if f.size() > 4:
 			(director as Ecology).explored = 20
 			for kind in f[4].split("+"):
 				print("%s at %v" % [kind, (director as Ecology).summon(kind, cam.position - cam.basis.z * 3.0)])
+		if _args.has("explored"):
+			(director as Ecology).explored = int(_args.explored)
 		if not f[0].begins_with("@"):
 			director.enter_room(f[0])
 		for k in (0 if f[0].begins_with("@") else int(float(_args.get("seconds", "0")) * 60.0)):

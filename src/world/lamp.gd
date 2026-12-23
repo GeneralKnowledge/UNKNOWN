@@ -10,6 +10,8 @@ var power := 1.0              ## 0 = no current
 var strength := 2.0
 var reach := 0.0              ## glow in the fog, metres
 var trouble := 0.0            ## 0..1, set by what is nearby
+var nerve := 1.0              ## how much it minds
+var in_sight := true          ## see Sightlines
 var level := 0.0              ## what it is giving out now
 var bulb: ShaderMaterial
 var _t := 0.0
@@ -57,10 +59,10 @@ func _process(dt: float) -> void:
 			want *= pow(maxf(sin(_t * 1.5), 0.0), 3.0)
 		Kind.LIVING:
 			want *= 0.6 + 0.4 * sin(_t * 0.9)
-			want *= 1.0 - trouble * 0.9
+			want *= 1.0 - trouble * 0.9 * nerve
 	level = lerpf(level, want, 1.0 - exp(-(40.0 if kind == Kind.FAILING else 8.0) * dt))
 	light_energy = strength * level
-	visible = level > 0.004
+	visible = level > 0.004 and in_sight
 	if bulb:
 		bulb.set_shader_parameter("shine", light_color)
 		bulb.set_shader_parameter("shine_power", level * 3.0)

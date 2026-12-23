@@ -270,7 +270,7 @@ static func deep() -> CaveLayout:
 	l.mood(drain, 0.35, 0.4, 0.7, 0.12)
 	# The void, and what is round the foot of it.
 	var chasm := l.room("chasm", 4, 7, 82, 17.0, 1.05)
-	l.mood(chasm, 0.50, 0.9, 0.6, 0.22)
+	l.mood(chasm, 0.22, 0.45, 0.6, 0.22)
 	var fossil := l.room("fossil", -35, 9, 72, 6.0, 0.72)
 	l.mood(fossil, 0.22, 0.3, 0.3, 0.18)
 	var roost := l.room("roost", -43, 6, 57, 7.0, 0.95)
@@ -315,7 +315,7 @@ static func deep() -> CaveLayout:
 	for r in [mouth, names, bellows, ribs, balcony, office, crystal, brink, wade, sump, old, drain]:
 		l.rooms[r].high = true
 	l.pitch("brink", Vector3(32, 35.6, 95.2), Vector3(32, 35, 92), Vector3(32, 18, 92), 1.9).rigged = true
-	l.pitch("balcony", Vector3(-15.5, 25.6, 86.2), Vector3(-8.6, 25, 86), Vector3(-7.6, 7.6, 86), 4.6)
+	l.pitch("balcony", Vector3(-15.5, 25.6, 86.2), Vector3(-8.6, 25, 86), Vector3(-7.6, 7.6, 86), 3.4)
 	l.pitch("drain", Vector3(40, 19.2, 59.4), Vector3(40, 18.6, 56), Vector3(40, 5.1, 56), 1.9)
 	# Both of these rooms have the hole in the middle: go round, not through.
 	l.rooms[brink].stand = Vector3(32, 36.4, 95.2)
