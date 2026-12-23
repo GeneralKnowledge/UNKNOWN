@@ -4,3 +4,4 @@
 
 [node name="Descent" type="Node3D"]
 script = ExtResource("1")
+front_door = true

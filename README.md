@@ -7,12 +7,13 @@ weight, reach and joint limits.
 
 **The Hollow** is the game: you come down a rope into a cave where a survey
 team was, hear singing, and walk towards it. About three minutes if you go
-straight there. Two endings. **The long way** (*Go down* on the title) wraps a
+straight there. Two endings. **The long way** (*The whole cave* on the title) wraps a
 larger cave around it: 18 more chambers, drops that need a rope, a flooded way,
 two lost expeditions, and a survey book that fills in as you take stations at
-the striped poles. It is saved as you go. *The short way* is the original
+the striped poles. It is saved as you go. *The Hollow* is the original
 descent. **The creature lab** is where the creatures can be
-watched, taken apart and grown; it opens from the title screen.
+watched, taken apart and grown; it opens from the title screen, or
+in a browser from `index.html?go=lab`.
 
 Rules everything here follows:
 
@@ -158,7 +159,7 @@ moves with `breathe()` lands on half millimetres.
 
 ### Speed
 
-`scenes/bench.tscn` (also *Measure this machine* on the title) stands in fixed
+`scenes/bench.tscn` (also *Speed test* on the title) stands in fixed
 places and records frame times, slowest 1%, draws, triangles, creatures,
 lights, memory and load time. `docs/baseline.json` is the game before the long
 way. `docs/long-way.json` is after.
