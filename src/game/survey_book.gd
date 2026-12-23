@@ -9,7 +9,7 @@ var trip: Expedition
 
 
 func _ready() -> void:
-	set_anchors_preset(PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	visible = false
 
@@ -29,6 +29,8 @@ func _draw() -> void:
 		return
 	var l := trip.stage.cave.layout
 	var sheet := Rect2(Vector2.ZERO, size).grow(-minf(size.x, size.y) * 0.05)
+	if Quality.touch():
+		sheet.size.y -= 48.0  # the buttons sit there
 	draw_rect(sheet, Color(0.56, 0.52, 0.41))
 	for k in int(sheet.size.y / 22.0):
 		draw_line(sheet.position + Vector2(0, k * 22.0), sheet.position + Vector2(sheet.size.x, k * 22.0), Color(0.35, 0.40, 0.42, 0.18), 1.0)

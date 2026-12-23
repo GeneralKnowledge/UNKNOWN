@@ -7,7 +7,11 @@ weight, reach and joint limits.
 
 **The Hollow** is the game: you come down a rope into a cave where a survey
 team was, hear singing, and walk towards it. About three minutes if you go
-straight there. Two endings. **The creature lab** is where the creatures can be
+straight there. Two endings. **The long way** (*Go down* on the title) wraps a
+larger cave around it: 18 more chambers, drops that need a rope, a flooded way,
+two lost expeditions, and a survey book that fills in as you take stations at
+the striped poles. It is saved as you go. *The short way* is the original
+descent. **The creature lab** is where the creatures can be
 watched, taken apart and grown; it opens from the title screen.
 
 Rules everything here follows:
@@ -31,7 +35,7 @@ starts. The sounds are in `assets/audio`, written by the two scripts in
 SciPy, and ffmpeg).
 
 In the game: `WASD` and mouse, `Shift` to run (loud), `Z` or `Ctrl` to crouch
-(quiet), `F` torch, `G` flare, `E` to read. On a phone: left thumb walks, right
+(quiet), `F` torch, `G` flare, `E` to use or read, `B` or `Tab` for the survey book. On a phone: left thumb walks, right
 thumb looks, and there are buttons for the rest.
 
 In the lab:
@@ -118,6 +122,51 @@ what it can, which may not be what the mind asked for.
 | `src/render/crowd.gd` | The people a great body is made of |
 | `src/world/quality.gd` | Low, Medium, High, Ultra: fog, light, particles, shadows, detail of bodies |
 
+### The long way
+
+| File | What it does |
+|---|---|
+| `src/game/expedition.gd` | Stations, finds, ropes, what was written, saving |
+| `src/game/survey_book.gd` | The page with the map on it |
+| `src/life/ecology.gd` | Who lives where, and the first real sighting. Decides what is near, never what it does |
+| `src/life/habit.gd` | One individual's temper and what it is doing: resting, copying, hiding, digging, warning, following the singing |
+| `src/life/life.gd` | What everything alive can notice about everything else: size, tremors, song |
+| `src/life/skitters.gd`, `drifters.gd`, `burrows.gd` | The small ones, in numbers, and turned earth |
+| `src/world/sightlines.gd` | What can be seen from each room, so the rest is not drawn |
+
+Uprights, wall walkers and burrowers are ordinary `Creature`s on the existing
+body plans.
+
+**After changing the cave**, bake it again, or it will open slowly and draw
+everything:
+
+    godot --headless --path . -s tools/bake.gd
+
+### Speed
+
+`scenes/bench.tscn` (also *Measure this machine* on the title) stands in fixed
+places and records frame times, slowest 1%, draws, triangles, creatures,
+lights, memory and load time. `docs/baseline.json` is the game before the long
+way. `docs/long-way.json` is after.
+
+Both versions run one after the other on a software renderer, milliseconds a
+frame at Medium. Only the comparison means anything; no graphics card has been
+measured.
+
+| Place | Before | After | Triangles before | after |
+|---|---|---|---|---|
+| Camp | 223 | 90 | 379 k | 137 k |
+| Narrow way | 252 | 154 | 457 k | 184 k |
+| Great cavern | 436 | 341 | 1736 k | 629 k |
+| Station | 149 | 277 | 1030 k | 1037 k |
+| Nest | 256 | 311 | 597 k | 440 k |
+| The mass, close | 613 | 665 | 1510 k | 1338 k |
+| Hall | 252 | 285 | 860 k | 915 k |
+
+The station is slower chiefly because a new passage opens off it, so there is
+more cave to see. The fullest new scene (nine creatures awake together) takes
+about 420 to 470 ms. A single run can be out by 15% or so.
+
 ### Adding things
 
 - **A parameter:** add an `@export` and a line in `SPECS` in
@@ -125,7 +174,7 @@ what it can, which may not be what the mind asked for.
 - **A creature:** add a preset in the same file.
 - **A body plan:** extend `Creature`, fill in `_grow`, `_live` and
   `_draw_body`, and add it to the `Plan` enum and `Creature.spawn`.
-- **A passage:** add a room or tunnel in `cave_layout.gd`.
+- **A passage:** add a room or tunnel in `cave_layout.gd`, then bake.
 
 ## Tests
 
