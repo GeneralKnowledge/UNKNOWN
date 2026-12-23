@@ -37,6 +37,8 @@ static func spawn(p_cfg: CreatureConfig, p_cave: CaveField, at: Vector3, p_headl
 		CreatureConfig.Plan.MASS: c = MassPlan.new()
 		CreatureConfig.Plan.SPINE: c = SpinePlan.new()
 		CreatureConfig.Plan.GRAFT: c = GraftPlan.new()
+		CreatureConfig.Plan.UPRIGHT: c = UprightPlan.new()
+		CreatureConfig.Plan.BURROW: c = BurrowPlan.new()
 		_: c = HubPlan.new()
 	c.cfg = p_cfg
 	c.cave = p_cave
@@ -55,6 +57,11 @@ static func spawn(p_cfg: CreatureConfig, p_cave: CaveField, at: Vector3, p_headl
 
 ## Build the simulated body around `at`.
 func _grow(_at: Vector3) -> void:
+	pass
+
+
+## Be somewhere else, standing. For when nobody could have seen it get there.
+func place(_at: Vector3) -> void:
 	pass
 
 
@@ -213,7 +220,7 @@ static func _frame(y: Vector3, z: Vector3, keep_z := false) -> Basis:
 
 
 ## A trunk, and the head on its neck, which turns to look as far as a neck can.
-func _put_torso(k: int, xf: Transform3D, f: Face, dt: float) -> void:
+func _put_torso(k: int, xf: Transform3D, f: Face, dt: float, neck_yaw := 1.2, neck_pitch := 1.1) -> void:
 	var t := torsos[k]
 	var breath := 1.0 + 0.018 * sin(Senses.now * 1.7 + k * 1.9)
 	torso_view.put(k, xf.basis * Basis.from_scale(Vector3(breath, 1.0, breath * breath) * t.size), xf.origin, 0.0, 0.0, k * 0.83 + 0.2, 0.0)
@@ -221,8 +228,8 @@ func _put_torso(k: int, xf: Transform3D, f: Face, dt: float) -> void:
 		return
 	var neck := xf.translated_local((Torso.NECK + Vector3(0, 0.055, 0)) * t.size)
 	var want := neck.basis.inverse() * neck.origin.direction_to(mind.attention)
-	var yaw := clampf(atan2(want.x, maxf(want.z, 0.05)), -1.2, 1.2)
-	var pitch := clampf(asin(clampf(want.y, -1.0, 1.0)), -0.7, 1.1)
+	var yaw := clampf(atan2(want.x, maxf(want.z, 0.05) if neck_yaw < 1.6 else want.z), -neck_yaw, neck_yaw)
+	var pitch := clampf(asin(clampf(want.y, -1.0, 1.0)), -0.7, neck_pitch)
 	f.neck = f.neck.lerp(Vector2(yaw, pitch), 1.0 - exp(-1.1 * dt))
 	neck.basis = neck.basis * Basis(Vector3.UP, f.neck.x) * Basis(Vector3.RIGHT, -f.neck.y) * Basis.from_scale(Vector3.ONE * f.scale)
 	neck = neck.translated_local(Vector3(0, 0.03, 0.0))

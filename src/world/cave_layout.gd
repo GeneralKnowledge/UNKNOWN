@@ -33,6 +33,15 @@ class Place:
 	var tunnel: int = -1
 	var room: int = -1    ## set when the point is inside a room's radius
 
+## A drop that takes a rope. Nobody walks into one by accident.
+class Pitch:
+	var name: String
+	var top: Vector3      ## where you stand to take hold of it, just above the floor
+	var bottom: Vector3
+	var line: Vector3     ## where the rope hangs, at the height of the top
+	var rigged := false
+	var hole := 2.2       ## metres round the line that cannot be walked on, at the top
+
 class Route:
 	var points: PackedVector3Array = []
 	var rooms: PackedInt32Array = []   ## room index per point, -1 for the goal itself
@@ -47,6 +56,10 @@ var rocks: Array = []
 ## Hollows in a floor, for water to lie in: [centre, radius, flat].
 var pits: Array = []
 var water_level := -INF
+var name := "laboratory"
+var pitches: Array[Pitch] = []
+## Water above the lowest level: [centre at the surface, radius].
+var waters: Array = []
 var bounds := AABB(Vector3(-62, -6, -60), Vector3(124, 34, 116))
 
 
@@ -98,6 +111,37 @@ func find(p_name: String) -> int:
 
 func at(p_name: String) -> Vector3:
 	return rooms[find(p_name)].stand
+
+
+## Height of the water at p, whether p is in it or over it. -INF if none.
+func water_at(p: Vector3) -> float:
+	var y := water_level if p.y < water_level + 12.0 else -INF
+	for w: Array in waters:
+		var c: Vector3 = w[0]
+		if absf(p.y - c.y) < 8.0 and Vector2(p.x - c.x, p.z - c.z).length() < w[1]:
+			y = maxf(y, c.y)
+	return y
+
+
+func pitch(p_name: String, top: Vector3, line: Vector3, bottom: Vector3, hole: float) -> Pitch:
+	var d := Pitch.new()
+	d.name = p_name
+	d.top = top
+	d.line = line
+	d.bottom = bottom
+	d.hole = hole
+	pitches.append(d)
+	return d
+
+
+## Changes whenever the rock would. A baked cave is only good for one of these.
+func key() -> String:
+	var s := "4;%v;%v" % [bounds.position, bounds.size]
+	for r in rooms:
+		s += ";%v %.3f %.3f %.3f %.3f %.3f %.3f" % [r.pos, r.radius, r.flat, r.fog, r.mist, r.damp, r.growth]
+	for t in tunnels:
+		s += ";%v %v %.3f %.3f" % [t.from, t.to, t.radius, t.flat]
+	return (s + str(rocks) + str(pits) + str(waters) + str(water_level)).md5_text()
 
 
 ## How alive the walls are around p, 0..1.
@@ -184,7 +228,113 @@ static func laboratory() -> CaveLayout:
 ## at the end of it there is a hall, and somebody singing.
 static func hollow() -> CaveLayout:
 	var l := CaveLayout.new()
+	l.name = "hollow"
 	l.bounds = AABB(Vector3(-62, -7, -128), Vector3(124, 48, 184))
+	l._hollow()
+	return l
+
+
+## Everything above it as well. A dry upper cave, a flooded way and a void in the
+## middle, and under those the wide passages the large things use. The Hollow is
+## the bottom of it, unchanged. There are three ways down into that.
+static func deep() -> CaveLayout:
+	var l := CaveLayout.new()
+	l.name = "deep"
+	l.bounds = AABB(Vector3(-62, -7, -128), Vector3(127, 59, 260))
+	l._hollow()
+	# The dry galleries.
+	var mouth := l.room("mouth", 0, 40, 121, 4.5, 1.1)
+	l.mood(mouth, 0.10, 0.10, 0.45)
+	var names := l.room("names", -15, 38.5, 108, 4.2, 0.8)
+	l.mood(names, 0.12, 0.05, 0.15)
+	var bellows := l.room("bellows", -37, 37, 118, 3.4, 0.9)
+	l.mood(bellows, 0.20, 0.35, 0.2)
+	var ribs := l.room("ribs", -45, 33, 99, 8.0, 0.8)
+	l.mood(ribs, 0.28, 0.45, 0.6, 0.06)
+	var balcony := l.room("balcony", -25, 25, 87, 3.6, 0.85)
+	l.mood(balcony, 0.35, 0.3, 0.4, 0.10)
+	var office := l.room("office", 17, 38, 107, 6.5, 0.62)
+	l.mood(office, 0.12, 0.08, 0.2)
+	var crystal := l.room("crystal", 41, 41, 119, 6.5, 0.85)
+	l.mood(crystal, 0.06, 0.05, 0.5)
+	var brink := l.room("brink", 32, 35, 92, 4.8, 0.8)
+	l.mood(brink, 0.2, 0.2, 0.4)
+	# The wet way.
+	var wade := l.room("wade", 32, 17.5, 92, 7.0, 0.75)
+	l.mood(wade, 0.35, 0.7, 1.0, 0.04)
+	var sump := l.room("sump", 49, 17.2, 77, 4.2, 0.8)
+	l.mood(sump, 0.4, 0.8, 1.0, 0.08)
+	var old := l.room("old camp", 54, 20.5, 101, 5.6, 0.7)
+	l.mood(old, 0.18, 0.15, 0.3, 0.05)
+	var drain := l.room("drain", 40, 18.6, 56, 4.6, 0.85)
+	l.mood(drain, 0.35, 0.4, 0.7, 0.12)
+	# The void, and what is round the foot of it.
+	var chasm := l.room("chasm", 4, 7, 82, 17.0, 1.05)
+	l.mood(chasm, 0.50, 0.9, 0.6, 0.22)
+	var fossil := l.room("fossil", -35, 9, 72, 6.0, 0.72)
+	l.mood(fossil, 0.22, 0.3, 0.3, 0.18)
+	var roost := l.room("roost", -43, 6, 57, 7.0, 0.95)
+	l.mood(roost, 0.35, 0.4, 0.5, 0.35)
+	var pasture := l.room("pasture", 39, 4.5, 53, 9.0, 0.6)
+	l.mood(pasture, 0.55, 0.9, 0.8, 0.62)
+	var diggings := l.room("diggings", 16, 3, 47, 6.5, 0.6)
+	l.mood(diggings, 0.40, 0.4, 0.2, 0.28)
+	var lair := l.room("lair", -8, 2, 45, 7.0, 0.7)
+	l.mood(lair, 0.45, 0.6, 0.4, 0.45)
+
+	l.tunnel(mouth, names, 2.0)
+	l.tunnel(mouth, office, 2.1)
+	l.tunnel(names, office, 2.1)
+	l.tunnel(names, bellows, 2.1)
+	l.tunnel(names, ribs, 2.0)
+	l.tunnel(bellows, ribs, 2.0)
+	l.tunnel(ribs, balcony, 2.7)
+	l.tunnel(office, crystal, 2.0)
+	l.tunnel(office, brink, 2.2)
+	l.tunnel(wade, sump, 2.6, 0.9)
+	l.tunnel(sump, old, 2.1)
+	l.tunnel(sump, drain, 2.3)
+	# Wide enough, from here on, for anything.
+	l.tunnel(chasm, fossil, 3.8)
+	l.tunnel(fossil, roost, 3.6)
+	l.tunnel(roost, l.find("camp"), 2.6)
+	l.tunnel(chasm, lair, 4.4)
+	l.tunnel(lair, l.find("cathedral"), 4.4)
+	l.tunnel(chasm, pasture, 4.0)
+	l.tunnel(pasture, diggings, 4.0)
+	l.tunnel(diggings, lair, 4.0)
+	l.tunnel(pasture, l.find("station"), 3.6)
+	# Straight down.
+	var gap := l.tunnel(balcony, chasm, 2.6)
+	l.tunnels[gap].to = Vector3(-9.5, l.tunnels[gap].from.y, 86)
+	var drop := l.tunnel(brink, wade, 2.0)
+	var drop2 := l.tunnel(drain, pasture, 2.0)
+	l.tunnels[drop2].to = Vector3(40, 9.0, 56)
+	for id in [gap, drop, drop2]:
+		l.tunnels[id].climb = true
+	for r in [mouth, names, bellows, ribs, balcony, office, crystal, brink, wade, sump, old, drain]:
+		l.rooms[r].high = true
+	l.pitch("brink", Vector3(32, 35.6, 95.2), Vector3(32, 35, 92), Vector3(32, 18, 92), 1.9).rigged = true
+	l.pitch("balcony", Vector3(-15.5, 25.6, 86.2), Vector3(-8.6, 25, 86), Vector3(-7.6, 7.6, 86), 4.6)
+	l.pitch("drain", Vector3(40, 19.2, 59.4), Vector3(40, 18.6, 56), Vector3(40, 5.1, 56), 1.9)
+	# Standing water, up to the chest in the middle of the passage.
+	l.waters = [[Vector3(41, 17.6, 84), 21.0]]
+	l.rocks.append_array([
+		[Vector3(9, 5, 92), Vector3(8, 36, 93), 1.9],
+		[Vector3(-3, 5, 74), Vector3(-4, 15, 73), 1.6],
+		[Vector3(12, 6, 78), Vector3(15, 7.4, 80), 1.7],
+		[Vector3(-47, 31, 103), Vector3(-47, 45, 104), 1.1],
+		[Vector3(-41, 31, 95), Vector3(-41, 45, 94), 0.9],
+		[Vector3(-46, 4, 60), Vector3(-46, 18, 61), 1.2],
+		[Vector3(43, 3, 48), Vector3(44, 13, 47), 1.2],
+		[Vector3(34, 3.5, 57), Vector3(33.5, 5.2, 58), 1.1],
+		[Vector3(44, 40, 122), Vector3(44.5, 51, 122), 0.9],
+	])
+	return l
+
+
+func _hollow() -> void:
+	var l := self
 	var camp := l.room("camp", -50, 1.5, 45, 5.0, 0.75)
 	l.mood(camp, 0.22, 0.25, 0.3)
 	var kink := l.room("kink", -52, 1, 24, 2.2)
@@ -239,7 +389,6 @@ static func hollow() -> CaveLayout:
 		[Vector3(14, -2, -50), Vector3(14, 8, -51), 0.9],
 		[Vector3(-22, -1, -49), Vector3(-22, 7, -50), 0.9],
 	]
-	return l
 
 
 func _closest_on_tunnel(p: Vector3, t: Tunnel) -> Vector3:
@@ -265,7 +414,7 @@ func locate(p: Vector3) -> Place:
 
 
 static func turn_key(a: int, b: int, c: int) -> int:
-	return a * 10000 + b * 100 + c
+	return a * 1000000 + b * 1000 + c
 
 
 ## Shortest route for a body with a heading and a minimum turning circle.

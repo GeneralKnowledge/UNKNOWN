@@ -160,6 +160,28 @@ static func _basis_from_up(up: Vector3, forward: Vector3) -> Basis:
 	return Basis(x, up, x.cross(up)).orthonormalized()
 
 
+func place(at: Vector3) -> void:
+	pos = cave.to_surface(at)
+	var s := cave.probe(pos + (at - pos).normalized() * 0.3)
+	frame = _basis_from_up(Vector3(s.x, s.y, s.z), Vector3.FORWARD)
+	pos += frame.y * cfg.ride_height
+	vel = Vector3.ZERO
+	falling = false
+	for i in limbs.size():
+		var l := limbs[i]
+		l.root = pos + frame * _sockets[i]
+		l.state = Limb.REACH
+		if Foothold.find(cave, l.root, pos + frame * _splay[i] - frame.y * cfg.ride_height, frame.y, l.length, rng, 5):
+			l.target = Foothold.point
+			l.normal = Foothold.normal
+			l.state = Limb.PLANTED
+		l.solve()
+	for i in _cage.size():
+		_cage[i] = pos + frame * _rest[i]
+		_cage_v[i] = Vector3.ZERO
+	nav.invalidate()
+
+
 func _live(dt: float) -> void:
 	_tick += 1
 	# From the ceiling, being directly above something is having arrived.

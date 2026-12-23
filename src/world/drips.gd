@@ -65,7 +65,7 @@ func _process(dt: float) -> void:
 	for i in range(_falling.size() - 1, -1, -1):
 		var f: Array = _falling[i]
 		if 4.9 * f[2] * f[2] >= f[0].y - f[1].y:
-			if f[3] and f[1].y > cave.layout.water_level + 0.05:
+			if f[3] and f[1].y > cave.layout.water_at(f[1]) + 0.05:
 				_mark(f[1])
 			_falling.remove_at(i)
 

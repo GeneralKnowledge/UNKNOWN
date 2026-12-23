@@ -27,7 +27,12 @@ var held := false              ## may look but not walk
 var barrier := Callable()       ## more things in the way: point -> bool
 var crouching := false          ## touch: crouch is held for you
 
+var rope: CaveLayout.Pitch      ## what they are hanging from
+var depth := 0.0                ## metres of water they are standing in
+
 var _feet := Vector3.ZERO
+var _down := 1.0               ## which way on is, along the rope
+var _hauled := 0.0
 var _vel := Vector3.ZERO
 var _grounded := false
 var _height := EYE_HEIGHT
@@ -175,12 +180,64 @@ func _follow(dt: float, look: Basis) -> void:
 	camera.position = camera.position.lerp(_focus + back * maxf(room, 1.2), 1.0 - exp(-10.0 * dt))
 
 
+## Take hold of a rope, at whichever end is nearer.
+func take_rope(p: CaveLayout.Pitch) -> void:
+	rope = p
+	_down = -1.0 if _feet.distance_to(p.bottom) < _feet.distance_to(p.top) else 1.0
+	_vel = Vector3.ZERO
+	out.play("creak", _feet + Vector3.UP, -12.0, 1.3)
+
+
+## Forward goes on the way you were going, back goes back. Letting go is only
+## possible at the ends.
+func _hang(dt: float) -> void:
+	var on := -(stick.y + float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
+	var by := clampf(on, -1.0, 1.0) * _down * float(not held)
+	by *= 2.6 if by > 0.0 else 1.7
+	var ground := rope.line.y - cave.trace(rope.line, Vector3.DOWN, 60.0)
+	_feet.y -= by * dt
+	var over := Vector3(rope.line.x, _feet.y, rope.line.z)
+	_feet = _feet.lerp(over, 1.0 - exp(-4.0 * dt))
+	_hauled += absf(by) * dt
+	if _hauled > 0.75:
+		_hauled = 0.0
+		out.play("creak" if randf() < 0.3 else "scrape", _feet + Vector3.UP * 1.5, -19.0, randf_range(1.2, 1.6))
+		Senses.make_noise(_feet, 6.0)
+	_height = lerpf(_height, EYE_HEIGHT, 1.0 - exp(-8.0 * dt))
+	if _feet.y <= ground + 0.05 and by >= 0.0:
+		rope = null
+		_feet.y = ground + 0.1
+		_footstep(-10.0)
+	elif _feet.y > rope.top.y - 0.4 and by <= 0.0:
+		_feet = rope.top
+		rope = null
+		_footstep(-14.0)
+	camera.position = camera.position.lerp(_feet + Vector3.UP * _height, 1.0 - exp(-14.0 * dt))
+	_breathe(dt, by < -1.0)
+
+
+## Something has put its weight against you.
+func shove(by: Vector3) -> void:
+	_vel += by
+
+
+func feet() -> Vector3:
+	return _feet
+
+
 func _walk(dt: float, look: Basis) -> void:
+	if rope:
+		_hang(dt)
+		return
+	depth = clampf(cave.layout.water_at(_feet) - _feet.y, 0.0, 3.0)
+	var wading := clampf(depth / 1.2, 0.0, 1.0)
 	# Z as well as Ctrl, because Ctrl+W closes a browser tab.
 	var crouch := crouching or Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_Z)
+	crouch = crouch and wading < 0.5
 	var run := (Input.is_physical_key_pressed(KEY_SHIFT) or stick.length() > 0.95) and not crouch
 	var w := _wish(Basis(Vector3.UP, yaw)).limit_length(1.0) * float(not held)
 	var pace := 1.1 if crouch else (4.3 if run else 2.2)
+	pace *= 1.0 - 0.55 * wading
 	var flat := Vector3(_vel.x, 0, _vel.z).lerp(w * pace, 1.0 - exp(-(12.0 if _grounded else 2.0) * dt))
 	_vel = Vector3(flat.x, _vel.y - 14.0 * dt, flat.z)
 	if _grounded and Input.is_physical_key_pressed(KEY_SPACE):
@@ -217,7 +274,7 @@ func _walk(dt: float, look: Basis) -> void:
 ## What a boot sounds like depends on what it is standing on.
 func _footstep(db: float) -> void:
 	var alive := cave.layout.growth_at(_feet + Vector3.UP * 0.5)
-	if _feet.y < cave.layout.water_level + 0.05:
+	if _feet.y < cave.layout.water_at(_feet) + 0.05:
 		out.play("splash", _feet, db + 1.0, randf_range(0.9, 1.2))
 		waded.emit(_feet, 0.5)
 	elif randf() < alive * 1.3 - 0.3:

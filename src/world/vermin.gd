@@ -133,7 +133,7 @@ func _appear(o: One, eye: Vector3, look: Vector3) -> void:
 	if s > NEAR - 3.0 or s < 2.0 or (d.dot(look) > 0.3 and s < 9.0):
 		return
 	o.pos = cave.to_surface(eye + d * s)
-	if o.pos.y < cave.layout.water_level or cave.layout.growth_at(o.pos) < 0.12 and _rng.randf() < 0.7:
+	if o.pos.y < cave.layout.water_at(o.pos) or cave.layout.growth_at(o.pos) < 0.12 and _rng.randf() < 0.7:
 		o.pos = Vector3(0, -900, 0)
 		return
 	_stand(o, 1.0)
