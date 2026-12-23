@@ -30,7 +30,8 @@ func setup(p_stage: Descent) -> void:
 
 
 func _enter(part: Part, cfg: CreatureConfig, at: Vector3) -> void:
-	cast[part] = stage.grow(cfg, at)
+	# The one that was here last time, if anyone has seen it.
+	cast[part] = stage.grow(Census.identify(cfg, "the %s" % Part.keys()[part].to_lower()), at)
 	_angry[part] = 0.0
 	_route[part] = []
 

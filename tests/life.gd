@@ -7,7 +7,8 @@ const DT := 1.0 / 60.0
 var failures := 0
 
 
-func _init() -> void:
+func _initialize() -> void:
+	await process_frame
 	var only := OS.get_cmdline_user_args()
 	Catalogue.path = "user://test_catalogue.json"
 	for m in get_method_list():
@@ -199,3 +200,43 @@ func test_catalogue_keeps_individuals() -> void:
 	check(Catalogue.residents().size() == 1, "one lives in the cave")
 	for f: String in ["user://test_catalogue.json", "user://test_catalogue.json.old"]:
 		DirAccess.remove_absolute(f)
+
+
+func test_census() -> void:
+	DirAccess.remove_absolute("user://test_catalogue.json")
+	Catalogue.reopen()
+	var o := Organism.of(CreatureConfig.six(), "grown")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	o = Mutation.apply(o, "Lengthen one limb", rng)
+	o.resident = true
+	Catalogue.keep(o)
+	Catalogue.reopen()
+	var stage := Stage.new()
+	stage.cave = CaveField.create(Vivarium.hall())
+	stage.set_process(false)
+	root.add_child(stage)
+	stage.observer.cave = stage.cave
+	stage.add_child(stage.observer)
+	stage.add_child(stage.acoustics)
+	stage.acoustics.setup(stage.cave)
+	var census := Census.new()
+	stage.add_child(census)
+	census.setup(stage)
+	check(census._homes.has(o.id), "a released specimen has somewhere to live")
+	# Seen: written down once, not every half second.
+	var c := stage.grow(o.express(), Vector3(0, 1, 0))
+	census.watch(c)
+	stage.observer.camera.look_at_from_position(Vector3(0, 1.5, 6), Vector3(0, 0.5, 0))
+	for _i in 60:
+		census.tick(0.1)
+	var again := Catalogue.find(o.id)
+	check(again.sightings.size() == 1, "a meeting is written down once (%d)" % again.sightings.size())
+	check(Organism.compare(again.genes, o.genes).is_empty(), "and it is still the same body")
+	# Somebody nobody made: remembered under its place in the cave.
+	var wild := Census.identify(CreatureConfig.ceiling_crawler(), "the crawler")
+	wild.limb_count = 9
+	Catalogue.witness(wild, "station")
+	Catalogue.reopen()
+	check(Census.identify(CreatureConfig.ceiling_crawler(), "the crawler").limb_count == 9, "met again, it is the same one")
+	stage.free()

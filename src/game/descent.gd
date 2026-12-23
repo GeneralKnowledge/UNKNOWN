@@ -21,6 +21,7 @@ var hud := Hud.new()
 var chant := Chant.new()
 var sanctum := Sanctum.new()
 var director := Director.new()
+var census := Census.new()
 var props := Props.new()
 var playing := false
 var finale := false           ## past the point where anything hunts
@@ -42,7 +43,7 @@ func _ready() -> void:
 		Quality.choose(i)
 		if cave:
 			air.apply_quality())
-	hud.lab_wanted.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/lab.tscn"))
+	hud.lab_wanted.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/laboratory.tscn"))
 	await get_tree().process_frame
 	await get_tree().process_frame
 	build(CaveLayout.hollow())
@@ -56,6 +57,10 @@ func _ready() -> void:
 	_furnish()
 	add_child(director)
 	director.setup(self)
+	add_child(census)
+	census.setup(self)
+	for c: Creature in director.cast.values():
+		census.watch(c)
 	var at := cave.layout.at("camp")
 	observer.camera.position = at + Vector3(1.5, 0, 1.5)
 	observer.camera.look_at(at + Vector3(-1, -0.6, -4))
@@ -148,6 +153,8 @@ func _physics_process(dt: float) -> void:
 	if cave == null or not playing:
 		return
 	director.tick(dt)
+	census.allowed = not finale
+	census.tick(dt)
 	advance(dt)
 	var eye := observer.camera.global_position
 	var here := cave.layout.locate(eye)
