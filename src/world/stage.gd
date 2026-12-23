@@ -21,6 +21,7 @@ var touch := Quality.touch()
 var _ears := {}               ## Creature -> Foley
 var _noticed := {}            ## Creature -> takes one step in this many
 var _tick := 0
+var _shown := 0
 
 
 func build(layout: CaveLayout) -> void:
@@ -128,14 +129,24 @@ func _matters(c: Creature) -> int:
 ## Draw only what the camera could be looking at.
 func _present() -> void:
 	var planes := observer.camera.get_frustum()
-	for c in creatures:
+	_shown += 1
+	for i in creatures.size():
+		var c := creatures[i]
 		if not c.visible:
+			continue
+		# A pose is as much work as a step. Close to, there is a new one every
+		# picture; further off, where a hand moves less than a pixel or two in
+		# that time, they take turns.
+		var away := c.distance_to(observer.camera.global_position)
+		var turns := 1 if away < 7.0 else (2 if away < 20.0 else 3)
+		if (_shown + i) % turns:
 			continue
 		var box := c.extent()
 		# Behind rock it is not drawn at all; behind your back it only keeps
 		# the pose you last saw.
 		c.unveil(sight.sees(box))
-		c.stand_off(c.distance_to(observer.camera.global_position))
+		c.stand_off(away)
+		c.every_picture = turns == 1
 		var middle := box.get_center()
 		var reach := box.size.length() * 0.5
 		if planes.all(func(p: Plane) -> bool: return p.distance_to(middle) < reach) and c.unveiled:

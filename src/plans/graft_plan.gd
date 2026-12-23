@@ -242,7 +242,7 @@ func _plan_reach(l: Limb, n: Vector3, near: float, noticed: bool) -> void:
 
 func _draw_body() -> void:
 	_surface.upload(_cage, _cage_n, _stretch, extent())
-	_crowd.upload(_cage, _cage_n, extent())
+	_crowd.upload(_cage, _cage_n, extent(), every_picture)
 	for k in torsos.size():
 		_put_torso(k, _torso_at(torsos[k]), faces[k] if k < faces.size() else null, 1.0 / 60.0)
 	for i in range(torsos.size(), faces.size()):

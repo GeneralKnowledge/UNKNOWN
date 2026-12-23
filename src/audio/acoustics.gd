@@ -45,6 +45,7 @@ var _path: PackedFloat32Array = []    ## metres from the ear to each room
 var _bends: PackedFloat32Array = []
 var _first: PackedInt32Array = []     ## the room each path sets off towards
 var _survey_in := 0.0
+var _surveyed := Vector3.INF
 var _voice_turn := 0
 var _reverb := AudioEffectReverb.new()
 var _far_reverb := AudioEffectReverb.new()
@@ -224,7 +225,11 @@ func _start(stream: AudioStream, h: Heard, db: float, pitch: float, loud: float)
 
 
 func _place(a: AudioStreamPlayer3D, at: Vector3, muffle: float) -> void:
-	a.global_position = at
+	if a.global_position.distance_squared_to(at) > 0.0004:
+		a.global_position = at
+	if a.has_meta("muffle") and absf(a.get_meta("muffle") - muffle) < 0.01:
+		return
+	a.set_meta("muffle", muffle)
 	a.attenuation_filter_cutoff_hz = lerpf(7000.0, 420.0, sqrt(muffle))
 	a.attenuation_filter_db = lerpf(-14.0, -40.0, muffle)
 	a.bus = "Deep" if muffle > 0.4 else "Cave"
@@ -254,7 +259,9 @@ func _process(dt: float) -> void:
 	_survey_in -= dt
 	if _survey_in <= 0.0:
 		_survey_in = 0.3
-		survey()
+		if ear.distance_squared_to(_surveyed) > 0.16:
+			_surveyed = ear
+			survey()
 		_tune_room()
 	for i in range(_later.size() - 1, -1, -1):
 		var q: Array = _later[i]
@@ -268,7 +275,8 @@ func _process(dt: float) -> void:
 			_start(q[1], q[2], q[3], q[4], q[5])
 	_voice_turn += 1
 	for i in _voices.size():
-		_follow(_voices[i], dt, (i + _voice_turn) % 5 == 0)
+		# What can be heard is traced often, what cannot only in case it now can.
+		_follow(_voices[i], dt, (i + _voice_turn) % (6 if _voices[i].player.playing else 18) == 0)
 
 
 func _follow(v: Voice, dt: float, listen: bool) -> void:
@@ -277,7 +285,9 @@ func _follow(v: Voice, dt: float, listen: bool) -> void:
 		if v.player.playing:
 			v.player.stop()
 		return
-	if listen or v._heard == Vector3.INF:
+	# One that is about to start is traced first, or it would start where it was.
+	var starting := not v.player.playing and v.gain + linear_to_db(v._now) - v._loss > FAINT - 3.0
+	if listen or starting or v._heard == Vector3.INF:
 		var h := hear(v.pos)
 		v._heard = h.at
 		v._loss = 20.0 * log(maxf(h.distance / UNIT, 0.5)) / log(10.0) + h.muffle * 12.0

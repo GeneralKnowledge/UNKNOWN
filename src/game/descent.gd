@@ -81,6 +81,7 @@ func _ready() -> void:
 	if deep:
 		_start = "mouth"
 		_go_exploring()
+	props.combine()
 	for l: Lamp in get_tree().get_nodes_in_group("lamps"):
 		if not sanctum.is_ancestor_of(l):
 			# A lamp can be out of sight and what it lights not be.
