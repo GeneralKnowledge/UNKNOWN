@@ -150,6 +150,11 @@ fails if they are out of date:
 
 If rock seems to be missing, `scenes/gaps.tscn` (in a browser,
 `index.html?gaps=1`) looks for blocks that are not drawn.
+On a real graphics card there were 28 of them: Godot's browser renderer draws
+everything's distance first and its colour second, two programs moved the same
+rock to places a hair apart, and the colour was thrown away. So that first
+drawing is off in browsers (`depth_prepass/enable.web`), and anything a shader
+moves with `breathe()` lands on half millimetres.
 
 ### Speed
 

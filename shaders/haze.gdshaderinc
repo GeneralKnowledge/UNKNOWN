@@ -90,7 +90,11 @@ vec3 breathe(vec3 p, vec3 n, float growth, float time) {
 	float alive = smoothstep(0.42, 0.95, growth) * (1.0 - smoothstep(0.35, 0.8, n.y));
 	float s = sin(dot(p, vec3(0.10, 0.05, 0.24)) + time * 1.05);
 	float squeeze = s * 0.5 + 0.5;
-	return n * alive * (squeeze * squeeze * 0.42 - 0.12 + pulse * 0.05);
+	vec3 off = n * alive * (squeeze * squeeze * 0.42 - 0.12 + pulse * 0.05);
+	// A surface can be drawn several times over, by programs that round their sums
+	// differently, and whatever lands behind the first drawing is thrown away. In
+	// half millimetres they agree, and rock that does not breathe is not moved.
+	return floor(off * 2048.0 + 0.5) / 2048.0;
 }
 
 float grain(vec2 pixel) {
