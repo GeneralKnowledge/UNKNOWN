@@ -60,6 +60,10 @@ func _built() -> void:
 	_built_in = Time.get_ticks_msec() - _started
 	hud._title.visible = false
 	hud.darken(0.0, 0.01)
+	if _rehearsal and not _rehearsal.done and not _args.has("cold"):
+		_rehearsal.in_the_dark = true
+		await _rehearsal.finished
+	print("rehearsed after %d ms" % (Time.get_ticks_msec() - _started))
 	# In a browser the game gives up resolution when it is slow. Here that would
 	# flatter whatever comes after the first slow place.
 	for w in find_children("*", "WebFit", true, false):

@@ -47,6 +47,7 @@ var _ending := false
 var _warmth := 0.0
 var _start := "camp"
 var _offered := ""
+var _rehearsal: Rehearsal     ## only where drawing something new is slow
 
 
 func _ready() -> void:
@@ -93,6 +94,10 @@ func _ready() -> void:
 	observer.camera.position = at + Vector3(1.5, 0, 1.5)
 	observer.camera.look_at(at + Vector3(-1, -0.6, -4))
 	observer.held = true
+	if Quality.lite():
+		_rehearsal = Rehearsal.new()
+		add_child(_rehearsal)
+		_rehearsal.setup(self)
 	if at_once:
 		at_once = false
 		_begin.call_deferred()
@@ -123,6 +128,17 @@ func _choose(way: String) -> void:
 
 func _begin() -> void:
 	hud.hide_title()
+	if _rehearsal and not _rehearsal.done:
+		# In the dark, so that nothing has to stop for it later. A browser only
+		# gives up the mouse just after a press, so that is asked for first.
+		if not DisplayServer.is_touchscreen_available():
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		await hud.darken(1.0, 0.2).finished
+		if not _rehearsal.done:
+			_rehearsal.in_the_dark = true
+			hud.say("Let your eyes adjust.", 60.0)
+			await _rehearsal.finished
+			hud.say("", 0.1)
 	hud.darken(0.0, 4.0)
 	observer.held = false
 	observer.stand_at(cave.layout.at(_start) + Vector3(1.0, 0.0, 1.5), 0.15)

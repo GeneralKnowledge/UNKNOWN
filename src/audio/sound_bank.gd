@@ -10,32 +10,44 @@ const SOON := ["boot", "boot_wet", "drip", "tap", "palm", "claw", "peel", "scrap
 static var _shots := {}
 static var _loops := {}
 static var _last := {}
-static var _waiting: Array = []
+static var _files := {}
 static var _asked := 0
+static var _nth := 0
 
 
 ## Reads one more sound in. The first time a sound is heard it has to be unpacked,
 ## and it should not be the scream that makes the picture stop. False when done.
 static func get_one_ready() -> bool:
-	if _waiting.is_empty():
-		if _asked >= SOON.size() * 2:
-			return false
-		var kind: String = SOON[_asked % SOON.size()]
-		_waiting = _variants(kind + ("_far" if _asked >= SOON.size() else "")).duplicate()
+	if _asked >= SOON.size() * 2:
+		return false
+	var key: String = SOON[_asked % SOON.size()] + ("_far" if _asked >= SOON.size() else "")
+	var s := _read(key, _nth)
+	if s == null:
 		_asked += 1
+		_nth = 0
 		return true
-	var s: AudioStream = _waiting.pop_back()
+	_nth += 1
 	if OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(s):
 		AudioServer.register_stream_as_sample(s)
 	return true
 
 
+static func _read(key: String, i: int) -> AudioStream:
+	var name := "%s_%d" % [key, i]
+	if not _files.has(name):
+		_files[name] = null
+		for form: String in ["%squick/%s.res", "%s%s.ogg"]:
+			if ResourceLoader.exists(form % [DIR, name]):
+				_files[name] = load(form % [DIR, name])
+				break
+	return _files[name]
+
+
 static func _variants(key: String) -> Array[AudioStream]:
 	if not _shots.has(key):
 		var found: Array[AudioStream] = []
-		for form: String in ["%squick/%s_%d.res", "%s%s_%d.ogg"]:
-			while ResourceLoader.exists(form % [DIR, key, found.size()]):
-				found.append(load(form % [DIR, key, found.size()]))
+		while _read(key, found.size()):
+			found.append(_read(key, found.size()))
 		_shots[key] = found
 	return _shots[key]
 
