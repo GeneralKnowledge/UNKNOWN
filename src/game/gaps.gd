@@ -49,7 +49,7 @@ func _built() -> void:
 			_boxes.append((m as MeshInstance3D).mesh.get_aabb().grow(0.02))
 	# Nothing else may stand in the way of it.
 	for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
-		if not _rock.has(g):
+		if not (g is MeshInstance3D and _rock.has(g)):
 			g.layers = 0
 	if _args.has("lose"):
 		var under := cave.layout.at(_args.lose) + Vector3.UP * 0.5
@@ -104,6 +104,12 @@ func _look(room: String, from: Vector3, way: int) -> void:
 	for i: int in on:
 		if on[i].size() < 5 or _bad.has(i):
 			continue
+		if await _shows(i, on[i], whole):
+			continue
+		# In a browser it may only be that its program is still being built.
+		for _k in 90:
+			await get_tree().process_frame
+		whole = await _picture()
 		if await _shows(i, on[i], whole):
 			continue
 		_bad[i] = true
