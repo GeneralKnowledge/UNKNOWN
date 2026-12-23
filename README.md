@@ -130,7 +130,7 @@ drawn by the same code as the ones in the cave.
   falls. Tap a limb to read its joints or change it.
 - **Shape:** randomise appearance, anatomy, movement, behaviour or everything,
   with any part or single trait locked, or set it all by hand.
-- **Mutate:** 46 changes. Each works on the blueprint, and what it does to the
+- **Mutate:** 47 changes. Each works on the blueprint, and what it does to the
   way the animal moves is found out by growing it. *Let it practise* has it try
   small changes to how it walks and keep what works.
 - **Evolve:** twenty variations at a time, eight things to ask of them, and the
