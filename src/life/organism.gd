@@ -154,6 +154,29 @@ func relative(rng: RandomNumberGenerator, amount := 0.12) -> Organism:
 	return o
 
 
+## A child of two. Each trait comes from one of them, whole: nothing is
+## averaged away. The shape of the body goes with whoever gave it its plan.
+static func cross(a: Organism, b: Organism, rng: RandomNumberGenerator) -> Organism:
+	var o := a.child("bred")
+	o.parents = PackedStringArray([a.id, b.id])
+	o.generation = maxi(a.generation, b.generation) + 1
+	var other := b.child().genes
+	var before := o.genes.duplicate(true)
+	var alike: bool = before.get("plan", _plain().plan) == other.get("plan", _plain().plan)
+	for t in traits():
+		if t in ["plan", "heritable"] or rng.randf() < 0.5:
+			continue
+		var spec: Variant = CreatureConfig.SPECS.get(t)
+		if not alike and (spec == null or KIND_OF[spec[1]] in ["Anatomy", "Movement"]):
+			continue
+		if other.has(t):
+			o.genes[t] = other[t].duplicate(true) if other[t] is Dictionary else other[t]
+		else:
+			o.genes.erase(t)
+	o.note("Child of %s and %s" % [a.name, b.name], compare(before, o.genes))
+	return o
+
+
 # --- Differences --------------------------------------------------------------------------------
 
 static func compare(a: Dictionary, b: Dictionary) -> Array:
@@ -255,7 +278,7 @@ func to_data() -> Dictionary:
 		g.limb_edits = e
 	return {"format": FORMAT, "id": id, "name": name, "species": species, "origin": origin,
 		"parents": Array(parents), "generation": generation, "born": born, "genes": g, "history": history,
-		"results": results, "resident": resident, "place": place, "sightings": sightings}
+		"results": results, "kept": kept, "resident": resident, "place": place, "sightings": sightings}
 
 
 ## JSON has only one kind of number, so each gene is put back into its own type.
@@ -275,7 +298,7 @@ static func from_data(d: Variant) -> Organism:
 	o.resident = bool(d.get("resident", false))
 	o.place = str(d.get("place", ""))
 	o.sightings = d.get("sightings", [])
-	o.kept = true
+	o.kept = bool(d.get("kept", true))
 	for t: String in d.genes:
 		o.genes[t] = _typed(t, d.genes[t])
 	return o
