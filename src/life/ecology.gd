@@ -135,7 +135,7 @@ func _first_sight(from: String) -> void:
 	_quiet = 150.0
 	var start: String = {"balcony": "pasture", "chasm": "lair"}.get(from, "chasm")
 	_fetch(Part.LONG, stage.cave.layout.at(start))
-	send(Part.LONG, (["chasm"] if from == "balcony" else []) + ["lair", "cathedral", "nest", "maw"])
+	send(Part.LONG, ([Vector3(-2.5, 8.6, 84.5)] if from == "balcony" else []) + ["lair", "cathedral", "nest", "maw"])
 	stage.ambience.something()
 
 
