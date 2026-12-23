@@ -158,3 +158,12 @@ func upload(pos: PackedVector3Array, normals: PackedVector3Array, strain: Packed
 	_mat.set_shader_parameter("cage_pos", a)
 	_mat.set_shader_parameter("cage_nrm", b)
 	custom_aabb = box
+
+
+func held() -> Variant:
+	return [_mat.get_shader_parameter("cage_pos"), _mat.get_shader_parameter("cage_nrm")]
+
+
+func show_held(v: Variant) -> void:
+	_mat.set_shader_parameter("cage_pos", v[0])
+	_mat.set_shader_parameter("cage_nrm", v[1])

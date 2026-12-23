@@ -110,3 +110,13 @@ func upload(box: AABB) -> void:
 	_image.set_data(columns, chains * 2, false, Image.FORMAT_RGBAF, _buf.to_byte_array())
 	_texture.update(_image)
 	custom_aabb = box
+
+
+## The pose as it stands, to be put back later. See Reel.
+func held() -> Variant:
+	return _buf.duplicate()
+
+
+func show_held(v: Variant) -> void:
+	_buf = v.duplicate()
+	upload(custom_aabb)

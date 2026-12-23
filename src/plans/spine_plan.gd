@@ -109,7 +109,8 @@ func _grow(at: Vector3) -> void:
 	var pairs := maxi(cfg.limb_count / 2, 1)
 	for i in cfg.limb_count:
 		var l := Limb.new()
-		l.build(i, cfg.limb_joints, cfg.limb_length, cfg.limb_thickness, rng, cfg.limb_variation, _is_arm(i / 2))
+		l.build(i, _edit(i).get("joints", cfg.limb_joints), cfg.limb_length, cfg.limb_thickness, _dice("limb", i), cfg.limb_variation, _edit(i).get("arm", _is_arm(i / 2)))
+		l.edit(_edit(i), cfg.joint_range)
 		var pair := i / 2
 		var host := clampi(int((pair + 0.5) * n / pairs + rng.randf_range(-0.6, 0.6) * cfg.asymmetry), 0, n - 1)
 		_host.append(host)
@@ -620,3 +621,18 @@ func _draw_body() -> void:
 		doing += ", tail first"
 	status = "%s, %d%% of intended speed, turning circle %.1f m, %d corners refused" % [
 			doing, roundi(progress * 100.0), turning_radius(), refused.size() / 2]
+
+
+func _head_mount() -> Transform3D:
+	return Transform3D(HubPlan._basis_from_up(ups[0], tangents[0]), p[0] + tangents[0] * radius[0] * 0.5)
+
+
+func _tail_mount() -> Transform3D:
+	return Transform3D(HubPlan._basis_from_up(ups[n - 1], -tangents[n - 1]), p[n - 1])
+
+
+func _eye_seat(k: int) -> Transform3D:
+	# Thickest at the front, thinning out along the back.
+	var h := clampi(int(pow(fposmod(k * 0.618, 1.0), 2.0) * n), 0, n - 1)
+	var out := (ups[h] + tangents[h].cross(ups[h]) * sin(k * 2.4) * 1.2 + tangents[h] * (0.7 if h == 0 else 0.0)).normalized()
+	return Transform3D(_frame(tangents[h], out), p[h] + out * radius[h] * 0.62)

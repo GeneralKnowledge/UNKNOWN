@@ -13,6 +13,7 @@ var host := 0
 var offset := Vector3.ZERO
 var neck := Vector2.ZERO      ## how far the neck is turned
 var roll := 0.0
+var shut := 0.0               ## 1 = eyelids down and staying down
 
 var _want := Vector2.ZERO
 var _want_mouth := 0.1
@@ -46,6 +47,7 @@ func tick(dt: float, xf: Transform3D, look_at: Vector3, distress: float) -> void
 	gaze = gaze.lerp(_want, 1.0 - exp(-14.0 * dt))
 	mouth = lerpf(mouth, _want_mouth + 0.04 * sin(Senses.now * 2.1 + seed_value), 1.0 - exp(-3.0 * dt))
 	var closed := 0.92 if _blink < 0.0 else 0.22 - 0.2 * distress
+	closed = maxf(closed, shut * 0.99)
 	lid = lerpf(lid, closed, 1.0 - exp(-25.0 * dt))
 
 

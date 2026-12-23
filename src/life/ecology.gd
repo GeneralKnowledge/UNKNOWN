@@ -57,7 +57,7 @@ func setup(p_stage: Descent) -> void:
 	add_child(drifters)
 	drifters.setup(cave, stage.acoustics, DRIFTERS)
 	for r: Array in RESIDENTS:
-		var cfg := CreatureConfig.by_name(r[0]).sibling(r[2])
+		var cfg := Census.identify(CreatureConfig.by_name(r[0]).sibling(r[2]), "%s %d" % [r[0], r[2]])
 		var h := Habit.new()
 		h.setup(self, r[0], stage.grow(cfg, cave.layout.at(r[1][0])), r[1], r[2])
 		habits.append(h)
