@@ -38,6 +38,8 @@ var _strain: PackedFloat32Array = []
 var _near: Array[PackedInt32Array] = []
 var _contact: PackedByteArray = []
 var _contact_n: PackedVector3Array = []
+var _air: PackedFloat32Array = []        ## how far off the rock was, last time it was asked
+var _air_at: PackedVector3Array = []     ## and from where
 var _push: PackedVector3Array = []
 var _job: PackedInt32Array = []
 var _lie: Array[PackedInt32Array] = []       ## per limb, 3 skin points per joint
@@ -101,6 +103,8 @@ func _grow(at: Vector3) -> void:
 		_near.append(PackedInt32Array())
 	_contact.resize(N)
 	_contact_n.resize(N)
+	_air.resize(N)
+	_air_at.resize(N)
 	_q = p.duplicate()
 	_before = p.duplicate()
 	var e := MassSurface.cage_edges
@@ -332,6 +336,13 @@ func _work_limbs(dt: float) -> void:
 		l.root = p[host] - out * 0.06
 		l.pole = (out + Vector3.UP * 0.6).normalized()
 		l.timer -= dt
+		if l.state == Limb.FOLDED and l.tuck >= 1.0 and l.timer > 0.0:
+			# Most of them, most of the time: put away, with nothing to decide yet.
+			l.target = l.root + out * l.length * 0.5
+			l.curl = lerpf(l.curl, 0.75, minf(dt * 3.0, 1.0))
+			_lay(i, l, dt)
+			l.lie(dt, 9.0)
+			continue
 		match l.state:
 			Limb.FOLDED:
 				l.tuck = move_toward(l.tuck, 1.0, dt * 1.35)
@@ -388,8 +399,7 @@ func _work_limbs(dt: float) -> void:
 				if l.timer <= 0.0:
 					_fold(l)
 		if l.state == Limb.FOLDED and l.tuck >= 1.0:
-			# Most of them, most of the time: wholly folded, so where the hand
-			# would have been does not come into it.
+			# Wholly folded, so where the hand would have been does not come into it.
 			_lay(i, l, dt)
 			l.lie(dt, 9.0)
 			continue
@@ -555,7 +565,15 @@ func _step(h: float) -> void:
 	# Wedged tight it sweats: slick enough for its arms to drag it through.
 	var mu := 0.55 * clampf((squeeze - 0.55) * 2.5, 0.08, 1.0)
 	for i in N:
+		# With two metres of air round it, it cannot have touched anything until it
+		# has moved that far. Half that, because the rock is rough.
+		var free := _air[i] * 0.5 - 0.05
+		if free > 0.0 and _q[i].distance_squared_to(_air_at[i]) < free * free:
+			_contact[i] = 0
+			continue
 		var s := cave.probe(_q[i])
+		_air[i] = s.w
+		_air_at[i] = _q[i]
 		if s.w < 0.05:
 			var n := Vector3(s.x, s.y, s.z)
 			var q := _q[i] + n * (0.05 - s.w)
