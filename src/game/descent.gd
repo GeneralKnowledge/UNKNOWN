@@ -113,6 +113,9 @@ func _built() -> void:
 	# index.html?bench=1 goes straight to the measuring.
 	if OS.has_feature("web") and "bench=1" in str(JavaScriptBridge.eval("location.search", true)):
 		_choose.call_deferred("measure")
+	# And gaps=1 to looking for rock that is not drawn.
+	elif OS.has_feature("web") and "gaps=1" in str(JavaScriptBridge.eval("location.search", true)):
+		get_tree().change_scene_to_file.call_deferred("res://scenes/gaps.tscn")
 
 
 ## Which way down. The cave is built already for one of them.

@@ -260,7 +260,8 @@ $GODOT_HEAD_INCLUDE
 			if (what === gl.FRAMEBUFFER_BINDING) return target;
 			return gl2.getParameter.call(gl, what);
 		};
-		window.unknownPatience(gl);
+		// ?eager=1 leaves the engine to build its programs its own way, to compare.
+		if (!/[?&]eager=1/.test(location.search)) window.unknownPatience(gl);
 		return gl;
 	};
 })();
