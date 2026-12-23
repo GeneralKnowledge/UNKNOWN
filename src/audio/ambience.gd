@@ -3,14 +3,19 @@ extends Node
 ## The cave with nobody in it.
 ##
 ## Everything has a place. Drips fall from particular points of the roof and
-## are heard when the drop has had time to fall. Wind blows in the mouths of
-## tunnels and its note depends on how wide they are. The hill cracks. And now
-## and then there is something else.
+## are heard when the drop has had time to fall. A little wind blows in the
+## nearest tunnel. The hill cracks. And now and then there is something else.
+##
+## All of it is kept thin on purpose. The singing is what leads the way, and
+## anything that goes on and on in the same range as a voice turns it to noise.
+## Above all nothing here breathes.
 
 signal dripped(from: Vector3, to: Vector3)
 signal cracked(at: Vector3)
 
 const DRIPS := 46
+const DRIP_CARRIES := 20.0     ## metres; further off they only blur
+const RUMBLE := -23.0
 
 var out: Acoustics
 var cave: CaveField
@@ -27,7 +32,7 @@ var _lap: Acoustics.Voice
 var _heart := Vector3.INF     ## where the beat comes from
 var _beat_in := 3.0
 var _pulse := 0.0
-var _sigh_in := 4.0
+var _stir_in := 4.0
 var _crack_in := 25.0
 var _strange_in := 40.0
 var _strange := 0
@@ -42,7 +47,7 @@ func setup(p_cave: CaveField, p_out: Acoustics) -> void:
 	for a: AudioStreamPlayer in [_rumble, _hollow]:
 		add_child(a)
 	_rumble.stream = SoundBank.loop("rumble")
-	_rumble.volume_db = -17.0
+	_rumble.volume_db = RUMBLE
 	_rumble.play()
 	_hollow.stream = SoundBank.loop("hollow")
 	_hollow.volume_db = -40.0
@@ -59,7 +64,7 @@ func setup(p_cave: CaveField, p_out: Acoustics) -> void:
 				floor_p.y = maxf(floor_p.y, l.water_at(floor_p))
 				_drips.append([p + Vector3.UP * up, floor_p, _rng.randf_range(1.2, 9.0) / (0.4 + r.damp), _rng.randf() * 6.0])
 		if r.growth > 0.3:
-			var h := out.voice("hive", -6.0)
+			var h := out.voice("hive", -14.0)
 			h.pos = r.pos
 			h.level = r.growth
 			_hives.append(h)
@@ -68,8 +73,7 @@ func setup(p_cave: CaveField, p_out: Acoustics) -> void:
 	for t in l.tunnels:
 		for e: Vector3 in [t.from.lerp(t.to, 0.25), t.from.lerp(t.to, 0.75)]:
 			_mouths.append([e, t.radius])
-	for _i in 3:
-		_winds.append(out.voice("moan", -9.0))
+	_winds.append(out.voice("moan", -20.0))
 	if not l.pits.is_empty():
 		_lap = out.voice("lap", -12.0)
 		_lap.level = 1.0
@@ -82,29 +86,31 @@ func _process(dt: float) -> void:
 		d[3] -= dt
 		if d[3] <= 0.0:
 			d[3] = d[2] * _rng.randf_range(0.75, 1.3)
-			if out.ear.distance_to(d[1]) < 45.0:
+			var off := out.ear.distance_to(d[1])
+			if off < 45.0:
 				var fall := sqrt(2.0 * maxf(d[0].y - d[1].y, 0.1) / 9.8)
-				out.play_in(fall, "drip", d[1], -9.0, _rng.randf_range(0.85, 1.2) * (0.75 if d[1].y <= cave.layout.water_at(d[1]) + 0.01 else 1.0))
+				if off < DRIP_CARRIES:
+					out.play_in(fall, "drip", d[1], -9.0, _rng.randf_range(0.85, 1.2) * (0.75 if d[1].y <= cave.layout.water_at(d[1]) + 0.01 else 1.0))
 				dripped.emit(d[0], d[1])
 	if _heart != Vector3.INF:
 		_beat(dt)
-	_sigh_in -= dt
-	if _sigh_in <= 0.0:
-		_sigh_in = 6.0
-		_sigh()
+	_stir_in -= dt
+	if _stir_in <= 0.0:
+		_stir_in = _rng.randf_range(9.0, 20.0)
+		_stir()
 	_turn -= dt
 	if _turn <= 0.0:
 		_turn = 0.5
 		_place_wind()
-	_rumble.volume_db = -17.0 + hold
-	_hollow.volume_db = lerpf(_hollow.volume_db, lerpf(-36.0, -15.0, dread) + hold, 1.0 - exp(-0.7 * dt))
+	_rumble.volume_db = RUMBLE + hold
+	_hollow.volume_db = lerpf(_hollow.volume_db, lerpf(-42.0, -23.0, dread) + hold, 1.0 - exp(-0.7 * dt))
 	_crack_in -= dt
 	if _crack_in <= 0.0:
-		_crack_in = _rng.randf_range(22.0, 70.0)
+		_crack_in = _rng.randf_range(45.0, 110.0)
 		crack()
 	_strange_in -= dt * (1.0 + dread)
 	if _strange_in <= 0.0:
-		_strange_in = _rng.randf_range(35.0, 90.0)
+		_strange_in = _rng.randf_range(80.0, 180.0)
 		something()
 
 
@@ -115,19 +121,17 @@ func _beat(dt: float) -> void:
 	if _beat_in <= 0.0:
 		_beat_in = lerpf(3.4, 1.15, dread) * _rng.randf_range(0.97, 1.03)
 		_pulse = 1.0
-		out.play("heart", _heart, 9.0, _rng.randf_range(0.95, 1.02))
+		out.play("heart", _heart, 6.0, _rng.randf_range(0.95, 1.02))
 	RenderingServer.global_shader_parameter_set("pulse", _pulse)
 
 
-## Where the tunnels breathe, they can be heard to.
-func _sigh() -> void:
+## Where the tunnels are alive, now and then one can be heard to shift.
+func _stir() -> void:
 	var alive := cave.layout.growth_at(out.ear)
 	if alive < 0.6 or _mouths.is_empty():
 		return
 	var m: Vector3 = _mouths[_rng.randi() % mini(3, _mouths.size())][0]
-	out.play("inhale" if _rng.randf() < 0.5 else "exhale", m, -1.0, _rng.randf_range(0.22, 0.30))
-	if _rng.randf() < 0.5:
-		out.play("squelch", m, -9.0, _rng.randf_range(0.35, 0.5))
+	out.play("squelch", m, -12.0, _rng.randf_range(0.35, 0.5))
 
 
 func _place_wind() -> void:
@@ -137,7 +141,6 @@ func _place_wind() -> void:
 		var m: Array = _mouths[i]
 		_winds[i].pos = m[0]
 		_winds[i].level = clampf(1.3 - out.ear.distance_to(m[0]) / 26.0, 0.0, 1.0)
-		_winds[i].pitch = clampf(3.0 / m[1], 0.6, 1.6)
 	if _lap:
 		var best: Vector3 = cave.layout.pits[0][0]
 		for pit in cave.layout.pits:

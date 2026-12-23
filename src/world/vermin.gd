@@ -70,7 +70,7 @@ func setup(p_cave: CaveField, p_out: Acoustics) -> void:
 	if Quality.lite():
 		_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_view)
-	_rustle = out.voice("rustle", -13.0)
+	_rustle = out.voice("rustle", -18.0)
 
 
 func tick(each_dt: float, eye: Vector3, look: Vector3, torch: SpotLight3D) -> void:

@@ -7,6 +7,8 @@ extends RefCounted
 ## moving along rock. Wetness is flesh changing shape. A joint cracks when a
 ## bracing arm gives way or a spine is bent close to what it can bear.
 
+const BREATH_CARRIES := 7.0
+
 var body: Creature
 var out: Acoustics
 
@@ -44,14 +46,14 @@ func _init(p_body: Creature, p_out: Acoustics) -> void:
 		_was.append(l.state)
 		_tip.append(l.hand())
 		_on_rock.append(0)
-	_scraping = out.voice("drag", -5.0)
+	_scraping = out.voice("drag", -9.0)
 	if body is MassPlan:
-		_flesh = out.voice("wet", 3.0)
+		_flesh = out.voice("wet", -3.0)
 	if body is SpinePlan:
-		_grind = out.voice("grind", 1.0)
+		_grind = out.voice("grind", -4.0)
 	# Many feet become one long sound, heard from several places along the body.
 	for _i in (4 if body is SpinePlan else 1):
-		_legs.append(out.voice("rustle", -3.0))
+		_legs.append(out.voice("rustle", -8.0))
 		_leg_rate.append(0.0)
 	body.struck.connect(_on_struck)
 	body.voiced.connect(_on_voiced)
@@ -74,7 +76,9 @@ func hush() -> void:
 ## Call after the body has moved.
 func tick(dt: float) -> void:
 	_turn += 1
-	_budget = minf(_budget + dt * 24.0, 7.0)
+	# Close by every hand is heard. Far off a few are enough to say where it is.
+	var off := body.centre().distance_to(out.ear)
+	_budget = minf(_budget + dt * lerpf(14.0, 3.0, smoothstep(6.0, 30.0, off)), 5.0)
 	_hear_limbs(dt)
 	if body is MassPlan:
 		_hear_mass(body, dt)
@@ -266,7 +270,8 @@ func _strain_sounds(dt: float, strain: float, at: Vector3) -> void:
 
 # --- Throats --------------------------------------------------------------------------
 
-## Breath keeps time with effort. When it stops to listen, it holds it.
+## Breath keeps time with effort. When it stops to listen, it holds it. It is
+## for when you are close enough to feel it: from further off it was only noise.
 func _breathe(dt: float) -> void:
 	if body.faces.is_empty():
 		return
@@ -274,6 +279,8 @@ func _breathe(dt: float) -> void:
 	var want := m.drive * 0.6 + body.distress * 0.6
 	_effort = lerpf(_effort, want, 1.0 - exp(-0.6 * dt))
 	if m.state == Mind.LISTEN and body.distress < 0.4:
+		return
+	if body.eye().distance_to(out.ear) > BREATH_CARRIES:
 		return
 	_phase += dt / lerpf(6.0, 1.7, clampf(_effort, 0.0, 1.0))
 	if not _breathed_in and _phase >= 0.45:

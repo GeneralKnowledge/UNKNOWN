@@ -330,7 +330,7 @@ func _physics_process(dt: float) -> void:
 ## The nearer the singing, the more the cave holds its breath for it. When it
 ## stops there is almost nothing: water, somewhere, and you.
 func _mix(dt: float) -> void:
-	var back := 5.0 * smoothstep(0.55, 0.9, chant.nearness)
+	var back := 3.0 * smoothstep(0.05, 0.3, chant.nearness) + 4.0 * smoothstep(0.55, 0.9, chant.nearness)
 	if chant.climbing >= 0.0:
 		back = 14.0 if not chant.over else 20.0
 	acoustics.trim = move_toward(acoustics.trim, -9.0 - back, dt * (3.0 if not chant.over else 40.0))

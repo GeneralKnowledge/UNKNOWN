@@ -230,6 +230,21 @@ takes stills of any place in it.
 `tools/shots.tscn` renders stills and film frames of a staged scene. Both
 explain their arguments at the top of the script.
 
+### The singing
+
+`tools/make_chant.py` sings the *Dies irae*, a thirteenth-century chant for the
+dead, with the recorded choir in `tools/voices`. The recordings come from the
+MuseScore General soundfont (MIT licence, notice in `assets/audio/VOICES.txt`,
+which ships with the game). The tune and words are in the public domain.
+
+To check a change to any sound, have the bot listen to a whole game:
+
+    godot --headless --fixed-fps 60 --path . res://tools/walk.tscn -- end=kneel log=/tmp/heard.txt
+    python3 tools/mixdown.py /tmp/heard.txt /tmp/heard
+
+It writes a recording, a second one as a phone speaker would play it, and how
+far the singing stands above everything else (5 dB on the short way).
+
 ## Known limits
 
 - It was built on a machine with no graphics card or speakers. Frame rate has
@@ -238,7 +253,8 @@ explain their arguments at the top of the script.
 - One game cave, about three minutes long. It is a vertical slice.
 - Being caught wakes you at the last chamber. There is no health, inventory or
   saving.
-- Voices in the chant are synthesised. Recorded singers would be better.
+- The chant is recorded singers holding single notes, joined up into a tune. The
+  consonants are made, so the Latin is clear but not perfect.
 - The browser version is plainer than the desktop one: less fog depth, fewer
   shadows, simpler bodies at a distance.
 - The Long One at its default stiffness can spend a minute or more working out
