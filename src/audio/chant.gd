@@ -13,7 +13,7 @@ signal ended                  ## the last chord has been cut off
 
 ## name: [starts to be heard at, all there by (metres to walk), dB at full]
 const LAYERS := {
-	"chant_far": [280.0, 110.0, -7.0],
+	"chant_far": [360.0, 120.0, -6.0],
 	"chant_drone": [120.0, 30.0, -17.0],
 	"chant_low": [120.0, 40.0, -5.0],
 	"chant_fifth": [75.0, 22.0, -11.0],

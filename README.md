@@ -243,7 +243,7 @@ To check a change to any sound, have the bot listen to a whole game:
     python3 tools/mixdown.py /tmp/heard.txt /tmp/heard
 
 It writes a recording, a second one as a phone speaker would play it, and how
-far the singing stands above everything else (5 dB on the short way).
+far the singing stands above everything else (8 dB on the short way).
 
 ## Known limits
 
