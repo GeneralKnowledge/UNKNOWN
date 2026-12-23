@@ -190,8 +190,9 @@ func bedroll(p: Vector3, turn: float) -> void:
 	mi.scale.z = 0.45
 
 
-func lantern(p: Vector3, lamp: Lamp) -> void:
-	var n := ground(p)
+## `up`: how high whatever it stands on is.
+func lantern(p: Vector3, lamp: Lamp, up := 0.0) -> void:
+	var n := ground(p, 0.0, -up)
 	var iron := paint(Color(0.12, 0.12, 0.11), 1.0, 0.7)
 	var glass := paint(Color(0.5, 0.45, 0.3), 0.0, 0.2).duplicate()
 	var c := CylinderMesh.new()

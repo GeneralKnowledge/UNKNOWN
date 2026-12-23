@@ -165,21 +165,22 @@ way. `docs/long-way.json` is after.
 
 Measured in a browser on a GTX 1060 Max-Q laptop, 1600x900, Medium, sound on,
 no frame limit. Frames a second; "before" is the game before the long way
-(8e9c7ea), "after" is b1f3c3f:
+(8e9c7ea), "after" is 20b1bdb. With the usual limit of 60 it averages 55 to 60,
+and 47 with everything at once:
 
 | Place | Before | After | Slowest 1% after |
 |---|---|---|---|
-| Camp | 71 | 130 | 21 |
-| Narrow way | 70 | 117 | 17 |
-| Great cavern | 24 | 61 | 31 |
-| Station | 27 | 64 | 28 |
-| Nest | 26 | 52 | 25 |
-| The mass, close | 25 | 44 | 22 |
-| Hall | 41 | 74 | 39 |
-| The void | new | 69 | 39 |
-| Skitters | new | 90 | 63 |
-| Upright Ones | new | 155 | 102 |
-| Everything at once | new | 44 | 33 |
+| Camp | 71 | 185 | 102 |
+| Narrow way | 70 | 178 | 112 |
+| Great cavern | 24 | 71 | 38 |
+| Station | 27 | 76 | 50 |
+| Nest | 26 | 67 | 52 |
+| The mass, close | 25 | 55 | 38 |
+| Hall | 41 | 89 | 68 |
+| The void | new | 79 | 54 |
+| Skitters | new | 114 | 72 |
+| Upright Ones | new | 162 | 106 |
+| Everything at once | new | 47 | 36 |
 
 The target is 60, and never long below 45. What it took, and what to keep in mind:
 
@@ -193,6 +194,8 @@ The target is 60, and never long below 45. What it took, and what to keep in min
   344 messages a second for every sound, stops it waiting for the drawing at the
   end of every frame, and builds graphics programs in the background, only those
   that are used. Keep all three when changing the page.
+- **Nothing is drawn twice for its depth** in a browser; see the missing rock
+  above. That made it faster too.
 - **Starting an Ogg costs half a millisecond.** Short sounds are kept as QOA in
   `assets/audio/quick`. After `tools/make_sounds.py`, run `tools/quicken.gd`.
 - **Anything done for the first time makes the picture stop.** `Rehearsal`
