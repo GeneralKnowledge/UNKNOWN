@@ -9,7 +9,11 @@ extends Descent
 ##   why=1                        in each place, does without one thing at a time and
 ##                                says how much time that gave back
 ##   scale=1.0                    the 3D resolution, held still throughout
+##   short=1                      only the original cave, with what lived in it
+##   rock=before                  the rock shader the baseline had
+##   nospill=1  nosight=1         without the bounced light; drawing what is hidden
 ## In a browser the same go in the address, as in index.html?why=1&only=mass
+## There bench=1 skips the title screen.
 ##
 ## The title screen's "Measure this machine" runs it too, and shows the result.
 ## Each place is looked round in, slowly, with everything that belongs there
@@ -34,6 +38,8 @@ var _args := {}
 var _rows := {}
 var _built_in := 0
 var _started := Time.get_ticks_msec()
+var _began := 0               ## when this frame's scripts started
+var _drew := 0                ## and its drawing
 var _msaa := Viewport.MSAA_DISABLED
 
 
@@ -47,7 +53,7 @@ func _init() -> void:
 				_args[a.get_slice("=", 0)] = a.get_slice("=", 1).uri_decode()
 	if _args.has("quality"):
 		Quality.level = int(_args.quality)
-	short_way = false
+	short_way = _args.has("short")
 
 
 func _built() -> void:
@@ -59,6 +65,15 @@ func _built() -> void:
 	for w in find_children("*", "WebFit", true, false):
 		w.set_process(false)
 	get_window().scaling_3d_scale = float(_args.get("scale", "1.0"))
+	if _args.has("nospill"):
+		observer.spill.light_energy = 0.0
+		observer.spill.light_cull_mask = 0
+	if _args.get("rock", "") == "before":
+		Tissue.material("rock").shader = load("res://shaders/rock_before.gdshader")
+	if _args.has("nosight"):
+		sight.forget()
+	get_tree().process_frame.connect(func() -> void: _began = Time.get_ticks_usec())
+	RenderingServer.frame_pre_draw.connect(func() -> void: _drew = Time.get_ticks_usec())
 	observer.set_physics_process(false)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
@@ -103,7 +118,7 @@ func _measure(place: String) -> void:
 	_bring(p[3], cave.layout.at(p[0]))
 	var frames := int(_args.get("frames", "120"))
 	var times := PackedFloat32Array()
-	var sums := {cpu_game = 0.0, cpu_draw = 0.0, gpu = 0.0, draws = 0.0, triangles = 0.0}
+	var sums := {cpu_game = 0.0, cpu_draw = 0.0, gpu = 0.0, draws = 0.0, triangles = 0.0, script = 0.0, submit = 0.0}
 	var was := 0
 	var view := get_viewport().get_viewport_rid()
 	for k in frames + 12:
@@ -115,6 +130,8 @@ func _measure(place: String) -> void:
 		if k >= 12:
 			times.append((now - was) / 1000.0)
 			sums.cpu_game += sim / 1000.0
+			sums.script += (_drew - _began) / 1000.0
+			sums.submit += (now - _drew) / 1000.0
 			sums.cpu_draw += RenderingServer.viewport_get_measured_render_time_cpu(view)
 			sums.gpu += RenderingServer.viewport_get_measured_render_time_gpu(view)
 			sums.draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
@@ -142,6 +159,9 @@ func _measure(place: String) -> void:
 		ms = snappedf(total / times.size(), 0.01),
 		ms_95 = snappedf(times[int((times.size() - 1) * 0.95)], 0.01),
 		game_ms = snappedf(sums.cpu_game / frames, 0.01),
+		script_ms = snappedf(sums.script / frames, 0.01),
+		submit_ms = snappedf(sums.submit / frames, 0.01),
+		wait_ms = snappedf((total - sums.script - sums.submit - sums.cpu_game) / frames, 0.01),
 		draw_ms = snappedf(sums.cpu_draw / frames, 0.01),
 		gpu_ms = snappedf(sums.gpu / frames, 0.01),
 		draws = int(sums.draws / frames),
@@ -149,6 +169,7 @@ func _measure(place: String) -> void:
 		creatures = awake, limbs = limbs, lights = lights, shadows = shadows,
 	}
 	var r: Dictionary = _rows[place]
+	print("            simulating %.1f  scripts %.1f  drawing %.1f  waiting %.1f" % [r.game_ms, r.script_ms, r.submit_ms, r.wait_ms])
 	print("%-11s %6.1f fps  low %5.1f  %6.1f ms (95%%: %.1f)  game %5.2f  draw %5.2f  gpu %5.2f  %4d draws %5d k tri  %d creatures %d limbs  %d lights %d shadows" % [
 			place, r.fps, r.low, r.ms, r.ms_95, r.game_ms, r.draw_ms, r.gpu_ms, r.draws, r.k_triangles, awake, limbs, lights, shadows])
 
