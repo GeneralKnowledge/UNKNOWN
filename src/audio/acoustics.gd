@@ -47,6 +47,7 @@ var _first: PackedInt32Array = []     ## the room each path sets off towards
 var _survey_in := 0.0
 var _surveyed := Vector3.INF
 var _voice_turn := 0
+var _readying := true
 var _reverb := AudioEffectReverb.new()
 var _far_reverb := AudioEffectReverb.new()
 var _echo := AudioEffectDelay.new()
@@ -274,6 +275,8 @@ func _process(dt: float) -> void:
 			_queue.remove_at(i)
 			_start(q[1], q[2], q[3], q[4], q[5])
 	_voice_turn += 1
+	if _readying and _voice_turn % 4 == 0:
+		_readying = SoundBank.get_one_ready()
 	for i in _voices.size():
 		# What can be heard is traced often, what cannot only in case it now can.
 		_follow(_voices[i], dt, (i + _voice_turn) % (6 if _voices[i].player.playing else 18) == 0)

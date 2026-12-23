@@ -97,9 +97,11 @@ func _hear_limbs(dt: float) -> void:
 	var girth := body.cfg.limb_thickness
 	for i in body.limbs.size():
 		var l := body.limbs[i]
-		var v := (l.hand() - _tip[i]) / dt
-		var speed := v.length()
 		var was := _was[i]
+		if l.state == was and (was == Limb.PLANTED or l.tuck >= 1.0):
+			continue     # Standing on the rock or folded away, it makes no sound.
+		var hand := l.hand()
+		var speed := (hand - _tip[i]).length() / dt
 		if l.state != was:
 			if l.state == Limb.PLANTED:
 				_footfall(i, l, minf(speed, 14.0), girth)
@@ -109,14 +111,15 @@ func _hear_limbs(dt: float) -> void:
 		elif l.state != Limb.PLANTED and (i + _turn) % 3 == 0:
 			# Is the tip on the rock while it moves? Then it is scraping,
 			# and if it only just arrived, it is touching.
-			var near := body.cave.dist(l.hand()) < 0.10 and l.tuck < 0.5
+			var near := l.tuck < 0.5 and body.cave.dist(hand) < 0.10
 			if near and speed > 0.35:
 				_drag += minf(speed, 5.0) * girth * 2.4
 				_drag_at = l.tip
-			if near and _on_rock[i] == 0 and l.state == Limb.REACH:
+			if near and _on_rock[i] == 0 and l.state == Limb.REACH and _budget >= 1.0:
+				_budget -= 0.5
 				_fingers(l, 2 + randi() % 4, -9.0)
 			_on_rock[i] = int(near)
-		_tip[i] = l.hand()
+		_tip[i] = hand
 
 
 func _footfall(i: int, l: Limb, speed: float, girth: float) -> void:
@@ -125,12 +128,12 @@ func _footfall(i: int, l: Limb, speed: float, girth: float) -> void:
 		_leg_rate[part] += 1.0
 	else:
 		_leg_rate[0] += 1.0
-	if l.tip.y < body.cave.layout.water_at(l.tip):
-		out.play("splash", l.tip, -12.0 + speed * 0.8, randf_range(0.9, 1.4) * _low)
-		return
 	if _budget < 1.0:
 		return
 	_budget -= 1.0
+	if l.tip.y < body.cave.layout.water_at(l.tip):
+		out.play("splash", l.tip, -12.0 + speed * 0.8, randf_range(0.9, 1.4) * _low)
+		return
 	# Slow hands are placed. Fast ones are thrown.
 	var weight := clampf(girth / 0.12, 0.3, 2.2)
 	var db := -13.0 + minf(speed, 12.0) * 0.8 + 7.0 * log(weight)

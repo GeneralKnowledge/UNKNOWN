@@ -16,6 +16,8 @@ var _rings: PackedVector4Array = []
 var _ring := 0
 var _atlas: ShaderMaterial
 var _clock := 0.0
+var _lamps: Array[Node] = []     ## nearest first, as of a moment ago
+var _sort_in := 0
 
 
 func setup(p_cave: CaveField) -> void:
@@ -257,10 +259,14 @@ func follow(torch: SpotLight3D, dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("torch_at", torch.global_position)
 	RenderingServer.global_shader_parameter_set("torch_to", -torch.global_basis.z)
 	RenderingServer.global_shader_parameter_set("torch_power", torch.light_energy * (0.18 if torch.shadow_enabled else 0.18 / Quality.UNSHADOWED) if torch.visible else 0.0)
-	var lamps := get_tree().get_nodes_in_group("lamps")
 	var eye := torch.global_position
-	lamps.sort_custom(func(a: Lamp, b: Lamp) -> bool:
-		return a.global_position.distance_to(eye) - a.reach < b.global_position.distance_to(eye) - b.reach)
+	_sort_in -= 1
+	if _sort_in <= 0 or _lamps.any(func(l: Variant) -> bool: return not is_instance_valid(l)):
+		_sort_in = 10
+		_lamps = get_tree().get_nodes_in_group("lamps")
+		_lamps.sort_custom(func(a: Lamp, b: Lamp) -> bool:
+			return a.global_position.distance_to(eye) - a.reach < b.global_position.distance_to(eye) - b.reach)
+	var lamps := _lamps
 	var shadows: int = Quality.current().shadows
 	for i in lamps.size():
 		var l: Lamp = lamps[i]
