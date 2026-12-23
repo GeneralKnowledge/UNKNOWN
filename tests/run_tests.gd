@@ -407,6 +407,26 @@ func test_deep_cave_is_open_and_baked() -> void:
 	check(not seen.has(l.find("chasm")), "the lower cave cannot")
 
 
+## Shapes kept on disk are what the code would make now. If this fails, run
+## tools/forms.gd.
+func test_kept_forms_are_current() -> void:
+	var makers := {hand = MeshForge._make_hand, foot = MeshForge._make_foot, torso = MeshForge._make_torso.bind(false),
+			head_3 = MeshForge._make_head.bind(3), head_4 = MeshForge._make_head.bind(4), drifter = MeshForge._make_drifter,
+			skitter_11 = MeshForge._make_skitter.bind(11)}
+	for k: String in makers:
+		check(ResourceLoader.exists(Forms.DIR + k + ".res"), k + " is kept")
+		var kept: Array = load(Forms.DIR + k + ".res").surface_get_arrays(0)
+		var now: Array = makers[k].call().surface_get_arrays(0)
+		var off := 0.0
+		for i in now[Mesh.ARRAY_VERTEX].size():
+			off = maxf(off, kept[Mesh.ARRAY_VERTEX][i].distance_to(now[Mesh.ARRAY_VERTEX][i]))
+		check(kept[Mesh.ARRAY_INDEX] == now[Mesh.ARRAY_INDEX] and off < 0.001, "%s is as it would be made now (off by %.4f)" % [k, off])
+	MassSurface._prepare_skin()
+	for f in DirAccess.get_files_at(Forms.DIR):
+		if f.ends_with(".bin"):
+			check(Forms.numbers(f.get_basename(), Callable()).size() == MassSurface._n.size() * 8, f + " fits a skin")
+
+
 func test_families_upright_stands_walks_and_goes_low() -> void:
 	var c: UprightPlan = grow(CreatureConfig.upright(), cave.layout.at("nave"))
 	c.mind.command(c.pos)

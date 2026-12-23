@@ -142,6 +142,15 @@ everything:
 
     godot --headless --path . -s tools/bake.gd
 
+**After changing how bodies are shaped** (`mesh_forge.gd`, `mass_surface.gd`) or
+who lives in the cave, do the same for the shapes in `assets/forms`. A test
+fails if they are out of date:
+
+    godot --headless --rendering-method gl_compatibility --path . res://tools/forms.tscn
+
+If rock seems to be missing, `scenes/gaps.tscn` (in a browser,
+`index.html?gaps=1`) looks for blocks that are not drawn.
+
 ### Speed
 
 `scenes/bench.tscn` (also *Measure this machine* on the title) stands in fixed
