@@ -373,3 +373,129 @@ func test_graft_stays_in_its_wall() -> void:
 	check(c.at == rooted, "it is where it was")
 	check(seen[0] < 1.05, "nothing stretches (%.2f)" % seen[0])
 	check(seen[1] > 0, "it reaches for whoever is there")
+
+
+# --- The larger cave -----------------------------------------------------------------------
+
+func test_deep_cave_is_open_and_baked() -> void:
+	var l := CaveLayout.deep()
+	check(CaveBake.find(l) != null, "the bake matches the layout; run tools/bake.gd")
+	check(CaveBake.find(CaveLayout.hollow()) != null, "so does the bake of The Hollow")
+	var deep := CaveField.create(l)
+	for t in l.tunnels:
+		var least := INF
+		for i in 21:
+			least = minf(least, deep.dist(t.from.lerp(t.to, i / 20.0)))
+		check(least > 0.4, "%s to %s has %.2f m of clearance" % [l.rooms[t.a].name, l.rooms[t.b].name, least])
+	for d in l.pitches:
+		var fall := deep.trace(d.line, Vector3.DOWN, 60.0)
+		check(fall > 8.0, "%s is a drop of %.1f m" % [d.name, fall])
+		check(Vector2(d.top.x - d.line.x, d.top.z - d.line.z).length() > d.hole + 0.5, "%s can be stood beside" % d.name)
+	# With no rope but the one that is there, the coil can be reached.
+	var seen := {l.find("mouth"): true}
+	var next := [l.find("mouth")]
+	while not next.is_empty():
+		var r: int = next.pop_back()
+		for ti in l.links[r]:
+			var t := l.tunnels[ti]
+			var o := t.b if t.a == r else t.a
+			var ends := [l.rooms[r].name, l.rooms[o].name]
+			if not seen.has(o) and (not t.climb or "brink" in ends and "wade" in ends):
+				seen[o] = true
+				next.append(o)
+	check(seen.has(l.find("old camp")), "the old camp can be reached with the rope that is there")
+	check(not seen.has(l.find("chasm")), "the lower cave cannot")
+
+
+func test_families_upright_stands_walks_and_goes_low() -> void:
+	var c: UprightPlan = grow(CreatureConfig.upright(), cave.layout.at("nave"))
+	c.mind.command(c.pos)
+	run(c, 2.0)
+	check(c.vel.length() < 0.05, "it can stand still")
+	c.close_enough = 0.5
+	c.mind.command(cave.layout.at("east gate"))
+	var flying := 0
+	var steps := 0
+	for i in 60 * 30:
+		Senses.tick(DT)
+		c.advance(DT)
+		steps += 1
+		flying += int(c.limbs[0].state == Limb.SWING and c.limbs[1].state == Limb.SWING)
+	check(c.pos.distance_to(cave.layout.at("east gate")) < 3.0, "it gets there, %.1f m off" % c.pos.distance_to(cave.layout.at("east gate")))
+	check(flying == 0, "one foot is always on the ground (%d of %d steps)" % [flying, steps])
+	var tall := c.eye().y - c.pos.y
+	c.want_low = 1.0
+	c.mind.command(cave.layout.at("nave"))
+	run(c, 6.0)
+	check(c.eye().y - c.pos.y < tall * 0.65, "frightened, its head is at %.1f m rather than %.1f" % [c.eye().y - c.pos.y, tall])
+	check(c.vel.length() > 1.5, "and it is quicker, %.1f m/s" % c.vel.length())
+
+
+func test_families_walker_hangs_on() -> void:
+	var c: HubPlan = grow(CreatureConfig.wall_walker(), cave.layout.at("east bend"))
+	c.hangs = true
+	var at := cave.layout.at("east bend")
+	var roof := at + Vector3.UP * (cave.trace(at, Vector3.UP, 30.0) - 0.05)
+	c.place(roof)
+	c.mind.command(roof)
+	var held := 0.0
+	for i in 60 * 20:
+		Senses.tick(DT)
+		c.advance(DT)
+		held += c.planted / 1200.0
+	check(c.falls == 0 and c.frame.y.y < -0.3, "it hangs there, up is %.2f, falls %d" % [c.frame.y.y, c.falls])
+	print("      %.1f of %d limbs holding on average" % [held, c.limbs.size()])
+
+
+func test_families_burrower_comes_and_goes() -> void:
+	var c: BurrowPlan = grow(CreatureConfig.burrower(), cave.layout.at("south gallery"))
+	var hole := cave.layout.at("south gallery") + Vector3.DOWN * cave.trace(cave.layout.at("south gallery"), Vector3.DOWN, 9.0)
+	c.enter_at(hole + Vector3.DOWN * 2.6, Vector3.UP)
+	check(c.under, "it starts below")
+	c.way = [[hole + Vector3.DOWN * 0.4, true], [hole + Vector3(0.5, 0.2, 0), false], [hole + Vector3(2.4, 0.3, 0), false]]
+	run(c, 9.0)
+	check(not c.under and c.way.is_empty(), "it comes out")
+	c.way = [[hole + Vector3.UP * 0.1, false], [hole + Vector3.DOWN * 0.6, true], [hole + Vector3.DOWN * 3.4, true]]
+	run(c, 9.0)
+	check(c.under and c.way.is_empty(), "and goes back")
+
+
+func test_families_small_ones_mind_light() -> void:
+	var deep := CaveField.create(CaveLayout.deep())
+	var sound := Acoustics.new()
+	root.add_child(sound)
+	sound.setup(deep)
+	Life.reset()
+	var s := Skitters.new()
+	root.add_child(s)
+	s.setup(deep, sound, ["fossil"])
+	var torch := SpotLight3D.new()
+	root.add_child(torch)
+	var food := s.sites[0].food
+	var eye := food + Vector3(2.5, 1.4, 1.5)
+	s._wake(s.sites[0], false)
+	torch.basis = Basis.looking_at(Vector3(0.2, 1, 0).normalized(), Vector3.RIGHT)
+	var out := func() -> int: return s.sites[0].ones.reduce(func(n: int, o: Skitters.One) -> int: return n + int(o.state != Skitters.HID), 0)
+	var before: int = out.call()
+	torch.basis = Basis.looking_at(eye.direction_to(food))
+	for i in 60 * 5:
+		Senses.tick(DT)
+		s.tick(DT, eye + Vector3(0.02 * (i % 2), 0, 0) * 3.0, -torch.basis.z, torch)
+	var after: int = out.call()
+	print("      %d eating, then %d in the light" % [before, after])
+	check(before >= 5 and after <= before / 3, "they go")
+	var d := Drifters.new()
+	root.add_child(d)
+	d.setup(deep, sound, {"pasture": 3})
+	var o := d.all[0]
+	eye = deep.layout.at("pasture")
+	o.pos = eye + Vector3(0, 0.4, 4.0)
+	o.home = o.pos
+	torch.basis = Basis.looking_at(eye.direction_to(o.pos))
+	var was := o.pos.distance_to(eye)
+	for i in 60 * 5:
+		Senses.tick(DT)
+		torch.basis = Basis.looking_at(eye.direction_to(o.pos))
+		d.tick(DT, eye, torch)
+	print("      a drifter %.1f m away in the light is %.1f m away five seconds later" % [was, o.pos.distance_to(eye)])
+	check(o.pos.distance_to(eye) > was + 0.4, "it drifts away from the light")
