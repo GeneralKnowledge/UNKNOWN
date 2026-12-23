@@ -134,13 +134,19 @@ func _run() -> void:
 			_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 			SoundBank.get_one_ready()
 			await RenderingServer.frame_post_draw
+			if not is_inside_tree():
+				return     # somebody left
 			for p in now:
 				p.visible = false
 	_view.queue_free()
 	_asked = true
 	while SoundBank.get_one_ready():
 		await get_tree().process_frame
+		if not is_inside_tree():
+			return
 	while waiting() > 0:
 		await get_tree().create_timer(0.1).timeout
+		if not is_inside_tree():
+			return
 	done = true
 	finished.emit()

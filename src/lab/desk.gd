@@ -48,6 +48,7 @@ var _pair := {}                    ## trial results of the two being compared
 var _toast_left := 0.0
 var _trial: Trials
 var _portrait := false
+var _slim := false             ## rows slide sideways instead of wrapping
 
 
 func _ready() -> void:
@@ -110,14 +111,14 @@ func open() -> void:
 
 
 func _row(to: Node) -> Container:
-	return Kit.strip(to) if _portrait else Kit.flow(to, 4)
+	return Kit.strip(to) if _slim else Kit.flow(to, 4)
 
 
 ## The rows of buttons: wrapped where there is width, dragged sideways on a phone.
 func _build_rows() -> void:
-	if _built_for == int(_portrait):
+	if _built_for == int(_slim):
 		return
-	_built_for = int(_portrait)
+	_built_for = int(_slim)
 	for n: Node in [_views, _bar_rows, _tabs]:
 		Kit.empty(n)
 	var views := _row(_views)
@@ -163,9 +164,10 @@ func _build_rows() -> void:
 
 func _fit() -> void:
 	var s := _root.size
-	_portrait = s.x < s.y or s.x < 760.0
+	_portrait = s.x < s.y
+	_slim = _portrait or s.y < 480.0
 	_build_rows()
-	var wide := s.x if _portrait else PANEL
+	var wide := s.x if _portrait else minf(PANEL, s.x * 0.45)    # less on a phone held sideways
 	var tall := s.y * 0.40 if _portrait else s.y
 	if _folded:
 		tall = 62.0 if _portrait else s.y

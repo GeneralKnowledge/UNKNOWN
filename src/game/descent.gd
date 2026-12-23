@@ -23,8 +23,10 @@ const AGAIN := [
 
 static var short_way := false
 static var carry_on := false
+static var _arrived := false
 static var at_once := false    ## a way was chosen; do not show the title again
 
+@export var front_door := false    ## the game as people start it: title, addresses, a way out
 var deep := true
 var trip: Expedition          ## only on the long way
 var book := SurveyBook.new()
@@ -52,13 +54,18 @@ var _rehearsal: Rehearsal     ## only where drawing something new is slow
 
 func _ready() -> void:
 	add_child(hud)
+	if front_door and _arrive():
+		return
 	deep = deep and not short_way
 	hud.begun.connect(_choose)
 	hud.quality_picked.connect(func(i: int) -> void:
 		Quality.choose(i)
 		if cave:
 			air.apply_quality())
-	hud.lab_wanted.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/laboratory.tscn"))
+	hud.lab_wanted.connect(_go_to_lab)
+	hud.leave_wanted.connect(func() -> void: get_tree().reload_current_scene())
+	if at_once:
+		hud.wait_for("Carving rock")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	build(CaveLayout.deep() if deep else CaveLayout.hollow())
@@ -118,6 +125,31 @@ func _built() -> void:
 		get_tree().change_scene_to_file.call_deferred("res://scenes/gaps.tscn")
 
 
+## Behind the title is The Hollow, which is quick to make, unless there is a
+## survey to carry on with. An address can ask for something in particular:
+## index.html?go=lab, ?go=cave. True if this scene is being left at once.
+func _arrive() -> bool:
+	if at_once:
+		return false
+	short_way = not Expedition.saved()
+	if OS.has_feature("web") and not _arrived:
+		_arrived = true
+		var asked := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('go') || ''", true))
+		if asked == "lab":
+			_go_to_lab()
+			return true
+		if asked == "cave":
+			short_way = false
+	return false
+
+
+func _go_to_lab() -> void:
+	hud.wait_for("Opening the laboratory")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_tree().change_scene_to_file("res://scenes/laboratory.tscn")
+
+
 ## Which way down. The cave is built already for one of them.
 func _choose(way: String) -> void:
 	carry_on = way == "carry on"
@@ -126,6 +158,11 @@ func _choose(way: String) -> void:
 	elif (way == "short") == deep:
 		short_way = way == "short"
 		at_once = true
+		if not DisplayServer.is_touchscreen_available():
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED    # too long after the press, a browser refuses
+		hud.wait_for("Carving rock")
+		await get_tree().process_frame
+		await get_tree().process_frame
 		get_tree().reload_current_scene()
 	else:
 		_begin()
@@ -133,6 +170,7 @@ func _choose(way: String) -> void:
 
 func _begin() -> void:
 	hud.hide_title()
+	hud.say("", 0.0)
 	if not DisplayServer.is_touchscreen_available():
 		# A browser only gives up the mouse just after a press.
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -154,6 +192,8 @@ func _begin() -> void:
 			if dots % 20 == 1:
 				hud.say("Let your eyes adjust" + ".".repeat(1 + dots / 20 % 3), 60.0)
 			await get_tree().process_frame
+			if not is_inside_tree():
+				return
 		hud.say("", 0.1)
 	hud.darken(0.0, 4.0)
 	observer.held = false
@@ -299,6 +339,7 @@ func _mix(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	super(dt)
+	hud.offer_leaving(front_door and playing and not _ending and (touch or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED))
 	if cave:
 		sanctum.tick(dt)
 

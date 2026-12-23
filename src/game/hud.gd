@@ -5,6 +5,7 @@ extends CanvasLayer
 
 signal begun(way: String)
 signal lab_wanted
+signal leave_wanted
 signal quality_picked(level: int)
 
 const INK := Color(0.80, 0.76, 0.68)
@@ -13,9 +14,13 @@ var veil := ColorRect.new()
 var _lens := ColorRect.new()
 var _glass: ShaderMaterial
 var _title := VBoxContainer.new()
-var _begin := Button.new()
-var _others := HBoxContainer.new()
-var _again := Button.new()
+var _name := Label.new()
+var _advice := Label.new()
+var _ways := GridContainer.new()
+var _again: Button
+var _deep_words: Label
+var _leave := Button.new()
+var _sure := 0.0              ## seconds left in which a second press leaves
 var _hint := Label.new()
 var _line := Label.new()
 var _paper := PanelContainer.new()
@@ -81,38 +86,26 @@ func _build_title() -> void:
 	_title.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_title.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_title.alignment = BoxContainer.ALIGNMENT_CENTER
-	_title.add_theme_constant_override("separation", 16)
+	_title.add_theme_constant_override("separation", 14)
 	add_child(_title)
-	var name_label := Label.new()
-	name_label.text = "UNKNOWN"
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.add_theme_font_size_override("font_size", 54)
-	name_label.add_theme_color_override("font_color", INK)
-	_title.add_child(name_label)
-	var advice := Label.new()
-	advice.text = "Best in the dark, with headphones."
-	advice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	advice.add_theme_color_override("font_color", INK.darkened(0.35))
-	_title.add_child(advice)
-	_begin.text = "Carving rock"
-	_begin.disabled = true
-	_begin.custom_minimum_size = Vector2(220, 52)
-	_begin.pressed.connect(func() -> void: begun.emit("long"))
-	_again.text = "Carry on with the survey"
-	_again.custom_minimum_size = Vector2(220, 52)
+	_name.text = "UNKNOWN"
+	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name.add_theme_color_override("font_color", INK)
+	_title.add_child(_name)
+	_advice.text = "Best in the dark, with headphones."
+	_advice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_advice.add_theme_color_override("font_color", INK.darkened(0.35))
+	_title.add_child(_advice)
+	_ways.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_ways.add_theme_constant_override("h_separation", 10)
+	_ways.add_theme_constant_override("v_separation", 10)
+	_title.add_child(_ways)
+	_again = _way("Carry on", "The whole cave, where you stopped", func() -> void: begun.emit("carry on"))
 	_again.visible = false
-	_again.pressed.connect(func() -> void: begun.emit("carry on"))
-	_title.add_child(_again)
-	_title.add_child(_begin)
-	_others.alignment = BoxContainer.ALIGNMENT_CENTER
-	_others.modulate.a = 0.0
-	for q: Array in [["The short way, 3 minutes", "short"], ["Measure this machine", "measure"]]:
-		var b := Button.new()
-		b.text = q[0]
-		b.custom_minimum_size.y = 44
-		b.pressed.connect(func() -> void: begun.emit(q[1]))
-		_others.add_child(b)
-	_title.add_child(_others)
+	_way("The Hollow", "The short game, about 3 minutes", func() -> void: begun.emit("short"))
+	var cave := _way("The whole cave", "", func() -> void: begun.emit("long"))
+	_deep_words = cave.get_child(0).get_child(1)
+	_way("Creature lab", "Shape, breed and release your own", func() -> void: lab_wanted.emit())
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_title.add_child(row)
@@ -124,18 +117,90 @@ func _build_title() -> void:
 	pick.custom_minimum_size.y = 44
 	pick.item_selected.connect(func(i: int) -> void: quality_picked.emit(i))
 	row.add_child(pick)
-	var lab := Button.new()
-	lab.text = "Creature lab"
-	lab.custom_minimum_size.y = 44
-	lab.pressed.connect(func() -> void: lab_wanted.emit())
-	row.add_child(lab)
+	var measure := Button.new()
+	measure.text = "Speed test"
+	measure.custom_minimum_size.y = 44
+	measure.pressed.connect(func() -> void: begun.emit("measure"))
+	row.add_child(measure)
+	_fit_title()
+	get_viewport().size_changed.connect(_fit_title)
+	_leave.text = "Title"
+	_leave.position = Vector2(12, 12)
+	_leave.custom_minimum_size = Vector2(56, 44)
+	_leave.focus_mode = Control.FOCUS_NONE
+	_leave.modulate.a = 0.75
+	_leave.visible = false
+	_leave.pressed.connect(func() -> void:
+		if _sure > 0.0:
+			leave_wanted.emit()
+		else:
+			_leave.text = "Leave? Press again"
+			_sure = 3.0)
+	add_child(_leave)
+	_set_ready(false)
+
+
+## One of the ways on from the title, and what it is in a few words.
+func _way(what: String, about: String, then: Callable) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size.y = 62
+	b.pressed.connect(then)
+	var lines := VBoxContainer.new()
+	lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_theme_constant_override("separation", 0)
+	b.add_child(lines)
+	for k in 2:
+		var l := Label.new()
+		l.text = [what, about][k]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.add_theme_font_size_override("font_size", [18, 13][k])
+		l.add_theme_color_override("font_color", INK if k == 0 else INK.darkened(0.3))
+		lines.add_child(l)
+	_ways.add_child(b)
+	return b
+
+
+## A phone on its side has room beside, not below.
+func _fit_title() -> void:
+	var s := get_viewport().get_visible_rect().size
+	var low := s.y < 480.0
+	_ways.columns = 1 if not low else (2 if _again.visible else 3)
+	for b: Button in _ways.get_children():
+		b.custom_minimum_size.x = minf(340.0, s.x - 32.0) if not low else minf(300.0, (s.x - 32.0 - 10.0 * (_ways.columns - 1)) / _ways.columns)
+	_name.add_theme_font_size_override("font_size", 40 if low else 54)
+	_advice.visible = s.y > 380.0 or not _again.visible
+	_title.reset_size()
+	_title.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+
+
+func _set_ready(yes: bool) -> void:
+	for b: Button in _ways.get_children():
+		b.disabled = not yes
+	_ways.modulate.a = 1.0 if yes else 0.35
 
 
 func ready_to_begin(can_carry_on := false) -> void:
-	_begin.text = "Start again from the top" if can_carry_on else "Go down"
-	_begin.disabled = false
 	_again.visible = can_carry_on
-	_others.modulate.a = 1.0
+	_deep_words.text = "Start again from the top" if can_carry_on else "Explore freely, saved as you go"
+	_fit_title()
+	_set_ready(true)
+
+
+## While something large is being made and the picture will stand still.
+func wait_for(what: String) -> void:
+	hide_title()
+	if _fade:
+		_fade.kill()
+	veil.color = Color.BLACK
+	say(what, 600.0)
+
+
+## A way back to the title, whenever there is a pointer to press it with.
+func offer_leaving(yes: bool) -> void:
+	_leave.visible = yes
 
 
 func hide_title() -> void:
@@ -183,5 +248,10 @@ func feel(fear: float) -> void:
 
 
 func _process(dt: float) -> void:
+	if _sure > 0.0:
+		_sure -= dt
+		if _sure <= 0.0:
+			_leave.text = "Title"
+			_leave.reset_size()
 	_line_left -= dt
 	_line.modulate.a = clampf(minf(_line_left, 1.0), 0.0, 1.0)
