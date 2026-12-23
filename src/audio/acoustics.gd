@@ -19,6 +19,7 @@ class Voice:
 	var _now := 0.0
 	var _muffle := 0.0
 	var _heard := Vector3.INF
+	var _loss := 0.0          ## dB lost on the way here
 
 ## Where and how a point is heard from where the listener is.
 class Heard:
@@ -28,6 +29,7 @@ class Heard:
 
 const SPEED_OF_SOUND := 343.0
 const UNIT := 5.0
+const FAINT := -46.0          ## dB; nothing below this can be made out
 
 var cave: CaveField
 var ear := Vector3.ZERO
@@ -52,13 +54,16 @@ var _echo := AudioEffectDelay.new()
 func setup(p_cave: CaveField) -> void:
 	cave = p_cave
 	if AudioServer.get_bus_index("Cave") < 0:
-		_bus("Cave", [_echo, _reverb])
-		_bus("Deep", [_far_reverb])
+		# A browser plays each sound by itself and never passes it through these.
+		var web := OS.has_feature("web")
+		_bus("Cave", [] if web else [_echo, _reverb])
+		_bus("Deep", [] if web else [_far_reverb])
 		# Something very large, very close, should not crackle.
 		var ceiling := AudioEffectHardLimiter.new()
 		ceiling.ceiling_db = -0.6
-		AudioServer.add_bus_effect(0, ceiling)
-	else:
+		if not web:
+			AudioServer.add_bus_effect(0, ceiling)
+	elif not OS.has_feature("web"):
 		_echo = AudioServer.get_bus_effect(AudioServer.get_bus_index("Cave"), 0)
 		_reverb = AudioServer.get_bus_effect(AudioServer.get_bus_index("Cave"), 1)
 	_far_reverb.room_size = 0.95
@@ -180,7 +185,7 @@ func hear(p: Vector3) -> Heard:
 func play(kind: String, p: Vector3, db := 0.0, pitch := 1.0) -> void:
 	var h := hear(p)
 	var loud := db - 20.0 * log(maxf(h.distance / UNIT, 0.5)) / log(10.0) - h.muffle * 12.0
-	if loud < -46.0:
+	if loud < FAINT:
 		return
 	var stream := SoundBank.shot(kind, h.muffle > 0.5 or h.distance > 45.0)
 	if stream == null:
@@ -275,12 +280,24 @@ func _follow(v: Voice, dt: float, listen: bool) -> void:
 	if listen or v._heard == Vector3.INF:
 		var h := hear(v.pos)
 		v._heard = h.at
+		v._loss = 20.0 * log(maxf(h.distance / UNIT, 0.5)) / log(10.0) + h.muffle * 12.0
 		v._muffle = lerpf(v._muffle, h.muffle, 0.5) if v.player.playing else h.muffle
 		if not v.player.playing:
 			v.player.global_position = h.at
+	# Out of earshot it waits. It has to be louder to start than to go on, so that
+	# it does not dither at the edge.
+	if v.gain + linear_to_db(v._now) - v._loss < FAINT - (6.0 if v.player.playing else 3.0):
+		if v.player.playing:
+			v.player.stop()
+		return
 	_place(v.player, v.player.global_position.lerp(v._heard, 1.0 - exp(-7.0 * dt)), v._muffle)
-	v.player.volume_db = v.gain + linear_to_db(v._now) + trim - v._muffle * 12.0
-	v.player.pitch_scale = clampf(v.pitch, 0.1, 4.0)
+	# Each of these is a trip to the browser there, so only when it can be heard.
+	var db := v.gain + linear_to_db(v._now) + trim - v._muffle * 12.0
+	if absf(db - v.player.volume_db) > 0.1:
+		v.player.volume_db = db
+	var pitch := clampf(v.pitch, 0.1, 4.0)
+	if absf(pitch - v.player.pitch_scale) > pitch * 0.003:
+		v.player.pitch_scale = pitch
 	if not v.player.playing:
 		v.player.play(randf() * 6.0)
 
