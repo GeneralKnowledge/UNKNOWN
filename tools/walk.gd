@@ -112,11 +112,45 @@ func _leg(from: Vector3, to: Vector3) -> void:
 	_path.append(to)
 
 
+## log=<file> writes down every sound that is playing, twenty times a second, as
+## a browser would play it. tools/mixdown.py makes a recording out of that.
+var _log: FileAccess
+var _log_in := 0.0
+var _began := {}              ## player -> [file, where it had got to]
+
+func _write_down(dt: float) -> void:
+	_log_in -= dt
+	if _log_in > 0.0:
+		return
+	_log_in += 0.05
+	if _log == null:
+		_log = FileAccess.open(_args.log, FileAccess.WRITE)
+	for part: Array in [["chant", chant], ["bed", ambience], ["place", acoustics]]:
+		for a: Node in part[1].get_children():
+			if not (a is AudioStreamPlayer or a is AudioStreamPlayer3D) or not a.playing:
+				_began.erase(a)
+				continue
+			var db: float = a.volume_db
+			var far := 0.0
+			if a is AudioStreamPlayer3D:
+				far = observer.camera.global_position.distance_to(a.global_position)
+				if a.attenuation_model != AudioStreamPlayer3D.ATTENUATION_DISABLED:
+					db -= 20.0 * log(maxf(far / a.unit_size, 0.001)) / log(10.0)
+				db = minf(db, a.max_db)
+			var file: String = a.stream.resource_path.get_file().get_basename()
+			var at: float = a.get_playback_position()
+			var again: bool = not _began.has(a) or _began[a][0] != file or at < _began[a][1] - 0.02
+			_began[a] = [file, at]
+			_log.store_line("%.2f %d %s %s %.1f %.3f %.2f %.1f %d" % [_t, a.get_instance_id(), part[0], file, db, a.pitch_scale, at, far, int(again)])
+
+
 ## Hear one part alone: solo=chant, solo=near (feet, breath, the bed of the
 ## cave) or solo=rest (all that has a place). blind=1 draws nothing, which makes
 ## a recording with --write-movie quick.
 func _process(dt: float) -> void:
 	super(dt)
+	if _args.has("log") and cave:
+		_write_down(dt)
 	if _args.has("blind"):
 		observer.camera.cull_mask = 0
 	var solo: String = _args.get("solo", "")

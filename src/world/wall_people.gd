@@ -124,5 +124,5 @@ func tick(dt: float, torch: SpotLight3D) -> void:
 	_hands.upload(cave.layout.bounds, shown)
 	_mutter_in -= dt
 	if _mutter_in <= 0.0 and who >= 0:
-		_mutter_in = _rng.randf_range(2.5, 7.0)
-		out.play("exhale" if _rng.randf() < 0.6 else "voice", _face_at[who].origin, -15.0, _rng.randf_range(0.85, 1.3))
+		_mutter_in = _rng.randf_range(8.0, 18.0)
+		out.play("voice", _face_at[who].origin, -20.0, _rng.randf_range(0.85, 1.3))

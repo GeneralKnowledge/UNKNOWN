@@ -6,17 +6,18 @@ extends Node
 ## tunnel leads to it, so walking towards it is walking the right way. How far
 ## the walk is decides how much of it there is: first only what a hundred
 ## metres of rock lets through, then men's voices, then a second group a fifth
-## above them, then bells. At the doors it begins to climb and does not stop.
+## above them, then women and a bell. At the doors it begins to climb and does
+## not stop. It is always the same tune, and at any distance you can follow it.
 
 signal ended                  ## the last chord has been cut off
 
 ## name: [starts to be heard at, all there by (metres to walk), dB at full]
 const LAYERS := {
-	"chant_far": [260.0, 120.0, -12.0],
-	"chant_drone": [150.0, 45.0, -8.0],
-	"chant_low": [135.0, 40.0, -4.0],
-	"chant_fifth": [85.0, 24.0, -6.0],
-	"chant_high": [52.0, 12.0, -5.0],
+	"chant_far": [280.0, 110.0, -7.0],
+	"chant_drone": [120.0, 30.0, -17.0],
+	"chant_low": [120.0, 40.0, -5.0],
+	"chant_fifth": [75.0, 22.0, -11.0],
+	"chant_high": [55.0, 14.0, -8.0],
 }
 const CLIMB := 36.0           ## seconds from the first chord to the silence
 
@@ -47,8 +48,8 @@ func setup(out: Acoustics, at: Vector3) -> void:
 		a.attenuation_filter_cutoff_hz = 20500.0
 		a.max_db = 6.0
 		a.volume_db = -80.0
-		a.panning_strength = 1.1
-		a.bus = "Deep" if key == "chant_far" else "Cave"
+		a.panning_strength = 0.6
+		a.bus = "Chant"      # it was sung in a hall already: more echo would blur it
 		add_child(a)
 		_players[key] = a
 	_glory.stream = load(SoundBank.DIR + "glory.ogg")
@@ -116,4 +117,4 @@ func _process(dt: float) -> void:
 		var want: float = l[2] + 26.0 * (pow(here, 0.7) - 1.0) - give_way * 30.0 if here > 0.01 and not over else -80.0
 		a.volume_db = lerpf(a.volume_db, want, 1.0 - exp(-1.2 * dt))
 		# At arm's length in the right direction: loudness is set above.
-		a.global_position = a.global_position.lerp(_out.ear + _dir * 4.0, 1.0 - exp(-3.0 * dt))
+		a.global_position = a.global_position.lerp(_out.ear + _dir * 4.0, 1.0 - exp(-1.2 * dt))

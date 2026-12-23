@@ -1,104 +1,192 @@
 #!/usr/bin/env python3
-"""Sings the chant. Every voice is a buzzing source and a throat, no samples.
+"""Sings the chant, with the recorded choir in tools/voices.
 
     python3 tools/make_chant.py
 
+The recordings are single held notes ("ah") by real singers, from the
+MuseScore General soundfont (see assets/audio/VOICES.txt). Here they are given
+a tune and words: the Dies irae, a thirteenth-century chant for the dead. Its
+words are shaped by moving the vowels and adding the consonants.
+
 Writes five loops of the same length, meant to be started together:
-  chant_far    everything, as it is after a hundred metres of tunnel
-  chant_low    men in unison, a slow Phrygian line on D
+  chant_far    the tune as it comes down a tunnel: men, women over them, stone
+  chant_low    men in unison, close enough to make out the words
   chant_fifth  a second group in parallel fifths, the oldest harmony there is
-  chant_drone  pedal notes: basses, organ, and something under both
-  chant_high   high voices, bells and drums, for the last approach
+  chant_drone  basses and organ holding one note under it
+  chant_high   women an octave above the men, and a bell at each new line
 and glory, the climb that ends it. src/audio/chant.gd mixes them by distance.
+
+Two rules, both learnt by getting them wrong. The tune must survive a phone,
+which plays nothing under about 300 Hz, and must survive distance: far away
+means quieter and rounder, never so blurred that the notes run together.
 Needs numpy, scipy and ffmpeg.
 """
-import numpy as np
-from scipy.signal import butter, sosfilt
-
-from make_sounds import OUT, SR, save  # noqa: F401  (same rate, same folder)
 import subprocess
+from pathlib import Path
 
+import numpy as np
+from scipy.signal import butter, oaconvolve, sosfilt
+
+from make_sounds import OUT, SR
+
+VOICES = Path(__file__).parent / "voices"
 rng = np.random.default_rng(12)
-BEAT = 1.0
-LENGTH = 48.0
-NOTE = {n: i for i, n in enumerate(("C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"))}
-# Formant frequency, bandwidth, gain for each vowel, for men; women scale up.
+BEAT = 0.8
+LENGTH = 48.0                 # six lines of ten beats
+NOTE = {n: i for i, n in enumerate(("C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"))}
+# Where the throat resonates for each vowel (Hz, width, gain), for men.
 VOWELS = {
-    "a": ((650, 90, 1.0), (1080, 110, 0.55), (2650, 170, 0.22), (3300, 200, 0.12)),
-    "o": ((430, 70, 1.0), (790, 90, 0.42), (2550, 170, 0.12), (3200, 200, 0.07)),
-    "u": ((330, 60, 1.0), (680, 80, 0.20), (2400, 170, 0.04), (3100, 200, 0.03)),
-    "e": ((430, 70, 1.0), (1720, 120, 0.32), (2500, 160, 0.22), (3300, 200, 0.10)),
+    "a": ((680, 130, 1.0), (1150, 160, 0.70), (2600, 300, 0.30)),
+    "e": ((450, 110, 1.0), (1800, 200, 0.55), (2550, 300, 0.40)),
+    "i": ((310, 90, 1.0), (2150, 220, 0.50), (2900, 300, 0.40)),
+    "o": ((470, 110, 1.0), (830, 140, 0.70), (2550, 300, 0.20)),
+    "u": ((340, 90, 1.0), (720, 130, 0.45), (2450, 300, 0.12)),
 }
-MELODY = [
-    ("D3", 3, "o"), ("Eb3", 1, "o"), ("D3", 2, "a"), ("F3", 2, "a"), ("Eb3", 1, "e"), ("D3", 3, "u"),
-    ("F3", 2, "e"), ("G3", 1, "e"), ("A3", 3, "a"), ("Bb3", 1, "a"), ("A3", 2, "o"), ("G3", 1, "o"), ("A3", 2, "u"),
-    ("A3", 1, "a"), ("C4", 2, "a"), ("Bb3", 1, "o"), ("A3", 2, "o"), ("G3", 1, "e"), ("F3", 1, "e"), ("G3", 2, "a"), ("A3", 2, "u"),
-    ("F3", 2, "o"), ("G3", 1, "o"), ("F3", 1, "a"), ("Eb3", 3, "a"), ("D3", 1, "o"), ("C3", 1, "o"), ("D3", 3, "u"),
+# Eight syllables to a line, as consonant and vowel.
+WORDS = [
+    "di es i re di es i la", "so ve se clu i fa vi la", "te te da vi cu si bi la",
+    "ka tu tre mo es fu tu ru", "ka do yu de es ve tu ru", "ku ta ti te di ku su ru",
+]
+# One entry a syllable, two notes where the voice moves within it.
+LINES = [
+    "F3 E3 F3 D3 E3 C3 D3 D3", "F3 F3-G3 F3-E3 D3-C3 E3 F3-E3 D3 D3", "A3-C4 D4 C4 A3 G3-A3 F3 E3 D3",
 ]
 
 
+def midi(name):
+    return NOTE[name[:-1]] + 12 * int(name[-1]) + 12
+
+
 def hz(name):
-    return 440.0 * 2 ** ((NOTE[name[:-1]] + 12 * int(name[-1]) - 57) / 12)
+    return 440.0 * 2 ** ((midi(name) - 69) / 12)
 
 
-def smooth(x, seconds):
-    """Low-pass a control curve, wrapping at the ends."""
-    n = len(x)
-    f = np.fft.rfftfreq(n, 1 / SR)
-    return np.fft.irfft(np.fft.rfft(x) * np.exp(-(f * seconds * 2.2) ** 2), n)
+def recordings():
+    """[(note, wave, loop from, loop to, rate)]"""
+    found = []
+    for row in (VOICES / "voices.txt").read_text().split("\n"):
+        if not row or row.startswith("#"):
+            continue
+        name, key, a, b, cents = row.split()
+        raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(VOICES / name), "-f", "f32le", "-"], capture_output=True, check=True).stdout
+        rate = int(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", str(VOICES / name)], capture_output=True, check=True, text=True).stdout)
+        x = np.frombuffer(raw, "<f4").astype(float)
+        x = x / np.std(x[int(a):int(b)])
+        found.append((int(key) + float(cents) / 100, x, int(a), int(b), rate))
+    return found
 
 
-def throat(x, vowel, scale):
-    f = np.fft.rfftfreq(len(x), 1 / SR)
-    shape = sum(g / (1 + ((f - c * scale) / (b * scale * 0.7)) ** 2) for c, b, g in VOWELS[vowel])
-    return np.fft.irfft(np.fft.rfft(x) * shape, len(x))
+SUNG = recordings()
 
 
-def sing(line, seconds, people, transpose=0.0, scale=1.0, swell=None):
-    """A group singing one line. Each has their own pitch, timing and wobble."""
+def held(note, seconds, take):
+    """One note from the choir, as long as wanted. `take` picks among the nearest recordings."""
+    near = sorted(SUNG, key=lambda r: abs(r[0] - note))
+    key, x, a, b, rate = near[take % 4]
+    step = 2 ** ((note - key) / 12) * rate / SR
+    at = 0.03 * rate + np.arange(int(seconds * SR)) * step
+    at = np.where(at < b, at, a + (at - a) % (b - a))
+    i = at.astype(int)
+    f = at - i
+    after = np.where(i + 1 >= b, a, i + 1)
+    y = x[i] * (1 - f) + x[after] * f
+    # The recordings swell and shiver as they go round. Even it out.
+    level = np.sqrt(np.maximum(oaconvolve(y ** 2, np.ones(4001) / 4001, "same"), 0.0) + 1e-6)
+    return y / np.maximum(level, 0.25)
+
+
+def throat(vowel, f, scale):
+    return sum(g / (1 + ((f - c * scale) / (w * scale)) ** 2) for c, w, g in VOWELS[vowel]) + 0.02
+
+
+def shape(x, mouth, scale):
+    """Moves an "ah" to the vowels asked for, sliding from one to the next."""
+    size, hop = 2048, 512
+    win = np.sin(np.pi * np.arange(size) / size) ** 2 / 2
+    f = np.fft.rfftfreq(size, 1 / SR)
+    turn = {v: np.clip(throat(v, f, scale) / throat("a", f, scale), 0.16, 4.5) for v in VOWELS}
+    wide = np.pad(x, size)
+    y = np.zeros(len(wide))
+    for s in range(0, len(wide) - size, hop):
+        k = min(max(s - size // 2, 0), len(x) - 1)
+        g = sum(m[k] * turn[v] for v, m in mouth.items() if m[k] > 0.001)
+        y[s:s + size] += np.fft.irfft(np.fft.rfft(wide[s:s + size]) * g, size) * win if np.ndim(g) else 0.0
+    return y[size:-size]
+
+
+def ease(x, seconds):
+    k = np.hanning(int(seconds * SR) | 1)
+    return oaconvolve(x, k / k.sum(), "same")
+
+
+def band(x, lo, hi):
+    return sosfilt(butter(2, (lo, hi), "band", fs=SR, output="sos"), x)
+
+
+def sing(score, seconds, shift=0, scale=1.0, takes=3, breath=0.35, words=1.0):
+    """A choir singing [(syllable, [notes], starts at, lasts)]. `shift` in semitones."""
     n = int(SR * seconds)
-    out = np.zeros(n)
-    t = np.arange(n) / SR
-    for _ in range(people):
-        late = int(SR * abs(rng.normal(0.0, 0.05)))
-        pitch = np.zeros(n)
-        loud = np.zeros(n)
-        mouth = {v: np.zeros(n) for v in VOWELS}
-        at = 0.0
-        for k, (name, beats, vowel) in enumerate(line):
-            a, b = int(at * SR), min(int((at + beats * BEAT) * SR), n)
-            pitch[a:b] = np.log2(hz(name)) + transpose / 12
-            loud[a:b] = 1.0
-            mouth[vowel][a:b] = 1.0
-            at += beats * BEAT
-            # Breathe where the line breathes: after its long notes.
-            if beats >= 3:
-                loud[max(b - int(0.35 * SR), a):b] = 0.0
-        wobble = 0.013 * np.sin(2 * np.pi * (rng.uniform(4.6, 5.8) * t + rng.random())) * (0.5 + 0.5 * np.sin(2 * np.pi * rng.integers(3, 9) * t / seconds))
-        f = 2 ** (smooth(pitch, 0.07) + rng.normal(0, 0.0045) + wobble * 0.5 + 0.003 * np.sin(2 * np.pi * rng.integers(9, 20) * t / seconds + rng.random() * 6))
-        phase = np.cumsum(f) / SR + rng.random()
-        # A glottis: snaps shut, eases open. Plus air.
-        p = phase % 1.0
-        source = np.where(p < 0.62, np.sin(np.pi * p / 0.62) ** 2, 0.0)
-        source = np.diff(source, prepend=source[:1]) * SR / 900.0 + rng.standard_normal(n) * 0.012
-        who = scale * rng.uniform(0.94, 1.07)
-        voice = sum(throat(source * smooth(m, 0.10), v, who) for v, m in mouth.items() if m.any())
-        voice *= smooth(loud, 0.09) * rng.uniform(0.7, 1.1)
-        out += np.roll(voice, late)
-    if swell is not None:
-        out *= swell
-    return out / (np.std(out) + 1e-9)
+    out = np.zeros(n + 4 * SR)
+    for take in range(takes):
+        late = 0.35 + rng.uniform(-0.018, 0.022)          # nobody is ever quite together
+        off = rng.uniform(-0.07, 0.07)
+        x = np.zeros(len(out))
+        open_ = np.zeros(len(out))
+        mouth = {v: np.zeros(len(out)) for v in VOWELS}
+        extra = np.zeros(len(out))
+        for k, (syllable, notes, start, lasts) in enumerate(score):
+            legato = k + 1 < len(score) and score[k + 1][2] <= start + lasts + 0.05
+            each = lasts / len(notes)
+            for j, note in enumerate(notes):
+                a = int((start + late + j * each) * SR)
+                y = held(note + shift + off, each + 0.09, take + k * 5 + j)
+                fade = int(0.09 * SR)
+                y[:fade] *= np.sin(np.linspace(0, np.pi / 2, fade))
+                y[-fade:] *= np.cos(np.linspace(0, np.pi / 2, fade))
+                x[a:a + len(y)] += y
+            a, b = int((start + late) * SR), int((start + late + lasts) * SR)
+            vowel = next(v for v in syllable if v in VOWELS)
+            mouth[vowel][a - int(0.05 * SR):b - int(0.05 * SR)] = 1.0
+            open_[a:b if legato else b - int(breath * SR)] = 1.0
+            c = "" if syllable[0] in VOWELS else syllable[0]
+            hiss = rng.standard_normal(int(0.14 * SR)) * np.hanning(int(0.14 * SR))
+            if c and c in "sf":
+                open_[a - int(0.09 * SR):a + int(0.02 * SR)] = 0.05
+                p = a - int(0.12 * SR)
+                extra[p:p + len(hiss)] += band(hiss, 4200, 8500) * (0.55 if c == "s" else 0.25)
+            elif c and c in "tkd":
+                open_[a - int(0.05 * SR):a + int(0.01 * SR)] = 0.02 if c != "d" else 0.15
+                puff = rng.standard_normal(int(0.03 * SR)) * np.exp(-np.arange(int(0.03 * SR)) / SR * 130)
+                extra[a:a + len(puff)] += band(puff, 1500, 4500) * (0.8 if c != "d" else 0.35)
+            elif c and c in "lrmvyb":
+                open_[a - int(0.05 * SR):a + int(0.03 * SR)] = 0.30
+            if syllable[-1] == "s":
+                open_[b - int(0.12 * SR):b] = 0.1
+                extra[b - len(hiss):b] += band(hiss, 4200, 8500) * 0.5
+        mouth = {v: ease(m, 0.12) for v, m in mouth.items() if m.any()}
+        out += shape(x, mouth, scale) * ease(open_, 0.05) + extra * words * 0.5
+    # What runs past the end comes in again at the start.
+    y = out[int(0.35 * SR):]
+    y[:len(y) - n] += y[n:]
+    return y[:n] / (np.std(y[:n]) + 1e-9)
 
 
-def organ(names, seconds, start=0.0):
+def verse():
+    """Both verses of the tune, line by line."""
+    score = []
+    for k, words in enumerate(WORDS):
+        for j, (word, notes) in enumerate(zip(words.split(), LINES[k % 3].split())):
+            score.append((word, [midi(p) for p in notes.split("-")], (k * 10 + j) * BEAT, BEAT * (2.4 if j == 7 else 1.0)))
+    return score
+
+
+def organ(names, seconds):
     t = np.arange(int(SR * seconds)) / SR
     x = np.zeros(len(t))
     for name in names:
-        for rank, level in ((1, 1.0), (2, 0.55), (3, 0.28), (4, 0.30), (6, 0.12), (8, 0.14)):
-            # Whole cycles, so that it loops.
-            f = round(hz(name) * rank * seconds) / seconds
+        for rank, level in ((1, 1.0), (2, 0.6), (3, 0.25), (4, 0.35), (6, 0.10), (8, 0.12)):
+            f = round(hz(name) * rank * seconds) / seconds     # whole cycles, so that it loops
             x += level * np.sin(2 * np.pi * f * t + rng.random() * 6)
-            x += level * 0.6 * np.sin(2 * np.pi * (f + rng.integers(1, 4) * round(seconds / 6) / seconds) * t + rng.random() * 6)
     return x / np.std(x)
 
 
@@ -132,11 +220,6 @@ def hall(x, seconds, wet, damp):
     return x * (1 - wet) + w * wet
 
 
-def low_pass(x, f):
-    k = np.fft.rfftfreq(len(x), 1 / SR)
-    return np.fft.irfft(np.fft.rfft(x) / (1 + (k / f) ** 4), len(x))
-
-
 def write(name, x, peak=0.85, quality=4):
     x = np.asarray(x)
     x = np.tanh(x / np.max(np.abs(x)) * 1.15) / np.tanh(1.15) * peak
@@ -147,66 +230,83 @@ def write(name, x, peak=0.85, quality=4):
 
 
 def loops():
-    low = sing(MELODY, LENGTH, 7) + 0.5 * sing(MELODY, LENGTH, 3, -12, 0.93)
-    fifth = sing(MELODY, LENGTH, 6, 7, 1.06) + 0.35 * sing(MELODY, LENGTH, 4, 12, 1.12)
-    hum = sing([("D2", 12, "u"), ("D2", 12, "o"), ("D2", 12, "u"), ("D2", 12, "o")], LENGTH, 5, 0, 0.92)
-    t = np.arange(int(SR * LENGTH)) / SR
-    under = np.sin(2 * np.pi * round(hz("D1") * LENGTH) / LENGTH * t) * (0.7 + 0.3 * np.sin(2 * np.pi * 4 * t / LENGTH))
-    drone = hum * 0.8 + organ(["D2", "A2"], LENGTH) * 0.5 + under * 0.9
-    line = [("A4", 6, "a"), ("Bb4", 3, "a"), ("A4", 3, "o"), ("D5", 6, "a"), ("C5", 3, "e"), ("A4", 3, "a"),
-            ("F5", 4, "a"), ("Eb5", 4, "a"), ("D5", 4, "o"), ("C5", 3, "a"), ("Bb4", 3, "a"), ("A4", 6, "a")]
-    high = sing(line, LENGTH, 7, 0, 1.17) + 0.7 * sing(line, LENGTH, 5, -5, 1.1)
-    for b in range(0, 48, 12):
-        put(high, bell(hz("D3")), b, 1.1)
-    for b in range(0, 48, 4):
-        put(high, drum(), b, 2.2)
-        put(high, drum(), b + 0.45, 1.1)
-    stems = {
-        "chant_low": hall(low, 5.0, 0.45, 2600), "chant_fifth": hall(fifth, 5.5, 0.5, 2600),
-        "chant_drone": hall(drone, 5.0, 0.35, 1500), "chant_high": hall(high, 6.5, 0.55, 3200),
-    }
-    far = hall(low + fifth * 0.6 + drone * 0.7 + high * 0.35, 9.0, 0.92, 900)
-    for name, x in stems.items():
-        write(f"loop_{name}", x)
-    write("loop_chant_far", low_pass(far, 620), quality=2)
+    score = verse()
+    low = sing(score, LENGTH, 0, 1.0, 4)
+    fifth = sing(score, LENGTH, 7, 1.05, 3)
+    women = sing(score, LENGTH, 12, 1.16, 3)
+    above = sing(score, LENGTH, 19, 1.18, 2)
+    hum = [("o", [midi(p)], k * 8.0, 8.0) for k, p in enumerate(("D3", "D3", "D3", "D3", "D3", "D3"))]
+    drone = sing(hum, LENGTH, 0, 1.0, 2, 0.5) + organ(["D2", "D3", "A3"], LENGTH) * 0.45
+    high = women + above * 0.45
+    for k in range(6):
+        put(high, bell(hz("D4"), 9.0), k * 10 * BEAT, 0.8)
+    write("loop_chant_low", hall(low, 3.0, 0.30, 4500))
+    write("loop_chant_fifth", hall(fifth, 3.2, 0.34, 4500))
+    write("loop_chant_drone", hall(drone, 3.5, 0.35, 700))
+    write("loop_chant_high", hall(high, 3.6, 0.38, 5000))
+    # Rounded off above, thinned below: it still has to be a tune.
+    far = hall(low + women * 0.75, 3.2, 0.46, 3500)
+    far = sosfilt(butter(1, 3000, "low", fs=SR, output="sos"), np.tile(far, 2))[len(far):]
+    far = sosfilt(butter(2, 170, "high", fs=SR, output="sos"), np.tile(far, 2))[len(far):]
+    write("loop_chant_far", far)
+
+
+# The same tune in four parts, each line higher than the last, then Amen.
+CLIMB = [
+    ("di es i re di es i la", 0.0, 0.9, [
+        "F4 E4 F4 D4 E4 C4 D4 D4", "A3 C4 A3 Bb3 G3 A3 G3 A3", "F3 G3 D3 F3 E3 F3 D3 F3", "D3 C3 D3 Bb2 C3 F2 G2 D3"]),
+    ("so ve se clu i fa vi la", 9.0, 0.9, [
+        "A4 G4 A4 F4 G4 E4 F4 F4", "C4 C4 D4 C4 D4 C4 C4 C4", "F3 E3 F3 A3 Bb3 G3 A3 A3", "F3 C3 D3 F3 G3 C3 F3 F3"]),
+    ("te te da vi cu si bi la", 18.0, 0.9, [
+        "D5 C5 D5 Bb4 C5 A4 A4 A4", "F4 E4 F4 D4 E4 F4 E4 E4", "Bb3 G3 A3 G3 G3 A3 C#4 C#4", "Bb2 C3 D3 G2 C3 D3 A2 A2"]),
+]
+AMEN = [("a", 27.0, 2.6, "D5 G4 B3 G2"), ("me", 29.6, 6.6, "F#5 A4 D4 D3")]
 
 
 def glory():
-    """The doors. It climbs a chord at a time and never comes back down."""
-    chords = [("D", ["D3", "A3", "D4", "F4"], 5), ("Bb", ["Bb2", "Bb3", "D4", "F4"], 5), ("F", ["F3", "A3", "C4", "A4"], 5),
-              ("C", ["C3", "G3", "E4", "C5"], 4), ("G", ["G3", "Bb3", "D4", "D5"], 4), ("A", ["A2", "A3", "E4", "E5"], 4), ("D", ["D3", "A3", "Gb4", "D5"], 9)]
-    total = sum(c[2] for c in chords)
-    tail = 9
+    """The doors. It climbs a line at a time and never comes back down."""
+    total, tail = 36.0, 9.0
     n = int(SR * (total + tail))
     t = np.arange(n) / SR
-    rise = np.clip(t / (total - 8), 0, 1) ** 1.7 * 0.92 + 0.08
+    rise = 0.16 + 0.84 * np.clip(t / 27.0, 0, 1) ** 1.4
     rise *= np.exp(-np.clip(t - total, 0, 9) * 30)    # and stops
+    parts = []
+    for part in range(4):
+        score = []
+        for words, start, beat, voices in CLIMB:
+            for j, (word, note) in enumerate(zip(words.split(), voices[part].split())):
+                score.append((word, [midi(note)], start + j * beat, beat * (2.5 if j == 7 else 1.0)))
+        score += [(word, [midi(notes.split()[part])], start, lasts) for word, start, lasts, notes in AMEN]
+        parts.append(score)
+    pipes = np.zeros(n)
+    for note in range(len(parts[0])):
+        start, lasts = parts[0][note][2:]
+        names = []
+        for part in range(4):
+            p = parts[part][note][1][0]
+            names.append(list(NOTE)[p % 12] + str(p // 12 - 1))
+        p = parts[3][note][1][0] - 12
+        y = organ(names + [list(NOTE)[p % 12] + str(p // 12 - 1)], lasts + 0.08)
+        y *= np.clip(np.arange(len(y)) / SR / 0.06, 0, 1) * np.clip((len(y) - np.arange(len(y))) / SR / 0.08, 0, 1)
+        put(pipes, y, start)
+    pipes *= np.clip((t - 7) / 14, 0, 1)
     sides = []
     for side in range(2):
         x = np.zeros(n)
-        for part in range(4):
-            line = [(c[1][part], c[2], "a" if k > 2 else "oau"[k]) for k, c in enumerate(chords)]
-            s = (0.95, 1.0, 1.1, 1.17)[part]
-            x += sing(line, total + tail, 5, 0, s) * (0.9, 0.9, 0.8, 0.9)[part]
-            if part > 1:
-                x += sing(line, total + tail, 4, 12, s * 1.05) * 0.45 * np.clip((t - 14) / 12, 0, 1)
-        at = 0
-        for _, names, beats in chords:
-            y = organ([names[0][:-1] + str(int(names[0][-1]) - 1)] + names, beats + 0.6)
-            y *= np.minimum(np.arange(len(y)) / SR / 0.3, 1) * np.clip((len(y) - np.arange(len(y))) / SR / 0.5, 0, 1)
-            put(x, y, at, 1.5)
-            at += beats
-        x *= rise
-        for b in np.arange(8, total - 1, 2.0):
-            put(x, drum(), b, 5.0 * rise[int(b * SR)])
-        for b in (total - 9, total - 6, total - 3):
-            put(x, bell(hz("D3"), 6.0) * np.where(np.arange(int(SR * 6)) / SR < total - b, 1, 0.12), b, 2.4)
-        sides.append(hall(x, 8.0, 0.5, 3600))
+        for part, (level, scale) in enumerate(((1.5, 1.16), (0.8, 1.12), (0.8, 1.0), (0.9, 0.96))):
+            x += sing(parts[part], total + tail, 0, scale, 3) * level
+        # The men have the tune too, an octave down.
+        x += sing([s for s in parts[0] if s[2] < 27], total + tail, -12, 1.0, 2) * 0.8
+        x = (x + pipes * 1.1) * rise
+        for b in np.arange(9, total - 1, 1.8):
+            put(x, drum(), b, 2.2 * rise[int(b * SR)])
+        for b in (18.0, 27.0, 29.6, 32.6):
+            put(x, bell(hz("D4"), 6.0) * np.where(np.arange(int(SR * 6)) / SR < total - b, 1, 0.12), b, 1.5)
+        sides.append(hall(x, 5.0, 0.32, 4500))
     write("glory", np.array(sides), 0.95, 5)
 
 
 if __name__ == "__main__":
-    import sys
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor() as pool:
         for job in [pool.submit(loops), pool.submit(glory)]:

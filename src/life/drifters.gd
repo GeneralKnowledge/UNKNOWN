@@ -155,7 +155,7 @@ func _live(o: One, dt: float, eye: Vector3, d: float, moved: Vector3, torch: Spo
 		_next = (_next + 1) % _puffs.size()
 		c.global_position = o.pos - o.lean * o.size * 0.5
 		c.restart()
-		out.play("exhale", o.pos, -20.0, _rng.randf_range(1.5, 1.9))
+		out.play("exhale", o.pos, -28.0, _rng.randf_range(1.5, 1.9))
 	# Fill slowly, empty quickly, and rise a little each time.
 	var rate := lerpf(0.13, 0.75, o.alarm)
 	var before := o.phase

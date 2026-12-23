@@ -77,7 +77,7 @@ func setup(p_cave: CaveField, p_out: Acoustics, rooms: Array) -> void:
 		add_child(v)
 		_views.append(v)
 	_dress()
-	_rustle = out.voice("rustle", -15.0)
+	_rustle = out.voice("rustle", -19.0)
 
 
 func _settle(room: int) -> void:

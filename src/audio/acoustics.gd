@@ -60,6 +60,7 @@ func setup(p_cave: CaveField) -> void:
 		var web := OS.has_feature("web")
 		_bus("Cave", [] if web else [_echo, _reverb])
 		_bus("Deep", [] if web else [_far_reverb])
+		_bus("Chant", [])
 		# Something very large, very close, should not crackle.
 		var ceiling := AudioEffectHardLimiter.new()
 		ceiling.ceiling_db = -0.6

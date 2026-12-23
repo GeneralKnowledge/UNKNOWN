@@ -122,6 +122,13 @@ func _build_title() -> void:
 	measure.custom_minimum_size.y = 44
 	measure.pressed.connect(func() -> void: begun.emit("measure"))
 	row.add_child(measure)
+	var thanks := Label.new()
+	thanks.text = "Choir recordings: MuseScore General, S. Christian Collins, Michael Cowgill, Frank Wen"
+	thanks.add_theme_font_size_override("font_size", 10)
+	thanks.add_theme_color_override("font_color", INK.darkened(0.5))
+	thanks.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	thanks.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title.add_child(thanks)
 	_fit_title()
 	get_viewport().size_changed.connect(_fit_title)
 	_leave.text = "Title"
