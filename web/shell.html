@@ -24,6 +24,25 @@ $GODOT_HEAD_INCLUDE
 <div id="track"><div id="bar"></div></div>
 <p id="note">Loading, about 17 MB. Headphones, if you have them.</p>
 </div>
+<script>
+// Godot follows how far along each sound is by having it send this page a message
+// 344 times a second. With thirty sounds going that was up to half of every frame,
+// and the game never asks. A quiet stand-in takes the place of the messenger.
+(function () {
+	const Real = window.AudioWorkletNode;
+	if (!Real) return;
+	const still = { setValueAtTime() {}, value: 0 };
+	window.AudioWorkletNode = new Proxy(Real, {
+		construct(target, args) {
+			if (args[1] !== 'godot-position-reporting-processor') return Reflect.construct(target, args);
+			const node = args[0].createGain();   // connected to nothing, so never run
+			Object.defineProperty(node, 'port', { value: { onmessage: null } });
+			Object.defineProperty(node, 'parameters', { value: { get: () => still } });
+			return node;
+		},
+	});
+})();
+</script>
 <script src="$GODOT_URL"></script>
 <script>
 {
