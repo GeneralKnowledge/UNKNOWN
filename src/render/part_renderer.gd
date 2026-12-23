@@ -13,6 +13,8 @@ func setup(mesh: Mesh, shader_name: String, p_count: int, rng_seed: int) -> void
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
 	multimesh.mesh = mesh
+	_near = mesh
+	MeshForge.far(mesh)     # made now, not the first time one is seen a long way off
 	multimesh.instance_count = count
 	var m := Tissue.material(shader_name)
 	Tissue.complexion(m, rng_seed)
@@ -44,8 +46,6 @@ func put(i: int, b: Basis, p: Vector3, c0: float, c1: float, c2: float, c3: floa
 
 ## Fewer triangles while it is far off.
 func coarse(on: bool) -> void:
-	if _near == null:
-		_near = multimesh.mesh
 	multimesh.mesh = MeshForge.far(_near) if on else _near
 
 
