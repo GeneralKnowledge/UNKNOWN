@@ -31,7 +31,7 @@ void fragment() {
 	vec3 mould = vec3(0.035, 0.045, 0.028);
 	ALBEDO = mix(paint * (0.45 + 0.7 * b), mix(mould, rust, metal), rot);
 	METALLIC = metal * (1.0 - rot) * 0.7;
-	ROUGHNESS = mix(0.45, 0.9, max(rot, b * 0.6));
+	ROUGHNESS = settled(mix(0.45, 0.9, max(rot, b * 0.6)), NORMAL);
 	EMISSION = shine * shine_power;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, SCREEN_UV);

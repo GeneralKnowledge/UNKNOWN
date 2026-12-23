@@ -63,9 +63,12 @@ func build(layout: CaveLayout) -> void:
 	observer.waded.connect(air.ripple)
 	add_child(observer)
 	if lite:
-		observer.torch.light_energy *= 1.6
-		observer.torch.shadow_normal_bias = 3.0
-		observer.torch.shadow_bias = 0.12
+		# Held beside the eye, the torch hides its own shadows. Drawing them
+		# would mean every lit surface twice, and the second drawing does not
+		# always land exactly on the first.
+		observer.torch.shadow_enabled = false
+		observer.torch.spot_angle_attenuation = 1.4
+		observer.torch.light_energy *= 1.6 * Quality.UNSHADOWED
 
 
 func grow(cfg: CreatureConfig, at: Vector3) -> Creature:

@@ -97,6 +97,7 @@ void fragment() {
 		SPECULAR = 0.55;
 		SSS_STRENGTH = f.sss;
 	}
+	ROUGHNESS = settled(ROUGHNESS, NORMAL);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	FOG = surface_haze((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, SCREEN_UV);
 #endif

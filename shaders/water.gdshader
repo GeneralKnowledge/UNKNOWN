@@ -33,7 +33,7 @@ void fragment() {
 	dir.y = abs(dir.y);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * n);
 	ALBEDO = vec3(0.004, 0.007, 0.007);
-	ROUGHNESS = 0.05;
+	ROUGHNESS = settled(0.05, NORMAL);
 	SPECULAR = 0.6;
 	EMISSION = haze(wp, dir, 30.0, grain(FRAGCOORD.xy), TIME).rgb * (0.15 + fresnel * 1.6);
 	ALPHA = clamp(0.80 + fresnel, 0.0, 1.0);
