@@ -81,7 +81,11 @@ static func apply(o: Organism, what: String, rng: RandomNumberGenerator) -> Orga
 
 ## Several at once, for a generation. `locked` holds kinds and traits to leave alone.
 static func wander(o: Organism, rng: RandomNumberGenerator, count := 2, locked := {}, drift := 0.08) -> Organism:
-	var c := o.child("mutated")
+	return vary(o.child("mutated"), rng, count, locked, drift)
+
+
+## The same, done to this record itself.
+static func vary(c: Organism, rng: RandomNumberGenerator, count := 2, locked := {}, drift := 0.08) -> Organism:
 	var tries := 0
 	while count > 0 and tries < 30:
 		tries += 1

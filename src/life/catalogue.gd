@@ -52,16 +52,35 @@ static func find(id: String) -> Organism:
 	return all.get(id)
 
 
-static func keep(o: Organism) -> void:
+## Keep somebody, and what is known of the line that led to them. `known` holds
+## records that are not in the catalogue yet, by id.
+static func keep(o: Organism, known := {}) -> void:
 	open()
 	o.kept = true
 	all[o.id] = o
+	var up: Array = [o]
+	while not up.is_empty():
+		for p: String in (up.pop_back() as Organism).parents:
+			if not all.has(p) and known.has(p):
+				all[p] = known[p]
+				up.append(known[p])
 	save()
+
+
+static func listed() -> Array:
+	open()
+	return all.values().filter(func(o: Organism) -> bool: return o.kept)
 
 
 static func forget(id: String) -> void:
 	open()
-	all.erase(id)
+	var o: Organism = all.get(id)
+	if o and not children(id).is_empty():
+		# Others are descended from it. It leaves the list, not the family.
+		o.kept = false
+		o.resident = false
+	else:
+		all.erase(id)
 	save()
 
 

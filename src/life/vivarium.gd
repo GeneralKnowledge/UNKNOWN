@@ -7,7 +7,7 @@ class_name Vivarium
 ## have exactly the same ground in front of them.
 
 const HALL := Vector3(27.0, 10.5, 15.0)     ## half length, height, half width
-const LANE := 6.0
+const LANE := 3.5
 const START := -14.0
 const FINISH := 20.0
 

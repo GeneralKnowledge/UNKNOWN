@@ -198,6 +198,9 @@ func _step() -> void:
 		body.mind.attention = body.mind.goal
 		body.mind.drive = 1.0
 		body.nav.adopt(_straight(body.mind.goal), body.mind.goal)
+	elif kind == "walk":
+		# Straight down the middle, not by way of anywhere.
+		body.nav.adopt(_straight(body.mind.goal), body.mind.goal)
 	Senses.tick(DT)
 	body.advance(DT)
 	Senses.beams.clear()

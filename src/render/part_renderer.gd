@@ -45,3 +45,12 @@ func upload(box: AABB) -> void:
 	if count > 0:
 		multimesh.buffer = _buf
 		custom_aabb = box
+
+
+func held() -> Variant:
+	return _buf.duplicate()
+
+
+func show_held(v: Variant) -> void:
+	_buf = v.duplicate()
+	upload(custom_aabb)
