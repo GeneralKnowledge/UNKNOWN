@@ -77,8 +77,12 @@ static func icosphere(level: int) -> Dictionary:
 
 ## Wrist at the origin, fingers along +Y, palm facing -Z, about 1 unit long.
 static func hand() -> ArrayMesh:
-	if _hand:
-		return _hand
+	if _hand == null:
+		_hand = Forms.mesh("hand", _make_hand)
+	return _hand
+
+
+static func _make_hand() -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -128,9 +132,8 @@ static func hand() -> ArrayMesh:
 			for s in sides:
 				var i := first + r * w2 + s
 				idx.append_array(PackedInt32Array([i, i + w2, i + 1, i + 1, i + w2, i + w2 + 1]))
-	_hand = _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2, Mesh.ARRAY_CUSTOM0: c0},
+	return _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2, Mesh.ARRAY_CUSTOM0: c0},
 			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	return _hand
 
 
 # --- Head: a face sculpted as a distance field and shrink-wrapped --------------
@@ -201,8 +204,12 @@ static func _wrap(i: int) -> void:
 
 ## detail 5 is for one face filling the screen, 3 for one among many.
 static func head(detail := 5) -> ArrayMesh:
-	if _heads.has(detail):
-		return _heads[detail]
+	if not _heads.has(detail):
+		_heads[detail] = Forms.mesh("head_%d" % detail, _make_head.bind(detail))
+	return _heads[detail]
+
+
+static func _make_head(detail: int) -> ArrayMesh:
 	var ico := icosphere(detail)
 	_dirs = ico.points
 	# Crowd the vertices towards the face.
@@ -255,10 +262,9 @@ static func head(detail := 5) -> ArrayMesh:
 				for b in 12:
 					var i := first + a * 13 + b
 					idx.append_array(PackedInt32Array([i, i + 13, i + 1, i + 1, i + 13, i + 14]))
-	_heads[detail] = _commit(v, n, idx, {Mesh.ARRAY_CUSTOM0: c0, Mesh.ARRAY_CUSTOM1: col.to_byte_array().to_float32_array()},
+	return _commit(v, n, idx, {Mesh.ARRAY_CUSTOM0: c0, Mesh.ARRAY_CUSTOM1: col.to_byte_array().to_float32_array()},
 			(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 			| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
-	return _heads[detail]
 
 
 # --- Feet and torsos: wrapped round an axis instead of a point ------------------
@@ -314,8 +320,12 @@ static func foot_sdf(q: Vector3) -> float:
 
 ## Ankle at the origin, toes along +Y, sole facing -Z, one unit from heel to toe.
 static func foot() -> ArrayMesh:
-	if _foot:
-		return _foot
+	if _foot == null:
+		_foot = Forms.mesh("foot", _make_foot)
+	return _foot
+
+
+static func _make_foot() -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -343,9 +353,8 @@ static func foot() -> ArrayMesh:
 			for s in 8:
 				var i := first + r * 9 + s
 				idx.append_array(PackedInt32Array([i, i + 9, i + 1, i + 1, i + 9, i + 10]))
-	_foot = _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2, Mesh.ARRAY_CUSTOM0: c0},
+	return _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2, Mesh.ARRAY_CUSTOM0: c0},
 			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	return _foot
 
 
 ## A trunk with nothing on it, in metres. Starved: the ribs count themselves.
@@ -373,8 +382,12 @@ static func torso_sdf(q: Vector3) -> float:
 
 ## Pelvis at -Y, neck at +Y, chest facing +Z.
 static func torso(fine := true) -> ArrayMesh:
-	if _torsos.has(fine):
-		return _torsos[fine]
+	if not _torsos.has(fine):
+		_torsos[fine] = Forms.mesh("torso_fine" if fine else "torso", _make_torso.bind(fine))
+	return _torsos[fine]
+
+
+static func _make_torso(fine: bool) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -382,8 +395,7 @@ static func torso(fine := true) -> ArrayMesh:
 	_wrap_rings(torso_sdf, -0.342, 0.405, func(y: float) -> float: return lerpf(-0.008, 0.008, y), 0.30, 72 if fine else 34, 40 if fine else 20, v, n, uv, idx, 1.6)
 	var uv2 := PackedVector2Array()
 	uv2.resize(v.size())
-	_torsos[fine] = _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2})
-	return _torsos[fine]
+	return _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2})
 
 
 ## Someone in a robe, on their knees or on their feet, hands together, facing +Z.
@@ -411,14 +423,19 @@ static func pilgrim_sdf(q: Vector3, standing: bool) -> float:
 
 static func pilgrim(standing: bool) -> ArrayMesh:
 	if not _pilgrims.has(standing):
-		var v := PackedVector3Array()
-		var n := PackedVector3Array()
-		var uv := PackedVector2Array()
-		var idx := PackedInt32Array()
-		var top := 1.27 + (0.42 if standing else 0.0)
-		_wrap_rings(pilgrim_sdf.bind(standing), 0.0, top, func(y: float) -> float: return lerpf(-0.12, 0.07, smoothstep(0.1, 0.9, y)) if not standing else lerpf(-0.02, 0.07, smoothstep(1.0, 1.4, y)), 0.72, 26 if Quality.lite() else 46, 18 if Quality.lite() else 30, v, n, uv, idx, 1.0)
-		_pilgrims[standing] = _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv})
+		var name := ("pilgrim_up" if standing else "pilgrim_down") + ("_lite" if Quality.lite() else "")
+		_pilgrims[standing] = Forms.mesh(name, _make_pilgrim.bind(standing))
 	return _pilgrims[standing]
+
+
+static func _make_pilgrim(standing: bool) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var top := 1.27 + (0.42 if standing else 0.0)
+	_wrap_rings(pilgrim_sdf.bind(standing), 0.0, top, func(y: float) -> float: return lerpf(-0.12, 0.07, smoothstep(0.1, 0.9, y)) if not standing else lerpf(-0.02, 0.07, smoothstep(1.0, 1.4, y)), 0.72, 26 if Quality.lite() else 46, 18 if Quality.lite() else 30, v, n, uv, idx, 1.0)
+	return _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv})
 
 
 static var _eyeball: ArrayMesh
@@ -439,8 +456,13 @@ static var _far := {}
 ## off. Points that share a cell become one of them, so whatever a shader
 ## expects to find in the vertices is still there.
 static func far(mesh: ArrayMesh, cell := 0.055) -> ArrayMesh:
-	if _far.has(mesh):
-		return _far[mesh]
+	if not _far.has(mesh):
+		var make := _make_far.bind(mesh, cell)
+		_far[mesh] = Forms.mesh(mesh.resource_name + "_far", make) if mesh.resource_name else make.call()
+	return _far[mesh]
+
+
+static func _make_far(mesh: ArrayMesh, cell: float) -> ArrayMesh:
 	var a := mesh.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var part: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0] if a[Mesh.ARRAY_CUSTOM0] else PackedFloat32Array()
@@ -462,7 +484,6 @@ static func far(mesh: ArrayMesh, cell := 0.055) -> ArrayMesh:
 	a[Mesh.ARRAY_INDEX] = less
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, mesh.surface_get_format(0) & ~0x1fff)
-	_far[mesh] = out
 	return out
 
 
@@ -475,8 +496,12 @@ static var _drifter: ArrayMesh
 ## The heel of a hand with fingers all the way round. Drawn by hand.gdshader,
 ## in the same units as a hand: +Y is the way it runs, +Z is its back.
 static func skitter(fingers: int) -> ArrayMesh:
-	if _skitters.has(fingers):
-		return _skitters[fingers]
+	if not _skitters.has(fingers):
+		_skitters[fingers] = Forms.mesh("skitter_%d" % fingers, _make_skitter.bind(fingers))
+	return _skitters[fingers]
+
+
+static func _make_skitter(fingers: int) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -520,15 +545,18 @@ static func skitter(fingers: int) -> ArrayMesh:
 			for q in sides:
 				var i := first + r * (sides + 1) + q
 				idx.append_array(PackedInt32Array([i, i + sides + 1, i + 1, i + 1, i + sides + 1, i + sides + 2]))
-	_skitters[fingers] = _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2, Mesh.ARRAY_CUSTOM0: c0},
+	return _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2, Mesh.ARRAY_CUSTOM0: c0},
 			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	return _skitters[fingers]
 
 
 ## A pleated bag, open below, with windpipes hanging out of it. One unit across.
 static func drifter() -> ArrayMesh:
-	if _drifter:
-		return _drifter
+	if _drifter == null:
+		_drifter = Forms.mesh("drifter", _make_drifter)
+	return _drifter
+
+
+static func _make_drifter() -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -576,5 +604,4 @@ static func drifter() -> ArrayMesh:
 			for q in 5:
 				var i := first + r * 6 + q
 				idx.append_array(PackedInt32Array([i, i + 6, i + 1, i + 1, i + 6, i + 7]))
-	_drifter = _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2})
-	return _drifter
+	return _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2})
