@@ -72,8 +72,6 @@ func _built() -> void:
 	if _args.has("nospill"):
 		observer.spill.light_energy = 0.0
 		observer.spill.light_cull_mask = 0
-	if _args.get("rock", "") == "before":
-		Tissue.material("rock").shader = load("res://shaders/rock_before.gdshader")
 	if _args.has("nosight"):
 		sight.forget()
 	get_tree().process_frame.connect(func() -> void: _began = Time.get_ticks_usec())
