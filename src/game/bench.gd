@@ -10,7 +10,7 @@ extends Descent
 ##                                says how much time that gave back
 ##   scale=1.0                    the 3D resolution, held still throughout
 ##   short=1                      only the original cave, with what lived in it
-##   rock=before                  the rock shader the baseline had
+##   cold=1                       does not wait for the rehearsal behind the title
 ##   nospill=1  nosight=1         without the bounced light; drawing what is hidden
 ## In a browser the same go in the address, as in index.html?why=1&only=mass
 ## There bench=1 skips the title screen.
