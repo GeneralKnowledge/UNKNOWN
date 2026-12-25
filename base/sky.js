@@ -9,6 +9,7 @@ const BR = [5.8e-3, 13.5e-3, 33.1e-3], BO = [0.65e-3, 1.88e-3, 0.085e-3];
 const DUST = [0.95, 0.86, 0.70];                          // dust takes the blue out of light
 const W = 40, H = 40, TW = 64, TH = 24;
 
+const B4 = new Uint16Array(W * H * 4); // the table being worked out
 const trans = new Float32Array(TW * TH * 3);
 function makeTrans(bm) {
   for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) {
@@ -66,15 +67,21 @@ export class Sky {
     const mk = this.night * smooth(-0.02, 0.12, this.moon.y) * this.moonBright;
     if (day > 0.001) { this.light.copy(this.sun); if (this.light.y < 0.012) { this.light.y = 0.012; this.light.normalize(); } this.lightCol.setRGB(t[0], t[1], t[2]).multiplyScalar(I * day); }
     else { this.light.copy(this.moon); if (this.light.y < 0.03) { this.light.y = 0.03; this.light.normalize(); } this.lightCol.setRGB(0.046, 0.068, 0.108).multiplyScalar(mk * 4.4); }
-    if (force || Math.abs(this.last - time) > 0.0004) { this.last = time; this.table(I); }
+    // The table takes several milliseconds, so it is worked out a few rows a frame, more when time runs fast.
+    const lag = Math.abs(this.last - time);
+    if (force) { this.last = time; this.job = this.begin(I); this.rows(H); }
+    else if (this.job) this.rows(Math.min(H, Math.ceil(Math.abs(this.job.time - time) / 0.0002) + 1));
+    else if (lag > 0.0004) { this.last = time; this.job = this.begin(I); this.rows(Math.min(H, Math.ceil(lag / 0.0002))); }
     // eyes adapting
     const lum = 0.35 * (this.lightCol.r * 0.3 + this.lightCol.g * 0.6 + this.lightCol.b * 0.1) * Math.max(0.12, this.light.y) + (this.ambUp.r * 0.3 + this.ambUp.g * 0.6 + this.ambUp.b * 0.1);
     this.targetExposure = Math.min(7, 0.52 * (1 + 0.8 * this.night) / Math.pow(lum + 0.004, 0.66));
   }
-  table(I) {
-    const sy = this.sun.y, sxz = Math.sqrt(Math.max(0, 1 - sy * sy)), t = [0, 0, 0], v = [0, 0, 0];
-    const g = 0.74, bm = this.bm, up = [0, 0, 0], side = [0, 0, 0]; let wu = 0, ws = 0;
-    for (let j = 0; j < H; j++) {
+  begin(I) { return { I, time: this.last, sy: this.sun.y, moonY: this.moon.y, night: this.night, moonBright: this.moonBright, j: 0, up: [0, 0, 0], side: [0, 0, 0], wu: 0, ws: 0 }; }
+  rows(count) {
+    const job = this.job, { I, sy, moonY, night, moonBright, up, side } = job, end = Math.min(H, job.j + count); let { wu, ws } = job;
+    const sxz = Math.sqrt(Math.max(0, 1 - sy * sy)), t = [0, 0, 0], v = [0, 0, 0];
+    const g = 0.74, bm = this.bm;
+    for (let j = job.j; j < end; j++) {
       const e = (j / (H - 1)) ** 2 * Math.PI / 2, mu = Math.sin(e), ce = Math.cos(e);
       const r = RG + 0.05, len = -r * mu + Math.sqrt(r * r * (mu * mu - 1) + RT * RT);
       for (let i = 0; i < W; i++) {
@@ -100,16 +107,17 @@ export class Sky {
         // starlight and airglow: never quite black
         const ng = 0.0010 + 0.0016 * (1 - mu);
         R = R * I + ng * 0.30; G = G * I + ng * 0.55; L = L * I + ng * 1.50;
-        const mk = this.night * this.moonBright * smooth(-0.05, 0.3, this.moon.y) * 0.006;
+        const mk = night * moonBright * smooth(-0.05, 0.3, moonY) * 0.006;
         R += mk * 0.26; G += mk * 0.52; L += mk * 1.25;
         const k = j * W + i, hf = THREE.DataUtils.toHalfFloat;
-        this.data[k * 4] = hf(R); this.data[k * 4 + 1] = hf(G); this.data[k * 4 + 2] = hf(L); this.data[k * 4 + 3] = hf(1);
+        B4[k * 4] = hf(R); B4[k * 4 + 1] = hf(G); B4[k * 4 + 2] = hf(L); B4[k * 4 + 3] = hf(1);
         const da = (i + 0.5) ** 0.5 * ce * (j + 0.5);
         const a = da * mu; up[0] += R * a; up[1] += G * a; up[2] += L * a; wu += a;
         const b = da * ce * ce; side[0] += R * b; side[1] += G * b; side[2] += L * b; ws += b;
       }
     }
-    const dark = 1 + this.night * (0.35 + 2.6 * (1 - this.moonBright * smooth(-0.05, 0.2, this.moon.y))); // eyes open wider when there is no moon
+    job.j = end; job.wu = wu; job.ws = ws; if (end < H) return; this.job = null; this.data.set(B4);
+    const dark = 1 + night * (0.35 + 2.6 * (1 - moonBright * smooth(-0.05, 0.2, moonY))); // eyes open wider when there is no moon
     this.ambUp.setRGB(up[0] / wu, up[1] / wu, up[2] / wu).multiplyScalar(2.6 * dark);
     this.ambSide.setRGB(side[0] / ws, side[1] / ws, side[2] / ws).multiplyScalar(1.7 * dark);
     this.tex.needsUpdate = true;
