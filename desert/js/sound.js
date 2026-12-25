@@ -1,0 +1,59 @@
+// Wind, sand underfoot, and now and then a few plucked notes. All of it made here.
+export class Sound {
+  constructor() { this.ctx = null; this.vol = 0.8; this.nextNote = 40; this.bar = 0; }
+  start() {
+    if (this.ctx) { this.ctx.resume(); return; }
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    const c = this.ctx = new C(), out = this.out = c.createGain(); out.gain.value = this.vol;
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -10; out.connect(lim); lim.connect(c.destination);
+    const n = c.sampleRate * 7, nb = this.noise = c.createBuffer(2, n, c.sampleRate);
+    for (let k = 0; k < 2; k++) { const d = nb.getChannelData(k); let b = 0; for (let i = 0; i < n; i++) { b = b * 0.97 + (Math.random() * 2 - 1) * 0.12; d[i] = b; } for (let i = 0; i < 4000; i++) { const t = i / 4000; d[i] = d[i] * t + d[n - 4000 + i] * (1 - t); } }
+    const loop = (type, f, q) => { const s = c.createBufferSource(); s.buffer = nb; s.loop = true; s.loopEnd = 7 - 4000 / c.sampleRate; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b); b.connect(g); g.connect(out); s.start(0, Math.random() * 5); return { f: b.frequency, g: g.gain }; };
+    this.low = loop('lowpass', 190, 0.3); this.mid = loop('bandpass', 480, 0.7); this.hiss = loop('highpass', 3200, 0.3); this.slip = loop('bandpass', 1500, 0.5);
+    // the hum a dune makes when its face slides: real sand does this
+    this.humG = c.createGain(); this.humG.gain.value = 0; const hf = c.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 420; hf.connect(this.humG); this.humG.connect(out);
+    this.hum = [73.4, 74.1, 146.9, 220.6].map((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = i < 2 ? 'sawtooth' : 'sine'; o.frequency.value = f; g.gain.value = [0.3, 0.3, 0.35, 0.12][i]; o.connect(g); g.connect(hf); o.start(); return o; });
+    // a very large, very empty space
+    const rn = c.sampleRate * 4.5, ir = c.createBuffer(2, rn, c.sampleRate);
+    for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); let l = 0; for (let i = 0; i < rn; i++) { const t = i / rn; l += (Math.random() * 2 - 1 - l) * (0.6 - 0.5 * t); d[i] = l * Math.exp(-5.2 * t) * Math.min(1, i / 900); } }
+    this.verb = c.createConvolver(); this.verb.buffer = ir; this.verbG = c.createGain(); this.verbG.gain.value = 0.55; this.verb.connect(this.verbG); this.verbG.connect(out);
+  }
+  setVolume(v) { this.vol = v; if (this.out) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
+  mute(m) { if (this.ctx) m ? this.ctx.suspend() : this.ctx.resume(); }
+  update(s) { // gust 0..1, storm 0..1, inside 0..1, slide 0..1, height above the hollows 0..1
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, set = (p, v, k = 0.4) => p.setTargetAtTime(v, t, k), o = 1 - 0.8 * s.inside;
+    set(this.low.g, (0.10 + 0.34 * s.gust + 0.7 * s.storm) * (1 - 0.45 * s.inside)); set(this.low.f, 130 + 180 * s.gust + 160 * s.storm);
+    set(this.mid.g, (0.02 + 0.22 * s.gust * s.gust * (0.4 + 0.6 * s.high) + 0.5 * s.storm) * o); set(this.mid.f, 330 + 420 * s.gust);
+    set(this.hiss.g, (0.05 * s.gust * s.gust + 0.5 * s.storm) * o); set(this.slip.g, 0.8 * s.slide, 0.12);
+    set(this.humG.gain, 0.10 * s.hum, 0.9);
+  }
+  step(kind, hard) {
+    const c = this.ctx; if (!c) return;
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime, st = kind === 'stone';
+    s.buffer = this.noise; s.playbackRate.value = 0.9 + 0.3 * Math.random();
+    f.type = 'bandpass'; f.frequency.value = st ? 900 + 300 * Math.random() : 2100 + 700 * Math.random(); f.Q.value = st ? 1.2 : 0.45;
+    const v = (st ? 0.9 : 1.15) * hard; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + (st ? 0.004 : 0.035)); g.gain.exponentialRampToValueAtTime(0.001, t + (st ? 0.11 : 0.26));
+    s.connect(f); f.connect(g); g.connect(this.out); if (st) { const w = c.createGain(); w.gain.value = 0.5; g.connect(w); w.connect(this.verb); }
+    s.start(t, Math.random() * 6, 0.4);
+  }
+  pluck(freq, when, v, pan = 0) { // one string
+    const c = this.ctx, t = c.currentTime + when, p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (p.pan) p.pan.value = pan;
+    p.connect(this.out); p.connect(this.verb);
+    [[1, 1, 3.4], [2.003, 0.42, 2.0], [3.01, 0.2, 1.1], [4.03, 0.09, 0.6]].forEach(([m, a, d]) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = freq * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(p); o.start(t); o.stop(t + d + 0.1); });
+  }
+  // Their tune. Seven notes, and the last one is always missing.
+  tune(v = 0.16, pan = 0, odd = 0) {
+    if (!this.ctx) return;
+    const base = 146.83, seq = [0, 7, 5, 9, 7, 2], at = [0, 0.9, 1.35, 2.25, 3.6, 4.5];
+    seq.forEach((n, i) => this.pluck(base * 2 ** ((n + (odd && i === 3 ? -1 : 0)) / 12) * (i % 2 ? 1 : 1), at[i] * 1.15, v * (0.75 + 0.25 * Math.random()), pan));
+    this.pluck(base / 2, 0, v * 0.8, pan);
+  }
+  quiet(dt, odd) { // long gaps, then a phrase or two
+    if (!this.ctx) return;
+    this.nextNote -= dt; if (this.nextNote > 0) return;
+    this.nextNote = 55 + Math.random() * 90;
+    const S = [0, 2, 5, 7, 9, 12, 14], b = 146.83; let t = 0, k = 2 + (Math.random() * 3 | 0);
+    const n = 3 + (Math.random() * 4 | 0); for (let i = 0; i < n; i++) { this.pluck(b * 2 ** ((S[k] - (odd > 0.5 && Math.random() < 0.3 ? 1 : 0)) / 12), t, 0.06 + 0.04 * Math.random(), Math.random() - 0.5); k = Math.min(6, Math.max(0, k + (Math.random() < 0.6 ? -1 : 2))); t += 0.7 + Math.random() * 1.6; }
+  }
+}
