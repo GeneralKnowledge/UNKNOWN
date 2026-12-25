@@ -4,7 +4,7 @@ import { Mason, PALE, DARK, VOID, GREEN, ROCK } from 'base/blocks.js';
 import { worldToLocal, localToWorld, builtNear, sample } from './world.js';
 
 // A watcher. No face: where a head should be, a broken ring.
-function watcher(b, k, x = 0, y = 0, z = 0, o = {}) {
+export function watcher(b, k, x = 0, y = 0, z = 0, o = {}) {
   const c = 1.1 * Math.max(1, k * 0.8), S = (px, py, pz, w, h, d, q) => b.block(x + px * k, y + py * k, z + pz * k, w * k, h * k, d * k, { course: c, ...o, ...q });
   S(0, -1.5, 0, 4.6, 9.2, 3.8, { tx: 0.8, tz: 0.74 });
   S(0, 7.7, 0, 3.7, 4.2, 2.8, { tx: 1.36, tz: 1.02 });
@@ -115,6 +115,8 @@ const BUILD = {
     const h = 120 + 95 * b.r(), l = 9 * b.r();
     b.block(0, -8, 0, 15, 15, 15, { mat: DARK, tx: 0.85, tz: 0.85, glyph: 2.2 });
     b.block(0, 6, 0, 9.5, h, 9.5, { tx: 0.24, tz: 0.24, dx: l, course: 2.4 });
+    b.box(-1.9, 1.9, 7, 11.4, -5.6, -3.9, { mat: DARK, glyph: 1.2, solid: false }); b.box(-1.25, 1.25, 7, 10.2, -5.75, -4, { mat: VOID, solid: false }); for (let i = 0; i < 16; i++) b.box(-3.2, 3.2, -6, 6.6 - i * 0.42, -8.6 - i * 0.9, -6.2, { course: 0, mat: DARK, seed: 0.3 });
+    b.gates.push({ x: 0, w: 1.7, z0: -6.8, z1: -3 });
     b.ring(l * 1.05, h + 10, 0, 5.4, 1.1, 1.1, { n: 26, gap: 0.35, mat: DARK });
   },
   door(b, d, rest) {
@@ -126,12 +128,13 @@ const BUILD = {
     b.box(-36, 36, -4, 5.72, -14, 3, { course: 0 });
     for (let i = 0; i < 7; i++) b.box(-30, 30, -4, 5.4 - i * 0.45, -15.2 - i * 1.2, -13.9, { course: 0, seed: 0.4 });
     for (const s of [-1, 1]) watcher(b, 0.8, s * 21, 6.9, -9.5, { mat: DARK });
+    b.gates.push({ x: 0, w: 13, z0: 21, z1: 27 });
     b.rubble(-38, 7, -8, 9, 8, 3, { rest });
   },
-  village(b, d) {
+  village(b, d, rest) {
     const n = 7 + (b.r() * 6 | 0);
     for (let i = 0; i < n; i++) {
-      const a = i / n * 6.283 + b.r() * 0.5, R = 12 + 24 * b.r(), cx = Math.cos(a) * R, cz = Math.sin(a) * R, w = 5 + 4 * b.r(), l = 5 + 5 * b.r(), yaw = b.r() * 6.28, c = Math.cos(yaw), s = Math.sin(yaw);
+      const a = i / n * 6.283 + b.r() * 0.5, R = 16 + 20 * b.r(), cx = Math.cos(a) * R, cz = Math.sin(a) * R, w = 5 + 4 * b.r(), l = 5 + 5 * b.r(), yaw = b.r() * 6.28, c = Math.cos(yaw), s = Math.sin(yaw);
       const at = (x, z) => [cx + x * c + z * s, cz - x * s + z * c];
       const wall = (x0, z0, x1, z1) => {
         const L = Math.hypot(x1 - x0, z1 - z0), m = Math.ceil(L / 1.4);
@@ -142,6 +145,12 @@ const BUILD = {
       const [hx, hz] = at(0.4, 0.3); for (let k = 0; k < 7; k++) b.block(hx + Math.cos(k * 0.9) * 0.55, -0.12, hz + Math.sin(k * 0.9) * 0.55, 0.32, 0.3, 0.24, { yaw: -k * 0.9 + 1.57, mat: DARK });
       const [bx, bz] = at(w / 2 - 0.9, -l / 2 + 1.4); b.block(bx, -0.3, bz, 0.9, 0.72, 2.1, { yaw, course: 0.3 });
       for (let k = 0; k < 4; k++) { const [jx, jz] = at(-w / 2 + 0.7 + k * 0.62, l / 2 - 0.75 - 0.2 * b.r()); const t = b.r() < 0.3; b.pillar(jx, -0.1, jz, 0.15, 0.24, t ? 0.35 : 0.52, { course: 0, mat: ROCK }); if (!t) b.pillar(jx, 0.42, jz, 0.24, 0.1, 0.2, { course: 0, mat: ROCK }); }
+    }
+    { // one house is whole
+      const y = rest(0, 5.4) - 0.1, w = 2.6, z0 = 5.6, z1 = 10.4, q = { course: 0.42 };
+      for (const s of [-1, 1]) { b.box(s > 0 ? w - 0.5 : -w, s > 0 ? w : 0.5 - w, y - 2, y + 2.7, z0, z1, q); b.box(s > 0 ? 0.75 : 0.5 - w, s > 0 ? w - 0.5 : -0.75, y - 2, y + 2.7, z0, z0 + 0.5, q); }
+      b.box(-0.75, 0.75, y + 2.05, y + 2.7, z0 - 0.06, z0 + 0.5, { mat: DARK }); b.box(0.5 - w, w - 0.5, y - 2, y + 2.7, z1 - 0.5, z1, q); b.box(-w - 0.25, w + 0.25, y + 2.7, y + 3.05, z0 - 0.3, z1 + 0.25, { course: 0 }); b.box(-0.75, 0.75, y - 1, y + 2.05, z0 + 0.35, z0 + 0.6, { mat: VOID, solid: false }); b.box(0.5 - w, w - 0.5, y - 2, y + 0.02, z0 + 0.3, z1 - 0.5, { mat: VOID });
+      b.gates.push({ x: 0, w: 0.75, z0: z0 - 0.15, z1: z0 + 2.4 });
     }
     b.block(0, -1, 0, 2.4, 2.1, 2.4, { mat: DARK, glyph: 0.9, tx: 0.9, tz: 0.9 });
     b.ring(0, 2.6, 0, 1.2, 0.3, 0.3, { mat: GREEN, n: 22, gap: 0.3 });
@@ -154,6 +163,7 @@ const BUILD = {
     for (let i = 0; i < 16; i++) b.box(-1.7, 1.7, -8, -0.1 - i * 0.44, -24.4 + i * 0.86, -23.5 + i * 0.86, { course: 0 });
     b.block(0, -7, 0, 2.6, 0.9, 2.6, { mat: DARK }); b.block(0, -6.1, 0, 0.7, 1.9, 0.7, { mat: GREEN, tx: 0.5, tz: 0.5 });
     for (const s of [-1, 1]) { b.box(s * 8.05 - 0.15, s * 8.05 + 0.15, -6.2, -1, -6, 6, { mat: DARK, glyph: 1.25 }); b.pillar(s * 4.6, -7, 4.6, 0.5, 0.8, 7.7, {}); b.pillar(s * 4.6, -7, -4.6, 0.5, 0.8, 7.7, {}); }
+    b.box(-1.7, 1.7, -7, -3.2, 8.0, 8.3, { mat: GREEN, solid: false }); b.box(-1.3, 1.3, -7, -3.8, 7.92, 8.3, { mat: VOID, solid: false }); b.gates.push({ x: 0, w: 1.3, z0: 7.2, z1: 9 });
     b.rooms.push({ c: [0, -3.2, 0], h: [8.25, 3.95, 8.3], d: [0, 0.7, 0], k: 10 });
   },
   bowl(b) { // rows of seats looking down at nothing
@@ -184,7 +194,7 @@ const BUILD = {
       b.block(x, -40, z, w, h + 40, l, { tx: k, tz: k + 0.1 * b.r(), dx: (b.r() - 0.5) * w * 0.35, dz: (b.r() - 0.5) * l * 0.3, yaw: (b.r() - 0.5) * 0.5, course: 6 + 3 * b.r(), mat: b.r() < 0.16 ? DARK : PALE });
     }
     // doors along the foot and above, each as high as a cathedral
-    for (let j = 0; j < 7; j++) { const px = -430 + j * 140, z = -235 - 30 * Math.cos((j - 3) * 0.6); b.block(px, -30, z + 60, 74, 150, 150, { tx: 0.7, tz: 0.6, course: 6 }); b.block(px, 26, z + 6, 34, 62, 44, { mat: DARK, tx: 0.8, course: 0, glyph: 9 }); b.block(px, 22, z - 1, 17, 52, 44, { mat: VOID, tx: 0.8 }); }
+    for (let j = 0; j < 7; j++) { const px = -430 + j * 140, z = -235 - 30 * Math.cos((j - 3) * 0.6); b.block(px, -30, z + 60, 74, 150, 150, { tx: 0.7, tz: 0.6, course: 6 }); b.block(px, 26, z + 6, 34, 62, 44, { mat: DARK, tx: 0.8, course: 0, glyph: 9 }); b.block(px, 22, z - 1, 17, 52, 44, { mat: VOID, tx: 0.8 }); b.gates.push({ x: px, w: 8, z0: z - 25, z1: z - 20 }); }
     b.ring(peaks[0][0], 95, -262, 34, 8, 12, { n: 40, gap: 0.5, from: 0.7, course: 0, mat: DARK, pitch: 0.35 });
     b.rubble(0, 24, -420, 330, 22, 22, { course: 5 });
   },

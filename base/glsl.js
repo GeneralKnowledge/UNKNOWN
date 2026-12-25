@@ -221,6 +221,9 @@ void main(){
 export const builtF = /* glsl */`
 ${FRAG}
 uniform vec4 uRoomA[2],uRoomB[2],uDoor[2]; uniform float uSeen,uCarve;
+#ifdef DEEP
+uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];
+#endif
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
 float ringSdf(vec2 p,float r,float w){float d=abs(length(p)-r)-w;float gap=abs(p.x)-w*1.7;return p.y<0.?max(d,-gap):d;}
 // Their writing: broken rings, with strokes and dots counted round them.
@@ -242,7 +245,11 @@ void main(){
   float d=length(vP);vec3 V=-vP/d,n=normalize(vN),g=n;
   if(uSeen<1.&&hash12(gl_FragCoord.xy+.5)>uSeen)discard;
   float id=vM.x;
-  if(id>1.5&&id<2.5){gl_FragColor=vec4(film(air(vec3(.0004),vP*.6)),1.);return;}
+  if(id>1.5&&id<2.5){
+  #ifdef DEEP
+  gl_FragColor=vec4(0.,0.,0.,1.);return;
+  #endif
+  gl_FragColor=vec4(film(air(vec3(.0004),vP*.6)),1.);return;}
   vec3 t=normalize(abs(g.y)>.9?vec3(1.,0.,0.):cross(vec3(0.,1.,0.),g)),b=cross(g,t);
   vec2 uv=vF.xy;float fw=max(length(fwidth(uv)),1e-4);
   vec4 n1=texture2D(tN,uv/31.+vM.z*7.),n2=texture2D(tN,uv/5.3+vM.z*3.),n3=texture2D(tN,uv/1.1);
@@ -258,6 +265,9 @@ void main(){
   else if(id<4.5){vec3 bl=pow(abs(g),vec3(3.));bl/=bl.x+bl.y+bl.z;
     vec4 X=texture(tM,vec3(vL.zy/7.,2.)),Z=texture(tM,vec3(vL.xy/7.,2.)),Y=texture(tM,vec3(vL.xz/7.,3.)),q=X*bl.x+Z*bl.z+Y*bl.y;
     alb=mix(vec3(.27,.18,.125),vec3(.60,.43,.30),q.y)*(.5+.8*q.x);rn=1.5*(vec3(0.,X.w-.5,X.z-.5)*bl.x+vec3(Z.z-.5,Z.w-.5,0.)*bl.z+vec3(Y.z-.5,0.,Y.w-.5)*bl.y)*(1.-smoothstep(100.,400.,d));bump*=.4;}
+  #ifdef DEEP
+  else if(id>5.5){alb=mix(vec3(.60,.40,.22),vec3(.70,.50,.30),n2.x);bump=(n3.zw-.5)*.10;}
+  #endif
   else{gl_FragColor=vec4(film(air(mix(vec3(.30,.22,.10),vec3(.62,.50,.27),vM.z)*(uLightCol*softSand(vP.xz,vP.y+uCam.y)*.13+uAmbUp*.3+flash(vec3(0.,1.,0.))),vP)),1.);return;}
   // courses of stone, no two lengths alike
   float ch=vM.y;
@@ -274,7 +284,11 @@ void main(){
   }
   if(ch>5.)alb*=vec3(.74,.66,.62);
   // each block weathered in its own way; long cracks; the wind has scoured the lowest courses
+  #ifdef DEEP
+  float y=vP.y+uCam.y,gy=60.;
+  #else
   float y=vP.y+uCam.y,gy=y-groundAt(vP.xz,int(lodAt(vP.xz)));
+  #endif
   if(id<1.5){
     float near=1.-smoothstep(90.,320.,d),ck=abs(n2.x-.5+.10*(n3.x-.5)),cr=smoothstep(.016+fw*.12,0.,ck)*smoothstep(.56,.74,n1.y)*near;
     alb*=1.-.62*cr;bump+=(n2.zw-.5)*2.2*cr;
@@ -295,6 +309,13 @@ void main(){
       if(uCarve>0.)alb=mix(alb,vec3(.25,.75,.62),c*f*in1*uCarve);}
   }
   n=normalize(g+t*bump.x+b*bump.y+rn);
+  #ifdef DEEP
+  { vec3 c=alb*uDeepAmb*(.6+.4*n.y);
+    for(int i=0;i<3;i++){vec3 q=uLampP[i]-vP;float r2=dot(q,q);vec3 l=q/sqrt(r2+1e-4);float r=uLampC[i].w,k=(.10+.90*sat(dot(n,l)*.85+.15))/(1.+r2/(r*r));c+=alb*uLampC[i].rgb*k;
+      if(id>.5&&id<1.5)c+=uLampC[i].rgb*pow(sat(dot(n,normalize(l+V))),36.)*.10/(1.+r2/(r*r));}
+    if(id>2.5&&id<3.5)c+=vec3(.10,.62,.50)*(.30+.30*n1.x)*(.6+.4*sin(uTime*.35));
+    c=mix(uDeepFog.rgb,c,exp(-d*uDeepFog.w));gl_FragColor=vec4(film(c),1.);return; }
+  #endif
   // sand lying on ledges and drifted against the foot
   float sd=max(smoothstep(.75,.95,g.y)*smoothstep(.42,.72,n1.x+.35*n2.x),1.-smoothstep(.05,.9+1.6*n1.y,gy+n2.x*.5))*step(id,4.5);
   float inA=0.,amb=1.;

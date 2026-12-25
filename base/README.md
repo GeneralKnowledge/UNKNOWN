@@ -28,3 +28,7 @@ in one folder that can be shared. A change here should be looked at in every gam
 Before and after any change to how things are drawn: `tools/look.mjs game out` pictures every scene, `tools/ab.mjs game old-root new-root` compares
 the cost of a frame old against new, turn by turn, and `tools/bench.mjs game` times every scene. The cloud has no graphics card, so only
 old against new means anything there. For real frame rates open the game with `?bench` on the device.
+
+## Rooms away from the world
+
+`stage.enter({ objects, ambient, lamps, fog, thick, sky })` draws only those objects, lit by up to three lamps, until `stage.enter(null)`. Use `stage.deepStone` for what is built there. `Mason.terrain()` lays ground in miniature. `desert/js/insides.js` is the example.

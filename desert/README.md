@@ -9,6 +9,7 @@ Serve the repository's root folder with any static file server and open `/desert
 | --- | --- |
 | `js/world.js` | Ground height for any place and time, where structures stand, how they shape the sand |
 | `js/places.js` | The structures |
+| `js/insides.js` | The rooms under the ruins (village, vault, needle, mountain). A doorway is a `b.gates.push({ x, w, z0, z1 })` in `places.js`; `goIn` and `goOut` in `main.js` do the crossing. The great door has no room: `goRound` turns the walker about and moves the day on |
 | `js/visit.js` | The "Go to" list, and where to stand to see each place |
 | `js/weather.js` | Dust storms, dust devils, tornadoes, lightning and the stranger events, and when they come |
 | `js/scenes.js` | The views that the speed test and the picture tool use |
