@@ -1,0 +1,25 @@
+:root{color-scheme:dark;--ink:#fff4e2;--sand:#e3b27c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b1210;color:var(--ink);font:18px/1.45 Forum,"Palatino Linotype",Palatino,Georgia,serif;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#fade{position:fixed;inset:0;background:#1b1210;transition:opacity 2.4s;pointer-events:none}
+#title,#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:clamp(20px,6vmin,64px);transition:opacity 1.2s}
+#title{background:linear-gradient(0deg,#1b1210d9,#1b121000 65%)}
+#title[hidden],#menu[hidden]{display:none}
+h1{font-size:clamp(64px,17vmin,150px);line-height:.9;font-weight:400;margin:0;letter-spacing:.02em}
+p{margin:0;max-width:34em;text-wrap:pretty}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+button{font:inherit;color:#231512;background:var(--sand);border:0;border-radius:2px;padding:12px 26px;min-height:48px;cursor:pointer}
+button.quiet{background:#0000;color:var(--ink);box-shadow:inset 0 0 0 1px #fff4e27a}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:disabled{opacity:.6}
+#menu{background:#1b1210d0;justify-content:safe center;align-items:flex-start;pointer-events:auto;overflow-y:auto;touch-action:pan-y}
+#menu p{font-size:16px}#extras{display:grid;gap:10px}#extras p,#report{opacity:.8}.small button{padding:8px 16px;min-height:44px;font-size:16px}
+#menu h2{font-size:34px;font-weight:400;margin:0}
+label{display:grid;gap:4px;width:min(320px,100%)}input[type=range]{width:100%;height:44px;accent-color:var(--sand)}
+#hint{position:fixed;left:0;right:0;bottom:15%;text-align:center;padding:0 24px;opacity:0;transition:opacity 1.5s;pointer-events:none;text-shadow:0 1px 10px #000b}
+.hud{position:fixed;opacity:.62;background:#1b121066;color:var(--ink);padding:0 18px;border-radius:24px;transition:opacity .4s}
+#pause{top:14px;right:14px}#rest{right:18px;bottom:22px;min-height:56px;border-radius:28px}
+#stick{position:fixed;width:112px;height:112px;margin:-56px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #fff4e266;display:none;pointer-events:none}
+#stick i{position:absolute;left:36px;top:36px;width:40px;height:40px;border-radius:50%;background:#fff4e255}
+body:not(.play) #hint,body:not(.play) .hud,.held .hud{display:none}

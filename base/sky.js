@@ -1,10 +1,9 @@
 // Air, sun, moon and stars. The colour of the sky is worked out from how light
 // scatters in air and dust, then kept in a small table that the sky, the haze and
 // the shaded sides of things all read from.
-import * as THREE from '../vendor/three.module.min.js';
-import { rng, smooth } from './world.js';
+import * as THREE from 'base/vendor/three.module.min.js';
+import { rng, smooth } from 'base/random.js';
 
-export const DAY_SECONDS = 2400; // one day in real seconds
 const RG = 6360, RT = 6440, HR = 8, HM = 1.4;           // kilometres
 const BR = [5.8e-3, 13.5e-3, 33.1e-3], BO = [0.65e-3, 1.88e-3, 0.085e-3];
 const DUST = [0.95, 0.86, 0.70];                          // dust takes the blue out of light

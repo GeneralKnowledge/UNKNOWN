@@ -28,6 +28,12 @@ export class Sound {
     set(this.hiss.g, (0.05 * s.gust * s.gust + 0.5 * s.storm) * o); set(this.slip.g, 0.8 * s.slide, 0.12);
     set(this.humG.gain, 0.10 * s.hum, 0.9);
   }
+  thunder(d) { // near ones crack, far ones roll
+    const c = this.ctx; if (!c) return; const t = c.currentTime, k = Math.min(1, d / 1800), s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), len = 2.4 + 5 * k;
+    s.buffer = this.noise; s.playbackRate.value = 0.55 + 0.2 * Math.random(); f.type = 'lowpass'; f.frequency.setValueAtTime(4200 * (1 - k) ** 2 + 260, t); f.frequency.exponentialRampToValueAtTime(70, t + len);
+    const v = 2.6 * (1 - 0.72 * k); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01 + 0.5 * k); for (let i = 1; i < 6; i++) g.gain.linearRampToValueAtTime(v * (1 - i / 6) * (0.35 + 0.8 * Math.random()), t + 0.05 + len * i / 6); g.gain.linearRampToValueAtTime(0, t + len);
+    s.connect(f); f.connect(g); g.connect(this.out); const w = c.createGain(); w.gain.value = 0.5; g.connect(w); w.connect(this.verb); s.start(t, Math.random() * 3, len + 0.1);
+  }
   step(kind, hard) {
     const c = this.ctx; if (!c) return;
     const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime, st = kind === 'stone';

@@ -2,34 +2,7 @@
 // other part of the game (drawing, walking, building) asks it.
 // Units are metres. T is time in days since the first dawn.
 
-const SEED = 7919;
-
-export function hash(ix, iz, s = 0) {
-  let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263) ^ Math.imul(s + SEED, 1442695041);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  h = Math.imul(h ^ (h >>> 15), 2246822519);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-export function rng(seed) {
-  let a = (seed * 4294967296) >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-// Smooth value noise, -1..1.
-function noise(x, z, s) {
-  const ix = Math.floor(x), iz = Math.floor(z);
-  let fx = x - ix, fz = z - iz;
-  fx = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
-  fz = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
-  const a = hash(ix, iz, s), b = hash(ix + 1, iz, s), c = hash(ix, iz + 1, s), d = hash(ix + 1, iz + 1, s);
-  return (a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz) * 2 - 1;
-}
-export const smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-const lerp = (a, b, t) => a + (b - a) * t;
+import { hash, noise, smooth, lerp } from 'base/random.js';
 
 // The wind that built the dunes. Slip faces point down it.
 export const WIND = [Math.cos(0.62), Math.sin(0.62)];
@@ -69,7 +42,10 @@ function bare(x, z, T) {
   const small = dune((x * W3[0] + z * W3[1]) / 27 + 0.4 * noise(x / 46, z / 46, 11) + 0.5 * wc - T * 0.5, 0.26);
   const midA = 5.2 * smooth(-0.5, 0.7, a2);
   sand = sand * sup + (mid * midA + small * 0.75 * (0.5 + 0.5 * wc)) * (0.25 + 0.75 * sup);
+  sand += 0.85 * noise(x / 34, z / 34, 21) + 0.3 * noise(x / 10.5, z / 10.5, 22);
   const S = roll + sand - (1 - sup) * 5;
+  // hollows the wind has swept down to stones
+  const swept = smooth(0.05, 0.5, noise(x / 150, z / 150, 23) + 0.45 * noise(x / 39, z / 39, 24)) * (1 - smooth(3, 17, sand));
 
   // stone under it, breaking through as pavements and as flat-topped hills with steps in their sides
   let R = roll - 7 + 3.2 * noise(x / 120, z / 120, 12);
@@ -82,8 +58,9 @@ function bare(x, z, T) {
     e = (Math.floor(q) + smooth(0.55, 0.95, fq) * 0.82 + fq * 0.18) / steps;
     R += e * top;
   }
-  if (R > S - 4) R += 0.7 * noise(x / 9, z / 9, 18) + 0.28 * noise(x / 2.7, z / 2.7, 19);
-  out.rock = smooth(-0.25, 0.5, R - S);
+  if (R > S - 4) R += 1.1 * noise(x / 9, z / 9, 18) + 0.4 * noise(x / 2.7, z / 2.7, 19);
+  if (m > 0.5 && R > S - 6) { const L = 3.4, q = R / L + 0.35 * noise(x / 60, z / 60, 25), f = q - Math.floor(q); R += (smooth(0.35, 0.9, f) - f) * L * 0.62; } // ledges
+  out.rock = Math.max(smooth(-0.25, 0.5, R - S), swept * 0.3);
   out.h = R > S ? R : S;
   out.hue = 0.5 + 0.5 * noise(x / 6100, z / 6100, 20) * 0.75 + 0.13 * n2;
   return out.h;
@@ -201,7 +178,7 @@ export const drained = T => smooth(0.5, 3.2, T);
 
 function modsFor(d) {
   switch (d.type) {
-    case 'temple': return [flat(d, 0, 0, 115, 400, 0, 0.12), heap(d, 78, 0, 30, -7.2, drained), pit(d, 43.5, 0, 20.5, 15, -6.3)];
+    case 'temple': return [flat(d, 0, 0, 105, 330, 0, 0.3), heap(d, 78, 0, 30, -7.2, drained), pit(d, 43.5, 0, 20.5, 15, -6.3)];
     case 'mountain': return [flat(d, 0, 0, 520, 1000, 30, 0.45)];
     case 'ring': return lee(d, 26, 5);
     case 'door': return [flat(d, 0, -34, 16, 70, 6, 0.1), pit(d, 0, 13, 17, 17, 5.2)];

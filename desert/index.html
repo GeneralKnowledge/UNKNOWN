@@ -4,44 +4,9 @@
 <meta name="claude:search" content="A first-person 3D walking game set in an endless procedural desert. You start inside an enormous ancient temple and can walk in any direction across moving dunes, through sunsets, starry nights and sandstorms, to strange half-buried monuments. No objectives, no enemies. A quiet, atmospheric exploration game or walking simulator.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Forum&display=swap">
-<style>
-:root{color-scheme:dark;--ink:#fff4e2;--sand:#e3b27c}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#1b1210;color:var(--ink);font:18px/1.45 Forum,"Palatino Linotype",Palatino,Georgia,serif;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#fade{position:fixed;inset:0;background:#1b1210;transition:opacity 2.4s;pointer-events:none}
-#title,#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:clamp(20px,6vmin,64px);transition:opacity 1.2s}
-#title{background:linear-gradient(0deg,#1b1210d9,#1b121000 65%)}
-#title[hidden],#menu[hidden]{display:none}
-h1{font-size:clamp(64px,17vmin,150px);line-height:.9;font-weight:400;margin:0;letter-spacing:.02em}
-p{margin:0;max-width:34em;text-wrap:pretty}
-.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
-button{font:inherit;color:#231512;background:var(--sand);border:0;border-radius:2px;padding:12px 26px;min-height:48px;cursor:pointer}
-button.quiet{background:#0000;color:var(--ink);box-shadow:inset 0 0 0 1px #fff4e27a}
-button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
-button:disabled{opacity:.6}
-#menu{background:#1b1210d0;justify-content:center;align-items:flex-start;pointer-events:auto}
-#menu h2{font-size:34px;font-weight:400;margin:0}
-label{display:grid;gap:4px;width:min(320px,100%)}input[type=range]{width:100%;height:44px;accent-color:var(--sand)}
-#hint{position:fixed;left:0;right:0;bottom:15%;text-align:center;padding:0 24px;opacity:0;transition:opacity 1.5s;pointer-events:none;text-shadow:0 1px 10px #000b}
-.hud{position:fixed;opacity:.62;background:#1b121066;color:var(--ink);padding:0 18px;border-radius:24px;transition:opacity .4s}
-#pause{top:14px;right:14px}#rest{right:18px;bottom:22px;min-height:56px;border-radius:28px}
-#stick{position:fixed;width:112px;height:112px;margin:-56px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #fff4e266;display:none;pointer-events:none}
-#stick i{position:absolute;left:36px;top:36px;width:40px;height:40px;border-radius:50%;background:#fff4e255}
-body:not(.play) .hud,.held .hud{display:none}
-</style></head><body>
+<link rel="stylesheet" href="../base/shell.css">
+<script type="importmap">{"imports":{"base/":"../base/"}}</script>
+</head><body>
 <canvas id="view" aria-label="The desert"></canvas>
-<div id="fade"></div>
-<div id="hint" role="status"></div>
-<div id="stick"><i></i></div>
-<button class="hud" id="pause">Pause</button>
-<button class="hud" id="rest">Rest</button>
-<main id="title"><h1>Erg</h1><p id="how">You wake in a temple. Outside, there is sand in every direction.</p>
-<div class="row"><button id="go" disabled>The wind is laying out the dunes</button><button class="quiet" id="again" hidden>Begin again</button></div></main>
-<section id="menu" hidden><h2>Paused</h2>
-<p id="keys"></p>
-<label for="vol">Sound<input type="range" id="vol" min="0" max="1" step="0.01"></label>
-<label for="look">Look speed<input type="range" id="look" min="0.3" max="2.5" step="0.05"></label>
-<div class="row"><button id="back">Keep walking</button><button class="quiet" id="home">Wake in the temple</button></div></section>
 <script type="module" src="js/main.js"></script>
 </body></html>
