@@ -24,7 +24,7 @@ export class Clip {
     this.tH = t(this.H, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter);
     this.tA = t(this.A, THREE.RGBAFormat, THREE.HalfFloatType, THREE.LinearFilter);
     this.job = null; this.next = 0;
-    this.bH = new Float32Array(N * N); this.bR = new Float32Array(N * N * 2);
+    this.bH = new Float32Array(N * N); this.bR = new Float32Array(N * N * 2); this.bA = new Uint16Array(N * N * 4);
   }
   touch(l) { for (const t of [this.tH, this.tA]) { t.addLayerUpdate(l); t.needsUpdate = true; } }
   row(l, iz, x0, x1, T, H, R, o) {
@@ -35,8 +35,8 @@ export class Clip {
       R[(o + k) * 2] = out.rock; R[(o + k) * 2 + 1] = out.hue;
     }
   }
-  slopes(l, x0, x1, z0, z1) {
-    const { H, A, RK } = this, o = l * N * N, g = 1 / (2 * this.lv[l].s);
+  slopes(l, x0, x1, z0, z1, H = this.H, A = this.A, RK = this.RK, o = l * N * N) {
+    const g = 1 / (2 * this.lv[l].s);
     for (let iz = z0; iz < z1; iz++) for (let ix = x0; ix < x1; ix++) {
       const k = o + (iz & M) * N + (ix & M);
       const nx = (H[o + (iz & M) * N + ((ix - 1) & M)] - H[o + (iz & M) * N + ((ix + 1) & M)]) * g;
@@ -75,12 +75,11 @@ export class Clip {
     }
     const j = this.job;
     while (j && this.job && performance.now() - t0 < ms) {
-      this.row(j.l, j.cz - h + j.i, j.cx - h, j.cx + h, j.T, this.bH, this.bR, 0);
-      if (++j.i === N) {
+      if (j.i < N) this.row(j.l, j.cz - h + j.i, j.cx - h, j.cx + h, j.T, this.bH, this.bR, 0); else this.slopes(j.l, j.cx - h, j.cx + h, j.cz - h + j.i - N, j.cz - h + j.i - N + 1, this.bH, this.bA, this.bR, 0);
+      if (++j.i === 2 * N) {
         const o = j.l * N * N, v = this.lv[j.l];
-        this.H.set(this.bH, o); this.RK.set(this.bR, o * 2);
+        this.H.set(this.bH, o); this.RK.set(this.bR, o * 2); this.A.set(this.bA, o * 4);
         v.cx = j.cx; v.cz = j.cz; v.T = j.T;
-        this.slopes(j.l, v.cx - h, v.cx + h, v.cz - h, v.cz + h);
         this.touch(j.l);
         this.job = null;
       }

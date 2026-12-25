@@ -138,7 +138,7 @@ export class Stage {
     const { casc, eye, sky, scene, solid, renderer: r } = this;
     casc.forEach((c, i) => {
       const moved = Math.hypot(c.at.x - eye.x, c.at.y - eye.y, c.at.z - eye.z) / c.R, turned = c.light.distanceTo(sky.light);
-      if (!(force || i === 0 || c.dirty && this.frame % 7 === i || moved > 0.14 || turned > (i === 1 ? 0.0022 : 0.006))) return;
+      if (!(force || i === 0 || moved > 0.2 || this.frame % 7 === i && (c.dirty || moved > 0.13 || turned > (i === 1 ? 0.0022 : 0.006)))) return; // the two wide ones never in the same frame, if it can be helped
       c.dirty = false; c.at.set(eye.x, eye.y, eye.z); c.light.copy(sky.light);
       c.cam.position.copy(sky.light).multiplyScalar(6000); c.cam.up.set(0, 1, 0); c.cam.lookAt(0, 0, 0); c.cam.updateMatrixWorld(); c.cam.updateProjectionMatrix();
       c.m.multiplyMatrices(c.cam.projectionMatrix, c.cam.matrixWorldInverse);
@@ -167,7 +167,14 @@ export class Stage {
     if (full) for (let l = 0; l < LEVELS; l++) this.#shadeDunes(l); else { this.#shadeDunes(this.frame % LEVELS); if (fast) this.#shadeDunes((this.frame * 3 + 1) % LEVELS); }
     this.#shadows(full); this.#layGround();
     this.stars.visible = U.uNight.value > 0.01; this.stars.material.uniforms.uPx.value = Math.max(1.4, this.size.px * 1.35);
-    r.setRenderTarget(null); r.clear(); r.render(this.scene, cam);
+    r.setRenderTarget(null); if (!this.warmed) this.#dress(); r.clear(); r.render(this.scene, cam);
+  }
+  // Draws everything once before anyone is looking, hidden things too: some graphics drivers only finish a
+  // program when it is first drawn with, which can take a second.
+  #dress() {
+    this.warmed = true; const hid = [], few = [], { scene, warm, cam, renderer: r } = this;
+    scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } const g = o.geometry; if (g?.isInstancedBufferGeometry && g.instanceCount === 0) { few.push(g); g.instanceCount = 1; } });
+    r.clear(); r.render(scene, cam); r.render(warm, cam); for (const o of hid) o.visible = false; for (const g of few) g.instanceCount = 0;
   }
   // Runs step(dt) every frame, and draws a little coarser when the machine is struggling, finer when it is not.
   // A step that returns false (paused, on the title) is not counted. hold, when set, takes the frames instead: the speed test.

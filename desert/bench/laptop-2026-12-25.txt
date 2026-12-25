@@ -1,0 +1,108 @@
+Erg speed test on Reuben's laptop, 2026-12-25. /desert/?bench=1, window 1600x900, 1 dot a point, Chromium 145 headless on the GTX 1060, plugged in, 60 fps screen pace.
+Skew: no screen session on the laptop, so no visible window was possible. Reuben's chess broadcast (its own Chrome, ffmpeg and stockfish) ran throughout, using about 2 of 12 cores. System load 4 to 8.
+Order: fb3b636 run1, run2; 990f8de run1, run2; then alternating with run2: e72297c run1, 990f8de run3, e72297c run2.
+
+===== fb3b636/run1
+Card: ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 1060 with Max-Q Design/PCIe/SSE2, OpenGL ES 3.2)
+Screen: 1600x900, 1 dots a point
+Start-up: code 132 ms, textures 4721 ms, ground 6218 ms, programs 6218 ms, first picture 6638 ms
+
+Daytime: 57 fps, 1% low 30, p50 16.7 p95 33.2 p99 33.4 max 33.4 ms | processor 1.7 (max 16.3) ms, card 8.81 ms, flat out 8.3 ms, first frame 21 ms | 33 calls, 124758 triangles, phone upright 4.8 ms, phone sideways 5.3 ms, laptop 5.1 ms, full HD 6.3 ms
+Sunset: 56 fps, 1% low 17, p50 16.7 p95 16.8 p99 50 max 66.6 ms | processor 1.3 (max 10.6) ms, card 8.77 ms, flat out 8.1 ms, first frame 9 ms | 31 calls, 137792 triangles, phone upright 4.6 ms, phone sideways 5.5 ms, laptop 4.5 ms, full HD 6.6 ms
+Clear night: 54 fps, 1% low 9, p50 16.7 p95 33.3 p99 50 max 150.1 ms | processor 1.7 (max 16.6) ms, card 9.69 ms, flat out 8.7 ms, first frame 8 ms | 35 calls, 190530 triangles, phone upright 5.3 ms, phone sideways 6 ms, laptop 5.1 ms, full HD 7.7 ms
+Night with aurora: 54 fps, 1% low 9, p50 16.7 p95 33.3 p99 50.1 max 133.4 ms | processor 1.5 (max 12.5) ms, card 7.49 ms, flat out 7.5 ms, first frame 8 ms | 33 calls, 159484 triangles, phone upright 12.7 ms, phone sideways 18.8 ms, laptop 2.8 ms, full HD 3.8 ms
+Dust storm: 49 fps, 1% low 7, p50 16.7 p95 49.9 p99 116.7 max 166.7 ms | processor 1.9 (max 15.2) ms, card 9.63 ms, flat out 10.5 ms, first frame 9 ms | 33 calls, 124972 triangles, phone upright 5.7 ms, phone sideways 5.7 ms, laptop 5.5 ms, full HD 13 ms
+Distant structures: 57 fps, 1% low 20, p50 16.7 p95 16.8 p99 50 max 50 ms | processor 1.6 (max 15.1) ms, card 7.69 ms, flat out 8.1 ms, first frame 6 ms | 33 calls, 132002 triangles, phone upright 4.7 ms, phone sideways 5.4 ms, laptop 4.8 ms, full HD 6.7 ms
+Inside the temple: 59 fps, 1% low 24, p50 16.7 p95 16.8 p99 33.3 max 50 ms | processor 1.5 (max 12.1) ms, card 8.86 ms, flat out 9.7 ms, first frame 13 ms | 29 calls, 156550 triangles, phone upright 4.9 ms, phone sideways 5.9 ms, laptop 5.4 ms, full HD 7.9 ms
+Tornado: 58 fps, 1% low 17, p50 16.7 p95 16.8 p99 49.9 max 66.7 ms | processor 1.7 (max 15.1) ms, card 8.76 ms, flat out 9.9 ms, first frame 10 ms | 34 calls, 124712 triangles, phone upright 7 ms, phone sideways 6.4 ms, laptop 4.9 ms, full HD 6.8 ms
+Jogging: 56 fps, 1% low 20, p50 16.7 p95 33.3 p99 50 max 50.1 ms | processor 2.6 (max 10.7) ms, card 6.03 ms, flat out 8.3 ms, first frame 8 ms | 33 calls, 135754 triangles, phone upright 6.2 ms, phone sideways 6.2 ms, laptop 5.8 ms, full HD 7.6 ms
+
+===== fb3b636/run2
+Card: ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 1060 with Max-Q Design/PCIe/SSE2, OpenGL ES 3.2)
+Screen: 1600x900, 1 dots a point
+Start-up: code 140 ms, textures 740 ms, ground 2026 ms, programs 2026 ms, first picture 2373 ms
+
+Daytime: 55 fps, 1% low 9, p50 16.7 p95 16.8 p99 50 max 150 ms | processor 1.4 (max 18.3) ms, card 7.71 ms, flat out 8.5 ms, first frame 16 ms | 33 calls, 124758 triangles, phone upright 4.9 ms, phone sideways 7.1 ms, laptop 5.9 ms, full HD 8.9 ms
+Sunset: 58 fps, 1% low 20, p50 16.7 p95 16.8 p99 33.4 max 50.1 ms | processor 1.3 (max 11.2) ms, card 8.29 ms, flat out 8.4 ms, first frame 8 ms | 31 calls, 137792 triangles, phone upright 4.3 ms, phone sideways 5.2 ms, laptop 4.7 ms, full HD 6.4 ms
+Clear night: 47 fps, 1% low 6, p50 16.7 p95 50 p99 133.3 max 183.3 ms | processor 1.4 (max 89.2) ms, card 9.4 ms, flat out 8.7 ms, first frame 9 ms | 35 calls, 190534 triangles, phone upright 4.9 ms, phone sideways 5.8 ms, laptop 5.4 ms, full HD 7.3 ms
+Night with aurora: 54 fps, 1% low 13, p50 16.7 p95 33.3 p99 66.6 max 83.2 ms | processor 1.6 (max 15.2) ms, card 7.51 ms, flat out 8.4 ms, first frame 6 ms | 33 calls, 159498 triangles, phone upright 12 ms, phone sideways 11.1 ms, laptop 15.9 ms, full HD 3.6 ms
+Dust storm: 52 fps, 1% low 15, p50 16.7 p95 33.4 p99 66.7 max 66.8 ms | processor 1.8 (max 10.5) ms, card 9.72 ms, flat out 10.6 ms, first frame 10 ms | 33 calls, 124466 triangles, phone upright 5.1 ms, phone sideways 5.4 ms, laptop 4.7 ms, full HD 13.4 ms
+Distant structures: 57 fps, 1% low 20, p50 16.7 p95 16.8 p99 50 max 50 ms | processor 1.7 (max 10.9) ms, card 6.72 ms, flat out 7.3 ms, first frame 6 ms | 33 calls, 131996 triangles, phone upright 3.5 ms, phone sideways 4 ms, laptop 3.6 ms, full HD 4.9 ms
+Inside the temple: 53 fps, 1% low 13, p50 16.7 p95 33.3 p99 66.7 max 83.3 ms | processor 1.5 (max 15) ms, card 8.89 ms, flat out 8.6 ms, first frame 9 ms | 29 calls, 156550 triangles, phone upright 4.7 ms, phone sideways 5.5 ms, laptop 5 ms, full HD 6.9 ms
+Tornado: 52 fps, 1% low 10, p50 16.7 p95 33.3 p99 66.7 max 133.3 ms | processor 1.8 (max 12.6) ms, card 9.7 ms, flat out 9.5 ms, first frame 8 ms | 34 calls, 124688 triangles, phone upright 6.5 ms, phone sideways 7.8 ms, laptop 9.1 ms, full HD 12.4 ms
+Jogging: 53 fps, 1% low 17, p50 16.7 p95 33.4 p99 50.1 max 66.6 ms | processor 3.2 (max 14.5) ms, card 7.88 ms, flat out 9 ms, first frame 15 ms | 32 calls, 136184 triangles, phone upright 6.6 ms, phone sideways 7.1 ms, laptop 6.1 ms, full HD 8.3 ms
+
+===== 990f8de/run1
+Card: ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 1060 with Max-Q Design/PCIe/SSE2, OpenGL ES 3.2)
+Screen: 1600x900, 1 dots a point
+Start-up: code 219 ms, textures 768 ms, ground 2061 ms, programs 2061 ms, first picture 2391 ms
+
+Daytime: 55 fps, 1% low 15, p50 16.7 p95 33.3 p99 50 max 66.7 ms | processor 1.7 (max 17.1) ms, card 8.91 ms, flat out 8.3 ms, first frame 17 ms | 33 calls, 124760 triangles, phone upright 4.6 ms, phone sideways 6.9 ms, laptop 5.6 ms, full HD 8.6 ms
+Sunset: 56 fps, 1% low 15, p50 16.7 p95 16.8 p99 50 max 66.7 ms | processor 1.5 (max 12.8) ms, card 9.46 ms, flat out 8 ms, first frame 10 ms | 31 calls, 137792 triangles, phone upright 4.7 ms, phone sideways 5 ms, laptop 4.6 ms, full HD 6.2 ms
+Clear night: 56 fps, 1% low 20, p50 16.7 p95 33.2 p99 50 max 50.1 ms | processor 1.7 (max 16.4) ms, card 9.25 ms, flat out 8.9 ms, first frame 9 ms | 35 calls, 190522 triangles, phone upright 5.3 ms, phone sideways 5.9 ms, laptop 5.5 ms, full HD 7.3 ms
+Night with aurora: 56 fps, 1% low 17, p50 16.7 p95 16.8 p99 50 max 66.7 ms | processor 1.5 (max 12) ms, card 7.68 ms, flat out 7.1 ms, first frame 6 ms | 33 calls, 159482 triangles, phone upright 5.4 ms, phone sideways 4.7 ms, laptop 4.5 ms, full HD 5.8 ms
+Dust storm: 57 fps, 1% low 17, p50 16.7 p95 16.8 p99 50 max 66.7 ms | processor 1.6 (max 10.5) ms, card 8.87 ms, flat out 9 ms, first frame 19 ms | 33 calls, 125490 triangles, phone upright 4.7 ms, phone sideways 6.4 ms, laptop 4.9 ms, full HD 7.9 ms
+Distant structures: 59 fps, 1% low 30, p50 16.7 p95 16.8 p99 33.3 max 33.4 ms | processor 1.6 (max 14.8) ms, card 8.15 ms, flat out 7.9 ms, first frame 8 ms | 35 calls, 131600 triangles, phone upright 5.1 ms, phone sideways 5.3 ms, laptop 4.6 ms, full HD 6.4 ms
+Inside the temple: 53 fps, 1% low 17, p50 16.7 p95 33.4 p99 50 max 66.7 ms | processor 1.2 (max 14) ms, card 9.2 ms, flat out 9.4 ms, first frame 13 ms | 29 calls, 156550 triangles, phone upright 5.5 ms, phone sideways 6.2 ms, laptop 5.5 ms, full HD 8 ms
+Tornado: 60 fps, 1% low 30, p50 16.7 p95 16.8 p99 16.8 max 33.4 ms | processor 1.9 (max 15.1) ms, card 8.99 ms, flat out 9.2 ms, first frame 10 ms | 34 calls, 125194 triangles, phone upright 6.1 ms, phone sideways 5.1 ms, laptop 7.5 ms, full HD 13 ms
+Jogging: 59 fps, 1% low 20, p50 16.7 p95 16.8 p99 16.8 max 50 ms | processor 2.6 (max 11.3) ms, card 5.78 ms, flat out 7.5 ms, first frame 9 ms | 34 calls, 135354 triangles, phone upright 5.3 ms, phone sideways 5.5 ms, laptop 5.2 ms, full HD 6.4 ms
+
+===== 990f8de/run2
+Card: ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 1060 with Max-Q Design/PCIe/SSE2, OpenGL ES 3.2)
+Screen: 1600x900, 1 dots a point
+Start-up: code 131 ms, textures 726 ms, ground 2060 ms, programs 2060 ms, first picture 2396 ms
+
+Daytime: 56 fps, 1% low 11, p50 16.7 p95 16.8 p99 33.4 max 116.6 ms | processor 1.5 (max 16.8) ms, card 6.46 ms, flat out 7 ms, first frame 13 ms | 33 calls, 124760 triangles, phone upright 3.6 ms, phone sideways 4 ms, laptop 3.6 ms, full HD 4.8 ms
+Sunset: 55 fps, 1% low 15, p50 16.7 p95 33.3 p99 50 max 83.3 ms | processor 1.4 (max 13.4) ms, card 8.36 ms, flat out 7.9 ms, first frame 8 ms | 31 calls, 137792 triangles, phone upright 4.5 ms, phone sideways 5.1 ms, laptop 4.7 ms, full HD 6.1 ms
+Clear night: 57 fps, 1% low 15, p50 16.7 p95 16.8 p99 50 max 83.3 ms | processor 1.5 (max 15) ms, card 8.18 ms, flat out 8.9 ms, first frame 7 ms | 35 calls, 190528 triangles, phone upright 4.6 ms, phone sideways 5.5 ms, laptop 4.7 ms, full HD 6.6 ms
+Night with aurora: 57 fps, 1% low 20, p50 16.7 p95 16.8 p99 33.4 max 50 ms | processor 1.4 (max 10.7) ms, card 6.76 ms, flat out 6.5 ms, first frame 5 ms | 33 calls, 159480 triangles, phone upright 4.3 ms, phone sideways 4.2 ms, laptop 4.3 ms, full HD 6.4 ms
+Dust storm: 56 fps, 1% low 15, p50 16.7 p95 16.8 p99 66.6 max 66.7 ms | processor 1.6 (max 15) ms, card 9.3 ms, flat out 8.7 ms, first frame 29 ms | 33 calls, 124976 triangles, phone upright 4.5 ms, phone sideways 6.4 ms, laptop 6 ms, full HD 8.5 ms
+Distant structures: 57 fps, 1% low 24, p50 16.7 p95 33.3 p99 33.4 max 50 ms | processor 1.6 (max 12.6) ms, card 6.69 ms, flat out 6.5 ms, first frame 6 ms | 35 calls, 131600 triangles, phone upright 5.3 ms, phone sideways 5.6 ms, laptop 6.1 ms, full HD 9.1 ms
+Inside the temple: 56 fps, 1% low 17, p50 16.7 p95 16.8 p99 50 max 66.7 ms | processor 1.5 (max 12.1) ms, card 8.75 ms, flat out 8.6 ms, first frame 20 ms | 29 calls, 156550 triangles, phone upright 4.4 ms, phone sideways 5.5 ms, laptop 5.1 ms, full HD 6.7 ms
+Tornado: 56 fps, 1% low 15, p50 16.7 p95 16.8 p99 33.4 max 83.3 ms | processor 2.1 (max 12.8) ms, card 9.01 ms, flat out 9.3 ms, first frame 9 ms | 34 calls, 125212 triangles, phone upright 5.8 ms, phone sideways 5.8 ms, laptop 4.7 ms, full HD 10.4 ms
+Jogging: 58 fps, 1% low 17, p50 16.7 p95 16.8 p99 33.4 max 66.6 ms | processor 2.9 (max 14.3) ms, card 6.46 ms, flat out 7.7 ms, first frame 14 ms | 32 calls, 135122 triangles, phone upright 5.2 ms, phone sideways 5.9 ms, laptop 5.7 ms, full HD 6.3 ms
+
+===== e72297c/run1
+Card: ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 1060 with Max-Q Design/PCIe/SSE2, OpenGL ES 3.2)
+Screen: 1600x900, 1 dots a point
+Start-up: code 131 ms, textures 707 ms, ground 2296 ms, programs 2296 ms, first picture 2655 ms
+
+Daytime: 57 fps, 1% low 20, p50 16.7 p95 33.3 p99 33.4 max 50.1 ms | processor 1.7 (max 14.9) ms, card 8.57 ms, flat out 8.5 ms, first frame 19 ms | 33 calls, 124758 triangles, phone upright 5 ms, phone sideways 7.1 ms, laptop 5.6 ms, full HD 8.5 ms
+Sunset: 58 fps, 1% low 24, p50 16.7 p95 16.8 p99 33.4 max 50.1 ms | processor 1.5 (max 12.2) ms, card 9.54 ms, flat out 8.2 ms, first frame 12 ms | 31 calls, 137792 triangles, phone upright 4.4 ms, phone sideways 4.6 ms, laptop 4.4 ms, full HD 6 ms
+Clear night: 56 fps, 1% low 20, p50 16.7 p95 33.3 p99 49.9 max 50 ms | processor 1.7 (max 16.2) ms, card 8.7 ms, flat out 9.4 ms, first frame 9 ms | 35 calls, 190528 triangles, phone upright 5.6 ms, phone sideways 6 ms, laptop 5.1 ms, full HD 7.1 ms
+Night with aurora: 59 fps, 1% low 30, p50 16.7 p95 16.8 p99 33.3 max 33.4 ms | processor 1.7 (max 12.1) ms, card 7.24 ms, flat out 7 ms, first frame 4 ms | 33 calls, 159486 triangles, phone upright 4.4 ms, phone sideways 4.8 ms, laptop 4.5 ms, full HD 6.2 ms
+Dust storm: 58 fps, 1% low 20, p50 16.7 p95 16.8 p99 33.4 max 50.1 ms | processor 1.7 (max 12.9) ms, card 9.9 ms, flat out 7 ms, first frame 14 ms | 33 calls, 124976 triangles, phone upright 5.2 ms, phone sideways 7 ms, laptop 5.6 ms, full HD 9.1 ms
+Distant structures: 57 fps, 1% low 20, p50 16.7 p95 33.3 p99 33.4 max 66.7 ms | processor 1.5 (max 10.1) ms, card 8.27 ms, flat out 8.7 ms, first frame 6 ms | 35 calls, 131598 triangles, phone upright 6.5 ms, phone sideways 5.5 ms, laptop 4.8 ms, full HD 6.6 ms
+Inside the temple: 57 fps, 1% low 20, p50 16.7 p95 16.8 p99 50 max 50.1 ms | processor 1.3 (max 12.1) ms, card 9.53 ms, flat out 9.4 ms, first frame 15 ms | 29 calls, 156550 triangles, phone upright 5.5 ms, phone sideways 6 ms, laptop 5.6 ms, full HD 8 ms
+Tornado: 58 fps, 1% low 24, p50 16.7 p95 16.8 p99 33.4 max 50.1 ms | processor 1.7 (max 12.8) ms, card 8.06 ms, flat out 9.3 ms, first frame 1138 ms | 34 calls, 125190 triangles, phone upright 5.2 ms, phone sideways 5.3 ms, laptop 7.3 ms, full HD 12.9 ms
+Jogging: 56 fps, 1% low 17, p50 16.7 p95 33.3 p99 50 max 66.7 ms | processor 2.9 (max 13.3) ms, card 6.56 ms, flat out 8.6 ms, first frame 9 ms | 32 calls, 135678 triangles, phone upright 5.7 ms, phone sideways 5.4 ms, laptop 5.1 ms, full HD 6.7 ms
+
+===== 990f8de/run3
+Card: ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 1060 with Max-Q Design/PCIe/SSE2, OpenGL ES 3.2)
+Screen: 1600x900, 1 dots a point
+Start-up: code 150 ms, textures 734 ms, ground 2033 ms, programs 2033 ms, first picture 2373 ms
+
+Daytime: 54 fps, 1% low 9, p50 16.7 p95 16.8 p99 66.6 max 133.4 ms | processor 1.6 (max 16.7) ms, card 6.03 ms, flat out 7.4 ms, first frame 13 ms | 33 calls, 124758 triangles, phone upright 3.3 ms, phone sideways 5.4 ms, laptop 5.3 ms, full HD 6.7 ms
+Sunset: 55 fps, 1% low 17, p50 16.7 p95 33.3 p99 50 max 66.7 ms | processor 1.5 (max 15.9) ms, card 8.14 ms, flat out 8 ms, first frame 11 ms | 31 calls, 137792 triangles, phone upright 3.9 ms, phone sideways 4.8 ms, laptop 4.5 ms, full HD 6 ms
+Clear night: 54 fps, 1% low 13, p50 16.7 p95 33.3 p99 50.1 max 83.3 ms | processor 1.4 (max 15.3) ms, card 7.38 ms, flat out 8.2 ms, first frame 6 ms | 35 calls, 190528 triangles, phone upright 4.9 ms, phone sideways 5.7 ms, laptop 5.3 ms, full HD 6.8 ms
+Night with aurora: 55 fps, 1% low 9, p50 16.7 p95 16.8 p99 83.3 max 116.7 ms | processor 1.5 (max 10.1) ms, card 6.46 ms, flat out 6.5 ms, first frame 6 ms | 33 calls, 159486 triangles, phone upright 4.6 ms, phone sideways 4.2 ms, laptop 4.8 ms, full HD 6 ms
+Dust storm: 56 fps, 1% low 20, p50 16.7 p95 33.2 p99 50 max 50 ms | processor 1.5 (max 15.5) ms, card 9.48 ms, flat out 9.7 ms, first frame 32 ms | 32 calls, 124340 triangles, phone upright 5.5 ms, phone sideways 5.8 ms, laptop 5.2 ms, full HD 9.3 ms
+Distant structures: 57 fps, 1% low 15, p50 16.7 p95 16.8 p99 49.9 max 83.4 ms | processor 1.6 (max 12) ms, card 6.37 ms, flat out 8.4 ms, first frame 5 ms | 35 calls, 131598 triangles, phone upright 4.8 ms, phone sideways 5.2 ms, laptop 6.4 ms, full HD 9 ms
+Inside the temple: 46 fps, 1% low 5, p50 16.7 p95 50 p99 100.1 max 316.6 ms | processor 1.4 (max 11.8) ms, card 9.81 ms, flat out 10.2 ms, first frame 13 ms | 29 calls, 156550 triangles, phone upright 6 ms, phone sideways 7 ms, laptop 5.9 ms, full HD 8.5 ms
+Tornado: 56 fps, 1% low 17, p50 16.7 p95 16.8 p99 50 max 66.6 ms | processor 2 (max 15.5) ms, card 9.39 ms, flat out 7.8 ms, first frame 11 ms | 34 calls, 125192 triangles, phone upright 5.8 ms, phone sideways 5.8 ms, laptop 4.8 ms, full HD 11.5 ms
+Jogging: 55 fps, 1% low 9, p50 16.7 p95 16.8 p99 66.6 max 166.7 ms | processor 3 (max 17) ms, card 7.14 ms, flat out 9.2 ms, first frame 11 ms | 36 calls, 136094 triangles, phone upright 6.4 ms, phone sideways 6.9 ms, laptop 6.5 ms, full HD 8 ms
+
+===== e72297c/run2
+Card: ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 1060 with Max-Q Design/PCIe/SSE2, OpenGL ES 3.2)
+Screen: 1600x900, 1 dots a point
+Start-up: code 142 ms, textures 710 ms, ground 2035 ms, programs 2035 ms, first picture 2377 ms
+
+Daytime: 58 fps, 1% low 20, p50 16.7 p95 16.8 p99 33.4 max 50 ms | processor 1.7 (max 10.3) ms, card 7.45 ms, flat out 7.3 ms, first frame 14 ms | 33 calls, 124758 triangles, phone upright 4.1 ms, phone sideways 4 ms, laptop 4 ms, full HD 6.7 ms
+Sunset: 54 fps, 1% low 13, p50 16.7 p95 33.3 p99 50 max 83.4 ms | processor 1.5 (max 14.7) ms, card 9.22 ms, flat out 8.4 ms, first frame 9 ms | 31 calls, 137790 triangles, phone upright 4.4 ms, phone sideways 5.4 ms, laptop 4.5 ms, full HD 6.9 ms
+Clear night: 55 fps, 1% low 13, p50 16.7 p95 33.3 p99 66.6 max 83.4 ms | processor 1.6 (max 12.1) ms, card 9.47 ms, flat out 9.4 ms, first frame 9 ms | 35 calls, 190530 triangles, phone upright 5.3 ms, phone sideways 5.8 ms, laptop 4.9 ms, full HD 7.1 ms
+Night with aurora: 58 fps, 1% low 20, p50 16.7 p95 16.8 p99 33.4 max 50 ms | processor 1.5 (max 15.4) ms, card 6.54 ms, flat out 6.4 ms, first frame 6 ms | 33 calls, 159484 triangles, phone upright 4 ms, phone sideways 4.2 ms, laptop 3.5 ms, full HD 5.2 ms
+Dust storm: 59 fps, 1% low 30, p50 16.7 p95 16.8 p99 33.4 max 33.4 ms | processor 1.9 (max 12.1) ms, card 9.89 ms, flat out 10.4 ms, first frame 21 ms | 32 calls, 123830 triangles, phone upright 5.3 ms, phone sideways 6.4 ms, laptop 5.9 ms, full HD 8.6 ms
+Distant structures: 58 fps, 1% low 24, p50 16.7 p95 16.8 p99 33.4 max 50.1 ms | processor 1.5 (max 12.1) ms, card 6.65 ms, flat out 6.5 ms, first frame 4 ms | 35 calls, 131598 triangles, phone upright 3.2 ms, phone sideways 3.6 ms, laptop 3.7 ms, full HD 4.7 ms
+Inside the temple: 56 fps, 1% low 20, p50 16.7 p95 16.8 p99 50 max 50.1 ms | processor 1.5 (max 11.9) ms, card 9.52 ms, flat out 9.6 ms, first frame 14 ms | 29 calls, 156550 triangles, phone upright 5.7 ms, phone sideways 6.9 ms, laptop 5.7 ms, full HD 8.8 ms
+Tornado: 56 fps, 1% low 15, p50 16.7 p95 16.8 p99 50.1 max 66.7 ms | processor 1.7 (max 15.4) ms, card 8.48 ms, flat out 9.4 ms, first frame 9 ms | 34 calls, 125186 triangles, phone upright 6.2 ms, phone sideways 5.4 ms, laptop 5.3 ms, full HD 7.6 ms
+Jogging: 59 fps, 1% low 30, p50 16.7 p95 16.8 p99 33.3 max 33.4 ms | processor 2.7 (max 12.7) ms, card 6.28 ms, flat out 9.2 ms, first frame 9 ms | 35 calls, 135524 triangles, phone upright 7.7 ms, phone sideways 7.4 ms, laptop 6.7 ms, full HD 12.6 ms
