@@ -3,12 +3,12 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { rng } from 'base/random.js';
 
-export const PALE = 0, DARK = 1, VOID = 2, GREEN = 3, ROCK = 4, STRAW = 5;
+export const PALE = 0, DARK = 1, VOID = 2, GREEN = 3, ROCK = 4, STRAW = 5, SAND = 6; // SAND only shows in rooms drawn by their own lamps
 const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), eu = new THREE.Euler(), v3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
 const FACES = [[1, 0, 4, 5], [3, 2, 6, 7], [0, 3, 7, 4], [2, 1, 5, 6], [7, 6, 5, 4], [0, 1, 2, 3]];
 
 export class Mason {
-  constructor(seed) { this.r = rng(seed); this.p = []; this.n = []; this.f = []; this.m = []; this.solids = []; this.rooms = []; }
+  constructor(seed) { this.r = rng(seed); this.p = []; this.n = []; this.f = []; this.m = []; this.solids = []; this.rooms = []; this.gates = []; } // gates: doorways that lead somewhere else
   // Eight corners: four below, four above, each going round the same way.
   hex(c, o = {}) {
     const { mat = PALE, course = 0, glyph = 0, solid = true } = o, seed = o.seed ?? this.r();
@@ -39,6 +39,16 @@ export class Mason {
       for (const p of c) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); }
       this.solids.push({ planes, lo, hi });
     }
+    return this;
+  }
+  // Ground made small, as on a table: (n + 1)^2 points, and at(i, j) gives [x, y, z] for each.
+  terrain(n, at, mat = SAND) {
+    const P = (i, j) => at(Math.max(0, Math.min(n, i)), Math.max(0, Math.min(n, j)));
+    const normal = (i, j) => { const a = P(i - 1, j), b = P(i + 1, j), c = P(i, j - 1), d = P(i, j + 1), u = b.map((v, k) => v - a[k]), w = d.map((v, k) => v - c[k]), q = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...q) * (q[1] < 0 ? -1 : 1); return q.map(v => v / l); };
+    const all = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) all.push([at(i, j), normal(i, j)]);
+    const up = (all[1][0][0] - all[0][0][0]) * (all[n + 1][0][2] - all[0][0][2]) < 0; // which way round the points go
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * (n + 1) + i, a = k, b = k + 1, c = k + n + 2, d = k + n + 1;
+      for (const v of up ? [a, b, c, a, c, d] : [a, c, b, a, d, c]) { const [p, q] = all[v]; this.p.push(...p); this.n.push(...q); this.f.push(p[0], p[2], 90, 90); this.m.push(mat, 0, 0.37, 0); } }
     return this;
   }
   // A block standing on (x, y, z). tx and tz narrow its top; dx and dz push the top sideways.

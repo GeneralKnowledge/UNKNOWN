@@ -5,6 +5,7 @@ import { Clip, LEVELS, S0 } from './ground.js';
 import { Sky, makeStars } from './sky.js';
 import { paintSurfaces } from './surfaces.js';
 import { hash, smooth } from './random.js';
+import { Mason } from './blocks.js';
 import { Meteors } from './storms.js';
 import { summary } from './bench.js';
 import * as SH from './glsl.js';
@@ -60,6 +61,8 @@ export class Stage {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.flat = new THREE.Camera();
     this.ceilMat = new THREE.ShaderMaterial({ vertexShader: SH.ceilV, fragmentShader: SH.ceilF, uniforms: { tH: this.U.tH, uO: this.U.uO, uLight: this.U.uLight, uL: u(0), uHard: u(0.12) }, depthTest: false, depthWrite: false });
     this.depthMat = new THREE.ShaderMaterial({ vertexShader: SH.depthV, fragmentShader: SH.depthF, side: THREE.DoubleSide });
+    this.deepU = { uDeepAmb: u(new THREE.Vector3()), uDeepFog: u(new THREE.Vector4()), uLampP: u([0, 1, 2].map(() => new THREE.Vector3())), uLampC: u([0, 1, 2].map(() => new THREE.Vector4())) };
+    this.deepStone = this.mat(SH.builtV, SH.builtF, { uRoomA: { value: v4() }, uRoomB: { value: v4() }, uDoor: { value: v4() }, uSeen: { value: 1 }, uCarve: { value: 0 }, ...this.deepU }, { defines: { DEEP: 1 } }); this.rehearse(new THREE.Mesh(new Mason(0.5).block(0, 0, 0, 1, 1, 1).geometry(), this.deepStone));
     this.stone = this.stoneMat(); this.mark('textures');
   }
   mark(name) { this.marks[name] = Math.round(performance.now()); } // when each part of starting up was done, ms after the page opened
@@ -126,7 +129,7 @@ export class Stage {
     const A = this.amb[0], L = sky.lightCol, el = Math.max(0.1, sky.light.y); U.uDustCol.value.setRGB(0.70 * (A.r * 0.45 + L.r * el * 0.12), 0.45 * (A.g * 0.45 + L.g * el * 0.12), 0.25 * (A.b * 0.40 + L.b * el * 0.12));
     const y = sky.sun.y, dusk = U.uDusk.value = smooth(-0.30, -0.03, y) * (1 - smooth(0.10, 0.36, y)) * (1 - o); if (y > -0.03) { sky.lightCol.r *= 1 + 0.10 * dusk; sky.lightCol.g *= 1 - 0.16 * dusk; sky.lightCol.b *= 1 - 0.40 * dusk; }
     U.uNight.value = sky.night; this.dome.material.uniforms.uMoonB.value = sky.moonBright; this.dome.material.uniforms.uEcl.value = e;
-    this.tm.makeRotationAxis(this.wheel, T * Math.PI * 2); this.back.setFromMatrix4(this.tm); this.turn.copy(this.back).transpose();
+    this.tm.makeRotationAxis(this.wheel, T * Math.PI * 2 + (this.spin ?? 0)); this.back.setFromMatrix4(this.tm); this.turn.copy(this.back).transpose();
     const lum = 0.35 * (L.r * 0.3 + L.g * 0.6 + L.b * 0.1) * Math.max(0.12, sky.light.y) + (A.r * 0.3 + A.g * 0.6 + A.b * 0.1);
     let want = Math.min(7, 0.52 * (1 + 0.8 * sky.night) / Math.pow(lum + 0.004, 0.66)) * (1 - 0.38 * o) * (1 - 0.45 * e);
     want *= (1 + 2 * inside * (1 - 0.6 * sky.night)) * (1 - 0.35 * storm);
@@ -156,6 +159,12 @@ export class Stage {
     Object.assign(s, { w, h, px }); this.renderer.setPixelRatio(px); this.renderer.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = this.wide[w > h ? 0 : 1]; this.cam.updateProjectionMatrix();
   }
   // Somewhere new, all at once.
+  // A room of its own, away from the world: only it is drawn, by its own lamps. sky: whether it is open above.
+  // lamps: [{ at:[x,y,z] in the world, c:[r,g,b], r: reach }], at most three. null to come back out.
+  enter(deep) {
+    this.deep = deep; const D = this.deepU; if (!deep) return; D.uDeepAmb.value.fromArray(deep.ambient); D.uDeepFog.value.set(...deep.fog, deep.thick);
+    for (let i = 0; i < 3; i++) D.uLampC.value[i].set(...(deep.lamps[i]?.c ?? [0, 0, 0]), deep.lamps[i]?.r ?? 1);
+  }
   settle(T, l) { const { x, z } = this.eye; if (l !== undefined) return this.clip.reset(l, x, z, T); for (let i = 0; i < LEVELS; i++) this.clip.reset(i, x, z, T); this.frame = 0; }
   draw(T, { full = false, budget = 2.5, fast = false } = {}) {
     const { eye: e, U, cam, clip, renderer: r } = this; this.#fit();
@@ -164,10 +173,17 @@ export class Stage {
     for (let l = 0; l < LEVELS; l++) { const s = S0 * 2 ** l, m = v => { v = (v / s) % 256; return v < 0 ? v + 256 : v; }; U.uO.value[l].set(m(e.x), m(e.z)); }
     const m = v => ((v % 512) + 512) % 512; U.uCamMod.value.set(m(e.x), m(e.z)); U.uCam.value.set(e.x, e.y, e.z);
     for (const p of this.placed) p.object.position.set(p.at.x - e.x, p.at.y - e.y, p.at.z - e.z);
+    if (this.deep) return this.#drawDeep();
     if (full) for (let l = 0; l < LEVELS; l++) this.#shadeDunes(l); else { this.#shadeDunes(this.frame % LEVELS); if (fast) this.#shadeDunes((this.frame * 3 + 1) % LEVELS); }
     this.#shadows(full); this.#layGround();
     this.stars.visible = U.uNight.value > 0.01; this.stars.material.uniforms.uPx.value = Math.max(1.4, this.size.px * 1.35);
     r.setRenderTarget(null); if (!this.warmed) this.#dress(); r.clear(); r.render(this.scene, cam);
+  }
+  #drawDeep() {
+    const { eye: e, deep, scene, cam, renderer: r, deepU: D, U } = this, keep = new Set(deep.sky ? [...deep.objects, this.dome, this.stars] : deep.objects), hid = scene.children.filter(o => o.visible && !keep.has(o));
+    deep.lamps.forEach((l, i) => { D.uLampP.value[i].set(l.at[0] - e.x, l.at[1] - e.y, l.at[2] - e.z); if (l.flicker) { const t = U.uTime.value, k = 1 + l.flicker * (Math.sin(t * 9.1) * 0.5 + Math.sin(t * 13.7 + 1) * 0.35 + Math.sin(t * 23.3) * 0.25); D.uLampC.value[i].set(l.c[0] * k, l.c[1] * k, l.c[2] * k, l.r); } });
+    for (const o of hid) o.visible = false; if (deep.sky) this.stars.visible = U.uNight.value > 0.01; else U.uNight.value = 0;
+    r.setRenderTarget(null); r.setClearColor(0, 1); r.clear(); r.render(scene, cam); for (const o of hid) o.visible = true;
   }
   // Draws everything once before anyone is looking, hidden things too: some graphics drivers only finish a
   // program when it is first drawn with, which can take a second.
