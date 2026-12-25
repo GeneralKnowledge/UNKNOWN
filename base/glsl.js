@@ -14,7 +14,7 @@ uniform float uExp, uHaze, uStorm, uTime, uNight, uFrost, uHeat, uGust;
 uniform vec2 uWind;
 uniform vec4 uWall;                 // a wall of dust: its front down the wind from here, depth, height, thickness
 uniform vec4 uFlash; uniform vec3 uFlashCol; // lightning: which way, how bright
-uniform vec3 uDim; uniform float uCloud,uStormy;
+uniform vec3 uDim; uniform float uCloud,uStormy,uDusk;
 float sat(float x){return clamp(x,0.,1.);}
 float hash12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float hash11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
@@ -52,7 +52,13 @@ vec3 skyAt(vec3 d){
   vec2 s=normalize(uSun.xz+vec2(1e-5,0.));vec2 h=normalize(d.xz+vec2(1e-6,0.));
   float az=acos(clamp(dot(s,h),-1.,1.))/3.14159265,el=asin(clamp(d.y,0.,1.))/1.5707963;
   vec2 u=vec2(pow(az,1./1.5),sqrt(el));
-  return texture2D(tSky,(u*39.+.5)/40.).rgb*uDim;
+  vec3 c=texture2D(tSky,(u*39.+.5)/40.).rgb;
+  // low sun: embers along the horizon towards it, rose above and behind
+  float to=.5+.5*dot(s,h),lowd=exp(-max(d.y,0.)*5.5);
+  c*=mix(vec3(1.),mix(vec3(1.04,.84,1.02),vec3(1.38,.74,.40),to*to*lowd+.25*lowd),uDusk*(.35+.65*lowd));
+  // night keeps a little warmth low down
+  c+=uNight*vec3(.0026,.0014,.0007)*exp(-max(d.y,0.)*9.);
+  return c*uDim;
 }
 vec3 wallOf(vec3 col,vec3 v,float d){
   if(uWall.w<=0.)return col;
@@ -70,8 +76,8 @@ vec3 wallOf(vec3 col,vec3 v,float d){
 }
 vec3 air(vec3 col,vec3 p){
   float d=length(p);vec3 v=p/max(d,1e-4);
-  float low=exp(-max(p.y,0.)*.004);
-  float f=1.-exp(-pow(d*uHaze,1.25)*mix(.55,1.,low));
+  float low=exp(-max(p.y+uCam.y-8.,0.)*.016);   // haze lies in the hollows, so ridges stand one behind another
+  float f=1.-exp(-pow(d*uHaze,1.25)*mix(.50,1.22,low));
   vec3 a=skyAt(normalize(vec3(v.x,max(v.y,.012),v.z)));
   a=mix(a,uDustCol,.12);
   col=mix(col,a,f);
@@ -81,11 +87,12 @@ vec3 air(vec3 col,vec3 p){
 vec3 flash(vec3 n){return uFlashCol*uFlash.w*(.22+.9*sat(dot(n,uFlash.xyz)));}
 `;
 const FRAG = COMMON + /* glsl */`
+float gBlue=.86;                          // how far night takes colour away: the sky keeps more of its own
 vec3 film(vec3 c){
   c=max(c*uExp,0.);
   float l=dot(c,vec3(.25,.65,.1));
   c=mix(c,vec3(l),.25*smoothstep(1.5,8.,l));
-  c=mix(c,vec3(.72,.92,1.35)*dot(c,vec3(.25,.55,.2)),uNight*.62);
+  c=mix(c,vec3(.60,.90,1.42)*dot(c,vec3(.25,.55,.2)),uNight*uNight*gBlue);
   c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
   c=pow(clamp(c,0.,1.),vec3(1./2.2));
   return c+(hash12(gl_FragCoord.xy+fract(uTime)*61.)-.5)/200.;
@@ -140,7 +147,7 @@ void main(){
   float ph2=dot(w,vec2(281.,163.))*K+n1.z*16.+n0.x*20.;
   float sk=ph+.62*sin(ph),sk2=ph2+.6*sin(ph2);
   vec2 rd=normalize(vec2(.815,.579));
-  float calm=.35+1.1*smoothstep(.2,.8,n1.w)*smoothstep(.05,.45,n2.x+.25);
+  float calm=(.30+1.15*smoothstep(.2,.8,n1.w)*smoothstep(.05,.45,n2.x+.25))*mix(.30,1.25,smoothstep(.34,.62,n0.y+.22*(n1.x-.5))); // smooth reaches, and reaches the wind has combed
   vec2 bump=rd*cos(sk)*(1.+.62*cos(ph))*.24*r1f*calm+rd*cos(sk2)*(1.+.6*cos(ph2))*.14*r2f*(.4+n1.x);
   float close=1.-smoothstep(5.,34.,d);
   bump+=(g0.zw-.5)*.95*close*(1.-slip*.4);
@@ -179,6 +186,7 @@ void main(){
   float dif=sat(nl);dif=mix(dif,sat((nl+.12)/1.12),.35);
   float graze=pow(1.-nv,4.)*sat(dot(-V,L)*.5+.5);
   vec3 c=alb*uLightCol*sh*(dif*.36*mix(1.,form,.5)+graze*sat(nl*4.)*.06);
+  c+=alb*uLightCol*sh*smoothstep(.10,.55,dome)*sat(nl*3.)*.085*(1.-cover);                // the lip of a dune
   vec3 amb=mix(uAmbSide,uAmbUp,sat(n.y*.5+.5*n.y*n.y));
   c+=alb*amb*.37*form*form;c+=alb*flash(n);
   c+=alb*alb*uLightCol*max(uLight.y,.04)*.10*form*(1.-.4*n.y);      // light coming up off other sand
@@ -265,8 +273,17 @@ void main(){
     bump+=vec2(sgn.x*jx,sgn.y*jy)*.55*vis+(vec2(hash11(h*77.),hash11(h*177.))-.5)*.09;
   }
   if(ch>5.)alb*=vec3(.74,.66,.62);
-  // worn edges
-  vec2 ed=vec2(vF.z-abs(uv.x),min(uv.y,vF.w-uv.y));float ew=.05+.16*n2.x;
+  // each block weathered in its own way; long cracks; the wind has scoured the lowest courses
+  float y=vP.y+uCam.y,gy=y-groundAt(vP.xz,int(lodAt(vP.xz)));
+  if(id<1.5){
+    float near=1.-smoothstep(90.,320.,d),ck=abs(n2.x-.5+.10*(n3.x-.5)),cr=smoothstep(.016+fw*.12,0.,ck)*smoothstep(.56,.74,n1.y)*near;
+    alb*=1.-.62*cr;bump+=(n2.zw-.5)*2.2*cr;
+    float sc=(1.-smoothstep(.6,5.5,gy+3.*(n1.x-.5)))*step(.5,1.-abs(g.y));
+    bump+=(s1.zw-.5)*.9*sc*near;alb*=mix(vec3(1.),vec3(1.10,.98,.84)*(.80+.34*s1.x),sc);
+    alb*=mix(vec3(1.),mix(vec3(1.08,.95,.82),vec3(.90,.98,1.05),hash11(vM.z*63.)),.45);
+  }
+  // worn and chipped edges
+  vec2 ed=vec2(vF.z-abs(uv.x),min(uv.y,vF.w-uv.y));float ew=.05+.16*n2.x+.42*smoothstep(.60,.78,n3.x*.55+n2.y*.5);
   float ex=1.-smoothstep(0.,ew,ed.x),ey=1.-smoothstep(0.,ew,ed.y),ek=1.-smoothstep(.05,.4,fw);
   bump+=vec2(sign(uv.x)*ex,(uv.y<vF.w*.5?-1.:1.)*ey)*.5*ek;alb*=1.+.18*max(ex,ey)*ek;
   if(abs(g.y)<.7&&id<3.)alb*=.62+.62*stain;
@@ -279,7 +296,6 @@ void main(){
   }
   n=normalize(g+t*bump.x+b*bump.y+rn);
   // sand lying on ledges and drifted against the foot
-  float y=vP.y+uCam.y,gy=y-groundAt(vP.xz,int(lodAt(vP.xz)));
   float sd=max(smoothstep(.75,.95,g.y)*smoothstep(.42,.72,n1.x+.35*n2.x),1.-smoothstep(.05,.9+1.6*n1.y,gy+n2.x*.5))*step(id,4.5);
   float inA=0.,amb=1.;
   for(int i=0;i<2;i++){vec3 q=abs(vL-uRoomA[i].xyz)-uRoomB[i].xyz;float in1=1.-smoothstep(-.02,.25,max(q.x,max(q.y,q.z)));
@@ -337,24 +353,24 @@ ${FRAG}
 uniform sampler2D tMilky;uniform mat3 uTurn;uniform vec3 uMoon;uniform float uMoonB,uEcl,uAur,uHalo;
 varying vec3 vD;
 void main(){
-  vec3 v=normalize(vD);
+  vec3 v=normalize(vD);gBlue=.18;
   vec3 c=skyAt(vec3(v.x,max(v.y,0.),v.z));
   float cs=dot(v,uSun);
-  c+=uSunDisc*(1.-uEcl)*(smoothstep(.99994,.99997,cs)*220.+pow(sat(cs),2200.)*9.+pow(sat(cs),240.)*1.1);
+  c+=uSunDisc*(1.-uEcl)*(smoothstep(.99994,.99997,cs)*220.+pow(sat(cs),2200.)*9.*(1.-.6*uDusk)+pow(sat(cs),240.)*1.1*(1.-.55*uDusk))*mix(vec3(1.),vec3(1.25,.70,.34),uDusk);
   // the river of stars
   vec3 s=uTurn*v;vec2 e=vec2(atan(s.z,s.x)/6.2831853+.5,acos(clamp(s.y,-1.,1.))/3.14159265);
   vec3 mw=textureLod(tMilky,e,0.).rgb;
-  c+=mw*mw*.055*uNight*smoothstep(-.02,.22,v.y);
+  c+=pow(mw,vec3(2.5))*vec3(.92,.96,1.12)*.20*(1.-.45*uMoonB*smoothstep(-.05,.3,uMoon.y))*uNight*smoothstep(-.02,.20,v.y);
   // the moon, lit from where the sun is
   float cm=dot(v,uMoon);
-  if(cm>.99985&&uNight>0.){
-    vec3 x=normalize(cross(vec3(0.,1.,0.),uMoon)),y=cross(uMoon,x);const float R=.0135;
+  if(cm>.9993&&uNight>0.){
+    vec3 x=normalize(cross(vec3(0.,1.,0.),uMoon)),y=cross(uMoon,x);const float R=.034;
     vec2 q=vec2(dot(v,x),dot(v,y))/R;float r2=dot(q,q);
-    if(r2<1.){vec3 n=x*q.x+y*q.y-uMoon*sqrt(1.-r2);float li=sat(dot(n,uSun)*1.4+.03);
-      float m=texture2D(tN,q*.11+.4).x*.6+texture2D(tN,q*.31).x*.4;
-      float a=smoothstep(1.,.95,r2);c=mix(c,c*.2+vec3(1.,.96,.88)*.42*li*(.45+.8*m),a*uNight);}
+    if(r2<1.){vec3 n=x*q.x+y*q.y-uMoon*sqrt(1.-r2);vec4 k=texture(tM,vec3(q*.23+.31,3.)),k2=texture(tM,vec3(q*.61+.12,3.));n=normalize(n-x*(k.z-.5)*.55-y*(k.w-.5)*.55-x*(k2.z-.5)*.35-y*(k2.w-.5)*.35);float li=sat(dot(n,uSun)*1.5)+.012;
+      float m=smoothstep(.30,.68,texture2D(tN,q*.10+.4).x*.7+texture2D(tN,q*.33).x*.3)*.85+.15*k.y;
+      float a=smoothstep(1.,.95,r2);c=mix(c,c*.35+vec3(1.,.95,.86)*mix(.30,.075,uMoonB)*li*(.26+1.05*m),a*uNight);}
   }
-  c+=vec3(.55,.7,1.)*.010*pow(sat(cm),700.)*uMoonB*uNight+vec3(.5,.66,1.)*.004*pow(sat(cm),40.)*uMoonB*uNight;
+  c+=vec3(.6,.74,1.)*.012*pow(sat(cm),420.)*uMoonB*uNight+vec3(.42,.60,1.)*.0045*pow(sat(cm),26.)*uMoonB*uNight;
   if(uHalo>0.&&cs>0.){float a=acos(clamp(cs,-1.,1.));c+=uSunDisc*uHalo*(.34*exp(-pow((a-.384)/.014,2.))+.10*exp(-pow((a-.41)/.05,2.)))*vec3(1.1,1.,.92)*step(.0,v.y);}
   // the sun put out, and a broken ring where it was
   if(uEcl>0.&&cs>.9){vec3 x=normalize(cross(vec3(0.,1.,0.),uSun)),y=cross(uSun,x);vec2 q=vec2(dot(v,x),dot(v,y));float r=length(q);
@@ -382,16 +398,16 @@ void main(){
 }`;
 
 export const starV = /* glsl */`
-attribute vec4 aC;uniform mat3 uBack;uniform float uPx,uNight,uTime,uStorm,uGone,uVeil;varying vec4 vC;
+attribute vec4 aC;uniform mat3 uBack;uniform vec3 uMoon;uniform float uPx,uNight,uTime,uStorm,uGone,uVeil;varying vec4 vC;
 void main(){
   vec3 d=uBack*position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*d,1.);gl_Position=p.xyww;gl_Position.z=p.w*.999999;
   float tw=1.+.35*sin(uTime*(3.+7.*fract(aC.a*91.))+aC.a*700.)*smoothstep(.5,.05,d.y);
   // later on, there are fewer of them than there were
   float gone=step(uGone,fract(aC.a*517.3+aC.r));
-  float b=(aC.a*.9+.12)*uNight*smoothstep(.0,.16,d.y)*tw*exp(-uStorm*400.)*gone*(1.-uVeil);
-  gl_PointSize=uPx*(1.1+2.3*aC.a);vC=vec4(aC.rgb,b);
+  float b=(aC.a*.9+.12)*uNight*smoothstep(.0,.16,d.y)*tw*exp(-uStorm*400.)*gone*(1.-uVeil)*step(dot(d,uMoon),.99943);
+  gl_PointSize=uPx*(1.15+3.4*aC.a*aC.a);vC=vec4(aC.rgb,b);
 }`;
-export const starF = `varying vec4 vC;void main(){vec2 p=gl_PointCoord-.5;float a=exp(-dot(p,p)*14.)-.03;gl_FragColor=vec4(vC.rgb*vC.a*max(a,0.)*1.25,1.);}`;
+export const starF = `varying vec4 vC;void main(){vec2 p=gl_PointCoord-.5;float a=exp(-dot(p,p)*14.)-.03;gl_FragColor=vec4(vC.rgb*vC.a*max(a,0.)*1.9,1.);}`;
 
 // The river of stars, painted once.
 export const milkyF = /* glsl */`
@@ -517,3 +533,15 @@ void main(){
 
 export const boltV = `attribute float aU;attribute float aB;varying float vU,vB;void main(){vU=aU;vB=aB;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}`;
 export const boltF = `varying float vU,vB;uniform float uB;void main(){float a=1.-abs(vU);gl_FragColor=vec4((vec3(1.)*smoothstep(.80,.93,a)+vec3(.35,.45,1.)*a*a*a*.55)*uB*vB,1.);}`;
+
+// A shooting star: a thread of light between two places in the sky.
+export const meteorV = /* glsl */`
+uniform vec3 uA,uB;uniform float uAge,uPx;varying vec2 vQ;
+void main(){
+  float head=min(1.,uAge*1.5),tail=max(0.,head-.42);vec3 d=normalize(mix(uA,uB,mix(tail,head,position.x)));
+  vec4 a=projectionMatrix*vec4(mat3(viewMatrix)*normalize(uA),1.),b=projectionMatrix*vec4(mat3(viewMatrix)*normalize(uB),1.);
+  vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*d,1.);vec2 s=normalize(b.xy/b.w-a.xy/a.w+1e-5);
+  p.xy+=vec2(-s.y,s.x)*position.y*uPx*p.w;gl_Position=p.xyww;gl_Position.z=p.w*.999998;if(a.w<=0.||b.w<=0.)gl_Position=vec4(2.,2.,2.,1.);
+  vQ=position.xy;
+}`;
+export const meteorF = `varying vec2 vQ;uniform float uAge,uGlow;void main(){float a=(1.-abs(vQ.y))*pow(vQ.x,2.2)*smoothstep(1.,.62,uAge)*uGlow;gl_FragColor=vec4(mix(vec3(.55,.75,1.),vec3(1.,.97,.9),vQ.x)*a,1.);}`;

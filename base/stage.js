@@ -4,7 +4,8 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import { Clip, LEVELS, S0 } from './ground.js';
 import { Sky, makeStars } from './sky.js';
 import { paintSurfaces } from './surfaces.js';
-import { hash } from './random.js';
+import { hash, smooth } from './random.js';
+import { Meteors } from './storms.js';
 import { summary } from './bench.js';
 import * as SH from './glsl.js';
 
@@ -53,7 +54,7 @@ export class Stage {
       uO: u(Array.from({ length: LEVELS }, () => new THREE.Vector2())), uCamMod: u(new THREE.Vector2()), uCam: u(new THREE.Vector3()),
       uSun: u(sky.sun), uLight: u(sky.light), uLightCol: u(sky.lightCol), uAmbUp: u(sky.ambUp), uAmbSide: u(sky.ambSide), uSunDisc: u(sky.sunDisc),
       uDustCol: col(), uExp: u(1), uHaze: u(1 / 9000), uStorm: u(0), uTime: u(0), uNight: u(0), uFrost: u(0), uHeat: u(0), uGust: u(0.3), uWind: u(new THREE.Vector2(...wind)), uHorizon: u(0),
-      uWall: u(new THREE.Vector4(0, 1, 1, 0)), uFlash: u(new THREE.Vector4(0, 1, 0, 0)), uFlashCol: col(0.7, 0.82, 1.25), uDim: u(new THREE.Vector3(1, 1, 1)), uCloud: u(0), uStormy: u(0),
+      uWall: u(new THREE.Vector4(0, 1, 1, 0)), uFlash: u(new THREE.Vector4(0, 1, 0, 0)), uFlashCol: col(0.7, 0.82, 1.25), uDim: u(new THREE.Vector3(1, 1, 1)), uCloud: u(0), uStormy: u(0), uDusk: u(0),
     };
     this.#ground(); this.#heavens();
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.flat = new THREE.Camera();
@@ -112,8 +113,8 @@ export class Stage {
     this.turn = new THREE.Matrix3(); this.back = new THREE.Matrix3(); this.wheel = new THREE.Vector3(0, 0.5, -0.87).normalize(); this.tm = new THREE.Matrix4();
     this.dome = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), this.mat(SH.skyV, SH.skyF, { tMilky: u(milky.texture), uTurn: u(this.turn), uMoon: u(sky.moon), uMoonB: u(1), uEcl: u(0), uAur: u(0), uHalo: u(0) }, { side: THREE.BackSide, depthWrite: false }));
     this.dome.frustumCulled = false; this.dome.renderOrder = 5; this.scene.add(this.dome);
-    this.stars = new THREE.Points(geometry, new THREE.ShaderMaterial({ vertexShader: SH.starV, fragmentShader: SH.starF, uniforms: { uBack: u(this.back), uPx: u(2), uNight: U.uNight, uTime: U.uTime, uStorm: U.uStorm, uGone: u(0), uVeil: u(0) }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    this.stars.frustumCulled = false; this.stars.renderOrder = 6; this.scene.add(this.stars);
+    this.stars = new THREE.Points(geometry, new THREE.ShaderMaterial({ vertexShader: SH.starV, fragmentShader: SH.starF, uniforms: { uBack: u(this.back), uMoon: u(sky.moon), uPx: u(2), uNight: U.uNight, uTime: U.uTime, uStorm: U.uStorm, uGone: u(0), uVeil: u(0) }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.stars.frustumCulled = false; this.stars.renderOrder = 6; this.scene.add(this.stars); this.meteors = new Meteors(this);
   }
   // Light and air for this moment. overcast and eclipse (0..1) take the sun away; inside is how far into a dark room the eye is.
   light(T, dt, { inside = 0, storm = 0 } = {}) {
@@ -123,11 +124,13 @@ export class Stage {
     sky.lightCol.multiplyScalar(k); U.uDim.value.set(a, a * (1 - 0.03 * o), a * (1 - 0.05 * o + 0.10 * e));
     this.amb ??= [new THREE.Color(), new THREE.Color()]; this.amb[0].copy(sky.ambUp).multiplyScalar(a); this.amb[1].copy(sky.ambSide).multiplyScalar(a); U.uAmbUp.value = this.amb[0]; U.uAmbSide.value = this.amb[1];
     const A = this.amb[0], L = sky.lightCol, el = Math.max(0.1, sky.light.y); U.uDustCol.value.setRGB(0.70 * (A.r * 0.45 + L.r * el * 0.12), 0.45 * (A.g * 0.45 + L.g * el * 0.12), 0.25 * (A.b * 0.40 + L.b * el * 0.12));
+    const y = sky.sun.y, dusk = U.uDusk.value = smooth(-0.30, -0.03, y) * (1 - smooth(0.10, 0.36, y)) * (1 - o); if (y > -0.03) { sky.lightCol.r *= 1 + 0.10 * dusk; sky.lightCol.g *= 1 - 0.16 * dusk; sky.lightCol.b *= 1 - 0.40 * dusk; }
     U.uNight.value = sky.night; this.dome.material.uniforms.uMoonB.value = sky.moonBright; this.dome.material.uniforms.uEcl.value = e;
     this.tm.makeRotationAxis(this.wheel, T * Math.PI * 2); this.back.setFromMatrix4(this.tm); this.turn.copy(this.back).transpose();
     const lum = 0.35 * (L.r * 0.3 + L.g * 0.6 + L.b * 0.1) * Math.max(0.12, sky.light.y) + (A.r * 0.3 + A.g * 0.6 + A.b * 0.1);
     let want = Math.min(7, 0.52 * (1 + 0.8 * sky.night) / Math.pow(lum + 0.004, 0.66)) * (1 - 0.38 * o) * (1 - 0.45 * e);
     want *= (1 + 2 * inside * (1 - 0.6 * sky.night)) * (1 - 0.35 * storm);
+    this.meteors.update(dt, sky.night * (1 - o) * (1 - storm));
     this.exposure = first ? want : this.exposure + (want - this.exposure) * (1 - Math.exp(-dt * 1.6)); U.uExp.value = this.exposure;
   }
   #shadeDunes(l) { const r = this.renderer; this.quad.material = this.ceilMat; this.ceilMat.uniforms.uL.value = l; this.ceilMat.uniformsNeedUpdate = true; r.setRenderTarget(this.ceil, l); r.render(this.quad, this.flat); r.setRenderTarget(null); }

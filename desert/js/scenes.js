@@ -1,7 +1,7 @@
 // The views that are measured and looked at after every change to how things are drawn.
 // Used by the speed test in the pause menu and by base/tools/bench.mjs and look.mjs.
 export function scenes({ st, body, weather, shell, stage, update, settle, sample, home }) {
-  const at = (x, z, yaw, pitch, T, y) => { Object.assign(st, { x, z, yaw, pitch, T, y: y ?? sample(x, z, T) }); Object.assign(body, { vx: 0, vz: 0, vy: 0, ground: true, room: 0 }); };
+  const at = (x, z, yaw, pitch, T, y) => { Object.assign(st, { x, z, yaw, pitch, T, night: null, y: y ?? sample(x, z, T) }); Object.assign(body, { vx: 0, vz: 0, vy: 0, ground: true, room: 0 }); };
   const scene = (name, pose, { sky, ahead = 0, each } = {}) => ({
     name,
     set() { weather.clear(); weather.next = 1e9; weather.t = 40; stage.overcast = 0; at(...pose()); settle(); if (sky) { weather.start(sky, true); for (let i = 0; i < ahead * 10; i++) { update(0.1); at(...pose()); } stage.exposure = stage.U.uExp.value; settle(); } },

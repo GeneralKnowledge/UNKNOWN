@@ -19,7 +19,12 @@ thing standing on it and a walk, in about 50 lines. Serve the repository's root 
 | `walker.js`, `hands.js` | Walking; keys, mouse and thumbs |
 | `shell.js`, `shell.css` | Title, pause menu, hints, saving |
 | `sound.js` | Wind, steps, notes, thunder |
+| `bench.js` | The speed test: a game lists scenes, the test plays and times them |
 | `random.js` | Seeded noise |
 
 Tools (the first needs Playwright): `tools/shot.mjs` takes stills of any game; `tools/pack.mjs game out-folder` puts a game and the base
 in one folder that can be shared. A change here should be looked at in every game.
+
+Before and after any change to how things are drawn: `tools/look.mjs game out` pictures every scene, `tools/ab.mjs game old-root new-root` compares
+the cost of a frame old against new, turn by turn, and `tools/bench.mjs game` times every scene. The cloud has no graphics card, so only
+old against new means anything there. For real frame rates open the game with `?bench` on the device.

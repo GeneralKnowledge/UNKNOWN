@@ -10,6 +10,7 @@ Serve the repository's root folder with any static file server and open `/desert
 | `js/world.js` | Ground height for any place and time, where structures stand, how they shape the sand |
 | `js/places.js` | The structures |
 | `js/weather.js` | Dust storms, dust devils, tornadoes, lightning and the stranger events, and when they come |
+| `js/scenes.js` | The views that the speed test and the picture tool use |
 | `js/main.js` | Puts it together: time, saving, the slow unease, the frame |
 
 Facts worth knowing:
@@ -18,6 +19,7 @@ Facts worth knowing:
 - Small dunes move about 20 m a day. The sand on the temple's side drains between days 0.5 and 3.2 and uncovers a door.
 - Hand-placed structures are listed in `PLACED`; everything else comes from the seed, without end.
 - `odd()` in `main.js` is how far things have turned strange. It stays 0 for the first 15 minutes of play whatever happens, and grows with time played and distance reached.
+- Night walk (pause menu) holds the sky at night while the dunes' own time goes on. The moon goes from full to new and back in eight days; Night walk picks a night with a good moon.
 - The first dust devil comes after 100 seconds, then a dust storm, then something every 150 to 350 seconds. The pause menu calls any of them up.
 - The walk is saved in the browser's local storage under `erg-1`.
 
