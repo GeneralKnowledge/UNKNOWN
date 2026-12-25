@@ -10,7 +10,7 @@ const rise = (t, a, b, life) => smooth(0, a, t) * (1 - smooth(life - b, life, t)
 export class Weather {
   constructor(stage, sound, body) {
     Object.assign(this, { stage, sound, body, t: 0, now: null, next: 100, n: 0, gust: 0.3, storm: 0, roar: 0, twisters: [], thunder: [], glass: [], held: null });
-    this.bolts = new Lightning(stage); this.grains = new Grains(stage); this.plumes = new Plumes(stage, W);
+    this.bolts = new Lightning(stage); this.grains = new Grains(stage); this.plumes = new Plumes(stage, W); Twister.rehearse(stage);
   }
   // the first is only a dust devil, far off
   pick(night) {

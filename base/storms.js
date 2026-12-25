@@ -46,19 +46,21 @@ export class Plumes {
   }
 }
 
+const column = (stage, r, h, u) => { const g = new THREE.CylinderGeometry(r * 11.6, r * 4.4, h, 20, 6, false); g.translate(0, h / 2 - 2, 0); return new THREE.Mesh(g, stage.mat(SH.twistV, SH.twistF, u, { transparent: true, depthWrite: false })); };
 export class Twister {
+  static rehearse(stage) { stage.rehearse(column(stage, 1, 1, { uFoot: { value: new THREE.Vector3() }, uTw: { value: new THREE.Vector4(1, 1, 0, 0) } })); }
   constructor(stage, r, h) {
     this.stage = stage; this.r = r; this.h = h; this.x = this.z = this.y = 0; this.power = 0; this.foot = { value: new THREE.Vector3() }; this.tw = { value: new THREE.Vector4(r, h, 0, Math.random() * 9) };
-    const g = new THREE.CylinderGeometry(r * 11.6, r * 4.4, h, 20, 6, false); g.translate(0, h / 2 - 2, 0);
-    this.mesh = add(stage, new THREE.Mesh(g, stage.mat(SH.twistV, SH.twistF, { uFoot: this.foot, uTw: this.tw }, { transparent: true, depthWrite: false })), 8);
+    this.mesh = add(stage, column(stage, r, h, { uFoot: this.foot, uTw: this.tw }), 8);
   }
   update(dt) { const { eye, clip } = this.stage, g = this.stage.sample(this.x, this.z, clip.lv[0].T); this.y += (g - this.y) * (this.y ? Math.min(1, dt * 1.5) : 1); this.foot.value.set(this.x - eye.x, this.y - eye.y, this.z - eye.z); this.mesh.position.copy(this.foot.value); this.tw.value.z = this.power; this.mesh.visible = this.power > 0.01; }
   distance() { return Math.hypot(this.x - this.stage.eye.x, this.z - this.stage.eye.z); }
   end() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }
 
+const boltMat = () => new THREE.ShaderMaterial({ vertexShader: SH.boltV, fragmentShader: SH.boltF, uniforms: { uB: { value: 1 } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 export class Lightning {
-  constructor(stage) { this.stage = stage; this.bolts = []; this.glow = 0; }
+  constructor(stage) { this.stage = stage; const g = quad([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); g.instanceCount = 1; for (const k of ['aU', 'aB']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(4), 1)); stage.rehearse(new THREE.Mesh(g, boltMat())); this.bolts = []; this.glow = 0; }
   // Strikes a point on the ground. Returns how far away it was, for the thunder.
   strike(x, z, top = 0) {
     const { stage } = this, { eye } = stage, y = stage.sample(x, z, stage.clip.lv[0].T), d = Math.hypot(x - eye.x, z - eye.z), P = [], U = [], up = top || Math.max(900, d * 1.1), B = [], a = new THREE.Vector3(), b = new THREE.Vector3(), s = new THREE.Vector3(), v = new THREE.Vector3();
@@ -73,7 +75,7 @@ export class Lightning {
     };
     path(new THREE.Vector3(x - eye.x + (Math.random() - 0.5) * 380, y + up - eye.y, z - eye.z + (Math.random() - 0.5) * 380), new THREE.Vector3(x - eye.x, y - eye.y - 0.5, z - eye.z), 0.42, 1, 1, 0);
     const g = new THREE.BufferGeometry(), f = (d0, k) => new THREE.BufferAttribute(new Float32Array(d0), k); g.setAttribute('position', f(P, 3)); g.setAttribute('aU', f(U, 1)); g.setAttribute('aB', f(B, 1));
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: SH.boltV, fragmentShader: SH.boltF, uniforms: { uB: { value: 1 } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); add(stage, m, 11);
+    const m = new THREE.Mesh(g, boltMat()); add(stage, m, 11);
     this.bolts.push({ m, t: 0, x: eye.x, y: eye.y, z: eye.z }); const F = stage.U.uFlash.value; F.set(x - eye.x, 260, z - eye.z, 0); const l = Math.hypot(F.x, F.y, F.z); F.x /= l; F.y /= l; F.z /= l; this.power = 1.15 / (1 + d / 700);
     return d;
   }
