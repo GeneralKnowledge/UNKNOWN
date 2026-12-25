@@ -1,14 +1,15 @@
 // Ground heights kept in ten nested squares around the walker, each twice as wide
 // and half as fine as the last. Rows are added at the edges as the walker moves,
 // and whole squares are quietly redone as the dunes move.
-import * as THREE from '../vendor/three.module.min.js';
-import { sample, out } from './world.js';
+import * as THREE from 'base/vendor/three.module.min.js';
 
 export const N = 256, LEVELS = 10, S0 = 0.25;
 const M = N - 1, half = THREE.DataUtils.toHalfFloat;
 
 export class Clip {
-  constructor() {
+  // sample(x, z, T) returns the height and leaves rock and hue in out.
+  constructor(sample, out) {
+    this.sample = sample; this.out = out;
     this.H = new Float32Array(N * N * LEVELS);
     this.RK = new Float32Array(N * N * LEVELS * 2);
     this.A = new Uint16Array(N * N * LEVELS * 4);
@@ -27,7 +28,7 @@ export class Clip {
   }
   touch(l) { for (const t of [this.tH, this.tA]) { t.addLayerUpdate(l); t.needsUpdate = true; } }
   row(l, iz, x0, x1, T, H, R, o) {
-    const s = this.lv[l].s, z = iz * s, r = (iz & M) * N;
+    const { sample, out } = this, s = this.lv[l].s, z = iz * s, r = (iz & M) * N;
     for (let ix = x0; ix < x1; ix++) {
       const k = r + (ix & M);
       H[o + k] = sample(ix * s, z, T);

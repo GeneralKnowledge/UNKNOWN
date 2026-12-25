@@ -1,97 +1,7 @@
-// What the vanished people built. Everything is made of blocks with six flat
-// sides, so the same list of blocks is both what you see and what you bump into.
+// What the vanished people built.
 // Local space: y 0 is the ground the thing was placed on, -z is its front.
-import * as THREE from '../vendor/three.module.min.js';
-import { rng, sample, localToWorld, worldToLocal, builtNear } from './world.js';
-
-const PALE = 0, DARK = 1, VOID = 2, GREEN = 3, ROCK = 4;
-const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), eu = new THREE.Euler(), v3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-const FACES = [[1, 0, 4, 5], [3, 2, 6, 7], [0, 3, 7, 4], [2, 1, 5, 6], [7, 6, 5, 4], [0, 1, 2, 3]];
-
-export class Mason {
-  constructor(seed) { this.r = rng(seed); this.p = []; this.n = []; this.f = []; this.m = []; this.solids = []; this.rooms = []; }
-  // Eight corners: four below, four above, each going round the same way.
-  hex(c, o = {}) {
-    const { mat = PALE, course = 0, glyph = 0, solid = true } = o, seed = o.seed ?? this.r();
-    const planes = [];
-    let cx = 0, cy = 0, cz = 0; for (const p of c) { cx += p[0] / 8; cy += p[1] / 8; cz += p[2] / 8; }
-    let k = 0;
-    for (const F of FACES) {
-      const [a, b, d, e] = F.map(i => c[i]); // a,b along the bottom; d above b... kept in order round the face
-      let nx = 0, ny = 0, nz = 0; const L = [a, b, d, e];
-      for (let i = 0; i < 4; i++) { const p = L[i], q = L[(i + 1) % 4]; nx += (p[1] - q[1]) * (p[2] + q[2]); ny += (p[2] - q[2]) * (p[0] + q[0]); nz += (p[0] - q[0]) * (p[1] + q[1]); }
-      const len = Math.hypot(nx, ny, nz); if (len < 1e-6) { k++; continue; }
-      nx /= len; ny /= len; nz /= len;
-      const mx = (a[0] + b[0] + d[0] + e[0]) / 4, my = (a[1] + b[1] + d[1] + e[1]) / 4, mz = (a[2] + b[2] + d[2] + e[2]) / 4;
-      let flip = false;
-      if ((mx - cx) * nx + (my - cy) * ny + (mz - cz) * nz < 0) { nx = -nx; ny = -ny; nz = -nz; flip = true; }
-      planes.push([nx, ny, nz, nx * mx + ny * my + nz * mz]);
-      const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-      const wb = dist(a, b) / 2, wt = dist(d, e) / 2, h = Math.hypot((d[0] + e[0] - a[0] - b[0]) / 2, (d[1] + e[1] - a[1] - b[1]) / 2, (d[2] + e[2] - a[2] - b[2]) / 2);
-      const P = [[a, -wb, 0, wb], [b, wb, 0, wb], [d, wt, h, wt], [e, -wt, h, wt]], T = flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3];
-      for (const i of T) {
-        const q = P[i]; this.p.push(q[0][0], q[0][1], q[0][2]); this.n.push(nx, ny, nz); this.f.push(q[1], q[2], q[3], h);
-        this.m.push(mat, course, seed, k < 4 ? glyph : 0);
-      }
-      k++;
-    }
-    if (solid) {
-      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-      for (const p of c) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); }
-      this.solids.push({ planes, lo, hi });
-    }
-    return this;
-  }
-  // A block standing on (x, y, z). tx and tz narrow its top; dx and dz push the top sideways.
-  block(x, y, z, w, h, d, o = {}) {
-    const { yaw = 0, pitch = 0, roll = 0, tx = 1, tz = 1, dx = 0, dz = 0 } = o, a = w / 2, b = d / 2;
-    m4.compose(v3.set(x, y, z), q4.setFromEuler(eu.set(pitch, yaw, roll, 'YXZ')), one);
-    const c = [[-a, 0, -b], [a, 0, -b], [a, 0, b], [-a, 0, b], [-a * tx + dx, h, -b * tz + dz], [a * tx + dx, h, -b * tz + dz], [a * tx + dx, h, b * tz + dz], [-a * tx + dx, h, b * tz + dz]];
-    return this.hex(c.map(p => v3.set(...p).applyMatrix4(m4).toArray()), o);
-  }
-  box(x0, x1, y0, y1, z0, z1, o) { return this.block((x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, o); }
-  // Their ring is never closed: there is always a gap at the bottom, or where it broke.
-  ring(x, y, z, R, t, d, o = {}) {
-    const { n = 40, gap = 0.12, yaw = 0, pitch = 0, roll = 0, from = -Math.PI / 2 } = o;
-    m4.compose(v3.set(x, y, z), q4.setFromEuler(eu.set(pitch, yaw, roll, 'YXZ')), one);
-    const M = m4.clone(), a0 = from + gap, a1 = from + Math.PI * 2 - gap;
-    for (let i = 0; i < n; i++) {
-      const p = a0 + (a1 - a0) * i / n, q = a0 + (a1 - a0) * (i + 1) / n, j = 1 + (o.rough ?? 0) * (this.r() - 0.5);
-      if (o.lost && this.r() < o.lost) continue;
-      const at = (a, r, zz) => v3.set(Math.cos(a) * r, Math.sin(a) * r, zz).applyMatrix4(M).toArray();
-      const r0 = R - t / 2 * j, r1 = R + t / 2 * j, dd = d / 2 * j;
-      this.hex([at(p, r0, -dd), at(q, r0, -dd), at(q, r0, dd), at(p, r0, dd), at(p, r1, -dd), at(q, r1, -dd), at(q, r1, dd), at(p, r1, dd)], o);
-    }
-    return this;
-  }
-  // Seven-sided pillar.
-  pillar(x, y, z, r0, r1, h, o = {}) {
-    const n = 7, l = o.lean ?? 0, la = o.leanTo ?? 0, dx = Math.cos(la) * l, dz = Math.sin(la) * l, a0 = this.r() * 6;
-    for (let i = 0; i < n; i++) { // wedges, so each face keeps its own courses
-      const a = a0 + i / n * 6.28319, b = a0 + (i + 1) / n * 6.28319, c = (a + b) / 2;
-      const g = (r, aa, yy, k) => [x + Math.cos(aa) * r + dx * k, yy, z + Math.sin(aa) * r + dz * k];
-      this.hex([g(0.02, c, y, 0), g(r0, a, y, 0), g(r0, b, y, 0), g(0.03, c, y, 0), g(0.02, c, y + h, 1), g(r1, a, y + h, 1), g(r1, b, y + h, 1), g(0.03, c, y + h, 1)], { course: 1.1, ...o, solid: false });
-    }
-    const s = 0.86; const k0 = r0 * s, k1 = r1 * s;
-    const c = [[-k0, 0, -k0], [k0, 0, -k0], [k0, 0, k0], [-k0, 0, k0], [-k1, h, -k1], [k1, h, -k1], [k1, h, k1], [-k1, h, k1]].map(p => [p[0] + x + (p[1] ? dx : 0), p[1] + y, p[2] + z + (p[1] ? dz : 0)]);
-    this.solidOnly(c); return this;
-  }
-  solidOnly(c) { const { p, n, f, m } = this, k = [p.length, n.length, f.length, m.length]; this.hex(c); p.length = k[0]; n.length = k[1]; f.length = k[2]; m.length = k[3]; }
-  rubble(x, y, z, r, n, s, o = {}) {
-    for (let i = 0; i < n; i++) {
-      const a = this.r() * 6.283, d = r * Math.sqrt(this.r()), k = s * (0.35 + this.r() * 0.9);
-      this.block(x + Math.cos(a) * d, y - k * 0.35, z + Math.sin(a) * d, k * 1.6, k * (0.6 + this.r() * 0.4), k * (0.8 + this.r() * 0.5),
-        { yaw: this.r() * 6.28, pitch: (this.r() - 0.5) * 0.6, roll: (this.r() - 0.5) * 0.6, tx: 0.86, tz: 0.88, ...o });
-    }
-    return this;
-  }
-  geometry() {
-    const g = new THREE.BufferGeometry(), a = (d, n) => new THREE.BufferAttribute(new Float32Array(d), n);
-    g.setAttribute('position', a(this.p, 3)); g.setAttribute('normal', a(this.n, 3)); g.setAttribute('aFace', a(this.f, 4)); g.setAttribute('aMat', a(this.m, 4));
-    g.computeBoundingSphere();
-    return g;
-  }
-}
+import { Mason, PALE, DARK, VOID, GREEN, ROCK } from 'base/blocks.js';
+import { worldToLocal, builtNear } from './world.js';
 
 // A watcher. No face: where a head should be, a broken ring.
 function watcher(b, k, x = 0, y = 0, z = 0, o = {}) {
@@ -127,6 +37,17 @@ const BUILD = {
       const X = q => q * s, c = [[2.6, 14, -72], [45, 14, -72], [45, 14, -54], [2.6, 14, -54], [2.6, 92, -66], [19, 88, -66], [19, 88, -58], [2.6, 92, -58]].map(p => [X(p[0]), p[1], p[2]]);
       b.hex(c, { course: 2.6 });
       b.hex([[2.5, 40, -70.2], [36.5, 40, -70.2], [36.5, 40, -55.8], [2.5, 40, -55.8], [2.5, 45, -69.9], [34.8, 45, -69.9], [34.8, 45, -56.1], [2.5, 45, -56.1]].map(p => [X(p[0]), p[1], p[2]]), { mat: DARK, glyph: 4.6, course: 0 });
+      { const P = (x, y, z) => [X(x), y, z], bk = [X(20), 40, -63], q = { course: 2.6, depth: 0.7 };
+        b.relief(P(2.6, 14, -72), P(45, 14, -72), P(36.5, 40, -70), P(2.6, 40, -70), bk, { ...q, density: 0.2 }); b.relief(P(2.6, 45, -69.6), P(33, 45, -69.6), P(19, 88, -66), P(2.6, 91, -66), bk, { ...q, density: 0.14 });
+        b.relief(P(45, 14, -72), P(45, 14, -54), P(20, 86, -58), P(20, 86, -66), bk, { ...q, density: 0.15 }); b.relief(P(2.6, 14, -54), P(45, 14, -54), P(21, 84, -58.2), P(2.6, 88, -58.2), bk, { ...q, density: 0.13 });
+        for (const x of [9, 18, 27]) b.hex([[x - 1.6, 14, -73.6], [x + 1.6, 14, -73.6], [x + 1.6, 14, -71], [x - 1.6, 14, -71], [x - 1.4, 39, -71.4], [x + 1.4, 39, -71.4], [x + 1.4, 39, -69], [x - 1.4, 39, -69]].map(p => [X(p[0]), p[1], p[2]]), { course: 2.6 });
+        // the podium's long sides and front: buttresses, a ledge, stones pushed out by the years
+        const bx = (y, e = 0) => s * (69 - 7 * (y + 12) / 26 + e), pd = [0, 0, 0];
+        b.relief([bx(-4), -4, -84], [bx(-4), -4, 84], [bx(13), 13, 80], [bx(13), 13, -80], pd, { course: 2.2, depth: 0.55, density: 0.17 });
+        for (let z = -72; z <= 76; z += 18.5) if (Math.abs(z) > 9 || s < 0) b.hex([[bx(-8, -1), -8, z - 2.6], [bx(-8, 1.7), -8, z - 2.6], [bx(-8, 1.7), -8, z + 2.6], [bx(-8, -1), -8, z + 2.6], [bx(12, -1), 12, z - 2.2], [bx(12, 0.8), 12, z - 2.2], [bx(12, 0.8), 12, z + 2.2], [bx(12, -1), 12, z + 2.2]], { course: 2.2 });
+        b.box(s > 0 ? 61 : -63.3, s > 0 ? 63.3 : -61, 14, 15.1, -82, 82, { course: 0 }); for (const w of [-1, 1]) b.relief([s * 28, -4, w * 87], [s * 66, -4, w * 87], [s * 62, 13, w * 82.3], [s * 28, 13, w * 82.3], pd, { course: 2.2, depth: 0.55, density: 0.18 });
+        b.relief([s * 34, 14.2, 3], [s * 34, 14.2, 62], [s * 34, 39.6, 62], [s * 34, 39.6, 3], [0, 20, 30], { course: 2.2, depth: 0.5, density: 0.16 }); b.box(s > 0 ? 33.4 : -35.4, s > 0 ? 35.4 : -33.4, 38.2, 39.4, -3, 67, { course: 0 });
+        for (let i = 0; i < 5; i++) b.box(s > 0 ? 28.4 : -29.2, s > 0 ? 29.2 : -28.4, 14, 38, 6 + i * 12.4, 9 + i * 12.4, { course: 1.8 }); }
       // court walls, fallen in places
       for (let i = 0; i < 7; i++) { const h = [12, 12, 9.5, 5, 11, 12, 12][s < 0 ? i : 6 - i]; b.box(s * 50 - 2, s * 50 + 2, 14, 14 + h, -54 + i * 8, -46.02 + i * 8, { course: 1.4, glyph: 0 }); }
       for (const cx of [17, 33]) for (let i = 0; i < 5; i++) {
@@ -198,6 +119,7 @@ const BUILD = {
   },
   door(b) {
     // From a mile away, a small black mark. The opening is fifty metres high.
+    for (const s of [-1, 1]) { b.relief([s * 13, 6, -4], [s * 31, 6, -4], [s * 30.5, 56, -4], [s * 13, 56, -4], [0, 30, 10], { course: 3, depth: 0.8, density: 0.2 }); b.relief([s * 31, 0, -4], [s * 31, 0, 30], [s * 30.5, 62, 30], [s * 30.5, 62, -4], [0, 30, 10], { course: 3, depth: 0.8, density: 0.16 }); }
     b.box(-31, -13, -6, 66, -4, 30, { course: 3, tx: 0.94 }); b.box(13, 31, -6, 66, -4, 30, { course: 3, tx: 0.94 });
     b.box(-31, 31, 56, 74, -4, 30, { course: 3, glyph: 7 }); b.box(-13, 13, -2, 56, 26, 30, { mat: VOID, solid: true });
     b.box(-13.2, -13, 5, 56, 3, 26, { mat: VOID }); b.box(13, 13.2, 5, 56, 3, 26, { mat: VOID }); b.box(-13, 13, 55.6, 56, 3, 26, { mat: VOID }); b.box(-13, 13, 5.5, 5.72, 3, 26, { mat: VOID });
@@ -272,33 +194,4 @@ export function build(d) {
   const b = new Mason(d.seed);
   BUILD[d.type](b, d);
   return b;
-}
-
-// ------------------------------------------------------------------ bumping into things
-const STEP = 0.62;
-// Highest thing underfoot at a local point, looking down from just above step height.
-export function floorAt(solids, x, y, z) {
-  let best = -1e9; const y0 = y + STEP;
-  for (const s of solids) {
-    if (x < s.lo[0] || x > s.hi[0] || z < s.lo[2] || z > s.hi[2] || s.lo[1] > y0 || s.hi[1] < best) continue;
-    let a = -1e9, b = 1e9; // heights at which the upright line is inside
-    for (const p of s.planes) { const c = p[3] - p[0] * x - p[2] * z; if (Math.abs(p[1]) < 1e-6) { if (c < 0) { b = -1e9; break; } } else if (p[1] > 0) b = Math.min(b, c / p[1]); else a = Math.max(a, c / p[1]); }
-    if (b > a && b <= y0 && b > best) best = b;
-  }
-  return best;
-}
-export function push(solids, p, r) { // p: feet. Moves it out of walls. True if it touched one.
-  let hit = false;
-  for (let it = 0; it < 3; it++) for (const s of solids) {
-    if (p.x < s.lo[0] - r || p.x > s.hi[0] + r || p.z < s.lo[2] - r || p.z > s.hi[2] + r || p.y + STEP > s.hi[1] || p.y + 1.8 < s.lo[1]) continue;
-    for (const cy of [p.y + STEP + r * 0.6, p.y + 1.5]) {
-      let m = -1e9, n = null;
-      for (const q of s.planes) { const e = q[0] * p.x + q[1] * cy + q[2] * p.z - q[3]; if (e > m) { m = e; n = q; } }
-      if (m < r && n) {
-        const h = Math.hypot(n[0], n[2]); if (h < 0.3) continue;
-        const k = (r - m) / h; p.x += n[0] / h * k; p.z += n[2] / h * k; hit = true;
-      }
-    }
-  }
-  return hit;
 }

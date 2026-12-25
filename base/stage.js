@@ -1,0 +1,177 @@
+// The stage every game stands on: open ground, sky, light, shadows, haze, and a
+// steady frame rate. A game gives it a height function and tells it where the eye is.
+import * as THREE from 'base/vendor/three.module.min.js';
+import { Clip, LEVELS, S0 } from './ground.js';
+import { Sky, makeStars } from './sky.js';
+import { paintSurfaces } from './surfaces.js';
+import { hash } from './random.js';
+import * as SH from './glsl.js';
+
+export const TOUCH = matchMedia('(pointer:coarse)').matches;
+
+function noiseTexture() {
+  const n = 256, d = new Uint8Array(n * n * 4), f = s => {
+    const a = new Float32Array(n * n);
+    for (let o = 0, p = 4, w = 0.5; o < 6; o++, p *= 2, w *= 0.56) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const u = x / n * p, v = y / n * p, i = Math.floor(u), j = Math.floor(v); let a1 = u - i, b1 = v - j; a1 = a1 * a1 * (3 - 2 * a1); b1 = b1 * b1 * (3 - 2 * b1);
+      const h = (q, r) => hash(q % p, r % p, s + o);
+      a[y * n + x] += w * ((h(i, j) * (1 - a1) + h(i + 1, j) * a1) * (1 - b1) + (h(i, j + 1) * (1 - a1) + h(i + 1, j + 1) * a1) * b1);
+    }
+    let lo = 9, hi = -9; for (const q of a) { lo = Math.min(lo, q); hi = Math.max(hi, q); } return a.map(q => (q - lo) / (hi - lo));
+  };
+  const A = f(100), B = f(200), g = (x, y) => A[((y + n) % n) * n + (x + n) % n];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const k = y * n + x, q = v => Math.max(0, Math.min(255, 128 + v * 620)); d[k * 4] = A[k] * 255; d[k * 4 + 1] = B[k] * 255; d[k * 4 + 2] = q(g(x - 1, y) - g(x + 1, y)); d[k * 4 + 3] = q(g(x, y - 1) - g(x, y + 1)); }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+const v4 = () => [new THREE.Vector4(), new THREE.Vector4()];
+
+export class Stage {
+  // sample(x, z, T): ground height; out: where it leaves rock and hue. T is time in days.
+  constructor(canvas, { sample, out, wind = [1, 0] }) {
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    r.autoClear = false;
+    this.cam = new THREE.PerspectiveCamera(62, 1, 0.22, 26000); this.cam.rotation.order = 'YXZ';
+    this.scene = new THREE.Scene(); this.solid = new THREE.Group(); this.scene.add(this.solid); // everything in solid casts shadows
+    this.sample = sample; this.clip = new Clip(sample, out); this.sky = new Sky();
+    this.eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 }; this.placed = new Set();
+    this.frame = 0; this.dark = 0; this.exposure = 1; this.overcast = 0; this.eclipse = 0; this.wide = [58, 72];
+    this.size = { w: 0, h: 0, px: 0, scale: 1, ms: 16 }; this.times = new Float32Array(240); this.timeN = 0;
+    this.ceil = new THREE.WebGLArrayRenderTarget(256, 256, LEVELS, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+    this.ceil.texture.wrapS = this.ceil.texture.wrapT = THREE.RepeatWrapping;
+    this.casc = [64, 400, 4200].map((R, i) => {
+      const n = TOUCH ? (i ? 1024 : 1536) : 2048, rt = new THREE.WebGLRenderTarget(n, n, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+      rt.depthTexture = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); rt.depthTexture.compareFunction = THREE.LessEqualCompare; rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.LinearFilter;
+      return { R, rt, cam: new THREE.OrthographicCamera(-R, R, R, -R, 1, 12000), at: new THREE.Vector3(1e9, 0, 0), light: new THREE.Vector3(), m: new THREE.Matrix4(), dirty: true };
+    });
+    const { sky, casc: C, clip } = this, u = v => ({ value: v }), col = (...a) => u(new THREE.Color(...a));
+    this.U = {
+      tH: u(clip.tH), tA: u(clip.tA), tC: u(this.ceil.texture), tSky: u(sky.tex), tN: u(noiseTexture()), tM: u(paintSurfaces(r, window.BASE_DETAIL ?? 1024)),
+      tS0: u(C[0].rt.depthTexture), tS1: u(C[1].rt.depthTexture), tS2: u(C[2].rt.depthTexture),
+      uSM: u(C.map(c => c.m)), uSO: u(C.map(() => new THREE.Vector3())), uSR: u(new THREE.Vector3(...C.map(c => c.R))),
+      uO: u(Array.from({ length: LEVELS }, () => new THREE.Vector2())), uCamMod: u(new THREE.Vector2()), uCam: u(new THREE.Vector3()),
+      uSun: u(sky.sun), uLight: u(sky.light), uLightCol: u(sky.lightCol), uAmbUp: u(sky.ambUp), uAmbSide: u(sky.ambSide), uSunDisc: u(sky.sunDisc),
+      uDustCol: col(), uExp: u(1), uHaze: u(1 / 9000), uStorm: u(0), uTime: u(0), uNight: u(0), uFrost: u(0), uHeat: u(0), uGust: u(0.3), uWind: u(new THREE.Vector2(...wind)), uHorizon: u(0),
+      uWall: u(new THREE.Vector4(0, 1, 1, 0)), uFlash: u(new THREE.Vector4(0, 1, 0, 0)), uFlashCol: col(0.7, 0.82, 1.25), uDim: u(new THREE.Vector3(1, 1, 1)), uCloud: u(0), uStormy: u(0),
+    };
+    this.#ground(); this.#heavens();
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.flat = new THREE.Camera();
+    this.ceilMat = new THREE.ShaderMaterial({ vertexShader: SH.ceilV, fragmentShader: SH.ceilF, uniforms: { tH: this.U.tH, uO: this.U.uO, uLight: this.U.uLight, uL: u(0), uHard: u(0.12) }, depthTest: false, depthWrite: false });
+    this.depthMat = new THREE.ShaderMaterial({ vertexShader: SH.depthV, fragmentShader: SH.depthF, side: THREE.DoubleSide });
+    this.stone = this.stoneMat();
+  }
+  mat(vertexShader, fragmentShader, extra = {}, o = {}) { return new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...this.U, ...extra }, ...o }); }
+  // Stone, for anything a Mason made. Rooms are dark boxes lit from a doorway.
+  stoneMat(rooms = [], o = {}) {
+    const A = v4(), B = v4(), D = v4(); rooms.slice(0, 2).forEach((r, i) => { A[i].set(...r.c, 1); B[i].set(...r.h, 0); D[i].set(...r.d, r.k); });
+    return this.mat(SH.builtV, SH.builtF, { uRoomA: { value: A }, uRoomB: { value: B }, uDoor: { value: D }, uSeen: { value: 1 }, uCarve: { value: 0 } }, o);
+  }
+  // Put an object at a place in the world. The eye is always the origin when drawing, so far places stay exact.
+  put(object, at, casts = true) { (casts ? this.solid : this.scene).add(object); const e = { object, at }; this.placed.add(e); if (casts) this.dirty(); return e; }
+  take(e) { e.object.removeFromParent(); this.placed.delete(e); this.dirty(); }
+  dirty() { for (const c of this.casc) c.dirty = true; }
+  mesh(mason, at, rooms) { const m = new THREE.Mesh(mason.geometry(), rooms?.length ? this.stoneMat(rooms) : this.stone); m.renderOrder = 1; return this.put(m, at); }
+
+  #ground() {
+    const Q = 16, g = this.gg = new THREE.InstancedBufferGeometry(), p = [], ix = [];
+    for (let j = 0; j <= Q; j++) for (let i = 0; i <= Q; i++) p.push(i / Q, 0, j / Q);
+    for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) { const a = j * (Q + 1) + i, b = a + 1, c = a + Q + 1, d = c + 1; ix.push(a, c, b, b, c, d); }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setIndex(ix);
+    this.blocks = new THREE.InstancedBufferAttribute(new Float32Array(LEVELS * 64 * 4), 4); this.blocks.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aBlock', this.blocks);
+    this.land = new THREE.Mesh(g, this.mat(SH.sandV, SH.sandF)); this.land.frustumCulled = false; this.land.renderOrder = 2; this.scene.add(this.land);
+    this.frustum = new THREE.Frustum(); this.vp = new THREE.Matrix4(); this.bx = new THREE.Box3();
+  }
+  #layGround() {
+    let n = 0, pX = 0, pZ = 0, pE = -1; const a = this.blocks.array, { x: ex, y: ey, z: ez } = this.eye, { bx, cam } = this;
+    this.frustum.setFromProjectionMatrix(this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (let l = 0; l < LEVELS; l++) {
+      const B = 32 * S0 * 2 ** l, cx = Math.round(ex / (2 * B)) * 2 * B, cz = Math.round(ez / (2 * B)) * 2 * B;
+      for (let i = -4; i < 4; i++) for (let j = -4; j < 4; j++) {
+        const x = cx + i * B, z = cz + j * B;
+        if (pE > 0 && x >= pX - pE - 0.01 && x + B <= pX + pE + 0.01 && z >= pZ - pE - 0.01 && z + B <= pZ + pE + 0.01) continue;
+        bx.min.set(x - ex, -90 - ey, z - ez); bx.max.set(x + B - ex, 260 - ey, z + B - ez);
+        if (!this.frustum.intersectsBox(bx)) continue;
+        a[n * 4] = x - ex; a[n * 4 + 1] = z - ez; a[n * 4 + 2] = B; a[n * 4 + 3] = l; n++;
+      }
+      pX = cx; pZ = cz; pE = 4 * B;
+    }
+    this.gg.instanceCount = n; this.blocks.needsUpdate = true;
+  }
+  #heavens() {
+    const { renderer: r, sky, U } = this, u = v => ({ value: v }), { geometry, pole } = makeStars();
+    const milky = new THREE.WebGLRenderTarget(TOUCH ? 1024 : 2048, TOUCH ? 512 : 1024, { depthBuffer: false, wrapS: THREE.RepeatWrapping });
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: SH.ceilV, fragmentShader: SH.milkyF, uniforms: { uPole: u(pole) }, depthTest: false })); q.frustumCulled = false;
+    r.setRenderTarget(milky); r.render(q, new THREE.Camera()); r.setRenderTarget(null);
+    this.turn = new THREE.Matrix3(); this.back = new THREE.Matrix3(); this.wheel = new THREE.Vector3(0, 0.5, -0.87).normalize(); this.tm = new THREE.Matrix4();
+    this.dome = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), this.mat(SH.skyV, SH.skyF, { tMilky: u(milky.texture), uTurn: u(this.turn), uMoon: u(sky.moon), uMoonB: u(1), uEcl: u(0), uAur: u(0), uHalo: u(0) }, { side: THREE.BackSide, depthWrite: false }));
+    this.dome.frustumCulled = false; this.dome.renderOrder = 5; this.scene.add(this.dome);
+    this.stars = new THREE.Points(geometry, new THREE.ShaderMaterial({ vertexShader: SH.starV, fragmentShader: SH.starF, uniforms: { uBack: u(this.back), uPx: u(2), uNight: U.uNight, uTime: U.uTime, uStorm: U.uStorm, uGone: u(0), uVeil: u(0) }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.stars.frustumCulled = false; this.stars.renderOrder = 6; this.scene.add(this.stars);
+  }
+  // Light and air for this moment. overcast and eclipse (0..1) take the sun away; inside is how far into a dark room the eye is.
+  light(T, dt, { inside = 0, storm = 0 } = {}) {
+    const { sky, U } = this, first = this.frame < 2; this.frame++;
+    sky.update(T, first);
+    const o = this.overcast, e = this.eclipse, k = (1 - 0.80 * o) * (1 - 0.985 * e), a = (1 - 0.62 * o) * (1 - 0.90 * e);
+    sky.lightCol.multiplyScalar(k); U.uDim.value.set(a, a * (1 - 0.03 * o), a * (1 - 0.05 * o + 0.10 * e));
+    this.amb ??= [new THREE.Color(), new THREE.Color()]; this.amb[0].copy(sky.ambUp).multiplyScalar(a); this.amb[1].copy(sky.ambSide).multiplyScalar(a); U.uAmbUp.value = this.amb[0]; U.uAmbSide.value = this.amb[1];
+    const A = this.amb[0], L = sky.lightCol, el = Math.max(0.1, sky.light.y); U.uDustCol.value.setRGB(0.70 * (A.r * 0.45 + L.r * el * 0.12), 0.45 * (A.g * 0.45 + L.g * el * 0.12), 0.25 * (A.b * 0.40 + L.b * el * 0.12));
+    U.uNight.value = sky.night; this.dome.material.uniforms.uMoonB.value = sky.moonBright; this.dome.material.uniforms.uEcl.value = e;
+    this.tm.makeRotationAxis(this.wheel, T * Math.PI * 2); this.back.setFromMatrix4(this.tm); this.turn.copy(this.back).transpose();
+    const lum = 0.35 * (L.r * 0.3 + L.g * 0.6 + L.b * 0.1) * Math.max(0.12, sky.light.y) + (A.r * 0.3 + A.g * 0.6 + A.b * 0.1);
+    let want = Math.min(7, 0.52 * (1 + 0.8 * sky.night) / Math.pow(lum + 0.004, 0.66)) * (1 - 0.38 * o) * (1 - 0.45 * e);
+    want *= (1 + 2 * inside * (1 - 0.6 * sky.night)) * (1 - 0.35 * storm);
+    this.exposure = first ? want : this.exposure + (want - this.exposure) * (1 - Math.exp(-dt * 1.6)); U.uExp.value = this.exposure;
+  }
+  #shadeDunes(l) { const r = this.renderer; this.quad.material = this.ceilMat; this.ceilMat.uniforms.uL.value = l; this.ceilMat.uniformsNeedUpdate = true; r.setRenderTarget(this.ceil, l); r.render(this.quad, this.flat); r.setRenderTarget(null); }
+  #shadows(force) {
+    const { casc, eye, sky, scene, solid, renderer: r } = this;
+    casc.forEach((c, i) => {
+      const moved = Math.hypot(c.at.x - eye.x, c.at.y - eye.y, c.at.z - eye.z) / c.R, turned = c.light.distanceTo(sky.light);
+      if (!(force || i === 0 || c.dirty && this.frame % 7 === i || moved > 0.14 || turned > (i === 1 ? 0.0022 : 0.006))) return;
+      c.dirty = false; c.at.set(eye.x, eye.y, eye.z); c.light.copy(sky.light);
+      c.cam.position.copy(sky.light).multiplyScalar(6000); c.cam.up.set(0, 1, 0); c.cam.lookAt(0, 0, 0); c.cam.updateMatrixWorld(); c.cam.updateProjectionMatrix();
+      c.m.multiplyMatrices(c.cam.projectionMatrix, c.cam.matrixWorldInverse);
+      if (this.body) this.body.visible = i === 0;
+      if (this.small) for (const s of this.small) s.visible = i < 1;
+      scene.overrideMaterial = this.depthMat; const hid = scene.children.filter(o => o !== solid && o.visible); for (const o of hid) o.visible = false;
+      r.setRenderTarget(c.rt); r.clear(); r.render(scene, c.cam); r.setRenderTarget(null);
+      for (const o of hid) o.visible = true; scene.overrideMaterial = null; if (this.body) this.body.visible = false; if (this.small) for (const s of this.small) s.visible = true;
+    });
+    casc.forEach((c, i) => this.U.uSO.value[i].set(eye.x - c.at.x, eye.y - c.at.y, eye.z - c.at.z));
+  }
+  #fit() {
+    const w = innerWidth, h = innerHeight, s = this.size, px = Math.min(devicePixelRatio || 1, TOUCH ? 2 : 1.75) * s.scale;
+    if (w === s.w && h === s.h && Math.abs(px - s.px) < 0.01) return;
+    Object.assign(s, { w, h, px }); this.renderer.setPixelRatio(px); this.renderer.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = this.wide[w > h ? 0 : 1]; this.cam.updateProjectionMatrix();
+  }
+  // Somewhere new, all at once.
+  settle(T, l) { const { x, z } = this.eye; if (l !== undefined) return this.clip.reset(l, x, z, T); for (let i = 0; i < LEVELS; i++) this.clip.reset(i, x, z, T); this.frame = 0; }
+  draw(T, { full = false, budget = 2.5, fast = false } = {}) {
+    const { eye: e, U, cam, clip, renderer: r } = this; this.#fit();
+    clip.update(e.x, e.z, T, budget);
+    cam.rotation.set(e.pitch, e.yaw, e.roll); cam.position.set(0, 0, 0); cam.updateMatrixWorld(); U.uHorizon.value = -Math.tan(e.pitch) / Math.tan(cam.fov * Math.PI / 360);
+    for (let l = 0; l < LEVELS; l++) { const s = S0 * 2 ** l, m = v => { v = (v / s) % 256; return v < 0 ? v + 256 : v; }; U.uO.value[l].set(m(e.x), m(e.z)); }
+    const m = v => ((v % 512) + 512) % 512; U.uCamMod.value.set(m(e.x), m(e.z)); U.uCam.value.set(e.x, e.y, e.z);
+    for (const p of this.placed) p.object.position.set(p.at.x - e.x, p.at.y - e.y, p.at.z - e.z);
+    if (full) for (let l = 0; l < LEVELS; l++) this.#shadeDunes(l); else { this.#shadeDunes(this.frame % LEVELS); if (fast) this.#shadeDunes((this.frame * 3 + 1) % LEVELS); }
+    this.#shadows(full); this.#layGround();
+    this.stars.visible = U.uNight.value > 0.01; this.stars.material.uniforms.uPx.value = Math.max(1.4, this.size.px * 1.35);
+    r.setRenderTarget(null); r.clear(); r.render(this.scene, cam);
+  }
+  // Runs step(dt) every frame, and draws a little coarser when the machine is struggling, finer when it is not.
+  run(step) {
+    let last = 0; const s = this.size;
+    const loop = t => {
+      requestAnimationFrame(loop); const raw = t - last; last = t;
+      if (raw < 700) { this.times[this.timeN++ % 240] = raw; s.ms += (raw - s.ms) * Math.min(0.5, raw / 550); s.since = (s.since ?? 0) + raw; if (s.since > 1000) { s.since = 0; if (s.ms > 21) s.scale = Math.max(0.55, s.scale * (s.ms > 33 ? 0.8 : 0.9)); else if (s.ms < 17.4 && s.scale < 1) s.scale = Math.min(1, s.scale * 1.04); } }
+      step(Math.min(0.05, raw / 1000));
+    };
+    requestAnimationFrame(t => { last = t; loop(t); });
+  }
+  // How it has been running over the last few seconds, in words.
+  report() {
+    const a = [...this.times.slice(0, Math.min(240, this.timeN))].sort((p, q) => p - q); if (a.length < 30) return '';
+    const mean = a.reduce((p, q) => p + q, 0) / a.length, slow = a[Math.floor(a.length * 0.98)];
+    return `${Math.round(1000 / mean)} frames a second, ${Math.round(1000 / slow)} at the slowest, sharpness ${Math.round(this.size.scale * 100)}%`;
+  }
+}
