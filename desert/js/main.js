@@ -11,6 +11,8 @@ import { hash, smooth } from 'base/random.js';
 import { sample, out, builtNear, WIND } from './world.js';
 import { build } from './places.js';
 import { Weather } from './weather.js';
+import { Bench, show } from 'base/bench.js';
+import { scenes } from './scenes.js';
 
 const DAY = 2400, START = { x: 27, z: 0, yaw: Math.PI / 2, pitch: 0.02, T: 0.055 }; // a day is forty minutes
 const st = { ...START, y: 60, walked: 0, played: 0, far: 0, seen: {} };
@@ -83,7 +85,7 @@ function update(dt) {
   if (playing) sound.quiet(dt * Math.min(rate, 3), o);
 }
 function draw(full) { if (full || stage.frame % 20 === 0) tend(full); stage.draw(st.T, { full, budget: shell.hands.resting ? 9 : 2.5, fast: rate > 3 }); }
-function settle() { eye.x = st.x; eye.z = st.z; look.inside = 0; stage.settle(st.T); update(0); scatter.update(T0(), true); draw(true); }
+function settle(filled) { eye.x = st.x; eye.z = st.z; look.inside = 0; if (!filled) stage.settle(st.T); update(0); scatter.update(T0(), true); draw(true); }
 
 // ------------------------------------------------------------------ beginning
 const shell = new Shell({
@@ -91,18 +93,26 @@ const shell = new Shell({
   touchHow: 'Left thumb walks, and further out goes faster. Right thumb looks. Tap the left side twice to keep walking. Hold Rest and time passes.', keysHow: 'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks. Hold R to rest while time passes. Escape pauses.',
   look: (dx, dy) => { st.yaw -= dx; st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy)); },
   onPlay: () => { sound.vol = shell.prefs.vol; sound.start(); }, onPause: () => sound.mute(true), report: () => stage.report(),
-  extras: [{ label: 'Call up the weather', buttons: [['Dust storm', 'wall'], ['Tornado', 'tornado'], ['Lightning', 'thunder'], ['Dust devil', 'devil'], ['Something stranger', 'strange']].map(([n, k]) => [n, () => weather.start(k, true)]) }],
+  extras: [{ label: 'Call up the weather', buttons: [['Dust storm', 'wall'], ['Tornado', 'tornado'], ['Lightning', 'thunder'], ['Dust devil', 'devil'], ['Something stranger', 'strange']].map(([n, k]) => [n, () => weather.start(k, true)]) }, { label: 'How fast it runs here', buttons: [['Speed test, about two minutes', () => show(bench)]] }],
 });
 shell.onVolume = v => sound.setVolume(v); shell.state = () => { const { x, y, z, yaw, pitch, T, walked, played, far, seen } = st; return { x, y, z, yaw, pitch, T, walked, played, far, seen }; };
 function wake() { const { T, ...p } = START; Object.assign(st, p); st.y = home.y + 14; Object.assign(body, { vx: 0, vz: 0, vy: 0, ground: true }); }
 const teach = () => setTimeout(() => shell.hint(shell.how, 11), 2500);
 async function begin() {
   const s = shell.load(), saved = s && typeof s.x === 'number' && s.played > 20; wake(); if (saved) for (const k of Object.keys(shell.state())) st[k] = s[k] ?? st[k];
-  eye.x = st.x; eye.z = st.z; for (let l = stage.clip.lv.length - 1; l >= 0; l--) { stage.settle(st.T, l); await new Promise(r => setTimeout(r)); }
-  stage.frame = 0; settle();
+  eye.x = st.x; eye.z = st.z; const programs = stage.compile(); // the card builds its programs while the ground is worked out
+  for (let l = stage.clip.lv.length - 1; l >= 0; l--) { stage.settle(st.T, l); await new Promise(r => setTimeout(r)); }
+  stage.mark('ground'); await programs; stage.mark('programs'); stage.frame = 0; settle(true); stage.mark('first picture');
   shell.open({ saved, go: 'Walk', home: 'Wake in the temple', onGo: () => { if (!saved && st.played < 5) teach(); }, onAgain: () => { weather.clear(); weather.n = 0; weather.next = 100; Object.assign(st, { T: START.T, walked: 0, played: 0, far: 0, seen: {} }); prints.n = 0; wake(); settle(); teach(); }, onHome: () => { weather.clear(); wake(); settle(); } });
-  if (!window.BASE_TEST) stage.run(dt => { if (!shell.paused) { update(dt); draw(false); } });
+  if (!window.BASE_TEST) stage.run(dt => { if (!shell.paused) { update(dt); draw(false); } return shell.playing; });
+  if (/[?&]bench/.test(location.search)) { shell.play(); show(bench); }
 }
+// Puts everything back as it was after the speed test.
+function keep() {
+  const was = { ...st, seen: { ...st.seen } }, { n, next, t } = weather, ready = shell.ready; shell.ready = false; shell.playing = true; document.body.classList.remove('play');
+  return () => { weather.clear(); Object.assign(weather, { n, next, t }); for (const k of Object.keys(st)) st[k] = was[k]; Object.assign(body, { vx: 0, vz: 0, vy: 0, ground: true }); prints.n = 0; settle(); shell.ready = ready; document.body.classList.add('play'); };
+}
+const bench = new Bench({ stage, update, draw, keep, scenes: scenes({ st, body, weather, shell, stage, update, settle, sample, home }) });
 // For the test tools: put the walker anywhere, at any hour, and draw.
-window.game = window.erg = { st, stage, U, sky, live, eye, body, weather, prints, shell, walk, update, draw, settle, builtNear, sample, odd, home, clip: stage.clip, set: o => { Object.assign(st, o); if (o.y === undefined) st.y = sample(st.x, st.z, st.T); settle(); } };
+window.game = window.erg = { bench, st, stage, U, sky, live, eye, body, weather, prints, shell, walk, update, draw, settle, builtNear, sample, odd, home, clip: stage.clip, set: o => { Object.assign(st, o); if (o.y === undefined) st.y = sample(st.x, st.z, st.T); settle(); } };
 begin();

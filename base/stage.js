@@ -5,6 +5,7 @@ import { Clip, LEVELS, S0 } from './ground.js';
 import { Sky, makeStars } from './sky.js';
 import { paintSurfaces } from './surfaces.js';
 import { hash } from './random.js';
+import { summary } from './bench.js';
 import * as SH from './glsl.js';
 
 export const TOUCH = matchMedia('(pointer:coarse)').matches;
@@ -28,8 +29,9 @@ const v4 = () => [new THREE.Vector4(), new THREE.Vector4()];
 export class Stage {
   // sample(x, z, T): ground height; out: where it leaves rock and hue. T is time in days.
   constructor(canvas, { sample, out, wind = [1, 0] }) {
+    this.marks = {}; this.warm = new THREE.Scene(); this.mark('code');
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    r.autoClear = false;
+    r.autoClear = false; r.debug.checkShaderErrors = window.BASE_TEST === true; // asking makes the browser wait for each program in turn
     this.cam = new THREE.PerspectiveCamera(62, 1, 0.22, 26000); this.cam.rotation.order = 'YXZ';
     this.scene = new THREE.Scene(); this.solid = new THREE.Group(); this.scene.add(this.solid); // everything in solid casts shadows
     this.sample = sample; this.clip = new Clip(sample, out); this.sky = new Sky();
@@ -57,7 +59,13 @@ export class Stage {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.flat = new THREE.Camera();
     this.ceilMat = new THREE.ShaderMaterial({ vertexShader: SH.ceilV, fragmentShader: SH.ceilF, uniforms: { tH: this.U.tH, uO: this.U.uO, uLight: this.U.uLight, uL: u(0), uHard: u(0.12) }, depthTest: false, depthWrite: false });
     this.depthMat = new THREE.ShaderMaterial({ vertexShader: SH.depthV, fragmentShader: SH.depthF, side: THREE.DoubleSide });
-    this.stone = this.stoneMat();
+    this.stone = this.stoneMat(); this.mark('textures');
+  }
+  mark(name) { this.marks[name] = Math.round(performance.now()); } // when each part of starting up was done, ms after the page opened
+  // Things that are not on stage yet but will be: their programs are built now, not in the middle of play.
+  rehearse(...objects) { for (const o of objects) { o.frustumCulled = false; this.warm.add(o); } }
+  async compile() {
+    const { renderer: r, scene, cam, warm } = this; await Promise.all([r.compileAsync(scene, cam), r.compileAsync(warm, cam, scene)]);
   }
   mat(vertexShader, fragmentShader, extra = {}, o = {}) { return new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...this.U, ...extra }, ...o }); }
   // Stone, for anything a Mason made. Rooms are dark boxes lit from a doorway.
@@ -140,7 +148,7 @@ export class Stage {
     casc.forEach((c, i) => this.U.uSO.value[i].set(eye.x - c.at.x, eye.y - c.at.y, eye.z - c.at.z));
   }
   #fit() {
-    const w = innerWidth, h = innerHeight, s = this.size, px = Math.min(devicePixelRatio || 1, TOUCH ? 2 : 1.75) * s.scale;
+    const f = this.fixed, w = f?.w ?? innerWidth, h = f?.h ?? innerHeight, s = this.size, px = f ? f.px ?? Math.min(devicePixelRatio || 1, TOUCH ? 2 : 1.75) : Math.min(devicePixelRatio || 1, TOUCH ? 2 : 1.75) * s.scale;
     if (w === s.w && h === s.h && Math.abs(px - s.px) < 0.01) return;
     Object.assign(s, { w, h, px }); this.renderer.setPixelRatio(px); this.renderer.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = this.wide[w > h ? 0 : 1]; this.cam.updateProjectionMatrix();
   }
@@ -159,19 +167,20 @@ export class Stage {
     r.setRenderTarget(null); r.clear(); r.render(this.scene, cam);
   }
   // Runs step(dt) every frame, and draws a little coarser when the machine is struggling, finer when it is not.
+  // A step that returns false (paused, on the title) is not counted. hold, when set, takes the frames instead: the speed test.
   run(step) {
     let last = 0; const s = this.size;
     const loop = t => {
       requestAnimationFrame(loop); const raw = t - last; last = t;
-      if (raw < 700) { this.times[this.timeN++ % 240] = raw; s.ms += (raw - s.ms) * Math.min(0.5, raw / 550); s.since = (s.since ?? 0) + raw; if (s.since > 1000) { s.since = 0; if (s.ms > 21) s.scale = Math.max(0.55, s.scale * (s.ms > 33 ? 0.8 : 0.9)); else if (s.ms < 17.4 && s.scale < 1) s.scale = Math.min(1, s.scale * 1.04); } }
-      step(Math.min(0.05, raw / 1000));
+      if (this.hold) { s.since = 0; return this.hold(raw); }
+      const on = step(Math.min(0.05, raw / 1000)) !== false, counts = on && this.on && !document.hidden; this.on = on; if (!counts) return;
+      this.times[this.timeN++ % 240] = raw; s.ms += (raw - s.ms) * Math.min(0.5, raw / 550); s.since = (s.since ?? 0) + raw; if (s.since > 1000) { s.since = 0; if (s.ms > 21) s.scale = Math.max(0.55, s.scale * (s.ms > 33 ? 0.8 : 0.9)); else if (s.ms < 17.4 && s.scale < 1) s.scale = Math.min(1, s.scale * 1.04); }
     };
     requestAnimationFrame(t => { last = t; loop(t); });
   }
   // How it has been running over the last few seconds, in words.
   report() {
-    const a = [...this.times.slice(0, Math.min(240, this.timeN))].sort((p, q) => p - q); if (a.length < 30) return '';
-    const mean = a.reduce((p, q) => p + q, 0) / a.length, slow = a[Math.floor(a.length * 0.98)];
-    return `${Math.round(1000 / mean)} frames a second, ${Math.round(1000 / slow)} at the slowest, sharpness ${Math.round(this.size.scale * 100)}%`;
+    const a = [...this.times.slice(0, Math.min(240, this.timeN))]; if (a.length < 30) return '';
+    const q = summary(a); return `${q.fps} frames a second, ${q.low} in the slowest hundredth, longest frame ${q.max} ms, sharpness ${Math.round(this.size.scale * 100)}%`;
   }
 }
