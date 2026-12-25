@@ -93,6 +93,7 @@ const PLACED = [
   { type: 'needle', x: 2100, z: -1700, yaw: 0.2, seed: 0.25, sink: 6 },
   { type: 'mountain', x: -4350, z: 3500, yaw: -0.89, seed: 0.66, sink: 25 },
 ];
+export const placedAt = i => getPlaced()[i];
 const REACH = { mountain: 1000, temple: 480, door: 170, village: 110, vault: 90, ring: 130, needle: 80, bowl: 130, blades: 110, statue: 90, stair: 90, dusk: 60, pillars: 110, arch: 90 };
 const KINDS = [ // type, how common near the temple, how common far away
   ['arch', 5, 2.5], ['pillars', 3, 2], ['ring', 1.2, 1.5], ['blades', 1.6, 1.6], ['village', 2.4, 1], ['stair', 1.4, 1.6],

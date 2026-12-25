@@ -3,7 +3,7 @@ import { push, floorAt } from './blocks.js';
 
 export class Walker {
   constructor(p) { this.p = p; Object.assign(this, { vx: 0, vz: 0, vy: 0, ground: true, bob: 0, dip: 0, slide: 0, due: 0, side: 1, room: 0, walk: 4, jog: 7, wind: null }); }
-  // ground: { h(x,z), rock() }; around(r): things near, each { d:{x,y,z,yaw}, solids, rooms }; onStep({ stone, jog, heading })
+  // ground: { h(x,z), rock() }; around(r): things near, each { d:{x,y,z,yaw}, solids, rooms }; onStep({ stone, rock, up, jog, side, heading })
   step(dt, want, { ground, around, onStep, onLand, still }) {
     const p = this.p; let sp = still ? 0 : want.jog ? this.jog : this.walk;
     const h0 = ground.h(p.x, p.z), rock = ground.rock(), gx = (ground.h(p.x + 0.4, p.z) - h0) / 0.4, gz = (ground.h(p.x, p.z + 0.4) - h0) / 0.4, sl = Math.hypot(gx, gz);
@@ -30,7 +30,7 @@ export class Walker {
     const hh = ground.h(nx, nz), stone = floor > hh + 0.02 || rock > 0.4, g = Math.max(hh, floor);
     if (p.y > g + 0.65 || !this.ground && p.y > g || this.vy > 0) { this.vy -= 9.8 * dt; p.y += this.vy * dt; this.ground = false; if (p.y <= g) { this.dip = Math.min(0.7, -this.vy * 0.05); onLand?.(-this.vy); p.y = g; this.vy = 0; this.ground = true; } }
     else { p.y += (g - p.y) * (1 - Math.exp(-dt * (g > p.y ? 14 : 18))); if (g - p.y > 0.6) p.y = g - 0.6; this.vy = 0; this.ground = true; }
-    if (this.ground && moved > 0) { const stride = want.jog ? 1.15 : 0.82; this.bob += moved / stride * Math.PI; this.due += moved; if (this.due > stride) { this.due = 0; this.side *= -1; onStep?.({ stone, jog: want.jog, side: this.side, heading: Math.atan2(this.vx, this.vz) }); } }
+    if (this.ground && moved > 0) { const stride = (want.jog ? 1.15 : 0.82) * (this.uneven ?? 1); this.bob += moved / stride * Math.PI; this.due += moved; if (this.due > stride) { this.due = 0; this.uneven = 0.93 + 0.14 * Math.random(); this.side *= -1; const v = Math.hypot(this.vx, this.vz) || 1, up = onSand ? Math.max(-1, Math.min(1, (this.vx * gx + this.vz * gz) / v * 1.6)) : 0; onStep?.({ stone, up, rock, jog: want.jog, side: this.side, heading: Math.atan2(this.vx, this.vz) }); } }
     return moved;
   }
 }

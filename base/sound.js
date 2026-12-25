@@ -1,4 +1,6 @@
 // Wind, sand underfoot, and now and then a few plucked notes. All of it made here.
+import { Steps } from './steps.js';
+
 export class Sound {
   constructor() { this.ctx = null; this.vol = 0.8; this.nextNote = 40; this.bar = 0; }
   start() {
@@ -16,7 +18,7 @@ export class Sound {
     // a very large, very empty space
     const rn = c.sampleRate * 4.5, ir = c.createBuffer(2, rn, c.sampleRate);
     for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); let l = 0; for (let i = 0; i < rn; i++) { const t = i / rn; l += (Math.random() * 2 - 1 - l) * (0.6 - 0.5 * t); d[i] = l * Math.exp(-5.2 * t) * Math.min(1, i / 900); } }
-    this.verb = c.createConvolver(); this.verb.buffer = ir; this.verbG = c.createGain(); this.verbG.gain.value = 0.55; this.verb.connect(this.verbG); this.verbG.connect(out);
+    this.verb = c.createConvolver(); this.verb.buffer = ir; this.verbG = c.createGain(); this.verbG.gain.value = 0.55; this.verb.connect(this.verbG); this.verbG.connect(out); this.steps = new Steps(c, out, this.verb);
   }
   setVolume(v) { this.vol = v; if (this.out) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   mute(m) { if (this.ctx) m ? this.ctx.suspend() : this.ctx.resume(); }
@@ -34,15 +36,8 @@ export class Sound {
     const v = 2.6 * (1 - 0.72 * k); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01 + 0.5 * k); for (let i = 1; i < 6; i++) g.gain.linearRampToValueAtTime(v * (1 - i / 6) * (0.35 + 0.8 * Math.random()), t + 0.05 + len * i / 6); g.gain.linearRampToValueAtTime(0, t + len);
     s.connect(f); f.connect(g); g.connect(this.out); const w = c.createGain(); w.gain.value = 0.5; g.connect(w); w.connect(this.verb); s.start(t, Math.random() * 3, len + 0.1);
   }
-  step(kind, hard) {
-    const c = this.ctx; if (!c) return;
-    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime, st = kind === 'stone';
-    s.buffer = this.noise; s.playbackRate.value = 0.9 + 0.3 * Math.random();
-    f.type = 'bandpass'; f.frequency.value = st ? 900 + 300 * Math.random() : 2100 + 700 * Math.random(); f.Q.value = st ? 1.2 : 0.45;
-    const v = (st ? 0.9 : 1.15) * hard; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + (st ? 0.004 : 0.035)); g.gain.exponentialRampToValueAtTime(0.001, t + (st ? 0.11 : 0.26));
-    s.connect(f); f.connect(g); g.connect(this.out); if (st) { const w = c.createGain(); w.gain.value = 0.5; g.connect(w); w.connect(this.verb); }
-    s.start(t, Math.random() * 6, 0.4);
-  }
+  // kind: sand, gravel or stone. loud: 1 is an ordinary step.
+  step(kind, loud, how) { this.steps?.play(kind, loud, how); }
   pluck(freq, when, v, pan = 0) { // one string
     const c = this.ctx, t = c.currentTime + when, p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (p.pan) p.pan.value = pan;
     p.connect(this.out); p.connect(this.verb);

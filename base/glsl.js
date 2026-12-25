@@ -50,7 +50,7 @@ float builtShadow(vec3 p,vec3 n){
 }
 vec3 skyAt(vec3 d){
   vec2 s=normalize(uSun.xz+vec2(1e-5,0.));vec2 h=normalize(d.xz+vec2(1e-6,0.));
-  float az=acos(clamp(dot(s,h),-1.,1.))/3.14159265,el=asin(clamp(d.y,0.,1.))/1.5707963;
+  float az=max(acos(clamp(dot(s,h),-1.,1.)),0.)/3.14159265,el=max(asin(clamp(d.y,0.,1.)),0.)/1.5707963;
   vec2 u=vec2(pow(az,1./1.5),sqrt(el));
   vec3 c=texture2D(tSky,(u*39.+.5)/40.).rgb;
   // low sun: embers along the horizon towards it, rose above and behind
@@ -347,7 +347,9 @@ void main(){
   gl_FragColor=vec4(c,0.,0.,1.);
 }`;
 
-export const skyV = `varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;gl_Position.z=p.w*.9999999;}`;
+// One triangle over the whole screen, a safe step inside the far limit. As a box right at the limit it lost
+// whole faces, and left black squares, on chips that round the other way.
+export const skyV = `varying vec3 vD;void main(){vD=vec3(position.x/projectionMatrix[0][0],position.y/projectionMatrix[1][1],-1.)*mat3(viewMatrix);gl_Position=vec4(position.xy,.999998,1.);}`;
 export const skyF = /* glsl */`
 ${FRAG}
 uniform sampler2D tMilky;uniform mat3 uTurn;uniform vec3 uMoon;uniform float uMoonB,uEcl,uAur,uHalo;
@@ -388,7 +390,7 @@ void main(){
     float m=texture2D(tN,qs).x*.52+texture2D(tN,qs*2.7+.3).x*.29+texture2D(tN,qs*7.1+.6).x*.19;
     float m2=texture2D(tN,qs+normalize(uLight.xz)*.02).x*.52+texture2D(tN,(qs+normalize(uLight.xz)*.02)*2.7+.3).x*.29+texture2D(tN,qs*7.1+.6).x*.19;
     float den=smoothstep(.72-.62*uCloud,1.02-.42*uCloud,m)*smoothstep(.0,.10,v.y)*mix(.62,1.,uStormy);den=mix(den,1.,uStormy*(.86+.14*smoothstep(0.,.2,v.y)));
-    vec3 cl=uAmbUp*1.15+uLightCol*(.045+.09*pow(sat(cs*.5+.5),6.))*(1.+(m-m2)*9.);
+    vec3 cl=uAmbUp*1.15+uLightCol*(.045+.09*pow(sat(cs*.5+.5),6.))*max(1.+(m-m2)*9.,.15);
     cl=mix(cl,vec3(dot(cl,vec3(.3,.55,.15)))*vec3(.96,.90,.83)*(.26+.42*smoothstep(.72,.34,m)+.25*(1.-smoothstep(0.,.16,v.y))),uStormy);
     float near1=pow(sat(dot(normalize(vec3(uFlash.x,.18,uFlash.z)),v)),7.);cl+=uFlashCol*uFlash.w*(near1*.40+.02)*(.4+m);
     c=mix(c,cl,den);}
@@ -400,7 +402,7 @@ void main(){
 export const starV = /* glsl */`
 attribute vec4 aC;uniform mat3 uBack;uniform vec3 uMoon;uniform float uPx,uNight,uTime,uStorm,uGone,uVeil;varying vec4 vC;
 void main(){
-  vec3 d=uBack*position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*d,1.);gl_Position=p.xyww;gl_Position.z=p.w*.999999;
+  vec3 d=uBack*position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*d,1.);gl_Position=p.xyww;gl_Position.z=p.w*.999996;
   float tw=1.+.35*sin(uTime*(3.+7.*fract(aC.a*91.))+aC.a*700.)*smoothstep(.5,.05,d.y);
   // later on, there are fewer of them than there were
   float gone=step(uGone,fract(aC.a*517.3+aC.r));
@@ -541,7 +543,7 @@ void main(){
   float head=min(1.,uAge*1.5),tail=max(0.,head-.42);vec3 d=normalize(mix(uA,uB,mix(tail,head,position.x)));
   vec4 a=projectionMatrix*vec4(mat3(viewMatrix)*normalize(uA),1.),b=projectionMatrix*vec4(mat3(viewMatrix)*normalize(uB),1.);
   vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*d,1.);vec2 s=normalize(b.xy/b.w-a.xy/a.w+1e-5);
-  p.xy+=vec2(-s.y,s.x)*position.y*uPx*p.w;gl_Position=p.xyww;gl_Position.z=p.w*.999998;if(a.w<=0.||b.w<=0.)gl_Position=vec4(2.,2.,2.,1.);
+  p.xy+=vec2(-s.y,s.x)*position.y*uPx*p.w;gl_Position=p.xyww;gl_Position.z=p.w*.999996;if(a.w<=0.||b.w<=0.)gl_Position=vec4(2.,2.,2.,1.);
   vQ=position.xy;
 }`;
 export const meteorF = `varying vec2 vQ;uniform float uAge,uGlow;void main(){float a=(1.-abs(vQ.y))*pow(vQ.x,2.2)*smoothstep(1.,.62,uAge)*uGlow;gl_FragColor=vec4(mix(vec3(.55,.75,1.),vec3(1.,.97,.9),vQ.x)*a,1.);}`;

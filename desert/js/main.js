@@ -10,6 +10,7 @@ import { Mason } from 'base/blocks.js';
 import { hash, smooth } from 'base/random.js';
 import { sample, out, builtNear, WIND } from './world.js';
 import { build } from './places.js';
+import { stops } from './visit.js';
 import { Weather } from './weather.js';
 import { Bench, show } from 'base/bench.js';
 import { scenes } from './scenes.js';
@@ -27,7 +28,7 @@ function tend(all) {
   for (const [id, e] of live) if (!keep.has(id)) { stage.take(e.on); e.mesh.geometry.dispose(); if (e.mesh.material !== stage.stone) e.mesh.material.dispose(); live.delete(id); }
   near.sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z));
   for (const d of near) if (!live.has(d.id)) {
-    const b = build(d), mesh = new THREE.Mesh(b.geometry(), b.rooms.length || d.type === 'dusk' ? stage.stoneMat(b.rooms) : stage.stone); mesh.rotation.y = d.yaw; mesh.renderOrder = 1;
+    const b = build(d, st.T), mesh = new THREE.Mesh(b.geometry(), b.rooms.length || d.type === 'dusk' ? stage.stoneMat(b.rooms) : stage.stone); mesh.rotation.y = d.yaw; mesh.renderOrder = 1;
     live.set(d.id, { d, mesh, solids: b.solids, rooms: b.rooms, on: stage.put(mesh, d) }); if (!all) break;
   }
 }
@@ -39,9 +40,9 @@ function tend(all) {
 // ------------------------------------------------------------------ walking
 const T0 = () => stage.clip.lv[0].T, ground = { h: (x, z) => sample(x, z, T0()), rock: () => out.rock };
 const around = r => { const L = []; for (const e of live.values()) if (Math.hypot(e.d.x - st.x, e.d.z - st.z) < r + e.mesh.geometry.boundingSphere.radius) L.push(e); return L; };
-function onStep({ stone, jog, side, heading }) { sound.step(stone ? 'stone' : 'sand', (jog ? 0.2 : 0.13) * (0.8 + 0.4 * Math.random())); if (!stone) prints.add(st.x + Math.cos(heading) * 0.13 * side, st.z - Math.sin(heading) * 0.13 * side, heading, -side); }
+function onStep({ stone, rock, up, jog, side, heading }) { sound.step(stone ? 'stone' : rock > 0.14 ? 'gravel' : 'sand', 1, { jog, up, side }); if (!stone) prints.add(st.x + Math.cos(heading) * 0.13 * side, st.z - Math.sin(heading) * 0.13 * side, heading, -side); }
 let rate = 1;
-function walk(dt, want = shell.hands.want()) { if (weather.held) return; st.walked += body.step(dt, want, { ground, around, onStep, onLand: v => v > 3 && sound.step('sand', 0.6), still: shell.hands.resting }); st.far = Math.max(st.far, Math.hypot(st.x, st.z)); }
+function walk(dt, want = shell.hands.want()) { if (weather.held) return; st.walked += body.step(dt, want, { ground, around, onStep, onLand: v => v > 3 && sound.step('sand', 2.2), still: shell.hands.resting }); st.far = Math.max(st.far, Math.min(st.walked, Math.hypot(st.x, st.z))); } // only what was walked: jumping about does not make the desert strange sooner
 
 // ------------------------------------------------------------------ things that are not quite right
 let other = 200;
@@ -104,10 +105,11 @@ const shell = new Shell({
   touchHow: 'Left thumb walks, and further out goes faster. Right thumb looks. Tap the left side twice to keep walking. Hold Rest and time passes.', keysHow: 'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks. Hold R to rest while time passes. Escape pauses.',
   look: (dx, dy) => { st.yaw -= dx; st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy)); },
   onPlay: () => { sound.vol = shell.prefs.vol; sound.start(); }, onPause: () => sound.mute(true), report: () => stage.report(),
-  extras: [{ label: 'The sky', buttons: [['Day and night', () => nightWalk(false), () => st.night === null], ['Night walk', () => nightWalk(true), () => st.night !== null]] }, { label: 'Call up the weather', buttons: [['Dust storm', 'wall'], ['Tornado', 'tornado'], ['Lightning', 'thunder'], ['Dust devil', 'devil'], ['Something stranger', 'strange']].map(([n, k]) => [n, () => weather.start(k, true)]) }, { label: 'How fast it runs here', buttons: [['Speed test, about two minutes', () => show(bench)]] }],
+  extras: [{ label: 'Go to', fold: true, buttons: stops.map(([n, find]) => [n, () => shell.blink(() => visit(find(st)))]) }, { label: 'The sky', buttons: [['Day and night', () => nightWalk(false), () => st.night === null], ['Night walk', () => nightWalk(true), () => st.night !== null]] }, { label: 'Call up the weather', buttons: [['Dust storm', 'wall'], ['Tornado', 'tornado'], ['Lightning', 'thunder'], ['Dust devil', 'devil'], ['Something stranger', 'strange']].map(([n, k]) => [n, () => weather.start(k, true)]) }, { label: 'How fast it runs here', buttons: [['Speed test, about two minutes', () => show(bench)]] }],
 });
 shell.onVolume = v => sound.setVolume(v); shell.state = () => { const { x, y, z, yaw, pitch, T, walked, played, far, seen, night } = st; return { x, y, z, yaw, pitch, T, walked, played, far, seen, night }; };
 function wake() { const { T, ...p } = START; Object.assign(st, p); st.y = home.y + 14; Object.assign(body, { vx: 0, vz: 0, vy: 0, ground: true }); }
+function visit(p) { if (!p) { wake(); weather.clear(); return settle(); } weather.clear(); Object.assign(st, p); Object.assign(body, { vx: 0, vz: 0, vy: 0, ground: true, bob: 0, dip: 0 }); settle(); }
 const teach = () => setTimeout(() => shell.hint(shell.how, 11), 2500);
 async function begin() {
   const s = shell.load(), saved = s && typeof s.x === 'number' && s.played > 20; wake(); if (saved) for (const k of Object.keys(shell.state())) st[k] = s[k] ?? st[k];
@@ -125,5 +127,5 @@ function keep() {
 }
 const bench = new Bench({ stage, update, draw, keep, scenes: scenes({ st, body, weather, shell, stage, update, settle, sample, home }) });
 // For the test tools: put the walker anywhere, at any hour, and draw.
-window.game = window.erg = { nightWalk, scatter, get hour() { return hour; }, bench, st, stage, U, sky, live, eye, body, weather, prints, shell, walk, update, draw, settle, builtNear, sample, odd, home, clip: stage.clip, set: o => { Object.assign(st, o); if (o.y === undefined) st.y = sample(st.x, st.z, st.T); settle(); } };
+window.game = window.erg = { nightWalk, visit, stops, sound, scatter, get hour() { return hour; }, bench, st, stage, U, sky, live, eye, body, weather, prints, shell, walk, update, draw, settle, builtNear, sample, odd, home, clip: stage.clip, set: o => { Object.assign(st, o); if (o.y === undefined) st.y = sample(st.x, st.z, st.T); settle(); } };
 begin();

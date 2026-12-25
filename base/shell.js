@@ -18,7 +18,8 @@ export class Shell {
     this.hands = new Hands($('view'), { stick: $('stick'), rest: $('rest'), look, onPause: () => this.pause(), onResume: () => !$('menu').hidden && this.play() });
     this.how = this.hands.touch ? touchHow : keysHow; $('keys').textContent = this.how;
     for (const g of extras) { // groups of buttons in the pause menu
-      const d = document.createElement('div'), p = document.createElement('p'); p.textContent = g.label; d.append(p); const r = document.createElement('div'); r.className = 'row small'; d.append(r);
+      const d = document.createElement(g.fold ? 'details' : 'div'), p = document.createElement(g.fold ? 'summary' : 'p'); p.textContent = g.label; d.append(p); // fold: a long list, shut until asked for
+      const r = document.createElement('div'); r.className = 'row small'; d.append(r);
       for (const [name, act, on] of g.buttons) { const b = document.createElement('button'); b.className = 'quiet'; b.textContent = name; b.onclick = () => { act(); this.play(); }; if (on) this.marks.push(() => b.setAttribute('aria-pressed', on())); r.append(b); } $('extras').append(d);
     }
     $('pause').onclick = () => this.pause(); $('back').onclick = () => this.play();
@@ -35,5 +36,7 @@ export class Shell {
   play() { $('title').hidden = $('menu').hidden = true; this.playing = true; document.body.classList.add('play'); this.hands.start(); this.onPlay?.(); }
   pause() { if (!this.playing) return; this.playing = false; clearTimeout(this.ht); $('hint').style.opacity = 0; this.hands.stop(); document.body.classList.remove('play'); $('menu').hidden = false; for (const f of this.marks) f(); $('report').textContent = this.report?.() ?? ''; this.onPause?.(); this.save(); }
   get paused() { return !this.playing && !$('menu').hidden; }
+  // Goes dark, does it, and comes back: for jumping somewhere else.
+  blink(act) { const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; setTimeout(() => { act(); requestAnimationFrame(() => { f.style.transition = ''; f.style.opacity = 0; }); }, 60); }
   hint(t, s = 7) { const h = $('hint'); h.textContent = t; h.style.opacity = 1; clearTimeout(this.ht); this.ht = setTimeout(() => h.style.opacity = 0, s * 1000); }
 }

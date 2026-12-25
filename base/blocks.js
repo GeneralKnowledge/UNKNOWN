@@ -88,10 +88,11 @@ export class Mason {
     this.solidOnly(c); return this;
   }
   solidOnly(c) { const { p, n, f, m } = this, k = [p.length, n.length, f.length, m.length]; this.hex(c); p.length = k[0]; n.length = k[1]; f.length = k[2]; m.length = k[3]; }
-  rubble(x, y, z, r, n, s, o = {}) {
+  // rest(x, z): the height of the ground there, for stones lying on sand rather than on a floor
+  rubble(x, y, z, r, n, s, { rest, ...o } = {}) {
     for (let i = 0; i < n; i++) {
-      const a = this.r() * 6.283, d = r * Math.sqrt(this.r()), k = s * (0.35 + this.r() * 0.9);
-      this.block(x + Math.cos(a) * d, y - k * 0.35, z + Math.sin(a) * d, k * 1.6, k * (0.6 + this.r() * 0.4), k * (0.8 + this.r() * 0.5),
+      const a = this.r() * 6.283, d = r * Math.sqrt(this.r()), k = s * (0.35 + this.r() * 0.9), X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d;
+      this.block(X, (rest ? rest(X, Z) : y) - k * 0.35, Z, k * 1.6, k * (0.6 + this.r() * 0.4), k * (0.8 + this.r() * 0.5),
         { yaw: this.r() * 6.28, pitch: (this.r() - 0.5) * 0.6, roll: (this.r() - 0.5) * 0.6, tx: 0.86, tz: 0.88, ...o });
     }
     return this;

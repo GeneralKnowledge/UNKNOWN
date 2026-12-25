@@ -111,7 +111,7 @@ export class Stage {
     const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: SH.ceilV, fragmentShader: SH.milkyF, uniforms: { uPole: u(pole) }, depthTest: false })); q.frustumCulled = false;
     r.setRenderTarget(milky); r.render(q, new THREE.Camera()); r.setRenderTarget(null);
     this.turn = new THREE.Matrix3(); this.back = new THREE.Matrix3(); this.wheel = new THREE.Vector3(0, 0.5, -0.87).normalize(); this.tm = new THREE.Matrix4();
-    this.dome = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), this.mat(SH.skyV, SH.skyF, { tMilky: u(milky.texture), uTurn: u(this.turn), uMoon: u(sky.moon), uMoonB: u(1), uEcl: u(0), uAur: u(0), uHalo: u(0) }, { side: THREE.BackSide, depthWrite: false }));
+    this.dome = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), this.mat(SH.skyV, SH.skyF, { tMilky: u(milky.texture), uTurn: u(this.turn), uMoon: u(sky.moon), uMoonB: u(1), uEcl: u(0), uAur: u(0), uHalo: u(0) }, { side: THREE.DoubleSide, depthWrite: false }));
     this.dome.frustumCulled = false; this.dome.renderOrder = 5; this.scene.add(this.dome);
     this.stars = new THREE.Points(geometry, new THREE.ShaderMaterial({ vertexShader: SH.starV, fragmentShader: SH.starF, uniforms: { uBack: u(this.back), uMoon: u(sky.moon), uPx: u(2), uNight: U.uNight, uTime: U.uTime, uStorm: U.uStorm, uGone: u(0), uVeil: u(0) }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.stars.frustumCulled = false; this.stars.renderOrder = 6; this.scene.add(this.stars); this.meteors = new Meteors(this);

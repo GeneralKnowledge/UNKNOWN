@@ -9,6 +9,7 @@ Serve the repository's root folder with any static file server and open `/desert
 | --- | --- |
 | `js/world.js` | Ground height for any place and time, where structures stand, how they shape the sand |
 | `js/places.js` | The structures |
+| `js/visit.js` | The "Go to" list, and where to stand to see each place |
 | `js/weather.js` | Dust storms, dust devils, tornadoes, lightning and the stranger events, and when they come |
 | `js/scenes.js` | The views that the speed test and the picture tool use |
 | `js/main.js` | Puts it together: time, saving, the slow unease, the frame |
