@@ -11,6 +11,7 @@ p{margin:0;max-width:34em;text-wrap:pretty}
 .row{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
 button{font:inherit;color:#231512;background:var(--sand);border:0;border-radius:2px;padding:12px 26px;min-height:48px;cursor:pointer}
 button.quiet{background:#0000;color:var(--ink);box-shadow:inset 0 0 0 1px #fff4e27a}
+button.quiet[aria-pressed=true]{background:#e3b27c33;box-shadow:inset 0 0 0 2px var(--sand)}
 button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
 button:disabled{opacity:.6}
 #menu{background:#1b1210d0;justify-content:safe center;align-items:flex-start;pointer-events:auto;overflow-y:auto;touch-action:pan-y}

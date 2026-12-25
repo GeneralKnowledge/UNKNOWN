@@ -85,3 +85,20 @@ export class Lightning {
     U.uFlash.value.w = f * (this.power ?? 0);
   }
 }
+
+// Shooting stars, now and then on a clear night. Most are faint; one in six is not.
+export class Meteors {
+  constructor(stage) {
+    this.stage = stage; this.next = 14; this.age = 1; const v = () => ({ value: new THREE.Vector3(0, 1, 0) }); this.u = { uA: v(), uB: v(), uAge: { value: 1 }, uPx: { value: 0.003 }, uGlow: { value: 1 } };
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0]), 3)); g.setIndex([0, 1, 5, 0, 5, 4, 4, 5, 2, 4, 2, 3]);
+    this.mesh = add(stage, new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: SH.meteorV, fragmentShader: SH.meteorF, uniforms: this.u, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })), 7);
+  }
+  fall(yaw = Math.random() * 6.28) {
+    const a = yaw + (Math.random() - 0.5) * 1.5, h = 0.45 + 0.5 * Math.random(), way = Math.random() < 0.5 ? -1 : 1, l = 0.22 + 0.4 * Math.random(), at = (o, a, h) => o.value.set(-Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h));
+    at(this.u.uA, a, h); at(this.u.uB, a + way * l, h - l * (0.3 + 0.5 * Math.random())); const big = Math.random() < 0.17; this.u.uGlow.value = big ? 1.6 : 0.35 + 0.5 * Math.random(); this.u.uPx.value = big ? 0.0042 : 0.0024; this.span = big ? 1.3 : 0.55 + 0.4 * Math.random(); this.age = 0;
+  }
+  update(dt, clear) {
+    if (clear > 0.6 && (this.next -= dt) < 0) { this.next = 12 + 45 * Math.random(); this.fall(this.stage.eye.yaw + (Math.random() - 0.5) * 2.4); }
+    this.age = Math.min(1, this.age + dt / (this.span ?? 1)); this.u.uAge.value = this.age; this.mesh.visible = this.age < 1 && clear > 0.3;
+  }
+}

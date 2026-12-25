@@ -1,0 +1,103 @@
+{
+ "card": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+ "screen": "480x270, 1 dots a point",
+ "start": {
+  "code": 129,
+  "textures": 1133,
+  "ground": 5791,
+  "programs": 5791,
+  "first picture": 6084
+ },
+ "rows": [
+  {
+   "name": "Daytime",
+   "first": 275,
+   "cpu": 1.7,
+   "gpu": null,
+   "cost": 294.9,
+   "calls": 33,
+   "triangles": 124686,
+   "sizes": {}
+  },
+  {
+   "name": "Sunset",
+   "first": 291,
+   "cpu": 0.9,
+   "gpu": null,
+   "cost": 266.5,
+   "calls": 31,
+   "triangles": 137724,
+   "sizes": {}
+  },
+  {
+   "name": "Clear night",
+   "first": 425,
+   "cpu": 1.9,
+   "gpu": null,
+   "cost": 275.7,
+   "calls": 35,
+   "triangles": 190456,
+   "sizes": {}
+  },
+  {
+   "name": "Night with aurora",
+   "first": 175,
+   "cpu": 1,
+   "gpu": null,
+   "cost": 201.1,
+   "calls": 33,
+   "triangles": 159470,
+   "sizes": {}
+  },
+  {
+   "name": "Dust storm",
+   "first": 455,
+   "cpu": 1.1,
+   "gpu": null,
+   "cost": 548.4,
+   "calls": 33,
+   "triangles": 124976,
+   "sizes": {}
+  },
+  {
+   "name": "Distant structures",
+   "first": 281,
+   "cpu": 1.1,
+   "gpu": null,
+   "cost": 282.5,
+   "calls": 35,
+   "triangles": 131784,
+   "sizes": {}
+  },
+  {
+   "name": "Inside the temple",
+   "first": 290,
+   "cpu": 1.3,
+   "gpu": null,
+   "cost": 261,
+   "calls": 29,
+   "triangles": 156550,
+   "sizes": {}
+  },
+  {
+   "name": "Tornado",
+   "first": 373,
+   "cpu": 1.3,
+   "gpu": null,
+   "cost": 495.7,
+   "calls": 34,
+   "triangles": 125154,
+   "sizes": {}
+  },
+  {
+   "name": "Jogging",
+   "first": 378,
+   "cpu": 1.6,
+   "gpu": null,
+   "cost": 353.6,
+   "calls": 31,
+   "triangles": 138894,
+   "sizes": {}
+  }
+ ]
+}

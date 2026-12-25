@@ -51,7 +51,7 @@ export class Sky {
     const a = f < 0.64 ? f / 0.64 * Math.PI : Math.PI + (f - 0.64) / 0.36 * Math.PI;
     const tilt = 0.38;
     this.sun.set(Math.cos(a), Math.sin(a) * Math.cos(tilt), Math.sin(a) * Math.sin(tilt)).normalize();
-    const b = a + Math.PI + 0.35 - 0.21 * (time % 30); // later every night
+    const b = a + Math.PI + 0.35 - time * Math.PI / 4; // later every night, and from full to new and back in eight days
     const m = this.moon.set(Math.cos(b), Math.sin(b) * Math.cos(0.6), -Math.sin(b) * Math.sin(0.6)).normalize();
     this.moonBright = 0.06 + 0.94 * Math.pow(0.5 - 0.5 * m.dot(this.sun), 1.5);
   }
@@ -65,7 +65,7 @@ export class Sky {
     this.night = 1 - smooth(-0.22, -0.02, sy);
     const mk = this.night * smooth(-0.02, 0.12, this.moon.y) * this.moonBright;
     if (day > 0.001) { this.light.copy(this.sun); if (this.light.y < 0.012) { this.light.y = 0.012; this.light.normalize(); } this.lightCol.setRGB(t[0], t[1], t[2]).multiplyScalar(I * day); }
-    else { this.light.copy(this.moon); if (this.light.y < 0.03) { this.light.y = 0.03; this.light.normalize(); } this.lightCol.setRGB(0.050, 0.066, 0.100).multiplyScalar(mk * 2.6); }
+    else { this.light.copy(this.moon); if (this.light.y < 0.03) { this.light.y = 0.03; this.light.normalize(); } this.lightCol.setRGB(0.046, 0.068, 0.108).multiplyScalar(mk * 4.4); }
     if (force || Math.abs(this.last - time) > 0.0004) { this.last = time; this.table(I); }
     // eyes adapting
     const lum = 0.35 * (this.lightCol.r * 0.3 + this.lightCol.g * 0.6 + this.lightCol.b * 0.1) * Math.max(0.12, this.light.y) + (this.ambUp.r * 0.3 + this.ambUp.g * 0.6 + this.ambUp.b * 0.1);
@@ -99,9 +99,9 @@ export class Sky {
         }
         // starlight and airglow: never quite black
         const ng = 0.0010 + 0.0016 * (1 - mu);
-        R = R * I + ng * 0.45; G = G * I + ng * 0.72; L = L * I + ng * 1.35;
+        R = R * I + ng * 0.30; G = G * I + ng * 0.55; L = L * I + ng * 1.50;
         const mk = this.night * this.moonBright * smooth(-0.05, 0.3, this.moon.y) * 0.006;
-        R += mk * 0.45; G += mk * 0.7; L += mk * 1.2;
+        R += mk * 0.26; G += mk * 0.52; L += mk * 1.25;
         const k = j * W + i, hf = THREE.DataUtils.toHalfFloat;
         this.data[k * 4] = hf(R); this.data[k * 4 + 1] = hf(G); this.data[k * 4 + 2] = hf(L); this.data[k * 4 + 3] = hf(1);
         const da = (i + 0.5) ** 0.5 * ce * (j + 0.5);
@@ -109,8 +109,9 @@ export class Sky {
         const b = da * ce * ce; side[0] += R * b; side[1] += G * b; side[2] += L * b; ws += b;
       }
     }
-    this.ambUp.setRGB(up[0] / wu, up[1] / wu, up[2] / wu).multiplyScalar(2.6 * (1 + 1.6 * this.night));
-    this.ambSide.setRGB(side[0] / ws, side[1] / ws, side[2] / ws).multiplyScalar(1.7 * (1 + 1.6 * this.night));
+    const dark = 1 + this.night * (0.35 + 2.6 * (1 - this.moonBright * smooth(-0.05, 0.2, this.moon.y))); // eyes open wider when there is no moon
+    this.ambUp.setRGB(up[0] / wu, up[1] / wu, up[2] / wu).multiplyScalar(2.6 * dark);
+    this.ambSide.setRGB(side[0] / ws, side[1] / ws, side[2] / ws).multiplyScalar(1.7 * dark);
     this.tex.needsUpdate = true;
   }
 }
