@@ -16,6 +16,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3
 button:disabled{opacity:.6}
 #menu{background:#1b1210d0;justify-content:safe center;align-items:flex-start;pointer-events:auto;overflow-y:auto;touch-action:pan-y}
 #menu p{font-size:16px}#extras{display:grid;gap:10px}#extras p,#report{opacity:.8}.small button{padding:8px 16px;min-height:44px;font-size:16px}
+summary{cursor:pointer;display:flex;align-items:center;min-height:48px;width:fit-content;padding:0 22px 0 16px;border-radius:2px;box-shadow:inset 0 0 0 1px #fff4e27a}summary::after{content:'';width:8px;height:8px;margin:-4px 0 0 14px;border:solid;border-width:0 1.5px 1.5px 0;rotate:45deg}details[open] summary::after{margin-top:4px;rotate:225deg}details .row{margin-top:12px}summary:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #menu h2{font-size:34px;font-weight:400;margin:0}
 label{display:grid;gap:4px;width:min(320px,100%)}input[type=range]{width:100%;height:44px;accent-color:var(--sand)}
 #hint{position:fixed;left:0;right:0;bottom:15%;text-align:center;padding:0 24px;opacity:0;transition:opacity 1.5s;pointer-events:none;text-shadow:0 1px 10px #000b}

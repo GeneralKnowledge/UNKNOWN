@@ -1,7 +1,7 @@
 // What the vanished people built.
 // Local space: y 0 is the ground the thing was placed on, -z is its front.
 import { Mason, PALE, DARK, VOID, GREEN, ROCK } from 'base/blocks.js';
-import { worldToLocal, builtNear } from './world.js';
+import { worldToLocal, localToWorld, builtNear, sample } from './world.js';
 
 // A watcher. No face: where a head should be, a broken ring.
 function watcher(b, k, x = 0, y = 0, z = 0, o = {}) {
@@ -89,10 +89,10 @@ const BUILD = {
     b.rooms.push({ c: [0, 27, 32.5], h: [29, 13.05, 29.6], d: [0, 24, 2], k: 260 }, { c: [43, -1, 0], h: [15.05, 5.05, 12.05], d: [60, -3, 0], k: 70 });
     b.rooms[0].sky = true;
   },
-  ring(b, d) {
+  ring(b, d, rest) {
     const R = d.seed === 0.31 ? 44 : 14 + 34 * b.r(), roll = (b.r() - 0.5) * 0.5;
     b.ring(0, R * 0.78, 0, R, R * 0.16, R * 0.15, { n: 46, ...(d.seed === 0.31 ? { gap: 0.24, from: 0.75 } : { gap: 0.3 + 0.35 * b.r(), from: 0.4 + b.r() * 1.7 }), roll, pitch: 0.08 - 0.16 * b.r(), course: R * 0.05, rough: 0.05, glyph: R * 0.09 });
-    b.rubble(R * 0.7, 7, 6, R * 0.35, 9, R * 0.07);
+    b.rubble(R * 0.7, 7, 6, R * 0.35, 9, R * 0.07, { rest });
     b.block(0, 4, 0, R * 0.34, 5.6 + R * 0.02, R * 0.34, { mat: DARK, glyph: 1.8 });
   },
   blades(b) {
@@ -110,14 +110,14 @@ const BUILD = {
     const e = n * 0.5; b.rubble(3, 1.4, e + 6, 7, 8, 2);
     b.box(-5, 5, n * 0.46 - 1, n * 0.46 + 0.46, e, e + 5, { course: 0, mat: DARK });
   },
-  statue(b, d) { watcher(b, d.k); b.rubble(5 * d.k, d.sink, -3 * d.k, 4 * d.k, 7, 0.7 * d.k); },
+  statue(b, d, rest) { watcher(b, d.k); b.rubble(5 * d.k, d.sink, -3 * d.k, 4 * d.k, 7, 0.7 * d.k, { rest }); },
   needle(b) {
     const h = 120 + 95 * b.r(), l = 9 * b.r();
     b.block(0, -8, 0, 15, 15, 15, { mat: DARK, tx: 0.85, tz: 0.85, glyph: 2.2 });
     b.block(0, 6, 0, 9.5, h, 9.5, { tx: 0.24, tz: 0.24, dx: l, course: 2.4 });
     b.ring(l * 1.05, h + 10, 0, 5.4, 1.1, 1.1, { n: 26, gap: 0.35, mat: DARK });
   },
-  door(b) {
+  door(b, d, rest) {
     // From a mile away, a small black mark. The opening is fifty metres high.
     for (const s of [-1, 1]) { b.relief([s * 13, 6, -4], [s * 31, 6, -4], [s * 30.5, 56, -4], [s * 13, 56, -4], [0, 30, 10], { course: 3, depth: 0.8, density: 0.2 }); b.relief([s * 31, 0, -4], [s * 31, 0, 30], [s * 30.5, 62, 30], [s * 30.5, 62, -4], [0, 30, 10], { course: 3, depth: 0.8, density: 0.16 }); }
     b.box(-31, -13, -6, 66, -4, 30, { course: 3, tx: 0.94 }); b.box(13, 31, -6, 66, -4, 30, { course: 3, tx: 0.94 });
@@ -126,7 +126,7 @@ const BUILD = {
     b.box(-36, 36, -4, 5.72, -14, 3, { course: 0 });
     for (let i = 0; i < 7; i++) b.box(-30, 30, -4, 5.4 - i * 0.45, -15.2 - i * 1.2, -13.9, { course: 0, seed: 0.4 });
     for (const s of [-1, 1]) watcher(b, 0.8, s * 21, 6.9, -9.5, { mat: DARK });
-    b.rubble(-38, 7, -8, 9, 8, 3);
+    b.rubble(-38, 7, -8, 9, 8, 3, { rest });
   },
   village(b, d) {
     const n = 7 + (b.r() * 6 | 0);
@@ -190,8 +190,8 @@ const BUILD = {
   },
 };
 
-export function build(d) {
-  const b = new Mason(d.seed);
-  BUILD[d.type](b, d);
+export function build(d, T = 0) {
+  const b = new Mason(d.seed), rest = (x, z) => { const [u, v] = localToWorld(d, x, z); return sample(u, v, T) - d.y; }; // the sand there, that day
+  BUILD[d.type](b, d, rest);
   return b;
 }

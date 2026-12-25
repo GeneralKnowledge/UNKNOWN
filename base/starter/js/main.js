@@ -24,7 +24,7 @@ const d = { x: 0, z: -30, y: sample(0, -30), yaw: 0.3 }, thing = { d, solids: b.
 
 // 3. One frame.
 const ground = { h: (x, z) => sample(x, z), rock: () => out.rock };
-function onStep({ stone, side, heading }) { sound.step(stone ? 'stone' : 'sand', 0.15); if (!stone) prints.add(st.x + Math.cos(heading) * 0.13 * side, st.z - Math.sin(heading) * 0.13 * side, heading, -side); }
+function onStep({ stone, side, heading, up, jog }) { sound.step(stone ? 'stone' : 'sand', 1, { up, jog, side }); if (!stone) prints.add(st.x + Math.cos(heading) * 0.13 * side, st.z - Math.sin(heading) * 0.13 * side, heading, -side); }
 function update(dt) {
   st.T += dt / 1200; if (shell.playing) body.step(dt, shell.hands.want(), { ground, around: () => [thing], onStep, still: shell.hands.resting });
   Object.assign(stage.eye, { x: st.x, z: st.z, y: st.y + 1.68 + Math.abs(Math.sin(body.bob)) * 0.045, yaw: st.yaw, pitch: st.pitch });

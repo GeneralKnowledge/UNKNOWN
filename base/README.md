@@ -18,7 +18,7 @@ thing standing on it and a walk, in about 50 lines. Serve the repository's root 
 | `prints.js`, `scatter.js` | Footprints; stones and tufts around the walker |
 | `walker.js`, `hands.js` | Walking; keys, mouse and thumbs |
 | `shell.js`, `shell.css` | Title, pause menu, hints, saving |
-| `sound.js` | Wind, steps, notes, thunder |
+| `sound.js`, `steps.js` | Wind, notes, thunder; footsteps on sand, gravel and stone |
 | `bench.js` | The speed test: a game lists scenes, the test plays and times them |
 | `random.js` | Seeded noise |
 
