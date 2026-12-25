@@ -15,7 +15,7 @@ export function scenes({ st, body, weather, shell, stage, update, settle, sample
     scene('Clear night', () => [-170, 60, -1.35, 0.3, 0.80]),
     scene('Night with aurora', () => [-600, 100, 0.6, 0.35, 0.86], { sky: 'aurora', ahead: 60 }),
     scene('Dust storm', dunes(0.3), { sky: 'wall', ahead: 90 }),
-    scene('Distant structures', () => [-1560, 420, -1.55, 0.05, 0.12]),
+    scene('Distant structures', () => [-600, 300, -0.62, 0.05, 0.12]),
     scene('Inside the temple', () => [20, 4, Math.PI / 2, 0.05, 0.2, home.y + 14]),
     scene('Tornado', dunes(0.25), { sky: 'tornado', ahead: 35 }),
     scene('Jogging', () => [-300, 200, 0.9, 0, 0.3], { each: () => { st.yaw = 0.9; body.step(1 / 60, { x: 0, z: -1, jog: true }, { ground: { h: (x, z) => sample(x, z, stage.clip.lv[0].T), rock: () => 0 }, around: () => [], onStep() {}, still: false }); } }),
