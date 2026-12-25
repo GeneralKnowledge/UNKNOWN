@@ -1,0 +1,88 @@
+// Ground heights kept in ten nested squares around the walker, each twice as wide
+// and half as fine as the last. Rows are added at the edges as the walker moves,
+// and whole squares are quietly redone as the dunes move.
+import * as THREE from '../vendor/three.module.min.js';
+import { sample, out } from './world.js';
+
+export const N = 256, LEVELS = 10, S0 = 0.25;
+const M = N - 1, half = THREE.DataUtils.toHalfFloat;
+
+export class Clip {
+  constructor() {
+    this.H = new Float32Array(N * N * LEVELS);
+    this.RK = new Float32Array(N * N * LEVELS * 2);
+    this.A = new Uint16Array(N * N * LEVELS * 4);
+    this.lv = [];
+    for (let i = 0; i < LEVELS; i++) this.lv.push({ s: S0 * 2 ** i, cx: null, cz: null, T: 0 });
+    const t = (data, fmt, type, f) => {
+      const x = new THREE.DataArrayTexture(data, N, N, LEVELS);
+      x.format = fmt; x.type = type; x.minFilter = x.magFilter = f;
+      x.wrapS = x.wrapT = THREE.RepeatWrapping; x.needsUpdate = true;
+      return x;
+    };
+    this.tH = t(this.H, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter);
+    this.tA = t(this.A, THREE.RGBAFormat, THREE.HalfFloatType, THREE.LinearFilter);
+    this.job = null; this.next = 0;
+    this.bH = new Float32Array(N * N); this.bR = new Float32Array(N * N * 2);
+  }
+  touch(l) { for (const t of [this.tH, this.tA]) { t.addLayerUpdate(l); t.needsUpdate = true; } }
+  row(l, iz, x0, x1, T, H, R, o) {
+    const s = this.lv[l].s, z = iz * s, r = (iz & M) * N;
+    for (let ix = x0; ix < x1; ix++) {
+      const k = r + (ix & M);
+      H[o + k] = sample(ix * s, z, T);
+      R[(o + k) * 2] = out.rock; R[(o + k) * 2 + 1] = out.hue;
+    }
+  }
+  slopes(l, x0, x1, z0, z1) {
+    const { H, A, RK } = this, o = l * N * N, g = 1 / (2 * this.lv[l].s);
+    for (let iz = z0; iz < z1; iz++) for (let ix = x0; ix < x1; ix++) {
+      const k = o + (iz & M) * N + (ix & M);
+      const nx = (H[o + (iz & M) * N + ((ix - 1) & M)] - H[o + (iz & M) * N + ((ix + 1) & M)]) * g;
+      const nz = (H[o + ((iz - 1) & M) * N + (ix & M)] - H[o + ((iz + 1) & M) * N + (ix & M)]) * g;
+      const q = 1 / Math.sqrt(1 + nx * nx + nz * nz);
+      A[k * 4] = half(nx * q); A[k * 4 + 1] = half(nz * q); A[k * 4 + 2] = half(RK[k * 2]); A[k * 4 + 3] = half(RK[k * 2 + 1]);
+    }
+  }
+  fill(l, x0, x1, z0, z1) {
+    const o = l * N * N, T = this.lv[l].T;
+    for (let iz = z0; iz < z1; iz++) this.row(l, iz, x0, x1, T, this.H, this.RK, o);
+    this.slopes(l, x0 - 1, x1 + 1, z0 - 1, z1 + 1);
+    this.touch(l);
+  }
+  // Everything at once: used when the walker arrives somewhere new.
+  reset(l, x, z, T) {
+    const v = this.lv[l], h = N / 2;
+    v.cx = Math.round(x / v.s); v.cz = Math.round(z / v.s); v.T = T;
+    this.fill(l, v.cx - h, v.cx + h, v.cz - h, v.cz + h);
+    if (this.job?.l === l) this.job = null;
+  }
+  update(x, z, T, ms) {
+    const h = N / 2, t0 = performance.now();
+    for (let l = 0; l < LEVELS; l++) {
+      const v = this.lv[l], cx = Math.round(x / v.s), cz = Math.round(z / v.s), dx = cx - v.cx, dz = cz - v.cz;
+      if (!dx && !dz) continue;
+      if (Math.abs(dx) > 90 || Math.abs(dz) > 90) { this.reset(l, x, z, T); continue; }
+      if (dx) { const [a, b] = dx > 0 ? [v.cx + h, cx + h] : [cx - h, v.cx - h]; this.fill(l, a, b, v.cz - h, v.cz + h); v.cx = cx; }
+      if (dz) { const [a, b] = dz > 0 ? [v.cz + h, cz + h] : [cz - h, v.cz - h]; this.fill(l, cx - h, cx + h, a, b); v.cz = cz; }
+    }
+    // Redo one square at a time in the background, the most out of date first.
+    if (!this.job) {
+      let worst = 1, pick = -1;
+      for (let l = 0; l < LEVELS; l++) { const q = Math.abs(T - this.lv[l].T) / (0.0016 * 1.7 ** l); if (q > worst) { worst = q; pick = l; } }
+      if (pick >= 0) { const v = this.lv[pick]; this.job = { l: pick, cx: v.cx, cz: v.cz, T, i: 0 }; }
+    }
+    const j = this.job;
+    while (j && this.job && performance.now() - t0 < ms) {
+      this.row(j.l, j.cz - h + j.i, j.cx - h, j.cx + h, j.T, this.bH, this.bR, 0);
+      if (++j.i === N) {
+        const o = j.l * N * N, v = this.lv[j.l];
+        this.H.set(this.bH, o); this.RK.set(this.bR, o * 2);
+        v.cx = j.cx; v.cz = j.cz; v.T = j.T;
+        this.slopes(j.l, v.cx - h, v.cx + h, v.cz - h, v.cz + h);
+        this.touch(j.l);
+        this.job = null;
+      }
+    }
+  }
+}
