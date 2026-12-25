@@ -70,7 +70,7 @@ export class Sky {
     if (force || Math.abs(this.last - time) > 0.0004) { this.last = time; this.table(I); }
     // eyes adapting
     const lum = 0.35 * (this.lightCol.r * 0.3 + this.lightCol.g * 0.6 + this.lightCol.b * 0.1) * Math.max(0.12, this.light.y) + (this.ambUp.r * 0.3 + this.ambUp.g * 0.6 + this.ambUp.b * 0.1);
-    this.targetExposure = Math.min(7, 0.52 / Math.pow(lum + 0.004, 0.66));
+    this.targetExposure = Math.min(7, 0.52 * (1 + 0.8 * this.night) / Math.pow(lum + 0.004, 0.66));
   }
   table(I) {
     const sy = this.sun.y, sxz = Math.sqrt(Math.max(0, 1 - sy * sy)), t = [0, 0, 0], v = [0, 0, 0];

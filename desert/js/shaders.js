@@ -288,7 +288,7 @@ void main(){
   // the river of stars
   vec3 s=uTurn*v;vec2 e=vec2(atan(s.z,s.x)/6.2831853+.5,acos(clamp(s.y,-1.,1.))/3.14159265);
   vec3 mw=textureLod(tMilky,e,0.).rgb;
-  c+=mw*mw*.030*uNight*smoothstep(-.02,.22,v.y);
+  c+=mw*mw*.055*uNight*smoothstep(-.02,.22,v.y);
   // the moon, lit from where the sun is
   float cm=dot(v,uMoon);
   if(cm>.99985&&uNight>0.){
@@ -311,7 +311,7 @@ void main(){
   float tw=1.+.35*sin(uTime*(3.+7.*fract(aC.a*91.))+aC.a*700.)*smoothstep(.5,.05,d.y);
   // later on, there are fewer of them than there were
   float gone=step(uGone,fract(aC.a*517.3+aC.r));
-  float b=aC.a*uNight*smoothstep(.0,.16,d.y)*tw*exp(-uStorm*400.)*gone;
+  float b=(aC.a*.9+.12)*uNight*smoothstep(.0,.16,d.y)*tw*exp(-uStorm*400.)*gone;
   gl_PointSize=uPx*(1.1+2.3*aC.a);vC=vec4(aC.rgb,b);
 }`;
 export const starF = `varying vec4 vC;void main(){vec2 p=gl_PointCoord-.5;float a=exp(-dot(p,p)*14.)-.03;gl_FragColor=vec4(vC.rgb*vC.a*max(a,0.)*1.25,1.);}`;
