@@ -2,7 +2,7 @@
 // and roots that find their way down between the stones. One mesh for each place, bending in the same wind as the trees.
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
-import { IVY, FINE, FERN, WILLOW } from './plants.js';
+import { IVY, FINE, WILLOW } from './plants.js';
 import { rng } from './random.js';
 
 const inside = (s, p, skip, e = 0.02) => { for (const q of s.planes) if (q !== skip && q[0] * p[0] + q[1] * p[1] + q[2] * p[2] > q[3] + e) return false; return true; };
@@ -18,7 +18,7 @@ class Leaves {
 }
 // solids: as a Mason leaves them. floor(x, z): height of the ground there. strands, ivy, tufts: how many of each.
 export function overgrow(solids, { seed = 0.4, floor = () => 0, strands = 60, ivy = 20, tufts = 40, long = 9 } = {}) {
-  const r = rng(seed), L = new Leaves(r), big = solids.filter(s => s.hi[1] - s.lo[1] > 0.7 && Math.max(s.hi[0] - s.lo[0], s.hi[2] - s.lo[2]) > 0.9); if (!big.length) return null; const area = big.map(s => Math.min(400, (s.hi[1] - Math.max(s.lo[1], floor((s.lo[0] + s.hi[0]) / 2, (s.lo[2] + s.hi[2]) / 2))) * (s.hi[0] - s.lo[0] + s.hi[2] - s.lo[2])) ** 0.8), sum = area.reduce((a, b) => a + Math.max(0, b), 0);
+  const r = rng(seed), L = new Leaves(r), big = solids.filter(s => !s.unseen && s.hi[1] - s.lo[1] > 0.7 && Math.max(s.hi[0] - s.lo[0], s.hi[2] - s.lo[2]) > 0.9); if (!big.length) return null; const area = big.map(s => Math.min(400, (s.hi[1] - Math.max(s.lo[1], floor((s.lo[0] + s.hi[0]) / 2, (s.lo[2] + s.hi[2]) / 2))) * (s.hi[0] - s.lo[0] + s.hi[2] - s.lo[2])) ** 0.6), sum = area.reduce((a, b) => a + Math.max(0, b), 0);
   const pick = () => { let t = r() * sum; for (let i = 0; i < big.length; i++) if ((t -= Math.max(0, area[i])) <= 0) return big[i]; return big[0]; };
   const face = s => { const w = s.planes.filter(q => Math.abs(q[1]) < 0.45); return w[Math.floor(r() * w.length)]; };
   const on = (s, f, y) => { for (let i = 0; i < 6; i++) { const x = s.lo[0] + (s.hi[0] - s.lo[0]) * r(), z = s.lo[2] + (s.hi[2] - s.lo[2]) * r(), h = Math.hypot(f[0], f[2]), k = (f[3] - f[0] * x - f[1] * y - f[2] * z) / (h * h), p = [x + f[0] * k, y, z + f[2] * k]; if (inside(s, p, f)) return p; } return null; };
@@ -32,7 +32,7 @@ export function overgrow(solids, { seed = 0.4, floor = () => 0, strands = 60, iv
     const s = pick(), f = face(s); if (!f) continue; const y0 = Math.max(s.lo[1], floor((s.lo[0] + s.hi[0]) / 2, (s.lo[2] + s.hi[2]) / 2)) + 0.1, top = Math.min(s.hi[1], y0 + long * (0.3 + 0.8 * r())), p0 = on(s, f, y0 + 0.2); if (!p0 || top < y0 + 0.8) continue; const n = [f[0], f[1], f[2]], tx = f[2], tz = -f[0];
     for (let k = 0; k < 5; k++) { let w = 0, y = y0; const lean = (k - 2) * 0.16 + (r() - 0.5) * 0.15; while (y < top * (0.6 + 0.4 * r()) + 0.3) { y += 0.26; w += lean * 0.26 + (r() - 0.5) * 0.12; const c = slide(f, [p0[0] + tx * w, y, p0[2] + tz * w], y); if (!inside(s, c, f, 0.05)) break; L.card([c[0] + n[0] * 0.06, y, c[2] + n[2] * 0.06], n, 0.45 + 0.35 * r(), r() * 6, IVY, 0.015, 0.45 + 0.5 * r()); } }
   }
-  for (let i = 0; i < tufts; i++) { const s = big[Math.floor(r() * big.length)], t = s.planes.find(q => q[1] > 0.9); if (!t) continue; const e = r() < 0.5 ? 0.06 : r(), side = r() < 0.5, x = s.lo[0] + (s.hi[0] - s.lo[0]) * (side ? e : r()), z = s.lo[2] + (s.hi[2] - s.lo[2]) * (side ? r() : e), y = (t[3] - t[0] * x - t[2] * z) / t[1]; if (y > 1e4 || !inside(s, [x, y, z], t)) continue; const k = r() < 0.35 ? FERN : FINE, z0 = 0.5 + 0.7 * r(); for (let q = 0; q < 4; q++) { const a = q * 1.6 + r(), n = [Math.cos(a), 0.5, Math.sin(a)]; L.card([x + n[0] * z0 * 0.22, y + z0 * (k === FERN ? 0.42 : 0.28), z + n[2] * z0 * 0.22], n, z0, k === FERN ? 0 : r() * 6, k, 0.06, 0.6 + 0.4 * r(), 1, k === FERN ? [n[0] * 0.5, 0.85, n[2] * 0.5] : null); } }
+  for (let i = 0; i < tufts; i++) { const s = big[Math.floor(r() * big.length)], t = s.planes.find(q => q[1] > 0.9); if (!t) continue; const e = r() < 0.5 ? 0.06 : r(), side = r() < 0.5, x = s.lo[0] + (s.hi[0] - s.lo[0]) * (side ? e : r()), z = s.lo[2] + (s.hi[2] - s.lo[2]) * (side ? r() : e), y = (t[3] - t[0] * x - t[2] * z) / t[1]; if (y > 1e4 || !inside(s, [x, y, z], t)) continue; const k = r() < 0.3 ? IVY : FINE, z0 = 0.4 + 0.6 * r(); for (let q = 0; q < 4; q++) { const a = q * 1.6 + r(), n = [Math.cos(a), 0.5, Math.sin(a)]; L.card([x + n[0] * z0 * 0.22, y + z0 * 0.28, z + n[2] * z0 * 0.22], n, z0, r() * 6, k, 0.06, 0.6 + 0.4 * r()); } }
   return L.I.length ? L.geometry() : null;
 }
 // Paint for climbers and for single great trees (their mesh comes from trees.js flesh()).
