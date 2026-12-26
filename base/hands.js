@@ -1,7 +1,7 @@
 // Keys, mouse and thumbs, the same in every game.
 export class Hands {
   constructor(canvas, { stick, rest, onPause, onResume, look }) {
-    Object.assign(this, { canvas, keys: new Set(), on: false, auto: false, resting: false, speed: 1, touch: matchMedia('(pointer:coarse)').matches });
+    Object.assign(this, { canvas, keys: new Set(), on: false, auto: false, resting: false, speed: 1, runAt: 1, wheel: null, touch: matchMedia('(pointer:coarse)').matches });
     const s = this.stick = { x: 0, y: 0, id: null, ox: 0, oy: 0 }, l = this.lookT = { id: null, x: 0, y: 0 }; this.stickEl = stick;
     const turn = (dx, dy, k) => look(dx * k * this.speed, dy * k * this.speed); let dragging = false, tapped = 0;
     addEventListener('keydown', e => {
@@ -21,22 +21,29 @@ export class Hands {
     addEventListener('pointermove', e => {
       if (!this.on) return;
       if (e.pointerType === 'mouse') { if (document.pointerLockElement === canvas) turn(e.movementX, e.movementY, 0.0021); else if (dragging) turn(e.movementX, e.movementY, 0.0042); return; }
-      if (e.pointerId === s.id) { let x = (e.clientX - s.ox) / 52, y = (e.clientY - s.oy) / 52; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } s.x = m < 0.12 ? 0 : x; s.y = m < 0.12 ? 0 : y; stick.firstElementChild.style.transform = `translate(${x * 36}px,${y * 36}px)`; }
+      if (e.pointerId === s.id) { let x = (e.clientX - s.ox) / 52, y = (e.clientY - s.oy) / 52; const m = this.pushed = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } s.x = m < 0.12 ? 0 : x; s.y = m < 0.12 ? 0 : y; stick.firstElementChild.style.transform = `translate(${x * 36}px,${y * 36}px)`; }
       else if (e.pointerId === l.id) { turn(e.clientX - l.x, e.clientY - l.y, 0.0052); l.x = e.clientX; l.y = e.clientY; }
     });
-    const lift = e => { if (e.pointerType === 'mouse') dragging = false; if (e.pointerId === s.id) { s.id = null; s.x = s.y = 0; stick.style.display = 'none'; } if (e.pointerId === l.id) l.id = null; };
+    const lift = e => { if (e.pointerType === 'mouse') dragging = false; if (e.pointerId === s.id) { s.id = null; s.x = s.y = 0; this.pushed = 0; stick.style.display = 'none'; } if (e.pointerId === l.id) l.id = null; };
     addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
-    document.addEventListener('pointerlockchange', () => { document.body.classList.toggle('held', !!document.pointerLockElement); if (!document.pointerLockElement && this.on && !this.touch) onPause(); });
+    canvas.addEventListener('wheel', e => { if (this.on) this.wheel?.(Math.sign(e.deltaY)); }, { passive: true });
+    this.turn = turn; document.addEventListener('pointerlockchange', () => { document.body.classList.toggle('held', !!document.pointerLockElement); if (!document.pointerLockElement && this.on && !this.touch) onPause(); });
     for (const t of ['touchstart', 'touchmove', 'contextmenu', 'gesturestart']) canvas.addEventListener(t, e => e.preventDefault(), { passive: false });
     if (rest) { rest.addEventListener('pointerdown', e => { e.preventDefault(); this.resting = true; rest.setPointerCapture(e.pointerId); }); for (const t of ['pointerup', 'pointercancel']) rest.addEventListener(t, () => this.resting = false); rest.addEventListener('contextmenu', e => e.preventDefault()); }
+  }
+  // A game controller, if one is connected: left stick walks, right stick looks, either trigger hurries.
+  poll(dt) {
+    const p = this.on && [...(navigator.getGamepads?.() ?? [])].find(g => g?.connected && g.axes.length >= 2), dead = (x = 0, y = 0) => { const m = Math.hypot(x, y); return m < 0.16 ? [0, 0] : [x / m * Math.min(1, (m - 0.16) / 0.8), y / m * Math.min(1, (m - 0.16) / 0.8)]; };
+    if (!p) { this.pad = null; return; } const [lx, ly] = dead(p.axes[0], p.axes[1]), [rx, ry] = dead(p.axes[2], p.axes[3]); this.pad = { x: lx, y: ly, jog: [0, 6, 7].some(i => p.buttons[i]?.pressed) };
+    if (rx || ry) this.turn(rx * Math.abs(rx) * dt, ry * Math.abs(ry) * dt, 2.4); if (this.pad.x || this.pad.y) this.auto = false;
   }
   hold() { if (!this.touch) try { this.canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* dragging still turns the view */ } }
   start() { this.on = true; this.hold(); }
   stop() { this.on = this.resting = this.auto = false; this.keys.clear(); this.stick.x = this.stick.y = 0; this.stick.id = this.lookT.id = null; this.stickEl.style.display = 'none'; document.exitPointerLock?.(); }
   // Which way the walker wants to go: right and back are positive. jog when hurrying.
   want() {
-    const k = c => this.keys.has(c) ? 1 : 0; let x = Math.min(1, k('KeyD') + k('ArrowRight')) - Math.min(1, k('KeyA') + k('ArrowLeft')) + this.stick.x, z = Math.min(1, k('KeyS') + k('ArrowDown')) - Math.min(1, k('KeyW') + k('ArrowUp')) + this.stick.y;
+    const k = c => this.keys.has(c) ? 1 : 0; let x = Math.min(1, k('KeyD') + k('ArrowRight')) - Math.min(1, k('KeyA') + k('ArrowLeft')) + this.stick.x + (this.pad?.x ?? 0), z = Math.min(1, k('KeyS') + k('ArrowDown')) - Math.min(1, k('KeyW') + k('ArrowUp')) + this.stick.y + (this.pad?.y ?? 0);
     if (this.auto && !z) z = -1; const m = Math.hypot(x, z); if (m > 1) { x /= m; z /= m; }
-    return { x, z, jog: !!(k('ShiftLeft') || k('ShiftRight') || Math.hypot(this.stick.x, this.stick.y) > 0.97 || this.auto && this.touch) };
+    return { x, z, jog: !!(k('ShiftLeft') || k('ShiftRight') || (this.pushed ?? 0) > 0.97 * this.runAt || this.pad?.jog || this.auto && this.touch) };
   }
 }

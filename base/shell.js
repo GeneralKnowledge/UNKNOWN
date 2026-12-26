@@ -20,7 +20,8 @@ export class Shell {
     for (const g of extras) { // groups of buttons in the pause menu
       const d = document.createElement(g.fold ? 'details' : 'div'), p = document.createElement(g.fold ? 'summary' : 'p'); p.textContent = g.label; d.append(p); // fold: a long list, shut until asked for
       const r = document.createElement('div'); r.className = 'row small'; d.append(r);
-      for (const [name, act, on] of g.buttons) { const b = document.createElement('button'); b.className = 'quiet'; b.textContent = name; b.onclick = () => { act(); this.play(); }; if (on) this.marks.push(() => b.setAttribute('aria-pressed', on())); r.append(b); } $('extras').append(d);
+      for (const [name, act, on] of g.buttons ?? []) { const b = document.createElement('button'); b.className = 'quiet'; b.textContent = name; b.onclick = () => { act(); this.play(); }; if (on) this.marks.push(() => b.setAttribute('aria-pressed', on())); r.append(b); } for (const [name, min, max, get, set] of g.sliders ?? []) { const l = document.createElement('label'), i = document.createElement('input'); l.textContent = name; Object.assign(i, { type: 'range', min, max, step: (max - min) / 100 }); i.oninput = () => set(+i.value); this.marks.push(() => i.value = get()); l.append(i); d.append(l); }
+      $('extras').append(d);
     }
     $('pause').onclick = () => this.pause(); $('back').onclick = () => this.play();
     $('vol').oninput = e => { this.prefs.vol = +e.target.value; this.onVolume?.(this.prefs.vol); }; $('look').oninput = e => { this.prefs.look = this.hands.speed = +e.target.value; };

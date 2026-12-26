@@ -6,6 +6,8 @@ import { Walker } from 'base/walker.js';
 import { Prints } from 'base/prints.js';
 import { Scatter } from 'base/scatter.js';
 import { Sound } from 'base/sound.js';
+import { Traveller } from 'base/traveller.js';
+import { Follow } from 'base/follow.js';
 import { Mason, DARK } from 'base/blocks.js';
 import { hash, smooth } from 'base/random.js';
 import { sample, out, builtNear, WIND } from './world.js';
@@ -16,8 +18,9 @@ import { Weather } from './weather.js';
 import { Bench, show } from 'base/bench.js';
 import { scenes } from './scenes.js';
 
+const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 const DAY = 2400, START = { x: 27, z: 0, yaw: Math.PI / 2, pitch: 0.02, T: 0.055 }; // a day is forty minutes
-const st = { ...START, y: 60, walked: 0, played: 0, far: 0, seen: {}, night: null };
+const st = { ...START, y: 60, walked: 0, played: 0, far: 0, seen: {}, night: null, first: false, back: 7.5, high: 0 }; // first: through the traveller's own eyes; back, high: how far off the camera stands
 const stage = new Stage(document.getElementById('view'), { sample, out, wind: WIND }), { eye, U, sky } = stage, sound = new Sound(), body = new Walker(st), prints = new Prints(stage), scatter = new Scatter(stage, sample, out), weather = new Weather(stage, sound, body);
 // How far the desert has gone from being only beautiful. Nothing at all for most of the first hour.
 const odd = () => Math.max(smooth(2700, 7200, st.played) * 0.8, smooth(3800, 11000, st.far)) * smooth(900, 2400, st.played);
@@ -33,26 +36,24 @@ function tend(all) {
     live.set(d.id, { d, mesh, solids: b.solids, rooms: b.rooms, gates: b.gates, on: stage.put(mesh, d) }); if (!all) break;
   }
 }
-{ // the walker, who is only ever seen as a shadow
-  const b = new Mason(0.5); b.block(-0.12, 0, 0, 0.17, 0.85, 0.2); b.block(0.12, 0, 0, 0.17, 0.85, 0.2); b.block(0, 0.75, 0, 0.62, 0.72, 0.4, { tx: 0.78 }); b.block(0, 1.42, 0, 0.27, 0.36, 0.28, { tx: 0.8 });
-  stage.body = new THREE.Mesh(b.geometry(), stage.stone); stage.body.visible = false; stage.put(stage.body, st);
-}
+const one = new Traveller(stage), camera = new Follow(eye); stage.body = one.mesh; one.mesh.visible = false; stage.put(one.mesh, st); // the walker: a figure in third person, only a shadow in first
 
 // ------------------------------------------------------------------ walking
 const T0 = () => stage.clip.lv[0].T, ground = { h: (x, z) => deep ? deep.y : sample(x, z, T0()), rock: () => deep ? 1 : out.rock };
 const around = r => { if (deep) return deep.things; const L = []; for (const e of live.values()) if (Math.hypot(e.d.x - st.x, e.d.z - st.z) < r + e.mesh.geometry.boundingSphere.radius) L.push(e); return L; };
-function onStep({ stone, rock, up, jog, side, heading }) { sound.step(stone ? 'stone' : rock > 0.14 ? 'gravel' : 'sand', 1, { jog, up, side }); if (!stone) prints.add(st.x + Math.cos(heading) * 0.13 * side, st.z - Math.sin(heading) * 0.13 * side, heading, -side); }
+function onStep({ stone, rock, up, jog, side, heading }) { sound.step(stone ? 'stone' : rock > 0.14 ? 'gravel' : 'sand', 1, { jog, up, side }); if (st.first && !stone) prints.add(st.x + Math.cos(heading) * 0.13 * side, st.z - Math.sin(heading) * 0.13 * side, heading, -side); }
 
 // ------------------------------------------------------------------ through the dark of a doorway
 let deep = null; // the room the walker is in, if it is one of those under the ruins
 const local = (d, x, z) => { const c = Math.cos(d.yaw), s = Math.sin(d.yaw), a = x - d.x, b = z - d.z; return [a * c - b * s, a * s + b * c]; }, world = (d, x, z) => { const c = Math.cos(d.yaw), s = Math.sin(d.yaw); return [d.x + x * c + z * s, d.z - x * s + z * c]; };
-const turn = a => { const c = Math.cos(a), s = Math.sin(a), { vx, vz } = body; st.yaw += a; body.vx = vx * c + vz * s; body.vz = -vx * s + vz * c; };
-function empty() { if (!deep) return; for (const e of deep.on) { stage.take(e); e.object.geometry.dispose(); } deep = null; stage.enter(null); stage.spin = 0; }
+const turn = a => { one.yaw += a; one.lastYaw = undefined; const c = Math.cos(a), s = Math.sin(a), { vx, vz } = body; st.yaw += a; body.vx = vx * c + vz * s; body.vz = -vx * s + vz * c; };
+function empty() { if (!deep) return; for (const e of deep.on) { stage.take(e); e.object.geometry.dispose(); } deep = null; stage.enter(null); stage.spin = 0; one.mesh.material = one.outside; stage.solid.add(one.mesh); }
 function goIn(d, gate, n) {
   const way = deep?.way ?? { d, gate, yaw: d.yaw }, was = deep, q = INSIDE[d.type](d, st, n); empty(); if (!was) turn(-d.yaw);
   const at = { x: d.x, y: d.y - 400, z: d.z, yaw: 0 }, mesh = new THREE.Mesh(q.b.geometry(), stage.deepStone), on = [stage.put(mesh, at, false)], things = [{ d: at, solids: q.b.solids, rooms: [{ c: [0, 0, 0], h: [900, 900, 900] }] }], stand = [];
   if (q.stand) { const w = new Mason(0.4); watcher(w, 1.05, 0, 1.6, 0, { course: 1.5 }); w.block(0, 0, 0, 6, 1.6, 6, { mat: DARK }); for (const [x, z, yaw] of q.stand) { const m = new THREE.Mesh(w.geometry(), stage.deepStone), p = { x: at.x + x, y: at.y, z: at.z + z, yaw: yaw + Math.PI }; m.rotation.y = p.yaw; on.push(stage.put(m, p, false)); things.push({ d: p, solids: w.solids }); stand.push({ d: p, m }); } }
-  deep = { ...q, on2: q.on, way, d, n: n ?? 0, y: at.y, at, on, things, stand }; stage.enter({ objects: on.map(e => e.object), sky: q.sky, ambient: q.ambient, fog: q.fog, thick: q.thick, lamps: q.lamps.map(l => ({ ...l, at: [at.x + l.at[0], at.y + l.at[1], at.z + l.at[2]] })) });
+  one.mesh.material = one.within; stage.scene.add(one.mesh);
+  deep = { ...q, on2: q.on, way, d, n: n ?? 0, y: at.y, at, on, things, stand }; stage.enter({ objects: [...on.map(e => e.object), one.mesh], sky: q.sky, ambient: q.ambient, fog: q.fog, thick: q.thick, lamps: q.lamps.map(l => ({ ...l, at: [at.x + l.at[0], at.y + l.at[1], at.z + l.at[2]] })) });
   st.x = at.x + Math.max(-q.w * 0.6, Math.min(q.w * 0.6, was ? st.x - at.x : 0)); st.z = at.z - 1.2; st.y = at.y; if (q.sky) update(0); stage.exposure = 0.02;
 }
 let fresh = false; // the next picture is worked out in full, because the sky or the hour has jumped
@@ -70,8 +71,16 @@ function doorways() {
   }
   for (const e of around(4)) for (const g of e.gates ?? []) { const [x, z] = local(e.d, st.x, st.z); if (Math.abs(x - g.x) > g.w || z < g.z0 || z > g.z1) continue; if (e.d.type === 'door') return goRound(e); g.y = st.y; st.seen[e.d.id] ??= Math.round(st.T * 100) / 100; return goIn(e.d, g); }
 }
-let rate = 1;
-function walk(dt, want = shell.hands.want()) { if (weather.held) return; if (body.ground) doorways(); st.walked += body.step(dt, want, { ground, around, onStep, onLand: v => v > 3 && sound.step('sand', 2.2), still: shell.hands.resting }); st.far = Math.max(st.far, Math.min(st.walked, Math.hypot(st.x, st.z))); } // only what was walked: jumping about does not make the desert strange sooner
+let rate = 1, looked = 9; // looked: seconds since the view was last turned by hand
+// In third person the body turns towards where it is sent and then goes the way it faces, and the view comes round behind it in its own time.
+const PACE = [{ walk: 2.1, jog: 5.2, stride: v => Math.max(0.46, 0.50 + 0.205 * v), runAt: 1.55 }, { walk: 4, jog: 7, stride: null, runAt: 1 }];
+function steer(dt, want) {
+  const m = Math.min(1, Math.hypot(want.x, want.z)), v = Math.hypot(body.vx, body.vz); if (m < 0.01) { body.grip = 5; return { x: 0, z: 0, jog: false, yaw: one.yaw }; }
+  const to = st.yaw + Math.atan2(-want.x, -want.z), off = wrap(to - one.yaw), most = (v < 0.6 ? 6 : v < 3 ? 4.2 : 2.7) * dt; one.yaw += Math.max(-most, Math.min(most, off * (1 - Math.exp(-dt * 9)))); body.grip = want.jog ? 2.4 : v > 3 ? 1.8 : 4.5;
+  const round = wrap(one.yaw - st.yaw); if (looked > 1.4 && want.z < 0.3 && Math.abs(round) < 2.2) st.yaw += Math.sin(round) * 0.42 * m * dt;
+  return { x: 0, z: -m * Math.max(0.12, Math.cos(off)), jog: want.jog, yaw: one.yaw };
+}
+function walk(dt, want = shell.hands.want()) { if (weather.held) return; Object.assign(body, { walk: PACE[+st.first].walk, jog: PACE[+st.first].jog, stride: PACE[+st.first].stride }); if (st.first) { body.grip = 9; one.yaw = st.yaw; } else want = steer(dt, want); if (body.ground) doorways(); st.walked += body.step(dt, want, { ground, around, onStep, onLand: v => v > 3 && sound.step('sand', 2.2), still: shell.hands.resting }); st.far = Math.max(st.far, Math.min(st.walked, Math.hypot(st.x, st.z))); } // only what was walked: jumping about does not make the desert strange sooner
 
 // ------------------------------------------------------------------ things that are not quite right
 let other = 200;
@@ -90,6 +99,13 @@ function unease(dt) {
     const h = Math.atan2(body.vx, body.vz), sx = Math.cos(h), sz = -Math.sin(h); if (!facing(st.x + Math.sin(h) * 20, st.z + Math.cos(h) * 20)) return; other = 420 + 500 * Math.random();
     const side = Math.random() < 0.5 ? -1 : 1; for (let i = 0; i < 90; i++) { const b = 11 + i * 0.95, w = side * (2.6 + 0.13 * (i % 2 * 2 - 1) + Math.sin(i * 0.07)); prints.add(st.x - Math.sin(h) * b + sx * w, st.z - Math.cos(h) * b + sz * w, h, i % 2 ? 1 : -1, 1); }
   }
+}
+// The figure and where it is seen from.
+function figure(dt) {
+  const near = around(12), air = !!weather.held || !body.ground, h = ground.h(st.x, st.z), onSand = st.y < h + 0.12, slope = onSand && !deep ? [(ground.h(st.x + 0.5, st.z) - h) * 2, (ground.h(st.x, st.z + 0.5) - h) * 2] : [0, 0], blow = body.room ? 0.3 : 2.2 + 8 * weather.gust + 12 * weather.storm;
+  one.update(dt, st, body, { under: (x, z, y) => body.under(x, z, y, ground, near), sit: look.sit, air, slope, wind: weather.held ? [Math.cos(clock * 3) * 14, Math.sin(clock * 3) * 14] : [WIND[0] * blow, WIND[1] * blow], gaze: Math.abs(wrap(st.yaw - one.yaw)) < 2 ? wrap(st.yaw - one.yaw) : 0, onPlant: st.first ? null : (x, z, yaw, side) => { if (!deep && body.under(x, z, st.y, ground, near) < ground.h(x, z) + 0.03) prints.add(x, z, yaw + Math.PI, side); } });
+  one.uShade.value += (body.shade - one.uShade.value) * (1 - Math.exp(-dt * 4)); if (st.first) { stage.bodySeen = false; } else { camera.far = st.back; camera.height = st.high; stage.bodySeen = camera.update(dt, st, st.yaw, st.pitch, ground.h, near) > 0.8; }
+  one.mesh.visible = stage.bodySeen; U.uMan.value.set(st.x - eye.x, st.y - eye.y, st.z - eye.z, stage.bodySeen && !air ? 1 : 0);
 }
 let arrive = 0;
 function noticing(dt) {
@@ -118,8 +134,9 @@ function update(dt) {
   weather.update(dt, rate, now, playing, body.room);
   U.uHaze.value = 1 / (5200 + 6500 * wave(st.T * 1.7, 5)); U.uFrost.value = smooth(0.86, 0.985, f) + (1 - smooth(0, 0.035, f)); if (st.T < 1) U.uFrost.value *= f < 0.5 ? 0.3 : 1; U.uHeat.value = smooth(0.12, 0.3, f) * (1 - smooth(0.42, 0.58, f)) * (1 - stage.overcast);
   look.inside += (body.room - look.inside) * (1 - Math.exp(-dt / 1.1)); look.sit += ((resting ? 1 : 0) - look.sit) * (1 - Math.exp(-dt * 2.2)); body.dip *= Math.exp(-dt * 5); shake = weather.roar * (body.room ? 0.2 : 1);
-  eye.x = st.x; eye.z = st.z; eye.y = st.y + 1.68 - body.dip - look.sit * 0.78 + Math.abs(Math.sin(body.bob)) * 0.045 - body.slide * 0.1;
+  shell.hands.poll(dt); looked += dt; eye.x = st.x; eye.z = st.z; eye.y = st.y + 1.68 - body.dip - look.sit * 0.78 + Math.abs(Math.sin(body.bob)) * 0.045 - body.slide * 0.1;
   eye.yaw = st.yaw + shake * 0.0022 * Math.sin(clock * 23); eye.pitch = st.pitch + shake * 0.0022 * Math.sin(clock * 31 + 1); eye.roll = Math.sin(body.bob) * 0.0016 + shake * 0.003 * Math.sin(clock * 17) + (weather.held ? 0.22 * Math.sin(clock * 1.3) : 0);
+  figure(dt); if (!st.first) { eye.yaw += shake * 0.0015 * Math.sin(clock * 23); eye.pitch += shake * 0.0015 * Math.sin(clock * 31 + 1); eye.roll = shake * 0.002 * Math.sin(clock * 17); }
   if (deep?.sky) stage.spin = clock * 0.02;
   const was = stage.exposure; stage.light(now, dt, { inside: look.inside, storm: weather.storm }); if (deep) U.uExp.value = stage.exposure = was + (1.15 * (deep.bright ?? 1) - was) * (1 - Math.exp(-dt * 1.3));
   for (const e of live.values()) if (e.d.type === 'dusk') { const y = sky.sun.y, u = e.mesh.material.uniforms; u.uSeen.value = Math.max(stage.eclipse, smooth(-0.32, -0.16, y) * (1 - smooth(0.05, 0.13, y))); u.uCarve.value = 0.8 * (1 - smooth(-0.08, 0.02, y)); e.mesh.visible = u.uSeen.value > 0.01; }
@@ -128,22 +145,25 @@ function update(dt) {
   if (playing) sound.quiet(dt * Math.min(rate, 3), o);
 }
 function draw(full) { if (fresh && !deep) { full = true; fresh = false; } if (!deep && (full || stage.frame % 20 === 0)) tend(full); stage.draw(st.T, { full, budget: shell.hands.resting ? 9 : 2.5, fast: rate > 3 }); }
-function settle(filled) { eye.x = st.x; eye.z = st.z; look.inside = 0; if (!filled) stage.settle(st.T); hour = null; update(0); scatter.update(T0(), true); draw(true); }
+function settle(filled) { one.place(st, st.yaw); camera.snap(); eye.x = st.x; eye.z = st.z; look.inside = 0; if (!filled) stage.settle(st.T); hour = null; update(0); scatter.update(T0(), true); draw(true); }
 
 // ------------------------------------------------------------------ beginning
 const shell = new Shell({
   id: 'erg-1', title: 'Erg', line: 'You wake in a temple. Outside, there is sand in every direction.',
-  touchHow: 'Left thumb walks, and further out goes faster. Right thumb looks. Tap the left side twice to keep walking. Hold Rest and time passes.', keysHow: 'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks. Hold R to rest while time passes. Escape pauses.',
-  look: (dx, dy) => { st.yaw -= dx; st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy)); },
+  touchHow: 'Left thumb walks, and further out goes faster. Right thumb looks. Tap the left side twice to keep walking. Hold Rest and time passes. How the traveller is seen can be changed under Pause.', keysHow: 'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks. The wheel moves the camera nearer or further, and V changes the view. Hold R to rest while time passes. Escape pauses.',
+  look: (dx, dy) => { looked = 0; st.yaw -= dx; st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy)); },
   onPlay: () => { sound.vol = shell.prefs.vol; sound.start(); }, onPause: () => sound.mute(true), report: () => stage.report(),
-  extras: [{ label: 'Go to', fold: true, buttons: stops.map(([n, find]) => [n, () => shell.blink(() => visit(find(st)))]) }, { label: 'The sky', buttons: [['Day and night', () => nightWalk(false), () => st.night === null], ['Night walk', () => nightWalk(true), () => st.night !== null]] }, { label: 'Call up the weather', buttons: [['Dust storm', 'wall'], ['Tornado', 'tornado'], ['Lightning', 'thunder'], ['Dust devil', 'devil'], ['Something stranger', 'strange']].map(([n, k]) => [n, () => weather.start(k, true)]) }, { label: 'How fast it runs here', buttons: [['Speed test, about two minutes', () => show(bench)]] }],
+  extras: [{ label: 'The view', buttons: [['Behind the traveller', () => view(false), () => !st.first], ["Through the traveller's eyes", () => view(true), () => st.first]], sliders: [['How far back', 3, 16, () => st.back, v => st.back = v], ['How high', -2, 6, () => st.high, v => st.high = v]] }, { label: 'Go to', fold: true, buttons: stops.map(([n, find]) => [n, () => shell.blink(() => visit(find(st)))]) }, { label: 'The sky', buttons: [['Day and night', () => nightWalk(false), () => st.night === null], ['Night walk', () => nightWalk(true), () => st.night !== null]] }, { label: 'Call up the weather', buttons: [['Dust storm', 'wall'], ['Tornado', 'tornado'], ['Lightning', 'thunder'], ['Dust devil', 'devil'], ['Something stranger', 'strange']].map(([n, k]) => [n, () => weather.start(k, true)]) }, { label: 'How fast it runs here', buttons: [['Speed test, about two minutes', () => show(bench)]] }],
 });
-shell.onVolume = v => sound.setVolume(v); shell.state = () => { const { x, y, z, yaw, pitch, T, walked, played, far, seen, night, maps } = st, out = deep?.way, p = out && world(out.d, out.gate.x, out.gate.z0 - 0.9); if (p) return { x: p[0], y: out.gate.y, z: p[1], yaw: yaw + out.d.yaw, pitch: 0, T, walked, played, far, seen, night, maps }; return { maps, x, y, z, yaw, pitch, T, walked, played, far, seen, night }; };
+function view(first) { st.first = first; shell.hands.runAt = PACE[+first].runAt; camera.snap(); one.lastYaw = undefined; if (!first) one.yaw = st.yaw; }
+shell.hands.runAt = PACE[0].runAt; shell.hands.wheel = k => { if (!st.first) st.back = Math.max(3, Math.min(16, st.back * (k > 0 ? 1.1 : 0.91))); };
+addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && shell.playing) view(!st.first); });
+shell.onVolume = v => sound.setVolume(v); shell.state = () => { const { x, y, z, yaw, pitch, T, walked, played, far, seen, night, maps, first, back, high } = st, out = deep?.way, p = out && world(out.d, out.gate.x, out.gate.z0 - 0.9); if (p) return { x: p[0], y: out.gate.y, z: p[1], yaw: yaw + out.d.yaw, pitch: 0, T, walked, played, far, seen, night, maps, first, back, high }; return { maps, x, y, z, yaw, pitch, T, walked, played, far, seen, night, first, back, high }; };
 function wake() { const { T, ...p } = START; Object.assign(st, p); st.y = home.y + 14; Object.assign(body, { vx: 0, vz: 0, vy: 0, ground: true }); }
 function visit(p) { empty(); if (!p) { wake(); weather.clear(); return settle(); } weather.clear(); Object.assign(st, p); Object.assign(body, { vx: 0, vz: 0, vy: 0, ground: true, bob: 0, dip: 0 }); settle(); }
 const teach = () => setTimeout(() => shell.hint(shell.how, 11), 2500);
 async function begin() {
-  const s = shell.load(), saved = s && typeof s.x === 'number' && s.played > 20; wake(); if (saved) for (const k of Object.keys(shell.state())) st[k] = s[k] ?? st[k];
+  const s = shell.load(), saved = s && typeof s.x === 'number' && s.played > 20; wake(); if (saved) for (const k of Object.keys(shell.state())) st[k] = s[k] ?? st[k]; view(st.first);
   eye.x = st.x; eye.z = st.z; const programs = stage.compile(); // the card builds its programs while the ground is worked out
   for (let l = stage.clip.lv.length - 1; l >= 0; l--) { stage.settle(st.T, l); await new Promise(r => setTimeout(r)); }
   stage.mark('ground'); await programs; stage.mark('programs'); stage.frame = 0; settle(true); stage.mark('first picture');
@@ -159,5 +179,5 @@ function keep() {
 }
 const bench = new Bench({ stage, update, draw, keep, scenes: scenes({ st, body, weather, shell, stage, update, settle, sample, home }) });
 // For the test tools: put the walker anywhere, at any hour, and draw.
-window.game = window.erg = { nightWalk, visit, stops, sound, goIn, goOut, get deep() { return deep; }, scatter, get hour() { return hour; }, bench, st, stage, U, sky, live, eye, body, weather, prints, shell, walk, update, draw, settle, builtNear, sample, odd, home, clip: stage.clip, set: o => { Object.assign(st, o); if (o.y === undefined) st.y = sample(st.x, st.z, st.T); settle(); } };
+window.game = window.erg = { view, one, camera, steer, nightWalk, visit, stops, sound, goIn, goOut, get deep() { return deep; }, scatter, get hour() { return hour; }, bench, st, stage, U, sky, live, eye, body, weather, prints, shell, walk, update, draw, settle, builtNear, sample, odd, home, clip: stage.clip, set: o => { Object.assign(st, o); if (o.y === undefined) st.y = sample(st.x, st.z, st.T); settle(); } };
 begin();

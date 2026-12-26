@@ -55,7 +55,7 @@ export class Stage {
       uO: u(Array.from({ length: LEVELS }, () => new THREE.Vector2())), uCamMod: u(new THREE.Vector2()), uCam: u(new THREE.Vector3()),
       uSun: u(sky.sun), uLight: u(sky.light), uLightCol: u(sky.lightCol), uAmbUp: u(sky.ambUp), uAmbSide: u(sky.ambSide), uSunDisc: u(sky.sunDisc),
       uDustCol: col(), uExp: u(1), uHaze: u(1 / 9000), uStorm: u(0), uTime: u(0), uNight: u(0), uFrost: u(0), uHeat: u(0), uGust: u(0.3), uWind: u(new THREE.Vector2(...wind)), uHorizon: u(0),
-      uWall: u(new THREE.Vector4(0, 1, 1, 0)), uFlash: u(new THREE.Vector4(0, 1, 0, 0)), uFlashCol: col(0.7, 0.82, 1.25), uDim: u(new THREE.Vector3(1, 1, 1)), uCloud: u(0), uStormy: u(0), uDusk: u(0),
+      uWall: u(new THREE.Vector4(0, 1, 1, 0)), uFlash: u(new THREE.Vector4(0, 1, 0, 0)), uFlashCol: col(0.7, 0.82, 1.25), uDim: u(new THREE.Vector3(1, 1, 1)), uMan: u(new THREE.Vector4()), uCloud: u(0), uStormy: u(0), uDusk: u(0),
     };
     this.#ground(); this.#heavens();
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.flat = new THREE.Camera();
@@ -149,7 +149,7 @@ export class Stage {
       if (this.small) for (const s of this.small) s.visible = i < 1;
       scene.overrideMaterial = this.depthMat; const hid = scene.children.filter(o => o !== solid && o.visible); for (const o of hid) o.visible = false;
       r.setRenderTarget(c.rt); r.clear(); r.render(scene, c.cam); r.setRenderTarget(null);
-      for (const o of hid) o.visible = true; scene.overrideMaterial = null; if (this.body) this.body.visible = false; if (this.small) for (const s of this.small) s.visible = true;
+      for (const o of hid) o.visible = true; scene.overrideMaterial = null; if (this.body) this.body.visible = !!this.bodySeen; if (this.small) for (const s of this.small) s.visible = true;
     });
     casc.forEach((c, i) => this.U.uSO.value[i].set(eye.x - c.at.x, eye.y - c.at.y, eye.z - c.at.z));
   }
