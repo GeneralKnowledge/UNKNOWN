@@ -1,6 +1,6 @@
 # Erg (working title)
 
-A first-person walk through an endless desert, in the browser. It is separate from
+A walk through an endless desert, in the browser, behind a small traveller or through the traveller's eyes. It is separate from
 UNKNOWN. It needs this folder and `base/`, which every browser game here shares (see `base/README.md`).
 
 Serve the repository's root folder with any static file server and open `/desert/`. There is no build step.
@@ -11,6 +11,8 @@ Serve the repository's root folder with any static file server and open `/desert
 | `js/places.js` | The structures |
 | `js/insides.js` | The rooms under the ruins (village, vault, needle, mountain). A doorway is a `b.gates.push({ x, w, z0, z1 })` in `places.js`; `goIn` and `goOut` in `main.js` do the crossing. The great door has no room: `goRound` turns the walker about and moves the day on |
 | `js/visit.js` | The "Go to" list, and where to stand to see each place |
+| `js/giant.js` | The Buried One: its pose, the shrine, stair and houses on it, how it stirs. It changes pose when nobody has looked for 90 seconds |
+| `js/strider.js` | The thing that walks along the horizon |
 | `js/weather.js` | Dust storms, dust devils, tornadoes, lightning and the stranger events, and when they come |
 | `js/scenes.js` | The views that the speed test and the picture tool use |
 | `js/main.js` | Puts it together: time, saving, the slow unease, the frame |
