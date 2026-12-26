@@ -25,7 +25,7 @@ export const sites = [
   { id: 'gate', type: 'gate', x: middle(560) + 150, z: 560, yaw: 0.25, pad: 24, soft: 40, lift: 9, clear: 70, dip: 1 },
   { id: 'bridge', type: 'bridge', x: river(318), z: 318, yaw: Math.PI / 2 + 0.05, pad: 0, soft: 1, lift: 0, clear: 34 },
   { id: 'aqueduct', type: 'aqueduct', x: middle(20), z: 20, yaw: 0, pad: 0, soft: 1, lift: 0, clear: 26 },
-  { id: 'temple', type: 'temple', x: middle(-270) + 108, z: -270, yaw: 2.5, pad: 46, soft: 34, lift: 4, clear: 64 },
+  { id: 'temple', type: 'temple', x: middle(-270) - 215, z: -270, yaw: 3.78, pad: 46, soft: 34, lift: 4, clear: 64 },
   { id: 'head', type: 'head', x: river(-610) + 74, z: -610, yaw: -0.7, pad: 14, soft: 26, lift: 1.2, clear: 40 },
   { id: 'round', type: 'round', x: middle(-800) - 150, z: -800, yaw: 0.2, pad: 24, soft: 22, lift: 2, clear: 36, dip: 1 },
   { id: 'wardenA', type: 'warden', x: middle(-1165) - 122, z: -1160, yaw: 0.12, pad: 20, soft: 26, lift: 3, clear: 44 },

@@ -1,6 +1,10 @@
 {
   "title": "Verdure",
-  "hold": "its first version is not finished",
   "keeps": "game.st.played = 60",
-  "checks": []
+  "checks": [
+    "node valley/tools/walk.mjs"
+  ],
+  "link": "https://claude.ai/artifact/1XYiqyMxuaae7FqyW3bgsF",
+  "slug": "0443dcb5-40ca-41f9-8c39-52c9017bde6e",
+  "live": "d32a9ce"
 }
