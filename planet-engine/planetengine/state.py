@@ -87,7 +87,16 @@ class WorldState:
     hydrogen_radiolysis: float = q("mol/yr", "speculative", "Hydrogen from radioactivity splitting water in rock")
     chemical_power: float = q("W", "speculative", "Energy that hydrogen-eating microbes could draw on")
 
+    strikes: list = field(default_factory=list, metadata={
+        "unit": "", "trust": "speculative", "text": "Rocks of 10 km and more that fell in the last step, and what each did"})
+
     # Life
+    arrivals: list = field(default_factory=list, metadata={
+        "unit": "", "trust": "speculative", "text": "Living cells on their way here inside stones from a neighbouring planet"})
+    landed: list = field(default_factory=list, metadata={
+        "unit": "", "trust": "speculative", "text": "Those that arrived in the last step, and whether they took hold"})
+    origins: int = q("", "speculative", "Times that life began here from nothing", 0)
+    struck_out: int = q("", "speculative", "Species that rocks from space ended", 0)
     settled: dict = field(default_factory=dict, metadata={
         "unit": "mol", "trust": "speculative", "text": "Dissolved chemicals once life has had its share"})
     runoff: list = field(default_factory=list, metadata={

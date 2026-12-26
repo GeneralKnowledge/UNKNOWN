@@ -3,6 +3,7 @@ question: What becomes of life under a sky with three stars, one of which comes 
 planet:
   physical: {mass_earth: {from: 0.4, to: 2.5, log: true}}
   orbit:
+    impacts: {from: 0.3, to: 10, log: true}
     type: star
     star_mass: {from: 0.35, to: 0.7}
     light: {from: 0.4, to: 1.25}

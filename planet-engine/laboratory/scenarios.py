@@ -78,6 +78,14 @@ def roll(scenario, rng):
         if not star.get("star_leaves_after_years"):
             length = min(length, 0.95 * steady(max(masses)) - star.get("star_age", 0))
         spec["simulation"]["duration_years"] = float(f"{length:.3g}")
+    beside = spec.get("neighbour")
+    if beside and "light" in beside.get("orbit", {}):
+        beside["orbit"]["stellar_distance"] = float(f"{_distance_for(beside['orbit'].pop('light'), star):.4g}")
+        # Two planets need room: at least ten times the reach of their own pull (Hill radius) between them.
+        both = spec["physical"]["mass_earth"] + beside.get("physical", spec["physical"])["mass_earth"]
+        room = 5 * (both * 3.0e-6 / (3 * star["star_mass"])) ** (1 / 3)
+        nearest = 1.01 * star["stellar_distance"] * (1 + room) / (1 - room)
+        beside["orbit"]["stellar_distance"] = float(f"{max(nearest, beside['orbit']['stellar_distance']):.4g}")
     return spec
 
 

@@ -2,7 +2,7 @@ name: The edge of winter
 question: On the border between open sea and total ice, do repeated freezes ruin life or drive it?
 planet:
   physical: {mass_earth: {from: 0.5, to: 2, log: true}}
-  orbit: {type: star, star_mass: {from: 0.8, to: 1.05}, stellar_distance: {from: 1.1, to: 1.5}, axial_tilt: {from: 0, to: 60}, day_hours: {from: 8, to: 60, log: true}}
+  orbit: {type: star, impacts: {from: 0.3, to: 10, log: true}, star_mass: {from: 0.8, to: 1.05}, stellar_distance: {from: 1.1, to: 1.5}, axial_tilt: {from: 0, to: 60}, day_hours: {from: 8, to: 60, log: true}}
   interior: {tectonic_activity: {one_of: [moderate, high]}, radiogenic_heat: {from: 0.6, to: 2, log: true}}
   atmosphere: {pressure_bar: {from: 0.5, to: 4, log: true}, carbon_dioxide: {from: 0.02, to: 0.4}}
   hydrosphere: {ocean_depth_km: {from: 1.5, to: 6, log: true}}

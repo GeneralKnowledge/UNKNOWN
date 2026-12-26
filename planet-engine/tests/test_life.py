@@ -220,11 +220,11 @@ def test_no_life_when_switched_off():
 
 def pond(richness, seed, steps=500):
     """Evolution alone, in unchanging habitats: proof that life needs no planet."""
-    planet = SimpleNamespace(seed=seed, luck=seed, star=None, draws={"upkeep": 5.0, "origin_rate": 1.0, "mutation_tempo": 40.0},
-                             life={"origin": True, "present": True, "evolves": True})
+    planet = SimpleNamespace(name="test", neighbour=None, link=None, seed=seed, luck=seed, star=None, draws={"upkeep": 5.0, "origin_rate": 1.0, "mutation_tempo": 40.0},
+                             life={"origin": True, "present": True, "evolves": True, "several": False})
     spots = [{"name": h.name, "temperature": h.temperature, "volume": h.volume, "exchange": h.exchange,
               "inflow": h.inflow, "loss": h.loss, "air": h.air} for h in places(6e11 * richness)]
-    state = SimpleNamespace(time=0.0, habitats=spots, settled={}, rain={}, lineages=[],
+    state = SimpleNamespace(time=0.0, origins=0, strikes=[], arrivals=[], landed=[], struck_out=0, habitats=spots, settled={}, rain={}, lineages=[],
                             sleeping=[], fossils=[], next_species=1, ancestry=[], failed_origins=0, stocks={h.name: [x * h.volume for x in h.stock] for h in places(6e11)})
     life, water = Biosphere(planet), Ocean(planet)
     life.start(state)

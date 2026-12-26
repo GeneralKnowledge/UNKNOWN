@@ -41,6 +41,7 @@ MOST_STEPS = 40                 # within one call of `solve`
 DOOMED = -6.0                   # logarithm of an amount that counts as nothing
 ELECTRONS = np.array([2.0, 0.0, 8.0, 0.0, 8.0, 4.0, -4.0, 0.0, 1.0])     # each chemical can give (or, below zero, take)
 NOTHING = -46.0                 # the same for mol/m3 of a chemical
+FROM_THE_DEAD = next(i for i, row in enumerate(DONORS) if row[0] == ORGANIC)      # feeding on dead matter
 OPEN = 0                        # index of the open water among the habitats
 LIFT = 0.9                      # volts one stage of pigments can raise an electron and still hold on to it
 NEEDED = 0.45                   # volts below zero where an electron can turn CO2 into living matter
@@ -62,6 +63,8 @@ SEAL = 0.003                    # amount of skin that halves both
 FUEL = 20.0                     # kJ per mol of carbon that a body can lay by in the light, a fifth of its weight in sugar or fat
 FALLING_ASLEEP = 0.03           # years it takes to shut down and start again; shorter nights cannot be slept through this way
 RESTFUL = 0.02                  # amount of `rest` that shuts down half of a body
+OTHER_HAND = 0.2                # share of a stranger's body that an eater can use when its molecules are mirror images. Assumed
+OTHER_BLOCKS = 0.6              # the same when only some building blocks differ. Assumed
 GASES = np.array([HYDROGEN, METHANE, OXYGEN, CARBON_DIOXIDE])
 
 _DONOR = np.array(DONORS, dtype=np.float64)
@@ -73,7 +76,7 @@ def arrays(genomes):
     count = len(genomes)
     pairs = np.full((count, MAX_REACTIONS, 2), -1, dtype=np.int64)
     amounts = np.zeros((count, MAX_REACTIONS))
-    traits = np.zeros((count, 16))
+    traits = np.zeros((count, 17))
     lights = np.zeros((count, MAX_LIGHT, 3))     # donor, stages, amount
     for i, genome in enumerate(genomes):
         slot = lit = 0
@@ -89,7 +92,7 @@ def arrays(genomes):
         traits[i] = (genome["radius"], genome["suits"], b["body_radius"], b["intake"], b["mouth"],
                      b["speed"], b["sensor"], b["armour"], b["glue"],
                      amounts[i].sum() + lights[i, :, 2].sum(), b["folds"], b["frame"], b["skin"], b["long"],
-                     b["cells"] ** -0.25, b["rest"])       # Kleiber: large bodies live slower, by the fourth root of their mass
+                     b["cells"] ** -0.25, b["rest"], genome.get("make", 0.0))       # Kleiber: large bodies live slower, by the fourth root of their mass
     return pairs, amounts, traits, lights
 
 
@@ -159,7 +162,7 @@ def rust(stock, volume, room, air_scale, net):
 @njit(cache=True)
 def upkeep(traits, i, thrift, weight):
     """kJ per mol of carbon per year to stay alive, and the share of the cell taken by extra machinery."""
-    r, _, big, intake, mouth, speed, sensor, armour, glue, engines, folds, frame, skin, long, slow, rest = traits[i]
+    r, _, big, intake, mouth, speed, sensor, armour, glue, engines, folds, frame, skin, long, slow, rest, _ = traits[i]
     machinery = engines + intake + mouth + sensor + armour + 0.01 * glue + folds + frame + skin + rest
     # The genome and its readers take the same room in any cell. Membrane and wall take room with the surface, which a long
     # shape has more of; in a body only the outer cells feel that shape. (slow is cells^-0.25)
@@ -249,7 +252,10 @@ def facts_of(pairs, traits, temperature, volume, death, dry, glare, weight, thri
         sweep = 0.75 * ((speed + DRIFT) * SECONDS) / (big * CARBON_DENSITY) * (1 + 20 * sensor)
         for j in range(L):
             if j != i and traits[j, 2] < big:
-                bites[i, j] = _bite(traits, j, big * traits[i, 13] ** (-1 / 3)) * sweep / volume     # a mouth is as wide as its body
+                use = 1.0
+                if traits[j, 16] != traits[i, 16]:
+                    use = OTHER_BLOCKS if int(traits[j, 16]) == int(traits[i, 16]) else OTHER_HAND
+                bites[i, j] = use * _bite(traits, j, big * traits[i, 13] ** (-1 / 3)) * sweep / volume     # a mouth is as wide as its body
     return facts, bites
 
 

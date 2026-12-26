@@ -3,6 +3,7 @@
 from .biosphere import Biosphere
 from .chemistry import Chemistry
 from .climate import Climate
+from .impacts import Impacts
 from .interior import Interior
 from .ocean import Ocean
 from .surface import Surface
@@ -13,4 +14,4 @@ from .water import Water
 def standard(planet):
     """The reduced models, in the order they run. Replace any entry to raise its fidelity."""
     return [*([Tides(planet)] if planet.host else []), Interior(planet), Climate(planet) if planet.star else Surface(planet),
-            Water(planet), Chemistry(planet), Biosphere(planet), Ocean(planet)]
+            Water(planet), Chemistry(planet), *([Impacts(planet)] if planet.impacts else []), Biosphere(planet), Ocean(planet)]

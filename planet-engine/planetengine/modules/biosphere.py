@@ -3,14 +3,18 @@
 A lineage here is a species: all cells sharing one plan of parts and nearly the same numbers. Small changes
 that beat their parent where it lives replace it, so a species drifts. A change of plan, or a variant that
 does best somewhere the parent does not live, founds a new species. No new life starts while old life is there
-to eat it.
+to eat it, unless the settings allow several origins; then newcomers must make do with what the old ones leave.
+
+Every species belongs to a tree of life, named after the planet and the number of its origin. Stones from a neighbour can
+bring species of another tree. Rocks from space kill by heat, by darkness, and by leaving too few bodies to go on.
 """
 
+import math
 import random
 
 import numpy as np
 
-from ..constants import MYR
+from ..constants import MYR, YEAR
 from ..life import ecology, genome as genomes
 from ..life.chemicals import COUNT, HYDROGEN
 from ..life.habitat import Habitat
@@ -23,11 +27,21 @@ SETTLER = 10 * ecology.GONE
 REST = 100.0           # million years that sleeping cells last in mud: some woke after 101.5 (Morono et al. 2020)
 MOST_ASLEEP = 24
 MOST_WAKING = 2         # in one step, the fastest growing ones
+FEWEST = 1000.0         # bodies on a whole planet below which a species is lost. Matters for large ones only
+COOKED_DEPTH = 30.0     # m of sea boiled off that kill half of what lives near the surface. Assumed
+SCORCHED = 0.3          # m of sea boiled off that go with a sky hot enough to kill half the life on land. Assumed
+SHELTER = 0.5           # share of life in deep rock that outlasts a boiled ocean (Maher & Stevenson 1988 argue for some)
 BETTER = 0.01           # growth a variant needs to count as an improvement, as a share of the usual deaths there
 
 
+def fewest(genome):
+    """mol of carbon below which a species is lost: a mole, or a thousand bodies."""
+    shape = genomes.body(genome)
+    return max(ecology.GONE, FEWEST * shape["cells"] * 4 / 3 * math.pi * genome["radius"] ** 3 * ecology.CARBON_DENSITY)
+
+
 class Biosphere:
-    writes = ("settled", "rain", "lineages", "sleeping", "fossils", "next_species", "ancestry", "failed_origins")
+    writes = ("settled", "rain", "lineages", "sleeping", "fossils", "next_species", "ancestry", "failed_origins", "arrivals", "landed", "struck_out", "origins")
 
     def __init__(self, planet):
         self.planet = planet
@@ -44,9 +58,13 @@ class Biosphere:
         if self.planet.life["present"] and state.next_species == 1 and self._open(state, 1) and state.stocks["vents"][HYDROGEN] > 0:
             self._first(state, random.Random(f"{self.planet.luck}:first"), tries=1000)
         rng = random.Random(f"{self.planet.luck}:{state.time:.9e}")
+        if state.strikes and state.lineages:
+            self._strike(state)
         self._wake(state)
-        if not state.lineages:
-            state.settled, state.rain = {}, {}
+        state.landed = self._land(state)
+        if not state.lineages or self.planet.life["several"]:
+            if not state.lineages:
+                state.settled, state.rain = {}, {}
             if self.planet.life["origin"]:
                 chance = -np.expm1(-self.planet.draws["origin_rate"] * years)
                 if self._open(state, 1) and rng.random() < chance:
@@ -98,9 +116,80 @@ class Biosphere:
                 still.append(one)
         state.lineages, state.sleeping, state.fossils = state.lineages + back, still, state.fossils + dead
 
+    def _strike(self, state):
+        """What rocks from space leave alive."""
+        habitats, deep = self._habitats(state), max(1.0, state.ocean_depth)
+        plans = [one["genome"] for one in state.lineages]
+        traits = ecology.arrays(plans)[2]
+        order = [np.ones((len(habitats), len(plans)))]
+        for rock in state.strikes:
+            left, boiled = np.ones((len(habitats), len(plans))), rock["boiled"]
+            if boiled >= deep:                         # no sea is left, for a thousand years or more
+                left[:] = 0.0
+                left[2] = SHELTER
+            else:
+                left[3:4] /= 1 + (boiled / COOKED_DEPTH) ** 2
+                left[4:5] /= 1 + boiled / SCORCHED
+            for h in range(3, len(habitats)):
+                for i, one in enumerate(state.lineages):
+                    left[h, i] *= self._after_dark(one, traits, i, rock["dark"], habitats[h].weight)
+            order.append(left)
+        share = np.prod(order, axis=0)
+        alive, dead = [], []
+        for i, one in enumerate(state.lineages):
+            one = one | {"biomass": [float(b * s) for b, s in zip(one["biomass"], share[:, i])]}
+            (alive if sum(one["biomass"]) >= fewest(one["genome"]) else dead).append(one)
+        small = [one for one in dead if genomes.body(one["genome"])["cells"] < 8 and sum(one["biomass"]) > 0]      # some cells sleep on in mud
+        gone = [one for one in dead if one not in small]
+        home = lambda one: next(int(np.argmax(old["biomass"])) for old in state.lineages if old["id"] == one["id"])
+        state.sleeping = state.sleeping + [one | {"died": state.time, "home": home(one)} for one in small]
+        state.fossils = state.fossils + [self._fossil(one, state.time, home(one)) for one in gone]
+        state.struck_out += len(dead)
+        state.lineages = alive
+
+    def _after_dark(self, one, traits, i, years, weight):
+        """Share of a species that lives through years without light, on what it laid by and then on itself."""
+        energy = sum(max(0.0, x) for x in one["energy"]) + one["hunting"]
+        if not energy:
+            return 1.0
+        # What feeds on light starves, and so does what feeds on that, or on its remains.
+        chemical = sum(max(0.0, x) for part, x in zip((p for p in one["genome"]["parts"] if p["kind"] == "reaction"), one["energy"])
+                       if part["donor"] != ecology.FROM_THE_DEAD)
+        depends = 1 - chemical / energy
+        rest = genomes.total(one["genome"], "rest")
+        cost = ecology.upkeep(traits, i, self.upkeep, weight)[0] * ecology.RESTFUL / (rest + ecology.RESTFUL)
+        starving = max(0.0, years - ecology.FUEL / max(cost, 1e-9)) * cost / ecology.BUILD_FROM_FOOD
+        return 1 - depends + depends * math.exp(-min(starving, 700.0))
+
+    def _land(self, state):
+        """Cells that came inside stones try every place that is open to the sky or the sea."""
+        if not state.arrivals:
+            return []
+        habitats, out = self._habitats(state), []
+        for one in state.arrivals:
+            growth = self._growth([one["genome"]] + [x["genome"] for x in state.lineages], np.array(
+                [[1e-3] + [x["biomass"][h] for x in state.lineages] for h in range(len(habitats))]), habitats)[:, 0]
+            usable = [h for h in range(len(habitats)) if state.habitats[h]["volume"] > 0 and (h == 0 or habitats[h].exchange > 0 or habitats[h].joined)]
+            best = max(usable, key=lambda h: growth[h], default=None)
+            holds = best is not None and growth[best] > BETTER * habitats[best].death
+            out.append({"from": one["from"], "tree": one["tree"], "species": state.next_species if holds else 0, "home": best if holds else None})
+            if holds:
+                self._found(state, one["genome"], one["tree"], best)
+        state.arrivals = []
+        return out
+
+    @staticmethod
+    def _found(state, genome, tree, home):
+        """A species that has no parent here."""
+        state.lineages = state.lineages + [{
+            "id": state.next_species, "parent": 0, "tree": tree, "since": state.time, "born": state.time, "genome": genome, "peak": 0.0,
+            "biomass": [SETTLER if h == home else 0.0 for h in range(len(state.habitats))], "energy": [], "hunting": 0.0, "thrives": False}]
+        state.next_species += 1
+        state.ancestry = state.ancestry + [0]
+
     @staticmethod
     def _fossil(one, died, home):
-        return {k: one[k] for k in ("id", "parent", "born", "peak", "genome", "energy", "hunting")} | {"died": died, "home": home}
+        return {k: one[k] for k in ("id", "parent", "tree", "since", "born", "peak", "genome", "energy", "hunting")} | {"died": died, "home": home}
 
     def _growth(self, plans, biomass, habitats):
         """Growth of each genome in each habitat as things stand, nothing moved."""
@@ -111,12 +200,11 @@ class Biosphere:
         habitats = self._habitats(state)
         for _ in range(tries):
             made = genomes.random_first(rng, habitats[1].temperature)
-            growth = self._growth([made], np.full((len(habitats), 1), 1e-3), habitats)
-            if growth[1, 0] > 0:
-                state.lineages = [{"id": state.next_species, "parent": 0, "born": state.time, "genome": made, "peak": 0.0,
-                                   "biomass": [SETTLER if h == 1 else 0.0 for h in range(len(habitats))], "energy": [], "hunting": 0.0, "thrives": False}]
-                state.next_species += 1
-                state.ancestry = state.ancestry + [0]
+            old = [one["genome"] for one in state.lineages]
+            amounts = np.array([[1e-3] + [one["biomass"][h] for one in state.lineages] for h in range(len(habitats))])
+            if self._growth([made] + old, amounts, habitats)[1, 0] > 0:
+                self._found(state, made, f"{self.planet.name} {state.origins + 1}", 1)
+                state.origins += 1
                 return
             state.failed_origins += 1
 
@@ -151,7 +239,7 @@ class Biosphere:
                 continue
             start = [0.0] * len(habitats)
             start[best] = max(SETTLER, 1e-3 * home)
-            living.append({"id": state.next_species, "parent": old["id"], "born": state.time, "genome": child,
+            living.append({"id": state.next_species, "parent": old["id"], "tree": old["tree"], "since": old["since"], "born": state.time, "genome": child,
                            "peak": 0.0, "biomass": start, "energy": [], "hunting": 0.0, "thrives": False})
             state.next_species += 1
         state.ancestry = state.ancestry + [one["parent"] for one in living[len(plans) - len(tests):]]
@@ -182,7 +270,7 @@ class Biosphere:
                 biomass[h] = 0.0
         totals = biomass.sum(axis=0)
         ranked = sorted(range(len(living)), key=lambda i: -totals[i])[:MOST_SPECIES]
-        keep = {i for i in ranked if totals[i] >= ecology.GONE}
+        keep = {i for i in ranked if totals[i] >= fewest(living[i]["genome"])}
         after, asleep, now = [], [], state.time
         for i, one in enumerate(living):
             if i in keep:
@@ -207,5 +295,5 @@ class Biosphere:
 
     def limit(self, state):
         life = self.planet.life
-        waiting = life["origin"] and self._open(state, 1)
+        waiting = life["origin"] and self._open(state, 1) or bool(self.planet.neighbour or self.planet.link)
         return STEP if state.lineages and life["evolves"] or waiting else float("inf")

@@ -3,6 +3,7 @@ question: Life has lived on sunlight for billions of years. Then the star is gon
 planet:
   physical: {mass_earth: {from: 0.5, to: 4, log: true}}
   orbit:
+    impacts: {from: 0.3, to: 10, log: true}
     type: star
     star_mass: {from: 0.7, to: 1.1}
     light: {from: 0.6, to: 1.2}

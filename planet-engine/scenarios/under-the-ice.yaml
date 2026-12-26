@@ -2,7 +2,7 @@ name: Under the ice
 question: Far from its star the sea is roofed with ice. Can volcanoes keep windows open, and does anything use them?
 planet:
   physical: {mass_earth: {from: 0.3, to: 3, log: true}}
-  orbit: {type: star, star_mass: {from: 0.7, to: 1.1}, stellar_distance: {from: 1.6, to: 6, log: true}}
+  orbit: {type: star, impacts: {from: 0.3, to: 10, log: true}, star_mass: {from: 0.7, to: 1.1}, stellar_distance: {from: 1.6, to: 6, log: true}}
   interior: {tectonic_activity: {one_of: [moderate, high]}, radiogenic_heat: {from: 0.7, to: 4, log: true}, primordial_heat: {from: 0.6, to: 1}}
   atmosphere: {pressure_bar: {from: 0.2, to: 4, log: true}, carbon_dioxide: {from: 0.02, to: 0.5}}
   hydrosphere: {ocean_depth_km: {from: 1.5, to: 20, log: true}}

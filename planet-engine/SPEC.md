@@ -11,11 +11,11 @@ Underneath is the Planetary Evolution Engine: it takes one planet's starting con
 | Layer | Does | Status |
 | --- | --- | --- |
 | Stellar systems | Stars, their light, their orbits | None to three stars, checked for orbits that last. A star can be lost. Close planets keep one face to it |
-| Planetary systems | Planets, moons, orbits, collisions | One planet or moon at a time, on a round or an oval path. A giant planet kneads its moon |
+| Planetary systems | Planets, moons, orbits, collisions | One planet or moon, or two planets of the same sun, on a round or an oval path. A giant planet kneads its moon |
 | Planet physics | Interior, surface, water, ice, air, climate | Built, first versions |
 | Habitats and chemistry | Five kinds of places, what reaches them, what reacts | Built. Air as a place to live and land with height *planned* |
-| Biosphere | Origin, mutation, evolution, ecology, extinction | Built, one tree of life on a planet |
-| Exchange between worlds | Impacts, thrown rock, stowaways, contamination | *Planned* |
+| Biosphere | Origin, mutation, evolution, ecology, extinction | Built. More than one tree of life can share a planet |
+| Exchange between worlds | Impacts, thrown rock, stowaways, several trees of life | Runs, for two planets |
 | Experiment manager | Makes, schedules, pauses and resumes worlds | Built |
 | Discovery engine | Compares histories and names the unusual | Built, first version |
 | Universe viewer | All worlds, the finds, two side by side, any history in full | Built, first version |
@@ -24,7 +24,7 @@ Each layer knows only the ones below it. The engine cannot tell that it is part 
 
 ## Scenarios
 
-A scenario is a file of circumstances with room to vary: "a planet without a star, 0.2 to 5 Earth masses, water 3 to 100 km deep". It never asks for a kind of life. Thirteen run today. Three more are written down with the physics they wait for: twin worlds, the collision of two kinds of life, and the mountain world. One of them, "Anything goes", draws as widely as the engine allows.
+A scenario is a file of circumstances with room to vary: "a planet without a star, 0.2 to 5 Earth masses, water 3 to 100 km deep". It never asks for a kind of life. Fifteen run today. One more, the mountain world, is written down with the physics it waits for. One of them, "Anything goes", draws as widely as the engine allows.
 
 Every planet passes the engine's own physics check. A refused draw is kept with its reason and rolled again. A request in plain words works too (`python -m laboratory ask "..."`): fixed phrases stand for settings, and the answer lists what was assumed and what the engine cannot do yet.
 
@@ -174,6 +174,16 @@ Volcanoes add carbon dioxide and weathering takes it out, faster when it is warm
 
 **Life.** Whatever needs light can live only on the day side, and never meets a night. Vents and rock do not notice.
 
+## Rocks from space, and two planets side by side
+
+**How often.** A 10 km rock strikes Earth about once in 100 million years. Larger ones are rarer by the power 2.2 of their size, and all were far more common early on, following the craters and ages of the Moon. This gives the young Earth about four rocks of more than 500 km, in line with [Marchi and others, 2014](https://doi.org/10.1038/nature13539). A setting multiplies the rate; at 0 nothing falls.
+
+**What one does.** Half its energy boils the sea away from the top; all of Earth's sea takes about 3e27 J ([Siraj and Loeb, 2020](https://arxiv.org/abs/2006.12503)). Dust hides the sun, almost two years after a rock like the one that ended the dinosaurs ([Senel and others, 2023](https://doi.org/10.1038/s41561-023-01290-4)) and up to twenty after larger ones (the scaling is assumed). What feeds on light then lives on its reserves and starves; what feeds on that starves too; life on rock and vents hardly notices. A species that falls below a thousand bodies is gone. Left out: craters, gases from the impact, cooling under the dust, iron that takes up oxygen.
+
+**Two planets.** A settings file can hold a `neighbour`, a second whole planet of the same sun. Both run in step. Rocks fast enough throw off 2.3e-4 of their mass as stones that stay cool inside ([Worth and others, 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3870607/)). A set share of them lands next door: about 0.2% from Earth to Mars and 13% to Venus, some 4% in a tight system like TRAPPIST-1 ([Lingam and Loeb, 2017](https://arxiv.org/abs/1703.00878)). Only species whose bodies are under half a millimetre can ride along. Whether a stone brings anything alive is unknown, so it is one of the uncertain numbers: one stone in 100,000, ten times more or less. Pairs that circle too close to stay apart are refused (Gladman, 1993).
+
+**Several trees of life.** Each origin of life fixes the handedness of its molecules and its building blocks by chance, and its descendants keep them. An eater can use only 60% of a body with other blocks and 20% of one with mirrored molecules (both assumed). Newcomers get no other help or handicap: they settle only if they can grow on what the residents leave. In trial pairs that both started with life, the strangers sometimes died out, sometimes lived on beside the residents and sometimes became the larger part of life. How often each happens has not been counted yet.
+
 ## Ice with holes, and moons that are kneaded
 
 **Holes in the ice.** On a planet frozen from pole to pole, light normally reaches no water. Volcanoes change that. Holding ice to a metre thick takes as much heat as a metre of ice conducts, so the open share follows from the magma that comes up. The deeper the water, the more of that heat spreads out before it reaches the ice (an assumption: a third is left after 3 km at Earth's gravity). Ice that flows in from the sides is not counted, so the holes are more likely too large than too small. Isfell keeps about one part in 6,000 of its surface open, and life learned to use the light there in 5 of 13 runs.
@@ -248,7 +258,6 @@ The page can run the engine itself, for a planet that a visitor sets up. `browse
 
 New physics, in this order. Each step makes waiting scenarios run.
 
-1. **Impacts and transfer between worlds**, and with it several trees of life on one planet.
-2. **Richer air and ground:** hydrogen that holds heat in, land with height, and air as a place to live.
+1. **Richer air and ground:** hydrogen that holds heat in, land with height, and air as a place to live.
 
 Alongside: what the engine lacks for Earth's freezes and oxygen.

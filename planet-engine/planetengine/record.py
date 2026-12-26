@@ -68,7 +68,7 @@ def record(world, run):
 
 def species(one):
     """What the viewer needs to describe a species, besides its form."""
-    return {"born": short(one["born"] / YEAR, 6), "died": short(one["died"] / YEAR, 6) if "died" in one else None,
+    return {"tree": one["tree"], "since": short(one["since"] / YEAR, 6), "born": short(one["born"] / YEAR, 6), "died": short(one["died"] / YEAR, 6) if "died" in one else None,
             "peak": short(one["peak"]), "home": one["home"] if "home" in one else home_of(one)}
 
 
@@ -164,6 +164,8 @@ def whole(world, run):
            "years": [short(s["time"] / YEAR, 6) for s in run.samples], "tracks": tracks(world, run)}
     if any(s["lineages"] for s in run.samples):
         out["life"] = life(run)
+    if run.near:
+        out["near"] = {"about": about(run.near.planet), "run": whole(run.near.planet, run.near)}
     return out
 
 

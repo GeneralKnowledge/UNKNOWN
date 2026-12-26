@@ -192,6 +192,7 @@ def split(common, ancestry):
 def facts(world, run, events, living):
     """Yes-or-no facts about a history. Rare ones, and rare pairs of them, are what the discovery engine looks for."""
     years = [s["time"] / YEAR for s in run.samples]
+    giants = [float(text.split()[2]) for _, kind, text in run.events if kind.startswith("impact")]
     iced = sum(b - a for a, b, s in zip(years, years[1:], run.samples) if s["ice_cover"] > 0.99 or not world.star and s["ice_thickness"] > 0)
     has = lambda *kinds: any(kind in events for kind in kinds)
     alive = any(living)
@@ -200,10 +201,14 @@ def facts(world, run, events, living):
         "no land": bool(world.star) and run.samples[0]["land"] <= 0, "mostly land": run.samples[0]["land"] > 0.6,
         "long ice": iced > 1.5e9, "many freezes": len(events.get("snowball", [])) >= 3, "boiled": has("steam"),
         "sea froze solid": has("frozen"), "sea cut off from rock": has("sealed"), "kneaded": has("kneaded"), "windows in the ice": has("openings"),
-        "life": alive,
+        "life": alive, "struck by a giant": has("impact deadly", "impact", "impact early") and any(s >= 300 for s in giants),
     }
+    together = sum(b - a for a, b, s in zip(years, years[1:], run.samples) if len({one["tree"] for one in s["lineages"]}) > 1)
     if alive:
         out |= {
+            "emptied by a rock": any(kind == "impact deadly" and "Everything" in text for _, kind, text in run.events),
+            "life from next door": has("seeded") and events["seeded"][0] <= events.get("life", [math.inf])[0], "strangers": has("strangers"),
+            "two trees": together > 1e8, "strangers took over": has("strangers") and has("takeover"),
             "light": has("light"), "splits water": has("light 5"), "oxygen": has("oxygen"), "much oxygen": has("oxygen half"),
             "hunters": has("hunters"), "large hunters": has("large hunters"), "visible": has("visible"), "ten centimetres": has("handful"), "a metre": has("metre"),
             "on land": has("settles land"), "bodies on land": has("land bodies"), "back to sea": has("back to sea"),

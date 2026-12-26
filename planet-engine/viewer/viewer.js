@@ -72,9 +72,16 @@ async function start(place, mine = null, from = null) {
     trail.append(back, ...mine.world.histories.filter((h) => h.status === 'done').map((h) => { const b = el('button', `History ${h.number}`); b.setAttribute('aria-pressed', h.number === mine.number); b.onclick = () => { if (h.number !== mine.number) leave(), mine.visit(mine.world, h.number); }; return b; }));
     $('lede').after(trail);
   }
+  // A planet that was run beside another: either of the two can be looked at.
+  const pair = mine?.pair ?? (mine?.run.near ? { first: mine, second: { ...mine, name: mine.run.near.about.name, about: mine.run.near.about, run: { ...mine.run.near.run, near: null }, finds: [], when: null } } : null);
+  if (pair) {
+    const both = el('div', null, 'trail');
+    both.append(...[pair.first, pair.second].map((one) => { const b = el('button', one.about.name); b.setAttribute('aria-pressed', one.run === mine.run); b.onclick = () => { if (one.run !== mine.run) go(place, { ...one, pair }); }; return b; }));
+    $('lede').after(both);
+  }
   if (place === 'own') {
     $('make').hidden = false;
-    settings($('make'), mine ? fromSpec(mine.run.spec) : from, (one) => go('own', one));
+    settings($('make'), mine ? fromSpec((pair?.first ?? mine).run.spec) : from, (one) => go('own', one));
     if (!mine) {
       for (const id of ['stage', 'life', 'climate', 'time', 'treeBox', 'past', 'luck']) $(id).hidden = true;
       document.body.classList.remove('sunlit');
@@ -236,19 +243,20 @@ async function start(place, mine = null, from = null) {
     drawNow();
   }
 
+  const beginning = (t) => (world.spec?.biology?.initial_life ? 'Life is put at its hot vents at the start' : `Life starts at its hot vents after ${age(t)}`);
   function lede() {
     if (SUN) return sunlitLede();
     const when = (kind) => world.events.find((e) => e[1] === kind)?.[0], end = `${trim(END / 1e9, 1)} billion years`;
     const frozen = when('frozen'), began = when('life'), last = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
     const water = at(0)('ocean_depth') + at(0)('ice_thickness') < 1 ? 'It has no water, and no sun.' : frozen == null ? `Its ocean stays liquid under the ice for all ${end}, without any sun.` : frozen === 0 ? 'Its water is frozen solid from the start.' : `Its ocean freezes solid after ${age(frozen)}.`;
     if (began == null) return `${water} In this run life never starts.`;
-    return `Life starts at its hot vents after ${age(began)}. ${water} ${last ? `Something is still alive below at the end.` : `After ${end} nothing is left alive.`}`;
+    return `${beginning(began)}. ${water} ${last ? `Something is still alive below at the end.` : `After ${end} nothing is left alive.`}`;
   }
 
   function sunlitLede() {
     const when = (kind) => world.events.find((e) => e[1] === kind)?.[0];
     const gone = when('star leaves'), v = at(END), steam = when('steam'), dry = when('dry'), end = trim(END / 1e9, 1), began = when('life');
-    const living = began == null ? ' In this run life never starts.' : ` Life starts at its hot vents after ${age(began)}${when('life ends') >= steam ? ' and dies when the oceans boil' : ''}.`;
+    const living = began == null ? ' In this run life never starts.' : ` ${beginning(began)}${when('life ends') >= steam ? ' and dies when the oceans boil' : ''}.`;
     if (gone != null) {
       const left = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
       return `It loses its star after ${age(gone)}. The air falls as snow and the surface cools to ${celsius(v('surface_temperature'))}. ${v('ocean_depth') > 1 ? `An ocean ${km(v('ocean_depth'))} deep stays liquid under the ice.` : 'The sea freezes to the bottom.'}${began == null ? ' In this run life never starts.' : ` Life started after ${age(began)}, and ${left ? `${left === 1 ? 'one species is' : `${left} species are`} still alive at the end.` : 'nothing is alive at the end.'}`}`;

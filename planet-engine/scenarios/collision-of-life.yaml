@@ -1,3 +1,14 @@
 name: Collision of two kinds of life
-question: Strangers with another chemistry land on a planet that is already full. Do they die, hide or take over?
-waits_for: More than one tree of life on a planet, with chemistry that need not fit together
+question: Strangers land on a planet that is already full. Do they die, hide or take over?
+planet:
+  physical: {mass_earth: {from: 0.4, to: 2, log: true}}
+  orbit: {type: star, star_mass: {from: 0.6, to: 1.05}, light: {from: 0.75, to: 1.15}, impacts: {from: 0.5, to: 10, log: true}}
+  interior: {tectonic_activity: {one_of: [moderate, high]}, radiogenic_heat: {from: 0.7, to: 2}}
+  atmosphere: {pressure_bar: {from: 0.7, to: 4, log: true}, carbon_dioxide: {from: 0.001, to: 0.3, log: true}}
+  hydrosphere: {ocean_depth_km: {from: 1, to: 6, log: true}}
+  biology: {initial_life: true}
+  neighbour:
+    share: {from: 0.02, to: 0.2, log: true}
+    from_years: {from: 1.0e9, to: 3.0e9}
+    physical: {mass_earth: {from: 0.3, to: 2, log: true}}
+    orbit: {light: {from: 0.4, to: 0.8}}

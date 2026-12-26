@@ -1,5 +1,6 @@
 """Planetary History: notices turning points by comparing the state before and after each step."""
 
+from .constants import MYR
 from .life.genome import MAX_REACTIONS, body, light_text, reaction_text
 
 
@@ -49,6 +50,8 @@ class Historian:
 
     def __init__(self):
         self.seen = set()
+        self.trees = set()      # trees of life that have lived here, and the one that makes up most of what is alive
+        self.leading, self.told, self.last_rock, self.last_turn = None, None, -1e30, -1e30
         self.actors = {}        # for turning points of life: the species that made it happen, as it was then
 
     def look(self, old, new):
@@ -102,8 +105,62 @@ class Historian:
             once("thawed", "Liquid water returns under the ice")
         self._climate(old, new, once, out)
         self._air(old, new, once)
+        self._rocks(old, new, once, out)
         self._life(old, new, once, out)
         return out
+
+    def _rocks(self, old, new, once, out):
+        """Rocks from space, and life that comes with stones from next door."""
+        for rock in new.strikes[:1]:
+            lost = new.struck_out - old.struck_out
+            boils = rock["boiled"] >= max(1.0, old.ocean_depth) and old.ocean_depth > 0
+            deed = (" and boils the whole sea away for a time" if boils else f" and boils the top {rock['boiled']:.0f} m of the sea" if rock["boiled"] >= 5 and old.ocean_depth > 0 else "")
+            dark = "" if boils or not new.sunlight else f". Dust hides the sun for {rock['dark']:.0f} years"
+            # Only the first of its kind, and those that end a large part of what lives; not every one in an age of many.
+            share, since = lost / max(1, len(old.lineages)), (new.time - self.last_rock) / MYR
+            much = len(old.lineages) >= 4 and (share >= 0.3 and since > 300 or share >= 0.75 and since > 100)
+            kind = "impact deadly" if lost else "impact"
+            if old.lineages and (much or not new.lineages or (lost or rock["km"] >= 100) and kind not in self.seen):
+                self.seen.add(kind)
+                self.last_rock = new.time
+                gone = f". {'Everything alive dies' if not new.lineages else f'{lost} of {len(old.lineages)} species vanish' if lost else 'No species is lost'}"
+                out.append((kind, f"A rock {rock['km']:.0f} km across strikes{deed}{dark}{gone}"))
+            elif rock["km"] >= 100 and not old.lineages:
+                once("impact early", f"A rock {rock['km']:.0f} km across strikes{deed}")
+        for one in new.landed:
+            strange = one["tree"] not in self.trees
+            if one["species"]:
+                self.seen.add("life came")
+                self.trees.add(one["tree"])
+                founder = next((x for x in new.lineages + new.sleeping if x["id"] == one["species"]), None)
+                if strange and old.lineages:
+                    if founder:
+                        self.actors.setdefault("strangers", dict(founder))
+                    out.append(("strangers", f"A stone from {one['from']} brings living cells of another tree of life, and they find a place here"))
+                else:
+                    once("seeded" if strange else "relatives", f"A stone from {one['from']} brings living cells, and they find a place here", founder)
+            elif strange:
+                once("no place", f"Living cells arrive inside a stone from {one['from']}, but find nothing here to live on")
+        self.trees |= {one["tree"] for one in new.lineages}
+        shares = {}
+        for one in new.lineages:
+            shares[one["tree"]] = shares.get(one["tree"], 0.0) + sum(one["biomass"])
+        before = {one["tree"] for one in old.lineages}
+        if len(shares) > 1 or len(before) > 1:
+            first = max(shares, key=shares.get, default=None)
+            if first and first != self.leading and shares[first] > 0.6 * sum(shares.values()) and (not self.leading or (new.time - self.last_turn) / MYR > 100):
+                self.last_turn = new.time
+                if self.leading and first != self.told:
+                    self.actors.setdefault("takeover", dict(max((x for x in new.lineages if x["tree"] == first), key=lambda x: sum(x["biomass"]))))
+                    self.told = first
+                    out.append(("takeover", f"The tree of life called {first} now makes up most of what lives here"))
+                self.leading = first
+            for tree in sorted(before - set(shares) - {one["tree"] for one in new.sleeping}):
+                if shares and f"end of {tree}" not in self.seen:
+                    self.seen.add(f"end of {tree}")
+                    out.append(("tree ends", f"The last living species of the tree called {tree} is gone"))
+        elif shares:
+            self.leading = next(iter(shares))
 
     @staticmethod
     def _climate(old, new, once, out):
@@ -155,7 +212,7 @@ class Historian:
                 text = reaction_text(*pair)
                 if "life" not in self.seen:
                     self.seen.add(f"feeds {text}")
-                    once("life", f"The first living cells appear at the vents. They live on {text}", one)
+                    once("life", f"The first living cells {'live here' if 'life came' in self.seen else 'appear at the vents. They live'} on {text}", one)
                 once(f"feeds {text}", f"A species begins to live on {text}", one)
             if one["hunting"] > 0.5 * sum(one["energy"]):
                 once("hunters", "A species begins to live mostly by swallowing others", one)

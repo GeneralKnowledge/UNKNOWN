@@ -15,12 +15,13 @@ KNOWN = {
     "physical": {"mass_earth", "radius_earth", "surface_gravity", "magnetic_field"},
     "orbit": {"type", "stellar_distance", "orbital_period", "surface_temperature", "star_mass", "star_age",
               "axial_tilt", "day_hours", "moon_of", "eccentricity", "second_star", "third_star", "star_leaves_after_years",
-              "one_face"},
+              "one_face", "impacts"},
     "interior": {"composition", "primordial_heat", "initial_mantle_temperature", "radiogenic_heat",
                  "core_state", "tectonic_activity", "tidal_flux", "constant_heat_flux"},
     "atmosphere": {"pressure_bar", "nitrogen", "carbon_dioxide", "methane", "other"},
     "hydrosphere": {"surface_water", "subsurface_ocean", "ice_coverage", "ocean_depth_km", "salinity"},
-    "biology": {"abiogenesis_enabled", "initial_life", "evolution_enabled", "intelligence_enabled"},
+    "biology": {"abiogenesis_enabled", "initial_life", "evolution_enabled", "intelligence_enabled", "several_origins"},
+    "neighbour": None,
     "simulation": {"duration_years", "random_seed", "evolution_seed"},
 }
 
@@ -53,6 +54,7 @@ UNCERTAIN = {
     "iron_trap": (0.02, 0.5, "log10"),              # share of rising phosphate that iron takes out of airless water
     "cooked_gas": (0.3, 0.25, "log10"),             # share of cooked old carbon that comes out with its hydrogen
     "sea_floor_phosphate": (0.1, 0.7, "log10"),     # phosphate freed per CO2 weathered at sea, times that on land
+    "stowaway": (1e-5, 1.0, "log10"),               # chance that one stone from a neighbour brings cells that live on; nobody knows
 }
 
 
@@ -82,6 +84,9 @@ class Planet:
     life: dict
     star: dict | None = None
     host: dict | None = None
+    impacts: float = 0.0             # rocks from space, times what Earth gets
+    neighbour: object = None         # another planet that stones can reach, run side by side with this one
+    link: dict | None = None         # how well stones pass between the two, and from when
     notes: list = field(default_factory=list)
     spec: dict = field(default_factory=dict)
 
@@ -143,6 +148,32 @@ def _host(moon, star, mass, radius):
         raise PlanetError(f"the star would pull this moon away; it must stay within {0.4 * held / 1e9:.1f} million km")
     return {"mass": heavy, "distance": distance, "round": low, "stretched": high,
             "cycle": float(moon.get("cycle_years", 2e8)), "rhythm": math.sqrt(G * heavy / distance**3)}
+
+
+def _neighbour(spec, seed):
+    """The other planet: this one's settings with its own laid over them. Its uncertain numbers are the same, its luck is not."""
+    own = dict(spec["neighbour"])
+    link = {"share": float(own.pop("share", 0.04)), "from_years": float(own.pop("from_years", 0.0))}
+    if not 0 <= link["share"] <= 1:
+        raise PlanetError("neighbour.share is the part of the stones that arrive, from 0 to 1")
+    whole = {k: v for k, v in spec.items() if k != "neighbour"}
+    for section, values in own.items():
+        whole[section] = {**whole.get(section, {}), **values} if isinstance(values, dict) else values
+    whole.setdefault("name", "Neighbour")
+    if whole["name"] == spec["name"]:
+        whole["name"] = f"{spec['name']} B"
+    try:
+        other = build(whole, seed)
+    except PlanetError as problem:
+        raise PlanetError(f"its neighbour: {problem}") from None
+    first, orbit = spec.get("orbit", {}), whole.get("orbit", {})
+    if first.get("type") == orbit.get("type") == "star":
+        apart = abs(first["stellar_distance"] - orbit["stellar_distance"]) / (0.5 * (first["stellar_distance"] + orbit["stellar_distance"]))
+        both = (float(spec["physical"]["mass_earth"]) * M_EARTH + other.mass) / (3 * other.star["sky"].held_by * M_SUN)
+        if apart < 2 * 3**0.5 * both ** (1 / 3):           # Gladman (1993): closer than this they meet sooner or later
+            raise PlanetError("these two planets circle so close together that they would meet or throw each other out")
+    other.luck, other.link = f"{other.luck}, next door", link
+    return other, link
 
 
 def load(path, seed="from file"):
@@ -228,6 +259,11 @@ def build(spec, seed="from file"):
     g = G * mass * M_EARTH / (radius * R_EARTH) ** 2
     gases = {name: share * total / g for name, share in air.items() if share > 0}
 
+    impacts = float(orbit.get("impacts", 0.0))
+    if not 0 <= impacts <= 1000:
+        raise PlanetError("orbit.impacts must lie between 0 and 1000 times what Earth gets")
+    neighbour, link = _neighbour(spec, seed) if spec.get("neighbour") else (None, None)
+
     start = interior.get("initial_mantle_temperature")
     if start is None:
         start = 1600 + 400 * float(interior.get("primordial_heat", 0.75))
@@ -243,5 +279,6 @@ def build(spec, seed="from file"):
         salinity=float(hydro.get("salinity", 35.0)),
         duration_years=float(simulation.get("duration_years", 4.5e9)),
         seed=chosen, luck=simulation.get("evolution_seed", chosen), draws=draws, star=star, host=host,
+        impacts=impacts, neighbour=neighbour, link=link,
         life={"origin": bool(biology.get("abiogenesis_enabled")), "present": bool(biology.get("initial_life")),
-              "evolves": bool(biology.get("evolution_enabled"))}, notes=notes, spec=spec)
+              "evolves": bool(biology.get("evolution_enabled")), "several": bool(biology.get("several_origins"))}, notes=notes, spec=spec)

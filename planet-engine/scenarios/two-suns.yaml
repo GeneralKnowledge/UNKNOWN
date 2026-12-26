@@ -3,6 +3,7 @@ question: Does light that comes and goes in long rhythms teach life to sleep and
 planet:
   physical: {mass_earth: {from: 0.4, to: 2.5, log: true}}
   orbit:
+    impacts: {from: 0.3, to: 10, log: true}
     type: star
     star_mass: {from: 0.35, to: 0.95}
     light: {from: 0.4, to: 1.25}

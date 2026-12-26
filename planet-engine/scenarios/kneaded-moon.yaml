@@ -3,6 +3,7 @@ question: What does a moon's life do with heat that comes and goes as its orbit 
 planet:
   physical: {mass_earth: {from: 0.1, to: 0.8, log: true}}
   orbit:
+    impacts: {from: 0.3, to: 10, log: true}
     type: star
     star_mass: {from: 0.8, to: 1.1}
     stellar_distance: {from: 0.9, to: 4, log: true}

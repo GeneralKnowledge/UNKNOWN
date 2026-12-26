@@ -15,7 +15,7 @@ from laboratory.universe import Universe  # noqa: E402
 from planetengine import planet, record  # noqa: E402
 
 TURNS = ["life", "light", "light 5", "oxygen", "hunters", "visible", "metre", "settles land", "land bodies", "back to sea", "life ends",
-         "life again", "snowball", "snowball ends", "openings", "sealed", "frozen", "steam"]      # shown on the strips
+         "life again", "snowball", "snowball ends", "openings", "sealed", "frozen", "steam", "impact deadly", "strangers", "seeded", "takeover"]      # shown on the strips
 
 
 def looks(run):

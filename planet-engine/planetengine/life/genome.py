@@ -14,7 +14,8 @@ Parts:
   skin      a seal against drying out and harsh light; amount
   rest      shuts the body down when the light stays away, and starts it again; amount
 Three numbers belong to the whole creature: the radius of its cells, the temperature its proteins suit, and how many
-times longer than wide it is.
+times longer than wide it is. And every tree of life has its own `make`, fixed at its origin: the handedness of its molecules and
+which building blocks it uses. Those who are made differently digest each other badly.
 """
 
 import math
@@ -34,10 +35,11 @@ LONGEST = 30.0          # times longer than wide
 
 def random_first(rng, temperature):
     """A first cell: one random reaction and a crude way of taking things in. Most cannot live."""
-    return {"radius": 10 ** rng.uniform(-6.6, -5.8), "suits": temperature + rng.uniform(-15, 15), "long": 1.0,
+    made = {"radius": 10 ** rng.uniform(-6.6, -5.8), "suits": temperature + rng.uniform(-15, 15), "long": 1.0,
             "parts": [{"kind": "reaction", "donor": rng.randrange(len(DONORS)),
                        "acceptor": rng.randrange(len(ACCEPTORS)), "amount": 0.05},
                       {"kind": "intake", "amount": 0.02}]}
+    return made | {"make": rng.randrange(2) + 0.9 * rng.random()}
 
 
 def mutate(genome, rng):
@@ -56,7 +58,7 @@ def mutate(genome, rng):
 
 
 def _change(genome, rng):
-    child = {"radius": genome["radius"], "suits": genome["suits"], "long": genome.get("long", 1.0),
+    child = {"radius": genome["radius"], "suits": genome["suits"], "long": genome.get("long", 1.0), "make": genome.get("make", 0.0),
              "parts": [dict(part) for part in genome["parts"]]}
     parts, roll = child["parts"], rng.random()
     if roll < 0.70 or not parts:

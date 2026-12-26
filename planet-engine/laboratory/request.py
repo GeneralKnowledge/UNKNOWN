@@ -34,12 +34,14 @@ MEANS = [
      "Three suns are read as a close pair that the planet circles, and a third star that comes near every few decades"),
     (r"one face|same (side|face)|tidally locked|locked|(always|eternal|endless|permanent) (day|night)|night side|day side|red dwarf|dim star",
      {"orbit": {"star_mass": 0.2, "stellar_distance": 0.071, "one_face": True}}, "One face to the star is read as a planet close to a red dwarf of a fifth of our sun's mass"),
+    (r"twin|second planet|neighbou?r|two planets|next door", {"orbit": {"impacts": 3.0}, "neighbour": {"orbit": {"stellar_distance": 1.3}, "share": 0.04}},
+     "A twin is read as a second planet at 1.3 times Earth's distance from the sun, with 4% of the stones thrown off either one landing on the other"),
+    (r"asteroid|impact|bombard|collision|foreign life|meteor", {"orbit": {"impacts": 5.0}}, "Impacts are read as five times as many rocks from space as Earth gets"),
     (r"loses? (its|the) (star|sun)|ejected|(star|sun) (is|gets) lost", {"orbit": {"star_leaves_after_years": 2.5e9}}, "The star is taken to be lost after 2.5 billion years"),
 ]
 # What is asked for now and then, and what it needs first.
 NOT_YET = [
-    (r"twin|second planet|neighbou?r planet", "twin-worlds"),
-    (r"mountain|flying|flight", "mountain-world"), (r"asteroid|impact|collision|foreign life", "collision-of-life"),
+    (r"mountain|flying|flight", "mountain-world"),
 ]
 BLANKET = r"hydrogen.?(rich)?|insulating"
 PLAIN = {"physical": {"mass_earth": 1.0}, "orbit": {"type": "star", "star_mass": 1.0, "stellar_distance": 1.0},

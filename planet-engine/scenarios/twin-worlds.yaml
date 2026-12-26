@@ -1,3 +1,13 @@
 name: Twin worlds
-question: Two worlds next to each other each bring forth life. What happens when a rock carries some of it across?
-waits_for: Impacts that throw rock from one world to another, and more than one tree of life on a planet
+question: Two worlds circle side by side. What happens when a rock carries life across?
+planet:
+  physical: {mass_earth: {from: 0.2, to: 2, log: true}}
+  orbit: {type: star, star_mass: {from: 0.3, to: 1.05}, light: {from: 0.75, to: 1.2}, impacts: {from: 0.3, to: 10, log: true}}
+  interior: {tectonic_activity: {one_of: [low, moderate, high]}, radiogenic_heat: {from: 0.5, to: 2}}
+  atmosphere: {pressure_bar: {from: 0.5, to: 5, log: true}, carbon_dioxide: {from: 0.0005, to: 0.3, log: true}}
+  hydrosphere: {ocean_depth_km: {from: 1, to: 6, log: true}}
+  neighbour:
+    share: {from: 0.002, to: 0.13, log: true}
+    physical: {mass_earth: {from: 0.2, to: 2, log: true}}
+    orbit: {light: {from: 0.35, to: 0.8}}
+    hydrosphere: {ocean_depth_km: {from: 0.5, to: 15, log: true}}

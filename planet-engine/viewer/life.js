@@ -21,6 +21,7 @@ export const feeding = [
 const CHAPTERS = {
   life: 'First life', light: 'Feeding on light', 'light 5': 'Splitting water with light', 'settles rock': 'Into the rock', 'settles land': 'Onto the land', hunters: 'The first hunter',
   bodies: 'Cells stay together', visible: 'Big enough to see', 'land bodies': 'A creature on land', 'large hunters': 'A large hunter', 'back to sea': 'Back to the water',
+  strangers: 'Strangers from another world', seeded: 'Life from another world', takeover: 'Another tree of life leads',
   centimetre: 'A centimetre across', handful: 'Ten centimetres', metre: 'A metre across' };
 const BREATHED = { 'carbon dioxide': 'Breathing carbon dioxide', sulphate: 'Breathing sulphate', oxygen: 'Breathing oxygen' };
 
@@ -39,6 +40,7 @@ export function createLife(about, goTo, airAt) {
   const colourOf = (r) => (donor(r) === HYDROGEN ? (acceptor(r) === SULPHATE ? 1 : 0) : donor(r) === ORGANIC ? 2 : 3);
   let life = null, run = null, moment = -1, chosen = null, form = null, place = 1, pinned = false, axis = null, scene = null, chapters = [], chapter = -1, story = 0, changed = 0, time = 0;
 
+  const began = () => run.events.find((e) => e[1] === 'life')?.[0] ?? Math.min(...Object.values(life.species).map((x) => x.born));
   const last = (id) => life.species[id].forms.at(-1);
   const kind = (f) => {
     if (f.hunting > 0.5) return 4;
@@ -50,10 +52,11 @@ export function createLife(about, goTo, airAt) {
 
   // Which chapters this run has. Firsts that the same species reached at the same moment become one chapter.
   function plot() {
-    const out = [], breaths = new Set();
+    const out = [], breaths = new Set(), told = new Set();
     for (const [t, key, text] of run.events) {
       const turn = life.turns[key];
-      if (!turn) continue;
+      if (!turn || told.has(key)) continue;
+      told.add(key);
       let title = CHAPTERS[key];
       const breath = key.startsWith('feeds ') && Object.keys(BREATHED).find((b) => key.endsWith(` with ${b}`));
       if (key === 'life') for (const b in BREATHED) if (text.endsWith(` with ${b}`)) breaths.add(b);
@@ -116,6 +119,7 @@ export function createLife(about, goTo, airAt) {
     rows.push(['Length', length(reach(f))], ['Cells', f.cells < 1.5 ? 'one' : count(f.cells)]);
     if (f.cells > 1.5) rows.push(['Each cell', `${length(f.radius * 2)} across`]);
     if (f.speed > 1e-6) rows.push(['Speed', `${length(f.speed)} a second`]);
+    if (s.tree && new Set(Object.values(life.species).map((x) => x.tree)).size > 1) rows.push(['Tree of life', s.tree]);
     rows.push(['Works best at', `${f.suits} °C`], ['Lived', `${years(s.born)} to ${s.died == null ? 'the end' : years(s.died)}`], ['Most alive at once', mass(s.peak)]);
     const words = { mouth: 'a mouth', sensor: 'senses', armour: 'armour', folds: s.home === LAND || place === LAND ? 'folds to breathe with' : 'gills', frame: 'a stiff frame', skin: 'a tight skin', rest: 'a way to sleep through the dark', swimmer: 'something to move with', intake: 'pores that take food in' };
     const has = Object.keys(words).filter((k) => f.parts[k]).map((k) => words[k]);
@@ -190,7 +194,7 @@ export function createLife(about, goTo, airAt) {
       if (!life) { $('lifeNow').textContent = run?.seed == null ? 'Life is not calculated for changed planets yet.' : 'Nothing ever lives in this run. Try another seed below.'; return; }
       if (axis) { axis.cursor.setAttribute('x1', axis.x(t)); axis.cursor.setAttribute('x2', axis.x(t)); }
       // The first record at or after this moment, so that what has just appeared is in it.
-      const first = run.events.find((e) => e[1] === 'life')[0];
+      const first = began();
       let i = 0;
       while (i < run.years.length - 1 && run.years[i] < t) i++;
       if (t < first && i) i--;
@@ -216,7 +220,7 @@ export function createLife(about, goTo, airAt) {
       const svg = $('tree').firstElementChild, tip = $('tree').lastElementChild, w = svg.clientWidth, h = svg.clientHeight;
       if (!life || !w) return;
       const left = 6, right = 8;
-      const end = run.years.at(-1), start = Math.max(0, run.events.find((e) => e[1] === 'life')[0] - 0.02 * end);
+      const end = run.years.at(-1), start = Math.max(0, began() - 0.02 * end);
       const top = 8, bottom = 26, x = (t) => left + (w - left - right) * Math.max(0, t - start) / (end - start);
       const children = new Map(), rows = new Map(), lines = new Map();
       for (const [id, up] of life.tree) children.set(up, [...(children.get(up) || []), id]);
@@ -224,13 +228,15 @@ export function createLife(about, goTo, airAt) {
       walk(0);
       const y = (row) => top + (h - top - bottom) * (row + 0.5) / rows.size;
       svg.replaceChildren();
-      const first = run.events.find((e) => e[1] === 'life')[0];
-      const roots = (children.get(0) || []).map((id) => y(rows.get(String(id))));
-      svg.append(node('line', { x1: x(first), x2: x(first), y1: Math.min(...roots), y2: Math.max(...roots), stroke: 'var(--line)', 'stroke-width': 1.5 }));
+      const first = began();
+      // Lines that share a beginning are joined there; life that came later from elsewhere starts on its own.
+      const since = (id) => life.species[id].since ?? first, begins = new Map();
+      for (const id of children.get(0) || []) begins.set(since(id), [...(begins.get(since(id)) || []), y(rows.get(String(id)))]);
+      for (const [t, ys] of begins) { svg.append(node('line', { x1: x(t), x2: x(t), y1: Math.min(...ys), y2: Math.max(...ys), stroke: 'var(--line)', 'stroke-width': 1.5 })); if (begins.size > 1) svg.append(node('circle', { cx: x(t), cy: Math.min(...ys), r: 5, fill: 'var(--hot)' })); }
       const ring = node('rect', { x: 0, width: w, height: 12, fill: 'var(--lift)', visibility: 'hidden' });
       svg.prepend(ring);
       for (const [id, up] of life.tree) {
-        const s = life.species[id], row = y(rows.get(String(id))), from = up ? life.species[up] : null, x0 = x(from ? s.born : first);
+        const s = life.species[id], row = y(rows.get(String(id))), from = up ? life.species[up] : null, x0 = x(from ? s.born : since(id));
         if (from) {
           const above = y(rows.get(String(up)));
           if (from.died != null && s.born > from.died) svg.append(node('line', { x1: x(from.died), x2: x0, y1: above, y2: above, stroke: 'var(--line)', 'stroke-width': 1.5 }));
@@ -243,6 +249,7 @@ export function createLife(about, goTo, airAt) {
         lines.set(String(id), line);
         svg.append(line);
       }
+      $('treeNote').textContent = begins.size > 1 ? 'Each dot is a separate beginning: life that started here, or cells that came inside a stone from another planet.' : '';
       const step = end - start > 2.5e9 ? 1e9 : 5e8;
       for (let t = Math.ceil(start / step) * step; t <= end; t += step) if (t >= end * 0.999 || x(t) < w - 110) svg.append(node('text', { x: x(t), y: h - 6, 'text-anchor': t >= end ? 'end' : x(t) < 12 ? 'start' : 'middle' }, t >= end * 0.999 ? `${t / 1e9} ${w < 500 ? 'bn' : 'billion years'}` : t / 1e9));
       const cursor = node('line', { y1: 0, y2: h - bottom, stroke: 'var(--hot)', 'stroke-width': 2 });

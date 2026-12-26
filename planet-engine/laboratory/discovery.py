@@ -37,7 +37,10 @@ WORDS = {
     "long ice": ("ice covered all of it for over 1.5 billion years", None), "many freezes": ("it froze over three times or more", None),
     "boiled": ("its seas boiled", None), "sea froze solid": ("its sea froze solid", None),
     "sea cut off from rock": ("dense ice cut its sea off from the rock", None), "kneaded": ("tides heat it more than radioactivity does", None),
-    "windows in the ice": ("volcanoes kept windows in its ice open", None),
+    "windows in the ice": ("volcanoes kept windows in its ice open", None), "struck by a giant": ("a rock of over 300 km struck it", None),
+    "emptied by a rock": ("a rock from space ended all life", None), "life from next door": ("its life came inside a stone from the planet next door", None),
+    "strangers": ("cells of another tree of life arrived and settled", None), "two trees": ("two trees of life lived side by side for over 100 million years", None),
+    "strangers took over": ("which tree of life ruled changed", None),
     "light": ("life learned to feed on light", "nothing ever fed on light"), "splits water": ("life learned to split water", None),
     "oxygen": ("oxygen gathered in the air", "the air never held oxygen"), "much oxygen": ("the air filled with oxygen", None),
     "hunters": ("hunters appeared", "nothing ever hunted"), "large hunters": ("hunters grew large enough to see", None),
@@ -48,11 +51,12 @@ WORDS = {
     "few species": ("there were never more than four species at once", None), "breathes oxygen": ("life learned to breathe oxygen", None),
 }
 PLANET = {"no star", "low gravity", "high gravity", "no land", "mostly land", "long ice", "many freezes", "boiled", "sea froze solid",
-          "sea cut off from rock", "kneaded", "windows in the ice"}
+          "sea cut off from rock", "kneaded", "windows in the ice", "struck by a giant"}
 # The event behind a fact, so that a find can point at its moment.
 MOMENT = {"light": "light", "splits water": "light 5", "oxygen": "oxygen", "much oxygen": "oxygen half", "hunters": "hunters", "large hunters": "large hunters",
           "visible": "visible", "ten centimetres": "handful", "a metre": "metre", "on land": "settles land", "bodies on land": "land bodies",
-          "back to sea": "back to sea", "died out": "life ends", "started again": "life again", "windows in the ice": "openings"}
+          "back to sea": "back to sea", "died out": "life ends", "started again": "life again", "windows in the ice": "openings", "emptied by a rock": "impact deadly", "life from next door": "seeded", "strangers": "strangers",
+          "two trees": "strangers", "strangers took over": "takeover"}
 
 
 def age(years):

@@ -3,6 +3,7 @@ question: What turns up when worlds are drawn as widely as the engine allows, an
 planet:
   physical: {mass_earth: {from: 0.1, to: 5, log: true}}
   orbit:
+    impacts: {from: 0.3, to: 10, log: true}
     one_of:
       - {type: rogue}
       - {type: star, star_mass: {from: 0.7, to: 1.4}, stellar_distance: {from: 0.6, to: 5, log: true}, axial_tilt: {from: 0, to: 85}, day_hours: {from: 5, to: 300, log: true}}
