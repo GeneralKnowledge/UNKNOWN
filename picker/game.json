@@ -2,7 +2,7 @@
   "title": "Tick a Game",
   "link": "https://claude.ai/artifact/P4c2wAt5wSunsYPSRZEkmM",
   "slug": "b2a9df34-8820-48ee-9e27-1b6afe0f1660",
-  "live": "01b214c",
+  "live": "5b5bf3d",
   "hold": "waiting for Reuben to try it",
   "checks": [
     "node picker/tools/robot.mjs 1",
