@@ -17,8 +17,8 @@ export class Room {
     Object.assign(this, { hatch, run, end, keen, most, solo, wantGulls: gulls, now: 0, tick: 0, players: new Map(), crawling: new Set(), cells: new Map(), eggs: [], gulls: [], beasts: [], next: 1, round: 0, order: 0, late: [], focus: { x: -200, z: 0 }, log: [] });
     this.near = new Near([{ r: 46, every: 1, most: 48 }, { r: 130, every: 4, most: 90 }, { r: 900, every: 12, most: 500 }]); this.cost = 0; this.#begin();
   }
-  full() { return this.players.size >= this.most; }
-  status() { return { game: 'Turtle Day', players: this.players.size, most: this.most, round: this.round, phase: this.phase, left: Math.round(this.left), crawling: this.crawling.size, tickMs: +this.cost.toFixed(2) }; }
+  full() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n >= this.most; }
+  status() { return { game: 'Turtle Day', players: [...this.players.values()].filter(p => !p.bot).length, led: [...this.players.values()].filter(p => p.bot).length, most: this.most, round: this.round, phase: this.phase, left: Math.round(this.left), crawling: this.crawling.size, tickMs: +this.cost.toFixed(2) }; }
 
   // ---- players
   join(send) {
@@ -57,10 +57,10 @@ export class Room {
 
   // ---- a round
   #begin() {
-    this.round++; this.phase = 'hatch'; this.left = this.hatch; this.order = 0; this.home = 0; this.out = 0; this.hatched = 0; this.crawling.clear(); this.late.length = 0; this.first = null;
-    this.gulls = []; this.eggs = []; for (let i = 0; i < 30; i++) this.#plant(true);
-    this.beasts = []; let id = 1; for (let i = 0; i < 9; i++) { for (let k = 0; k < 40; k++) { const x = R(-215, -28), z = R(-160, 160); if (covered(x, z) || this.beasts.some(b => hyp(b.x - x, b.z - z) < 34)) continue; this.beasts.push(new Crab(this, id++, x, z)); break; } }
-    for (const [x, z] of [[100, -95], [135, 70], [185, -10]]) this.beasts.push(new Seal(this, id++, x, z)); this.holes = this.beasts.filter(b => !b.seal).map(b => [+b.x.toFixed(1), +b.z.toFixed(1)]);
+    this.round++; this.phase = 'hatch'; this.left = this.hatch; this.order = 0; this.home = 0; this.out = 0; this.hatched = 0; this.crawling.clear(); this.late.length = 0; this.first = null; this.fire = 7;
+    this.gulls = []; this.eggs = []; for (let i = 0; i < 60; i++) this.#plant(true);
+    this.beasts = []; let id = 1; for (let i = 0; i < 13; i++) { for (let k = 0; k < 40; k++) { const x = R(-215, -28), z = R(-160, 160); if (covered(x, z) || this.beasts.some(b => hyp(b.x - x, b.z - z) < 28)) continue; this.beasts.push(new Crab(this, id++, x, z)); break; } }
+    for (const [x, z] of [[66, -28], [72, 62], [78, -112], [108, 14], [116, 116], [138, -62], [146, 48]]) this.beasts.push(new Seal(this, id++, x, z)); this.holes = this.beasts.filter(b => !b.seal).map(b => [+b.x.toFixed(1), +b.z.toFixed(1)]);
     for (const p of this.players.values()) if (p.ready && !p.ghost) this.#lay(p); this.news({ t: 'round', ...this.#stage(), holes: this.holes });
   }
   #lay(p) {
@@ -81,7 +81,7 @@ export class Room {
   die(p, how) { p.state = DEAD; p.by = null; p.watch = 0; this.crawling.delete(p); this.out++; this.breakfast ??= { id: p.id, name: p.name, how }; this.news({ t: 'dead', id: p.id, how, left: this.crawling.size, x: +p.x.toFixed(1), z: +p.z.toFixed(1) }); }
   around(x, z, r) { const L = [], a = Math.floor((x - r) / CELL), b = Math.floor((x + r) / CELL), c = Math.floor((z - r) / CELL), d = Math.floor((z + r) / CELL); for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const q = this.cells.get(i * 1000 + j); if (q) for (const t of q) if ((t.x - x) ** 2 + (t.z - z) ** 2 < r * r) L.push(t); } return L; }
   #boom(e) {
-    const near = this.around(e.x, e.z, 11.5); for (const t of near) { if (t.state === HELD || t.state === AIR && t.y > ground(t.x, t.z) + 4) continue; const dx = t.x - e.x, dz = t.z - e.z, d = hyp(dx, dz) || 0.1, k = (1 - d / 12.5) * (t.dig > 0.7 ? 0.35 : 1) * R(0.85, 1.25), a = R(-0.5, 0.5), ux = (dx * Math.cos(a) - dz * Math.sin(a)) / d, uz = (dx * Math.sin(a) + dz * Math.cos(a)) / d; launch(t, ux * (4 + 11 * k), 5 + 13 * k, uz * (4 + 11 * k), 1 + 1.6 * k); t.upAt = { x: t.x, z: t.z }; this.stat(t, 'blown'); }
+    const near = this.around(e.x, e.z, 11.5); for (const t of near) { if (t.state === HELD || t.state === AIR && t.y > ground(t.x, t.z) + 4) continue; const dx = t.x - e.x, dz = t.z - e.z, d = hyp(dx, dz) || 0.1, k = (1 - d / 12.5) * (t.dig > 0.7 ? 0.35 : 1) * R(0.85, 1.25), a = R(-0.5, 0.5), ux = (dx * Math.cos(a) - dz * Math.sin(a)) / d, uz = (dx * Math.sin(a) + dz * Math.cos(a)) / d; launch(t, ux * (4 + 11 * k), 5 + 13 * k, uz * (4 + 11 * k), 0.6 + 1.1 * k); t.blownAt = this.now; t.upAt = { x: t.x, z: t.z }; this.stat(t, 'blown'); }
     for (const g of this.gulls) if (hyp(g.x - e.x, g.z - e.z) < 13 && g.y < ground(e.x, e.z) + 13) { if (g.prey) this.free(g.prey, 'egg'); g.mark = null; g.set(6, 2); g.vy = 16; } this.news({ t: 'boom', x: +e.x.toFixed(1), z: +e.z.toFixed(1), n: near.length });
   }
   #bite(p) { // help whoever is caught near by, or put someone back on their feet
@@ -104,12 +104,21 @@ export class Room {
       for (const p of this.crawling) if (p.state === HELD) { p.free = Math.max(0, p.free - 0.05 * dt); if (p.free >= p.need) this.free(p, 'wriggle'); }
       if (this.tick % 6 === 0) for (const e of this.eggs) if (!e.fuse && Math.random() < 0.16) { const l = this.around(e.x, e.z, 3.4); if (l.some(t => t.state === LAND && this.now - t.born > 5)) this.#light(e); }
       if (this.tick % 30 === 0 && Math.random() < 0.1 && this.eggs.length) { const e = this.eggs[Math.floor(Math.random() * this.eggs.length)]; if (!e.fuse && this.around(e.x, e.z, 30).length) this.#light(e); } // some go off by themselves
-      for (const e of this.eggs) if (e.fuse && (e.fuse -= dt) <= 0) { e.gone = true; this.#boom(e); } if (this.eggs.some(e => e.gone)) { this.eggs = this.eggs.filter(e => !e.gone); this.late.push([this.now + 18, () => this.phase === 'run' && this.#plant()]); }
-      const flock = this.wantGulls || (this.crawling.size > 140 ? 3 : this.crawling.size > 55 ? 2 : 1); if (this.gulls.length < flock && this.left < this.run - 5) this.gulls.push(new Gull(this, this.gulls.length + 1));
+      for (const e of this.eggs) if (e.fuse && (e.fuse -= dt) <= 0) { e.gone = true; this.#boom(e); } if (this.eggs.some(e => e.gone)) { const old = this.eggs.filter(e => e.gone && !e.fired).length; this.eggs = this.eggs.filter(e => !e.gone); for (let i = 0; i < old; i++) this.late.push([this.now + 18, () => this.phase === 'run' && this.#plant()]); }
+      if ((this.fire -= dt) < 0) this.#barrage();
+      const flock = this.wantGulls || (this.crawling.size > 200 ? 4 : this.crawling.size > 120 ? 3 : this.crawling.size > 55 ? 2 : 1); if (this.gulls.length < flock && this.left < this.run - 5) this.gulls.push(new Gull(this, this.gulls.length + 1));
       if (this.left <= 0 || !this.crawling.size && this.hatched && !this.late.length) { this.left <= 0 && this.news({ t: 'late', n: this.crawling.size }); this.#close(); }
-    } else if (this.left <= 0) { if (this.phase === 'end') this.#begin(); else if (!this.players.size) this.left = 1; else { this.phase = 'run'; this.left = this.run; this.news({ t: 'run', ...this.#stage() }); let i = 0; for (const p of this.players.values()) if (p.state === NEST) this.#hatch(p, i++ ? R(0, Math.min(4, this.players.size * 0.08)) : 0); } }
+    } else if (this.left <= 0) { if (this.phase === 'end') this.#begin(); else if (!this.players.size) this.left = this.hatch; else { this.phase = 'run'; this.left = this.run; this.news({ t: 'run', ...this.#stage() }); let i = 0; for (const p of this.players.values()) if (p.state === NEST) this.#hatch(p, i++ ? R(0, Math.min(4, this.players.size * 0.08)) : 0); } }
     for (const p of this.players.values()) if (p.ready && !p.bot && (this.tick + p.id) % SEND === 0) this.#tell(p);
     this.cost += (performance.now() - t0 - this.cost) * 0.02;
+  }
+  // The beach is full of last year's eggs, and once a crowd is on it they go off all along it, in salvos. Always a fuse to run
+  // from, and nobody who has just been thrown is thrown again at once.
+  #barrage() {
+    const L = [...this.crawling].filter(t => t.x < 14), full = Math.min(1, this.crawling.size / 120); this.fire = R(0.5, 1.5) / (0.35 + 0.65 * full) * (Math.sin(this.now * 0.35) > 0.2 ? 0.55 : 1.3); if (!L.length) return;
+    const real = L.filter(t => !t.bot), who = real.length && Math.random() < 0.3 ? real : L, t = who[Math.floor(Math.random() * who.length)];
+    const x = Math.min(26, t.x + R(-6, 28)), z = Math.max(-SIDE + 8, Math.min(SIDE - 8, t.z + R(-20, 20))); if (this.around(x, z, 9).some(q => this.now - (q.blownAt ?? -99) < 9)) return;
+    const e = { x, z, fuse: 0, fired: true }; this.eggs.push(e); this.#light(e);
   }
   #light(e) { e.fuse = 1.5; this.news({ t: 'fuse', x: +e.x.toFixed(1), z: +e.z.toFixed(1), s: e.fuse }); }
   #player(p) {
@@ -127,8 +136,8 @@ export class Room {
       if (p.x > HOME && p.state === SWIM) { p.state = SAFE; this.crawling.delete(p); this.home++; const e = { id: p.id, name: p.name, s: Math.round(this.now - p.began), n: this.home }; this.first ??= e; this.news({ t: 'home', ...e, left: this.crawling.size }); }
     } while (--n > 0 && p.queue.length);
   }
-  #crowd() { // they shoulder each other aside, but gently
-    for (const [k, a] of this.cells) for (const o of [0, 1, 999, 1000, 1001]) { const b = this.cells.get(k + o); if (!b) continue; for (let i = 0; i < a.length; i++) for (let j = o ? 0 : i + 1; j < b.length; j++) { const p = a[i], q = b[j], dx = q.x - p.x, dz = q.z - p.z, d = dx * dx + dz * dz; if (d > 0.72 || d < 1e-6 || p.state !== LAND && p.state !== SWIM && p.state !== STUN || q.state !== LAND && q.state !== SWIM && q.state !== STUN) continue; const l = Math.sqrt(d), s = (0.85 - l) * 0.09 / l; p.x -= dx * s; p.z -= dz * s; q.x += dx * s; q.z += dz * s; } }
+  #crowd() { // they shoulder each other aside, but gently; one led by the computer makes way for a player
+    for (const [k, a] of this.cells) for (const o of [0, 1, 999, 1000, 1001]) { const b = this.cells.get(k + o); if (!b) continue; for (let i = 0; i < a.length; i++) for (let j = o ? 0 : i + 1; j < b.length; j++) { const p = a[i], q = b[j], dx = q.x - p.x, dz = q.z - p.z, d = dx * dx + dz * dz; if (d > 0.72 || d < 1e-6 || p.state !== LAND && p.state !== SWIM && p.state !== STUN || q.state !== LAND && q.state !== SWIM && q.state !== STUN) continue; const l = Math.sqrt(d), s = (0.85 - l) * 0.09 / l, a1 = p.bot === q.bot ? 1 : p.bot ? 2 : 0, a2 = 2 - a1; p.x -= dx * s * a1; p.z -= dz * s * a1; q.x += dx * s * a2; q.z += dz * s * a2; } }
   }
   #tell(p) {
     const at = this.#ear(p), turn = (this.tick + p.id) / SEND | 0; this.list ??= []; if (this.listAt !== this.tick) { this.listAt = this.tick; this.list = [...this.players.values()].filter(q => q.ready && q.state !== DEAD); }

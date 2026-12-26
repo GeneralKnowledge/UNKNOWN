@@ -5,6 +5,7 @@
   "live": "dfbbf2e",
   "hold": "waiting for Reuben to try it",
   "checks": [
+    "node turtle/tools/stuck.mjs",
     "node turtle/tools/two.mjs"
   ]
 }

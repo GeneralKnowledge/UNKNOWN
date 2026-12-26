@@ -21,7 +21,7 @@ export function move(t, inp, now) {
     else if (t.y <= g) { t.y = g; t.landed = -t.vy; if (t.vy < -7) { t.vy *= -0.32; t.vx *= 0.55; t.vz *= 0.55; } else { t.vy = 0; t.state = t.stun > 0 ? STUN : LAND; } }
     return;
   }
-  const m = Math.min(1, Math.hypot(inp.x, inp.z)), g0 = ground(t.x, t.z), w = waterAt(t.x, t.z, b), deep = w - g0, swim = deep > 0.42;
+  const m = Math.min(1, Math.hypot(inp.x, inp.z)), g0 = ground(t.x, t.z), w = waterAt(t.x, t.z, b), deep = w - g0, swim = deep > (s === SWIM ? 0.3 : 0.45); // once afloat it stays so a little longer, or it would flicker between the two
   if (s === STUN) { t.stun -= dt * (fresh ? 7 : 1); if (t.stun <= 0) { t.stun = 0; t.state = LAND; } drift(t, swim, deep, b, dt, 6); return settle(t, b); }
   t.state = swim ? SWIM : LAND;
   // breath, which sprinting and staying under both use
@@ -29,21 +29,28 @@ export function move(t, inp, now) {
   if (swim) { const down = bits & DIVE && !t.tired; t.under += ((down ? 1 : 0) - t.under) * (1 - Math.exp(-dt * 5)); if (down) use = run ? 0.34 : 0.17; t.dig = 0; }
   else { t.under *= 0.8; const hide = bits & DIVE && deep < 0.12; t.dig = Math.max(0, Math.min(1, t.dig + dt * (hide ? 1.7 : -3.4))); if (t.dig > 0) use = -0.10; }
   t.wind = Math.max(0, Math.min(1, t.wind - use * dt)); if (t.wind <= 0) t.tired = 1; else if (t.wind > 0.3) t.tired = 0;
-  // it turns towards where it wants to go, and only gets along well when it faces that way
-  let sp = 0; if (m > 0.05) { const off = wrap(Math.atan2(-inp.x, -inp.z) - t.yaw), most = (swim ? 3.4 : run ? 3.6 : 4.6) * dt; t.yaw = wrap(t.yaw + Math.max(-most, Math.min(most, off * 0.35))); sp = m * Math.max(0.15, Math.cos(off)) * (swim ? run ? 8.6 : 5.4 : run ? 6.6 : 3.7); }
-  if (t.dig > 0.05) sp *= 0.12; if (t.tired) sp *= 0.72; if (!swim && deep > 0.1) sp *= 0.7;
-  let slow = 1; for (const q of thingsAt(t.x, t.z)) if (q.kind === 'weed' && away(q, t.x, t.z) < 0) slow = 0.55;
-  t.drive = sp * slow; drift(t, swim, deep, b, dt, swim ? 3.2 : 11); settle(t, b);
+  // It goes where it is pushed at once, a little slower until its body has come round. Up against something it slides along it.
+  let sp = 0; t.goX = t.goZ = 0; if (m > 0.05) {
+    let ux = inp.x / m, uz = inp.z / m; const off = wrap(Math.atan2(-ux, -uz) - t.yaw), most = 9 * dt; t.yaw = wrap(t.yaw + Math.max(-most, Math.min(most, off * 0.4)));
+    for (const q of thingsAt(t.x, t.z)) { if (!hard(q)) continue; const d = away(q, t.x, t.z) - 0.42; if (d > 0.9) continue; const into = -(ux * gap.nx + uz * gap.nz); if (into <= 0) continue; const e = ux * -gap.nz + uz * gap.nx < 0 ? -1 : 1, k = into * (1 - Math.max(0, d) / 0.9); ux += (gap.nx * into - gap.nz * e) * k; uz += (gap.nz * into + gap.nx * e) * k; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l; }
+    sp = m * (0.6 + 0.4 * Math.max(0, Math.cos(off))) * (swim ? run ? 10 : 7 : run ? 7.2 : 4.6); t.goX = ux; t.goZ = uz;
+  }
+  if (t.dig > 0.05) sp *= 0.12; if (!swim && deep > 0.1) sp *= 0.85; // out of breath it only stops sprinting
+  let slow = 1; for (const q of thingsAt(t.x, t.z)) if (q.kind === 'weed' && away(q, t.x, t.z) < 0) slow = 0.7;
+  t.drive = sp * slow; drift(t, swim, deep, b, dt, swim ? 5 : 12); settle(t, b);
 }
 function drift(t, swim, deep, b, dt, grip) {
-  const sp = t.state === STUN ? 0 : t.drive; let wx = -Math.sin(t.yaw) * sp, wz = -Math.cos(t.yaw) * sp;
+  const sp = t.state === STUN ? 0 : t.drive; let wx = sp && t.goX * sp, wz = sp && t.goZ * sp;
   const e = 0.6, h = ground(t.x, t.z), gx = (ground(t.x + e, t.z) - h) / e, gz = (ground(t.x, t.z + e) - h) / e, sl = Math.hypot(gx, gz);
-  if (!swim && sl > 0.02) { const up = (wx * gx + wz * gz) / (sp || 1), k = up > 0 ? 1 / (1 + 1.3 * up) : 1 - 0.5 * Math.max(-0.7, up); wx *= k; wz *= k; if (sl > 0.42) { const q = Math.min(5, (sl - 0.42) * 9) / sl; wx -= gx * q; wz -= gz * q; } } // steep sand gives way
+  if (!swim && sl > 0.02 && sp) { const up = (wx * gx + wz * gz) / sp, k = up > 0 ? 1 / (1 + 0.45 * up) : 1 + 0.3 * Math.min(0.7, -up); wx *= k; wz *= k; } // slower uphill, but never held
   if (deep > 0.06) { flow(t.x, t.z, b, t.under > 0.5, f); const k = Math.min(1, deep * 2.4) * (t.dig > 0.6 ? 0.1 : 1); wx += f.x * k; wz += f.z * k; }
   const k = 1 - Math.exp(-dt * grip); t.vx += (wx - t.vx) * k; t.vz += (wz - t.vz) * k; t.x += t.vx * dt; t.z += t.vz * dt; fence(t); solid(t, 0);
 }
-function settle(t, b) { const g = ground(t.x, t.z), w = waterAt(t.x, t.z, b), y = w - g > 0.42 ? Math.max(g + 0.1, w - 0.12 - 1.5 * t.under) : g; t.y = t.state === LAND && y < t.y ? Math.max(y, t.y - 9 * STEP) : y; }
+// Where a body rides: on the bottom until the water lifts it, with no step between the two.
+export const afloat = (g, w, under) => Math.max(g + Math.min(0.1, Math.max(0, w - g - 0.12)), w - 0.12 - 1.5 * under);
+function settle(t, b) { const g = ground(t.x, t.z), w = waterAt(t.x, t.z, b), y = afloat(g, w, t.under); t.y = t.state === LAND && y < t.y ? Math.max(y, t.y - 9 * STEP) : y; }
 function fence(t) { t.x = Math.max(BACK, Math.min(300, t.x)); t.z = Math.max(-SIDE, Math.min(SIDE, t.z)); }
-function solid(t, high) { for (const q of thingsAt(t.x, t.z)) { if (q.kind === 'weed' || q.kind === 'shell' && q.r < 1.2) continue; if (high && t.y > ground(q.x, q.z) + q.h) continue; const d = away(q, t.x, t.z) - 0.42; if (d < 0) { t.x -= gap.nx * d; t.z -= gap.nz * d; const v = t.vx * gap.nx + t.vz * gap.nz; if (v < 0) { t.vx -= gap.nx * v; t.vz -= gap.nz * v; } } } }
+const hard = q => q.kind !== 'weed' && !(q.kind === 'shell' && q.r < 1.2);
+function solid(t, high) { for (const q of thingsAt(t.x, t.z)) { if (!hard(q)) continue; if (high && t.y > ground(q.x, q.z) + q.h) continue; const d = away(q, t.x, t.z) - 0.42; if (d < 0) { t.x -= gap.nx * d; t.z -= gap.nz * d; const v = t.vx * gap.nx + t.vz * gap.nz; if (v < 0) { t.vx -= gap.nx * v; t.vz -= gap.nz * v; } } } }
 // Thrown: by an egg, a beak, a wave.
 export function launch(t, vx, vy, vz, stun) { t.state = AIR; t.vx = vx; t.vy = vy; t.vz = vz; t.y += 0.1; t.dig = 0; t.stun = Math.max(t.stun, stun); }

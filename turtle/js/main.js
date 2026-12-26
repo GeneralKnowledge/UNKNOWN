@@ -11,7 +11,7 @@ import { Bench, show } from 'base/bench.js';
 import { Quality } from 'base/quality.js';
 import { smooth, lerp } from 'base/random.js';
 import { sample, ground, out, waterAt, beat, swash, HOME, thingsAt, away } from './shared/beach.js';
-import { STEP, SPRINT, DIVE, BITE, NEST, LAND, SWIM, AIR, STUN, HELD, DEAD, SAFE, FIELDS, newborn, move } from './shared/move.js';
+import { afloat, STEP, SPRINT, DIVE, BITE, NEST, LAND, SWIM, AIR, STUN, HELD, DEAD, SAFE, FIELDS, newborn, move } from './shared/move.js';
 import { packInput, packVoice, readSnap, round, SNAP, VOICE, VERSION } from './shared/wire.js';
 import { Room } from './shared/room.js';
 import { company } from './shared/bot.js';
@@ -29,10 +29,10 @@ const $ = id => document.getElementById(id), wrap = a => a - 6.2831853 * Math.ro
 const st = { x: -262, y: 0, z: 0, yaw: SEAWARD, pitch: -0.12, T: 0.02 };
 const stage = new Stage($('view'), { sample, out, wind: [0.5, 0.86], land: { v: sandV, f: beachF() }, tall: 160, dust: [0.62, 0.60, 0.58], haze: 0.010, gain: 1.08, uniforms: { uBeat: { value: 0 } } }), { eye, U } = stage;
 U.uCover.value.set(0.30, 1500, 0.1, 0.3); U.uGust.value = 0.12; stage.sky.moonBright = 0;
-const sea = new Sea(stage); U.uBeat = stage.land.material.uniforms.uBeat = sea.beat; const crew = bodies(stage, 320, TOUCH ? 36 : 70); things(stage); const bits = new Bits(stage, TOUCH ? 420 : 700);
+const sea = new Sea(stage); U.uBeat = stage.land.material.uniforms.uBeat = sea.beat; const crew = bodies(stage, 320, TOUCH ? 36 : 70); things(stage); const bits = new Bits(stage, TOUCH ? 800 : 1500);
 // The track of a hatchling: commas from the flippers either side of a smooth drag.
 const prints = new Prints(stage, TOUCH ? 2600 : 5200, { size: [0.42, 0.34], shape: 'float shape(vec2 p){float a=abs(p.x),d=.75*(1.-smoothstep(.10,.30,a));vec2 q=vec2(a-.68,p.y+.35-1.1*(a-.68)*(a-.68)-(p.x>0.?.0:.35));return max(d*(1.-smoothstep(.75,1.,abs(p.y))),1.-smoothstep(.10,.22,length(q*vec2(.55,1.35))));}' });
-const camera = new Follow(eye, { far: 4.6, head: 0.72 }), sound = new Sound(), noises = new Noises(sound); noises.eye = eye;
+const camera = new Follow(eye, { far: 5.3, head: 0.72 }), sound = new Sound(), noises = new Noises(sound); noises.eye = eye;
 
 // A phone that falls behind gives up fine bodies and sharp shadows before it gives up frames.
 let fine = TOUCH ? 36 : 70; const quality = new Quality(stage, { plants: v => { fine = Math.round((TOUCH ? 36 : 70) * v); }, shadows: v => stage.shadowSize(v), clouds: () => {} }, { start: 'high' });
@@ -47,7 +47,7 @@ let opus = false; canOpus().then(v => opus = v);
 
 function leave() { link?.close(); link = null; room = bots = null; others.clear(); cards.clear(); beasts.clear(); gulls.length = 0; cups.length = 0; calls.clear(); clock = new Clock(); mine = fresh(); unsent = []; id = 0; joined = false; heldAt = null; watch = 0; hud?.fresh(); }
 const hello = extra => link.send({ t: 'hello', v: VERSION, name: hud.me.name, look: hud.me.look, opus, ...extra });
-function alone({ n = 34, looking = false, ...o } = {}) { // a beach in this page, the other turtles led by the computer
+function alone({ n = TOUCH ? 170 : 240, looking = false, ...o } = {}) { // a beach in this page, the other turtles led by the computer
   leave(); online = false; document.body.classList.add('solo'); ghost = looking; room = new Room({ hatch: 3.2, solo: true, ...o }); bots = company(room, n); link = new Link(hear, () => {}); link.near(room); hello({ ghost: looking });
 }
 function dial() { leave(); online = true; document.body.classList.remove('solo'); ghost = false; link = new Link(hear, (s, why) => { if (s === 'open') { others.clear(); cards.clear(); mine = fresh(); clock = new Clock(); hello(); } else if (s === 'lost') { hud.say('Lost the beach. Looking for it again', 9, 8); others.clear(); } else if (s === 'refused') hud.say(`${why}. You can still practise alone from the pause menu`, 10, 20); }); link.dial(server); hud.say('Finding the beach', 5, 6); }
@@ -59,7 +59,7 @@ function hear(m) {
 const placeOf = who => who === id ? st : others.get(who)?.now ?? null, name = who => who === id ? 'You' : cards.get(who)?.name ?? 'A hatchling', dist = p => p ? Math.hypot(p.x - eye.x, p.z - eye.z) : 1e9;
 function snap(s) {
   clock.heard(s.now, here()); const was = mine.state.state, now = s.me.state, ok = now === LAND || now === SWIM || now === AIR || now === STUN; mine.heard(s.me, s.ack, ok && was !== HELD); free = s.free;
-  if (now === HELD) heldAt = s.me; else heldAt = null; if (was !== now && now === SAFE) { diedAt = here(); } if (now !== was && (now === NEST || was >= DEAD && now < DEAD)) { camera.snap(); st.yaw = SEAWARD; st.pitch = -0.10; mine.off = { x: 0, y: 0, z: 0 }; mine.was = { ...mine.state }; }
+  if (now === HELD) heldAt = s.me; else heldAt = null; if (was !== now && now === SAFE) { diedAt = here(); } if (now !== was && (now === NEST || was >= DEAD && now < DEAD)) { camera.snap(); st.yaw = SEAWARD; st.pitch = -0.17; mine.off = { x: 0, y: 0, z: 0 }; mine.was = { ...mine.state }; }
   for (const t of s.turtles) { if (t.id === id) continue; let o = others.get(t.id); if (!o) others.set(t.id, o = { id: t.id, ph: Math.random() * 6, go: 0, wa: 0, dig: 0, roll: 0, way: 0, now: { x: t.x, y: 0, z: t.z }, move: new Theirs(), px: t.x, pz: t.z }); o.move.heard(s.now, t); o.s = t; }
   s.gulls.forEach((g, i) => { const o = gulls[i] ??= { move: new Theirs(), beat: 0, amp: 0.4, fold: 0, legs: 0, head: 0, bill: 0, now: { x: g.x, y: g.y, z: g.z } }; if (o.s && o.s.state !== g.state) o.since = here(); o.move.heard(s.now, g); o.s = g; }); gulls.length = s.gulls.length;
   for (const b of s.beasts) { let o = beasts.get(b.id); if (!o) beasts.set(b.id, o = { move: new Theirs(), ph: 0, go: 0, up: 0, hold: 0, now: { x: b.x, y: b.y, z: b.z } }); o.move.heard(s.now, b); o.s = b; }
@@ -82,7 +82,13 @@ const EVENTS = {
   free(m) { const p = placeOf(m.who); if (p) noises.squeak(p, 5); if (m.who === id) hud.say(m.why === 'friend' ? `${name(m.by)} saved you. Remember this` : any(['Free! Nobody is more surprised than the gull', 'You wriggled out. Undignified, but alive']), 7, 3.5); else if (m.by === id) hud.say(`You saved ${name(m.who)}!`, 7, 3.5); else if (near(m.who, 40)) hud.say(m.why === 'friend' ? `${name(m.by)} has saved ${name(m.who)}` : m.why === 'egg' ? `Blown out of the gull's beak. A miracle, and a smell` : `${name(m.who)} is loose!`, 4, 3); },
   squabble(m) { hud.say('The gulls are fighting over breakfast. Breakfast has been dropped', 5, 4); noises.cry(gulls[0]?.now ?? eye, 'laugh'); },
   fuse(m) { const p = { x: m.x, y: ground(m.x, m.z), z: m.z }; fuses.push({ ...p, t: 0, s: m.s }); noises.fizz(p); if (dist(p) < 9 && mine.state.state === LAND) hud.say('The sand is bubbling. Move!', 6, 1.6); },
-  boom(m) { const p = { x: m.x, y: ground(m.x, m.z), z: m.z }; noises.boom(p); bits.puff(p.x, p.y + 0.3, p.z, 46, { size: 0.27, up: 13, v: 11, c: [0.42, 0.50, 0.10], life: 1.5, wide: 1.5 }); bits.puff(p.x, p.y + 0.3, p.z, 44, { size: 0.16, up: 12, v: 9, life: 1.2, wide: 2 }); bits.puff(p.x, p.y + 1, p.z, 16, { size: 2.6, a: 0.62, up: 5, v: 7, g: 0, grow: 1.8, c: [0.46, 0.50, 0.17], life: 2.2, wide: 2 }); shake(dist(p), 30); if (dist(p) < 40 && m.n > 1) hud.say(any(['One bad egg. Several consequences', `${m.n} hatchlings are now airborne. This is not normal`, 'A rotten egg. Sixty days in the making']), 4, 3.5); },
+  boom(m) {
+    const w = waterAt(m.x, m.z, sea.beat.value), g = ground(m.x, m.z), wet = w - g > 0.4, p = { x: m.x, y: wet ? w : g, z: m.z }, d = dist(p), full = d < 75 ? 1 : 0.4, n = k => Math.round(k * full * (TOUCH ? 0.7 : 1)), y = p.y + 0.3; noises.boom(p); shake(d, 34);
+    bits.puff(p.x, y + 1, p.z, 2, { size: 3.4, a: 0.95, up: 1, v: 1, g: 0, c: wet ? [3, 3.2, 3.4] : [6, 4.2, 1.3], life: 0.16 }); // the flash
+    if (wet) { bits.puff(p.x, y, p.z, n(46), { size: 0.34, up: 19, v: 6, c: [0.86, 0.93, 0.96], a: 0.85, life: 1.9, wide: 1.6 }); bits.puff(p.x, y, p.z, n(12), { size: 2.2, up: 11, v: 3, g: 7, a: 0.5, grow: 1.6, c: [0.85, 0.92, 0.95], life: 1.8, wide: 1.5 }); }
+    else { bits.puff(p.x, y, p.z, n(52), { size: 0.26, up: 21, v: 9, c: [0.40, 0.31, 0.20], life: 2.2, wide: 1.6 }); bits.puff(p.x, y, p.z, n(26), { size: 0.24, up: 14, v: 11, c: [0.42, 0.50, 0.10], life: 1.5, wide: 1.5 }); bits.puff(p.x, y, p.z, n(9), { size: 2.0, a: 0.8, up: 17, v: 2.5, g: 4, grow: 2.2, c: [0.34, 0.27, 0.19], life: 2.6, wide: 1 }); bits.puff(p.x, y + 0.6, p.z, n(12), { size: 2.6, a: 0.5, up: 3, v: 9, g: 0, grow: 2, c: [0.46, 0.48, 0.24], life: 3, wide: 2 }); }
+    if (d < 40 && m.n > 1 && here() - boomSaid > 14) { boomSaid = here(); hud.say(any(['One bad egg. Several consequences', `${m.n} hatchlings are now airborne. This is not normal`, 'Last year\'s eggs have been waiting for this', 'Keep moving! Keep moving!']), 4, 3.5); }
+  },
   thud(m) { const p = placeOf(m.id); if (!p) return; if (dist(p) < 45) { noises.thud(p); bits.puff(p.x, ground(p.x, p.z) + 0.2, p.z, 14, { size: 0.16, up: 5, v: 4 }); } if (m.id === id && m.d > 14) hud.say(`You have flown ${(m.d * 0.05).toFixed(1)} metres. Turtles cannot fly`, 5, 3.5); },
   crab(m) { const p = placeOf(m.who); if (p) noises.click(p); if (m.who === id) hud.say(any(['A crab has taken an interest. Sprint', 'Crab. Behind you, or beside you. They do that']), 5, 2.5); },
   seal(m) { const p = beasts.get(m.id)?.now; if (p) noises.bark(p); if (m.who === id) hud.say(any(['A seal. Dive and turn, it cannot corner', 'Something large has noticed you. Go under']), 6, 3); },
@@ -95,7 +101,7 @@ const EVENTS = {
   end(m) { phase = 'end'; left = m.left; if (!ghost) setTimeout(() => shell.playing && phase === 'end' && hud.over(m), 2600); }, codec(m) { voice.speakPlain(!m.opus); },
 };
 function stagey(m) { phase = m.phase; left = m.left; runs = m.run; if (m.holes) holes = m.holes; }
-let holes = [], fuses = [], jolt = 0; const near = (who, r) => dist(placeOf(who)) < r, shake = (d, r) => { jolt = Math.max(jolt, Math.max(0, 1 - d / r)); }, splash = (p, k = 1) => bits.puff(p.x, Math.max(p.y, waterAt(p.x, p.z, sea.beat.value)), p.z, Math.round(9 * k), { c: [0.9, 0.95, 0.97], size: 0.2 * k ** 0.5, a: 0.8, up: 4 * k ** 0.6, v: 2.5 * k ** 0.6, life: 0.7, wide: 0.5 * k });
+let boomSaid = -99, holes = [], fuses = [], jolt = 0; const near = (who, r) => dist(placeOf(who)) < r, shake = (d, r) => { jolt = Math.max(jolt, Math.max(0, 1 - d / r)); }, splash = (p, k = 1) => bits.puff(p.x, Math.max(p.y, waterAt(p.x, p.z, sea.beat.value)), p.z, Math.round(9 * k), { c: [0.9, 0.95, 0.97], size: 0.2 * k ** 0.5, a: 0.8, up: 4 * k ** 0.6, v: 2.5 * k ** 0.6, life: 0.7, wide: 0.5 * k });
 
 // ---- one step of this player's own turtle
 let pressDig = false, pressHelp = false;
@@ -112,10 +118,10 @@ const NEAR = TOUCH ? 17 : 27, tilt = { p: 0, r: 0 };
 function lean(x, z, yaw) { const e = 0.35, fx = -Math.sin(yaw) * e, fz = -Math.cos(yaw) * e, f = (ground(x + fx, z + fz) - ground(x - fx, z - fz)) / (2 * e), r = (ground(x - fz, z + fx) - ground(x + fz, z - fx)) / (2 * e); tilt.p = Math.atan(f); tilt.r = Math.atan(r); }
 function turtle(o, p, state, dt, d, look, low, bury) { // o keeps how this one is moving; p: where, y or null for on the ground
   const b = sea.beat.value, sw = state === SWIM || state === SAFE, mad = state === AIR || state === HELD || state === STUN; let y = p.y; const g = y === null || sw || d < 34 ? ground(p.x, p.z) : y;
-  if (y === null) { const w = waterAt(p.x, p.z, b); y = sw ? Math.max(g + 0.1, w - 0.12 - 1.5 * o.dig) : g; } const e = 1 - Math.exp(-dt * 9), v = Math.min(9, p.speed ?? 0);
+  if (y === null) { const w = waterAt(p.x, p.z, b); y = afloat(g, w, sw ? o.dig : 0); } const e = 1 - Math.exp(-dt * 9), v = Math.min(9, p.speed ?? 0);
   o.ph += dt * (sw ? 4.5 + v * 0.7 : v * 3.3); o.go += (Math.min(1, v / 2.2) - o.go) * e; o.wa += ((sw ? 1 : 0) - o.wa) * e; o.dig += ((bury ?? (low ? 1 : 0)) - o.dig) * e; o.mad = (o.mad ?? 0) + ((mad ? 1 : 0) - (o.mad ?? 0)) * e;
   let roll = 0, pitch = 0; if (state === AIR) { o.tum = (o.tum || (o.ph * 7.3) % 6.2) + dt * (4.5 + o.ph % 1 * 5); roll = o.tum; pitch = o.tum * 0.7; } else { if (o.tum) { o.tum = wrap(o.tum) * Math.exp(-dt * 10); if (Math.abs(o.tum) < 0.02) o.tum = 0; } if (state === STUN) { roll = Math.PI; y += 0.36; } else { roll = o.tum ?? 0; pitch = (o.tum ?? 0) * 0.7; if (d < 34 && !sw && state !== HELD) { lean(p.x, p.z, p.yaw); o.tp = (o.tp ?? 0) + (tilt.p - (o.tp ?? 0)) * e; o.tr = (o.tr ?? 0) + (tilt.r - (o.tr ?? 0)) * e; pitch += o.tp; roll += o.tr; } else if (sw) pitch += 0.08 * Math.sin(o.ph * 0.5) - 0.25 * (o.dig > 0.2 ? 1 - o.dig : 0); } }
-  const c = SHELLS[look[0] % SHELLS.length], herd = d < NEAR && crew.near.n < fine ? crew.near : crew.far; herd.add(p.x, y, p.z, 1, p.yaw, pitch, roll, o.ph, [o.go, o.wa, sw ? 0 : o.dig, o.mad], [c[0], c[1], c[2], look[1] % 4 + 4 * (look[2] % 5)]);
+  const c = SHELLS[look[0] % SHELLS.length], herd = d < NEAR && crew.near.n < fine ? crew.near : crew.far; if (d < NEAR || (p.x - eye.x) * -Math.sin(eye.yaw) + (p.z - eye.z) * -Math.cos(eye.yaw) > d * 0.35) herd.add(p.x, y, p.z, 1, p.yaw, pitch, roll, o.ph, [o.go, o.wa, sw ? 0 : o.dig, o.mad], [c[0], c[1], c[2], look[1] % 4 + 4 * (look[2] % 5)]);
   if (state === LAND && d < 48 && dt > 0) { const m = Math.hypot(p.x - (o.px ?? p.x), p.z - (o.pz ?? p.z)); if (o.px === undefined || m > 6) { o.px = p.x; o.pz = p.z; } else if (m > 0.5) { o.px = p.x; o.pz = p.z; o.side = -(o.side ?? 1); if (waterAt(p.x, p.z, b) < g) prints.add(p.x, p.z, p.yaw + Math.PI, o.side); if (v > 5 && d < 22) bits.puff(p.x, g + 0.1, p.z, 2, { size: 0.09, up: 2, v: 1.4 }); if (d < 20) sound.step('sand', (o.me ? 0.55 : 0.16) / (1 + d * 0.08), { jog: v > 5, side: o.side }); } }
   if (sw && !o.sw) { splash(p); if (d < 40) noises.splash(p, 0.8); } o.sw = sw; o.y = y; return y;
 }
@@ -131,7 +137,7 @@ function draws(dt, now) {
   // this player
   if (!ghost && joined && s.state < DEAD) {
     alive++; const q = mine.at(Math.min(1, due / STEP)), v = Math.hypot(s.vx, s.vz); if (s.state === HELD && heldAt) { const e = 1 - Math.exp(-dt * 14); at.x += (heldAt.x - at.x) * e; at.y += (heldAt.y - at.y) * e; at.z += (heldAt.z - at.z) * e; } else Object.assign(at, q);
-    const yaw = mine.was.yaw + wrap(s.yaw - mine.was.yaw) * Math.min(1, due / STEP); if (s.state === NEST) { at.y = ground(at.x, at.z); egg(at, id, 0); st.x = at.x; st.y = at.y; st.z = at.z; } else { const y = turtle(self, { ...at, y: s.state === AIR || s.state === HELD ? at.y : null, yaw, speed: v }, s.state, dt, dist(at), hud.me.look, false, s.state === SWIM ? s.under : s.dig); st.x = at.x; st.z = at.z; st.y += (y - st.y) * (s.state === LAND ? 1 - Math.exp(-dt * 16) : 1); if (Math.abs(st.y - y) > 3) st.y = y; }
+    const yaw = mine.was.yaw + wrap(s.yaw - mine.was.yaw) * Math.min(1, due / STEP); if (s.state === NEST) { at.y = ground(at.x, at.z); egg(at, id, 0); st.x = at.x; st.y = at.y; st.z = at.z; } else { const y = turtle(self, { ...at, y: s.state === AIR || s.state === HELD ? at.y : null, yaw, speed: v }, s.state, dt, dist(at), hud.me.look, false, s.state === SWIM ? s.under : s.dig); st.x = at.x; st.z = at.z; st.y += (y - st.y) * (s.state === LAND ? 1 - Math.exp(-dt * 9) : 1 - Math.exp(-dt * 14)); if (Math.abs(st.y - y) > 3) st.y = y; }
   }
   for (const [k, a] of cups.entries()) if (Math.hypot(a[0] - eye.x, a[2] - eye.z) < 90) crew.cups.add(a[0], a[1], a[2], 1, a[3], 0.25, 0.3, 0, [0, 0, 0, 0], [1, 1, 1, (a[4] * 0.37) % 1]);
   // the gull
@@ -155,12 +161,18 @@ function egg(p, k, d) { const w = phase === 'hatch' ? 0.25 + 0.75 * smooth(4, 0.
 function look(dt, now) {
   let p = st; const s = mine.state.state, out = ghost || s >= DEAD, settled = here() - diedAt > (s === SAFE ? 4 : 2.6);
   if (out && (ghost || settled)) { let o = others.get(watch); if (!o || o.s.state >= DEAD || o.s.state === SAFE) { let best = null, m = 1e9; for (const [k, q] of others) { if (q.s.state >= DEAD || q.s.state === NEST && !ghost) continue; const d = Math.hypot(q.now.x - st.x, q.now.z - st.z) + (q.s.state === HELD ? -60 : 0) + (ghost ? Math.abs(q.now.z) * 3 : 0); if (d < m) { m = d; best = k; } } if (best) { watch = best; o = others.get(best); link?.send({ t: 'watch', id: best }); } } if (o) { p = o.now; st.x = p.x; st.z = p.z; st.y = o.y ?? p.y ?? ground(p.x, p.z); p = st; } }
-  camera.far += (((s === NEST && !ghost ? 3.1 : s === HELD ? 8.5 : s === AIR ? 7 : s === SWIM ? 5.4 : out ? 6.4 : 4.6)) - camera.far) * (1 - Math.exp(-dt * 2.5));
-  if (ghost) { st.pitch = -0.02; st.yaw = SEAWARD + 0.45 * Math.sin(now * 0.05 + 0.8); } camera.update(dt, p, st.yaw, st.pitch, ground, NONE); clear(p); const w = waterAt(eye.x, eye.z, sea.beat.value) + 0.35; if (eye.y < w) eye.y = w; // never under water, where nothing is drawn
+  camera.far += (((s === NEST && !ghost ? 3.1 : s === HELD ? 8.5 : s === AIR ? 7 : s === SWIM ? 5.4 : out ? 6.4 : 5.3)) - camera.far) * (1 - Math.exp(-dt * 2.5));
+  if (ghost) { st.pitch = -0.02; st.yaw = SEAWARD + 0.45 * Math.sin(now * 0.05 + 0.8); } camera.update(dt, p, st.yaw, st.pitch, ground, NONE); clear(p, dt); const w = waterAt(eye.x, eye.z, sea.beat.value) + 0.35; if (eye.y < w) eye.y = w; // never under water, where nothing is drawn
   jolt = Math.max(0, jolt - dt * 1.7); if (jolt > 0) { const k = jolt * jolt; eye.y += Math.sin(now * 71) * 0.14 * k; eye.pitch += Math.sin(now * 53) * 0.02 * k; eye.yaw += Math.sin(now * 61 + 1) * 0.015 * k; }
 }
-// The eye comes closer when something lies between it and the turtle.
-function clear(p) { const y0 = p.y + 0.72, X = eye.x - p.x, Y = eye.y - y0, Z = eye.z - p.z; for (let i = 1; i <= 10; i++) { const k = i / 10, x = p.x + X * k, z = p.z + Z * k, y = y0 + Y * k; for (const q of thingsAt(x, z)) if (q.h > 1 && y < ground(q.x, q.z) + q.h && away(q, x, z) < 0.45) { const j = Math.max(0.12, (i - 1) / 10); eye.x = p.x + X * j; eye.y = Math.max(y0 + Y * j, ground(eye.x, eye.z) + 0.32); eye.z = p.z + Z * j; return; } } }
+// When something lies between the eye and the turtle, the eye climbs over it, and comes down again behind.
+let lift = 0; const room4 = q => q.kind === 'log' ? 0.6 + q.r * 0.15 : 0.5 + q.r * 0.25;
+function clear(p, dt) {
+  const y0 = p.y + 0.72, X = eye.x - p.x, Y = eye.y - y0, Z = eye.z - p.z, H = Math.hypot(X, Z) || 1e-3, D = Math.hypot(H, Y), base = Math.atan2(Y, H);
+  const open = a => { const c = Math.cos(a) * D / H, r = Math.sin(a) * D; for (let i = 1; i <= 12; i++) { const k = i / 12, x = p.x + X * c * k, z = p.z + Z * c * k, y = y0 + r * k; for (const q of thingsAt(x, z)) if (q.h > 1 && y < ground(q.x, q.z) + q.h * 1.15 + 0.3 && away(q, x, z) < room4(q)) return false; } return true; };
+  let want = 0; while (base + want < 1.35 && !open(base + want)) want += 0.12; lift += (want - lift) * (1 - Math.exp(-dt * (want > lift ? 14 : 3))); if (lift < 0.004) return;
+  const a = Math.min(1.4, base + lift), c = Math.cos(a) * D / H; eye.x = p.x + X * c; eye.z = p.z + Z * c; eye.y = Math.max(y0 + Math.sin(a) * D, ground(eye.x, eye.z) + 0.32); eye.pitch -= a - base;
+}
 const NONE = [], v3 = new THREE.Vector3();
 let slow = 0, counted = 0;
 function words(dt, now) { // what is written, ten times a second
@@ -174,7 +186,7 @@ function words(dt, now) { // what is written, ten times a second
 }
 function names(now) {
   const L = []; for (const [k, o] of others) { const loud = voice.level(k), c = o.call && now - o.call.t < 0 ? null : calls.get(k), call = c && here() - c.t < 2.6 ? CALLS[c.n] : ''; const d = dist(o.now); if (d > (call || loud ? 70 : 22) || o.s.state === NEST) continue; L.push({ id: k, d: d - (call || loud ? 100 : 0), p: o.now, y: o.y ?? 0, name: cards.get(k)?.name ?? '', loud, call }); } L.sort((a, b) => a.d - b.d); L.length = Math.min(L.length, TOUCH ? 8 : 12);
-  const c = calls.get(id); if (c && here() - c.t < 2.6 && mine.state.state < DEAD) L.push({ id, p: st, y: st.y, name: '', call: CALLS[c.n] }); for (const g of gulls) if (dist(g.now) < 190 && !ghost) L.push({ id: 'g' + gulls.indexOf(g), p: g.now, y: g.now.y + 4, name: ['Steven', 'Karen', 'Also Steven'][gulls.indexOf(g)] ?? 'Gull', bird: true });
+  const c = calls.get(id); if (c && here() - c.t < 2.6 && mine.state.state < DEAD) L.push({ id, p: st, y: st.y, name: '', call: CALLS[c.n] }); for (const g of gulls) if (dist(g.now) < 190 && !ghost) L.push({ id: 'g' + gulls.indexOf(g), p: g.now, y: g.now.y + 4, name: ['Steven', 'Karen', 'Also Steven', 'Kevin'][gulls.indexOf(g)] ?? 'Gull', bird: true });
   hud.names(L.filter(n => { v3.set(n.p.x - eye.x, n.y + 1 - eye.y, n.p.z - eye.z).applyMatrix4(stage.cam.matrixWorldInverse); if (v3.z > -0.5) return false; v3.applyMatrix4(stage.cam.projectionMatrix); n.x = v3.x * 0.5 + 0.5; n.y = 0.5 - v3.y * 0.5; return Math.abs(v3.x) < 1.05 && Math.abs(v3.y) < 1.05; }));
 }
 
@@ -216,9 +228,9 @@ const over = () => { fixedT = null; }, scenes = [
   { name: 'The surf', set: () => pose({ x: -8, z: -30, T: 0.07, t: 3 }), end: over }, { name: 'Out at sea', set: () => pose({ x: 90, z: 0, T: 0.09, state: SWIM, n: 30 }), end: over }, { name: 'Three hundred', set: () => pose({ x: -190, n: 299, T: 0.045, spread: 40, pitch: -0.2 }), end: over },
 ];
 const bench = new Bench({ stage, scenes, update, draw, keep: () => { const p = shell.playing; shell.playing = true; return () => { shell.playing = p; over(); }; } });
-window.game = { bench, st, stage, shell, update, draw, settle, sample, hud, voice, pose, set: o => { Object.assign(st, o); }, get room() { return room; }, get mine() { return mine; }, get others() { return others; }, get link() { return link; }, get gulls() { return gulls; }, get clock() { return clock; }, get id() { return id; }, force: v => forced = v, over, get phase() { return phase; } };
+window.game = { camera, look: dt => look(dt, clock.now(here())), bench, st, stage, shell, update, draw, settle, sample, hud, voice, pose, set: o => { Object.assign(st, o); }, get room() { return room; }, get mine() { return mine; }, get others() { return others; }, get link() { return link; }, get gulls() { return gulls; }, get clock() { return clock; }, get id() { return id; }, force: v => forced = v, over, get phase() { return phase; } };
 
-alone({ n: 46, looking: true, hatch: 1.5 }); for (let i = 0; i < 260; i++) steps(STEP); settle(); // the title: a morning already under way
+alone({ n: 110, looking: true, hatch: 1.5 }); for (let i = 0; i < 260; i++) steps(STEP); settle(); // the title: a morning already under way
 await stage.compile?.(); draw(true); shell.open({ saved: !!kept?.look, go: 'Hatch', home: server ? 'Leave and hatch again' : 'Start a new beach', onGo: () => {}, onAgain: () => { solo = true; ghost = true; leave(); }, onHome: () => { leave(); ghost = true; } });
 $('go').textContent = server ? 'Join the others' : 'Hatch'; $('again').textContent = 'Practise alone'; $('again').hidden = !kept?.look && !server; if (!server) $('title').querySelector('p').textContent += ' This is the practice beach: the other hatchlings are led by the computer.';
 let last = performance.now(); if (!window.BASE_TEST) stage.run(dt => { const t = performance.now(), real = Math.min(0.25, (t - last) / 1000); last = t; if (shell.paused && !online) return false; update(dt, real); draw(false); if (shell.playing) quality.update(dt); return shell.playing; });
