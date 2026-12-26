@@ -16,9 +16,9 @@ import { packInput, packVoice, readSnap, round, SNAP, VOICE, VERSION } from './s
 import { Room } from './shared/room.js';
 import { company } from './shared/bot.js';
 import { SOAR, LINE, DIVEAT, CARRY, EAT, STUCK, CLIMB } from './shared/hunters.js';
-import { Link } from '../net/link.js';
-import { Clock, Mine, Theirs } from '../net/predict.js';
-import { Voice, canOpus } from '../net/voice.js';
+import { Link } from 'base/net/link.js';
+import { Clock, Mine, Theirs } from 'base/net/predict.js';
+import { Voice, canOpus } from 'base/net/voice.js';
 import { Sea, beachF } from './sea.js';
 import { bodies, SHELLS } from './critters.js';
 import { things, Bits } from './things.js';

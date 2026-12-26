@@ -20,7 +20,7 @@ That is the practice version, and the only kind a private claude.ai link can be:
 
 - `js/shared/`: the game itself: beach, movement, gull, crabs, seals, rounds. The server and the page both run it. No drawing here.
 - `server/`: runs one `Room` 30 times a second and gives out the page.
-- `net/`: numbered input, prediction, interpolation, who is near, voice. Knows nothing of turtles; meant to move to `base/net/`.
+- `../base/net/`: numbered input, prediction, interpolation, who is near, voice, and the web host. Shared with every game; knows nothing of turtles.
 - `js/`: what only the page needs: drawing, sound, the words on screen.
 
 The server owns everything. A page sends what its player wants, never where the turtle is.
