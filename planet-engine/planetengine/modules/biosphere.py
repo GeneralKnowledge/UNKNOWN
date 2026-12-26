@@ -20,8 +20,8 @@ from ..life.chemicals import COUNT, HYDROGEN
 from ..life.habitat import Habitat
 
 STEP = 1.0 * MYR
-MOST_SPECIES = 16
-MANY_SPECIES = 28      # on a planet that begins with many
+MOST_SPECIES = 20
+MANY_SPECIES = 36      # on a planet that begins with many
 HANDFUL = 1e12         # mol of carbon that a founding species starts with, a fifth of what is in all people
 PATIENCE = 1e6         # years that a given creature is tried out until what it eats has settled in
 AT_ONCE = 3            # given eaters that join in one step, the smallest first
@@ -31,6 +31,8 @@ SETTLER = 10 * ecology.GONE
 REST = 100.0           # million years that sleeping cells last in mud: some woke after 101.5 (Morono et al. 2020)
 MOST_ASLEEP = 24
 MOST_WAKING = 2         # in one step, the fastest growing ones
+CROSSES = 0.02          # chance in a million years that a land creature drifts to a far shore. Order of magnitude
+CARRIED = 1e-3          # m; what is smaller goes wherever wind and dust go
 FEWEST = 1000.0         # bodies on a whole planet below which a species is lost. Matters for large ones only
 COOKED_DEPTH = 30.0     # m of sea boiled off that kill half of what lives near the surface. Assumed
 SCORCHED = 0.3          # m of sea boiled off that go with a sky hot enough to kill half the life on land. Assumed
@@ -45,7 +47,7 @@ def fewest(genome):
 
 
 class Biosphere:
-    writes = ("settled", "rain", "lineages", "sleeping", "fossils", "next_species", "ancestry", "failed_origins", "arrivals", "landed", "struck_out", "origins", "waiting", "turned_away")
+    writes = ("settled", "rain", "sent", "followed", "lineages", "sleeping", "fossils", "next_species", "ancestry", "failed_origins", "arrivals", "landed", "struck_out", "origins", "waiting", "turned_away")
 
     def __init__(self, planet):
         self.planet = planet
@@ -73,7 +75,7 @@ class Biosphere:
         state.landed = self._land(state)
         if not state.lineages or self.planet.life["several"]:
             if not state.lineages:
-                state.settled, state.rain = {}, {}
+                state.settled, state.rain, state.sent, state.followed = {}, {}, {}, 1.0
             if self.planet.life["origin"]:
                 chance = -np.expm1(-self.planet.draws["origin_rate"] * years)
                 if self._open(state, 1) and rng.random() < chance:
@@ -84,7 +86,7 @@ class Biosphere:
         living = [dict(one) for one in state.lineages]
         if self.planet.life["evolves"]:
             living = self._vary(state, living, habitats, rng, years)
-        self._spread(living, habitats)
+        self._spread(living, habitats, rng, years)
         self._settle(state, living, habitats, years)
 
     @staticmethod
@@ -291,13 +293,28 @@ class Biosphere:
         state.ancestry = state.ancestry + [one["parent"] for one in living[len(plans) - len(tests):]]
         return living
 
-    def _spread(self, living, habitats):
-        """Currents carry a few of everything everywhere; they take hold where they can grow."""
+    def _spread(self, living, habitats, rng, years):
+        """Currents carry a few of everything everywhere; they take hold where they can grow. A far shore is out of reach for
+        most of what lives on land: unless it swims, flies or is small enough for the wind, it needs luck."""
         biomass = np.array([one["biomass"] for one in living]).T
         growth = self._growth([one["genome"] for one in living], biomass, habitats)
+        apart = [h.far for h in habitats]
         for i, one in enumerate(living):
-            one["biomass"] = [b if b > 0 or growth[h, i] <= 0 or not self._linked(habitats, h, one) else SETTLER
-                              for h, b in enumerate(one["biomass"])]
+            open_to = [b <= 0 and growth[h, i] > 0 and self._linked(habitats, h, one) for h, b in enumerate(one["biomass"])]
+            if any(apart) and any(open_to) and not self._crosses(one, habitats):
+                here = {apart[h] for h, b in enumerate(one["biomass"]) if b > 0}
+                lucky = rng.random() < -np.expm1(-CROSSES * years / 1e6)
+                open_to = [yes and (apart[h] in here or lucky) for h, yes in enumerate(open_to)]
+            one["biomass"] = [SETTLER if yes else b for yes, b in zip(open_to, one["biomass"])]
+
+    @staticmethod
+    def _crosses(one, habitats):
+        """Whether the sea is no barrier: for what lives in it, flies over it or is blown across."""
+        shape = genomes.body(one["genome"])
+        if 2 * shape["body_radius"] < CARRIED or any(b > 0 and h.dry == 0 for h, b in zip(habitats, one["biomass"])):
+            return True
+        thick = max(h.thick for h in habitats)
+        return shape["wings"] > 0 and ecology.aloft(ecology.arrays([one["genome"]])[2], 0, max(h.weight for h in habitats), thick)[0] > 0.5
 
     @staticmethod
     def _linked(habitats, target, one):
@@ -338,6 +355,8 @@ class Biosphere:
         state.settled = {h.name: [float(x) for x in stock[i] * (h.volume + np.array(h.air))]
                          for i, h in enumerate(habitats)} if after else {}
         state.rain = {h.name: float(rain[i]) for i, h in enumerate(habitats) if rain[i] > 0} if after else {}
+        state.sent = {h.name: h.sent for h in habitats if h.name == "cold sea" and h.volume > 1 and h.sent} if after else {}
+        state.followed = habitats[0].followed if after else 1.0
 
     def limit(self, state):
         life = self.planet.life

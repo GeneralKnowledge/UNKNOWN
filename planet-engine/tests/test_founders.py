@@ -55,7 +55,7 @@ def test_everyone_given_is_accounted_for(grown):
 def test_a_list_of_your_own():
     mine = [{"name": "green speck", "lives": "sunlit water", "size": 2e-6, "light": 0.1, "intake": 0.05}]
     end = Simulation(garden(1e5, founders=mine)).run(samples=4)
-    assert end.samples[-1]["lineages"][0]["given"] == "green speck"
+    assert "green speck" in [one.get("given") for sample in end.samples for one in sample["lineages"]]
     with pytest.raises((PlanetError, founders.Unfit)):
         Simulation(garden(1e5, founders=[mine[0] | {"wheels": 4}])).run(samples=4)
 

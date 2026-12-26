@@ -27,6 +27,9 @@ class Habitat:
     thick: float = 0.0       # kg/m3 of the air around, 0 under water
     falls: float = 0.0       # m of air below; 0 where there is ground or water to rest on
     joined: bool = False     # life can be carried here from open water although no water flows back
+    far: bool = False        # across the sea from all other land
+    followed: float = 1.0    # share of the last step that was worked through before what lives here came to rest
+    sent: list = None        # mol/yr of each chemical that its water gave to the open water, noted when life has settled
 
     def __post_init__(self):
         self.air = self.air or [0.0] * len(self.stock)

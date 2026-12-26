@@ -109,8 +109,14 @@ class WorldState:
     struck_out: int = q("", "speculative", "Species that rocks from space ended", 0)
     settled: dict = field(default_factory=dict, metadata={
         "unit": "mol", "trust": "speculative", "text": "Dissolved chemicals once life has had its share"})
+    owed: float = field(default=0.0, metadata={
+        "unit": "mol", "trust": "speculative", "text": "Oxygen that life on land and in the cold sea still has to take from air that had none left"})
     runoff: list = field(default_factory=list, metadata={
         "unit": "mol/yr", "trust": "speculative", "text": "Chemicals that rivers and life on land pass to the sea and air"})
+    sent: dict = field(default_factory=dict, metadata={
+        "unit": "mol/yr", "trust": "speculative", "text": "Chemicals that the cold sea gives to the deep, below zero for what it takes"})
+    followed: float = field(default=1.0, metadata={
+        "unit": "", "trust": "speculative", "text": "Share of the last step that life in the sea was followed through; nothing flowed in the rest"})
     rain: dict = field(default_factory=dict, metadata={
         "unit": "mol/yr", "trust": "speculative", "text": "Dead matter that sinks out of each habitat"})
     lineages: list = field(default_factory=list, metadata={

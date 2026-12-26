@@ -44,7 +44,7 @@ def advance(stocks, places, years):
 
 
 class Ocean:
-    writes = ("stocks", "oxygen", "methane", "buried", "old_carbon", "runoff", "overhead", "touched", "hydrogen_moles", "methane_moles", "methane_carbon")
+    writes = ("stocks", "oxygen", "methane", "buried", "old_carbon", "runoff", "owed", "overhead", "touched", "hydrogen_moles", "methane_moles", "methane_carbon")
 
     def __init__(self, planet):
         self.planet = planet
@@ -67,7 +67,7 @@ class Ocean:
         if years == 0:
             return
         # Life and water chemistry are worked out together, by the biosphere. This is for a world without life.
-        after = advance(state.stocks, state.habitats, years)
+        after, before = advance(state.stocks, state.habitats, years), state.stocks.get("sunlit water", [0.0] * COUNT)[OXYGEN]
         for i, h in enumerate(state.habitats):
             if state.settled and h["volume"] > 0:
                 after[i] = state.settled[h["name"]]
@@ -81,7 +81,7 @@ class Ocean:
                 after[i] = 0.0
         state.stocks = {h["name"]: [float(x) for x in after[i]] for i, h in enumerate(state.habitats)}
         if self.planet.star:
-            self._air(state, years)
+            self._air(state, years, before)
         if above:
             self._count(state, above)
 
@@ -115,32 +115,48 @@ class Ocean:
         if airs.rich(state):
             state.methane = state.methane_moles * self.planet.gravity * state.air_weight / 1e5
 
-    def _air(self, state, years):
+    def _air(self, state, years, before):
         """What reaches the air, and the dead matter that ends in rock. Rock keeps it until it is burned or cooked."""
         lit, dry = state.habitats[HABITATS.index("sunlit water")], state.habitats[HABITATS.index("land"):]
         if lit["volume"] <= 0:
             state.oxygen = state.methane = state.buried = 0.0
-            state.runoff = []
+            state.runoff, state.owed = [], 0.0
             return
+        self._shore(state, dry, years, before)
         have, size = state.stocks[lit["name"]], [lit["volume"] + x for x in lit["air"]]
         state.oxygen, state.methane = (have[c] / size[c] / DISSOLVES[c] for c in (OXYGEN, METHANE))
-        state.buried = sum(state.rain.get(h["name"], 0.0) * h["buried"] for h in [lit] + dry) + sum(
+        state.buried = sum(state.rain.get(h["name"], 0.0) * h.get("buried", 0.0) for h in [lit] + dry) + sum(
             h["loss"][ORGANIC] * state.stocks[h["name"]][ORGANIC] for h in state.habitats if h not in dry)
-        self._shore(state, dry)
         share = state.returned / state.old_carbon if state.old_carbon else COOKED
         state.old_carbon = (state.old_carbon + state.buried * years) / (1 + share * years)
 
     @staticmethod
-    def _shore(state, places):
-        """What leaves the land and the clouds for the sea and the air. Life there took its electrons from water, so for all that leaves
-        able to burn, oxygen was left over."""
+    def _shore(state, places, years, before):
+        """What leaves the land, the clouds and the cold sea for the open water and the air. Life there took its electrons from water, so for all that leaves
+        able to burn, oxygen was left over. It arrives in the next step, at the rate of this one; the oxygen is then set right for what
+        really came, since the two steps can differ a hundredfold in length."""
+        came, air = state.runoff or [0.0] * COUNT, state.stocks["sunlit water"]
         places = [h for h in places if h["volume"] > 0]
         if not places:
             state.runoff = []
             return
         gone = [sum(h["loss"][c] * state.stocks[h["name"]][c] for h in places) for c in range(COUNT)]
-        spare = sum(ELECTRONS[c] * gone[c] for c in ELECTRONS) + 4 * sum(state.rain.get(h["name"], 0.0) for h in places)
-        gone[OXYGEN], gone[CARBON_DIOXIDE] = spare / 4, 0.0            # the climate keeps count of CO2
+        spare = 4 * sum(state.rain.get(h["name"], 0.0) for h in places)
+        # The cold sea also trades with the deep, and gets from the air what oxygen it sends there.
+        cold, sent = next((h for h in places if h["name"] == "cold sea"), None), state.sent.get("cold sea")
+        if cold and not state.settled:                                 # no life: `advance` ends on this very flow
+            deep = state.habitats[0]
+            sent = [cold["exchange"] * (state.stocks["cold sea"][c] / (cold["volume"] + cold["air"][c]) - state.stocks["open water"][c] / deep["volume"])
+                    for c in range(COUNT)] if deep["volume"] > 0 else None
+        if sent:
+            spare += sum(weight * sent[c] for c, weight in ELECTRONS.items()) - 4 * sent[OXYGEN]
+        given = came[OXYGEN]
+        if given < 0:                                                  # what was to be taken went as a share of what there was
+            given *= (before + air[OXYGEN]) / (2 * before) if before > 0 else 0.0
+        due = air[OXYGEN] - state.owed + years * (spare / 4 + state.followed * (sum(ELECTRONS[c] * came[c] for c in ELECTRONS) / 4 - given))
+        air[OXYGEN], state.owed = max(0.0, due), max(0.0, -due)
+        gone[OXYGEN] = (spare + sum(ELECTRONS[c] * gone[c] for c in ELECTRONS)) / 4
+        gone[CARBON_DIOXIDE] = 0.0                                     # the climate keeps count of CO2
         state.runoff = gone
 
     def limit(self, state):

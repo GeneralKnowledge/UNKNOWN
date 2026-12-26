@@ -218,6 +218,22 @@ A genome can hold sets of limbs. The gene gives five numbers: their share of the
 
 In trials that let mutation tune one animal in air with oxygen, food everywhere made limbs a waste. With sparse food a 20 cm animal without legs starved and one with six stiff legs lived, and swimmers grew soft arms unasked. How much limb is needed, how well arms hold and how badly limbs drag are assumed numbers.
 
+## Starting with a living planet
+
+`biology.founders: true` gives a planet 23 species to begin with, from germs of half a micrometre to a hunter nearly two metres long: grasses and trees of a kind, floating specks, grazers, burrowers, walkers on two, four and six legs, fliers, finned swimmers and soft-armed hunters (`planetengine/life/founders.py`; a list of your own works too). They are assumptions, and the record says so: they are marked "given", nothing they can do counts as a first, and from the first step they live by the same rules as anything that evolved. What cannot find a living is turned away, and the record says that as well. `worlds/garden.yaml` is an ordinary planet that starts this way, with 0.21 bar of oxygen.
+
+Creatures of very different size only live together because of three rules added for this. Food comes in pieces of six sizes, and a mouth fits some better than others. Small bodies are eaten and washed away faster, large ones need more food per meal but less per kilogram. Tall plants shade short ones.
+
+## Regions
+
+A planet with a sun has a warm and a cold sea, warm and cold low land, high ground, and a far continent. The coldest third of open sea and land counts as cold, if it differs by 3 K or more. Each has its own temperature, light, day lengths, water chemistry and species. The seas share the deep and the air. A species spreads to a place only if it can grow there, and adapts there by the same mutations as anywhere.
+
+The far continent holds 0.3 of the warm low land. What swims, flies or is smaller than a millimetre crosses the sea; for anything else a crossing takes luck, 2% in a million years. Where plates move, the continents meet once in 400 million years and stay joined for a fifth of that. The shares and the odds are assumed; the rhythm is about that of Earth's supercontinents.
+
+**Faults this turned up.** Light used on dead matter destroyed its phosphorus. The open sea could lose oxygen at a rate set by how little it held at the start of a step. What land life left in the air was counted at the wrong length of step. All three are repaired, and `tests/test_regions.py` weighs the seas at every step. They touched every planet with a sun, so results recorded with engine 0.12 and earlier would come out differently now; mostly their oxygen was too low.
+
+**In eight gardens followed for 50 million years** animals lived on to the end in seven, and hunters or grazers over 20 cm in six. Oxygen stayed between 0.06 and 1.3 bar. That range is a weak point: Earth has probably kept within 0.15 to 0.35 for 400 million years, helped by fires, which here only limit peat. Large swimmers rarely find a living.
+
 ## Ice with holes, and moons that are kneaded
 
 **Holes in the ice.** On a planet frozen from pole to pole, light normally reaches no water. Volcanoes change that. Holding ice to a metre thick takes as much heat as a metre of ice conducts, so the open share follows from the magma that comes up. The deeper the water, the more of that heat spreads out before it reaches the ice (an assumption: a third is left after 3 km at Earth's gravity). Ice that flows in from the sides is not counted, so the holes are more likely too large than too small. Isfell keeps about one part in 6,000 of its surface open, and life learned to use the light there in 5 of 13 runs.
@@ -298,8 +314,8 @@ In this order. Each piece has to work alone and in every scenario before the nex
 
 1. **Livelier animals.** Done: the cost of living is that of measured animals.
 2. **Bodies with limbs.** Done, see "Limbs".
-3. **Start with a living planet.** Founders from germs to creatures of several metres. They are given, not evolved, and the record says so. Everything after the start is the simulation's own.
-4. **Regions.** Connected areas with their own climate and food, movement between them, and separated relatives drifting apart. Closed lakes under ice belong here.
+3. **Start with a living planet.** Done, see the section of that name.
+4. **Regions.** Done, see "Regions". Closed lakes under ice are not in it.
 5. **Disasters and slow change.** Eruptions, extreme weather, ice ages and slow warming as options, with recovery measured.
 6. **Viruses and parasites.**
 7. **Colonies.** Cells that stay together, share food and divide the work. Possible, never certain.

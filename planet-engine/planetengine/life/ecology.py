@@ -711,9 +711,13 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
     rain, rained, usual = np.zeros(H), np.zeros(H), np.zeros((H, COUNT))
     n = L + COUNT
     mark, marked, fallen = stock.copy(), 0.0, np.zeros(H)
-    facts, bites = np.zeros((H, L, 10)), np.zeros((H, L, L, PIECES))
+    facts, bites = np.zeros((H, L, 10)), np.zeros((H * L, L, PIECES))       # every place in turn
     for h in range(H):
-        facts[h], bites[h] = facts_of(pairs, traits, temperature[h], volume[h], death[h], dry[h], glare[h], weight[h], thrift, spells[h], _DONOR, thick[h], falls[h])
+        facts[h], met = facts_of(pairs, traits, temperature[h], volume[h], death[h], dry[h], glare[h], weight[h], thrift, spells[h], _DONOR, thick[h], falls[h])
+        for i in range(L):
+            for j in range(i):
+                for k in range(PIECES):
+                    bites[h * L + i, j, k] = met[i, j, k]
     while done < dt and steps < MOST_STEPS:
         steps += 1
         tau = min(tau, dt - done)
@@ -749,7 +753,7 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                 for q in range(m):
                     for v in range(m):
                         for k in range(PIECES):
-                            E[q, v, k] = bites[h, mine[q], mine[v], k]
+                            E[q, v, k] = bites[h * L + mine[q], mine[v], k]
                 growth, net, fed, hunted = np.zeros(m), np.zeros(COUNT), np.zeros((m, K)), np.zeros(m)
                 first, first_rain = np.zeros(m + COUNT), 0.0
                 for v in range(-1, m + COUNT):
@@ -952,10 +956,17 @@ def settle(genomes, biomass, habitats, thrift, dt):
         biomass[part], stock[part] = some, water
         growth[part], fed[part], hunted[part], rain[part] = found[:4]
         steps, followed = max(steps, found[4]), min(followed, found[5] / dt)
+        if part[0] == OPEN:                                         # nothing flowed in the years that were not followed
+            habitats[OPEN].followed = float(found[5] / dt)
+            for k, h in enumerate(part):
+                if exchange[h] > 0:
+                    habitats[h].sent = [float(x) for x in habitats[OPEN].followed * exchange[h] * (found[6][k] - found[6][0])]
         if part[0] != OPEN:
             given = swap * (found[6][0] - sea) + found[7] / dt      # what the sea gets, or gives if below zero
             inflow[OPEN] += np.maximum(given, 0.0)
-            loss[OPEN] += np.maximum(-given, 0.0) / np.maximum(sea * room[OPEN], 1e-30)
+            # A share of what the sea holds, and no more than it can lose this way: if it held next to nothing at first and fills
+            # up during the step, an unbounded share would take far more than was asked for.
+            loss[OPEN] += np.minimum(np.maximum(-given, 0.0) / np.maximum(sea * room[OPEN], 1e-30), swap / room[OPEN] + 1 / dt)
             inflow[OPEN, ORGANIC] += rain[part[0]] * (1 - habitats[part[0]].buried)
     back = np.argsort(order)
     return biomass[:, back], stock, growth[:, back], fed[:, back], hunted[:, back], rain, steps, followed

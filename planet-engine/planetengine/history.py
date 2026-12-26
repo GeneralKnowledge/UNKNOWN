@@ -21,7 +21,7 @@ SIZES = ((1e-3, "visible", "The first body large enough to see, a millimetre acr
          (0.1, "handful", "The first body ten centimetres across"), (1.0, "metre", "The first body a metre across"))
 VISIBLE = SIZES[0][0]
 LAND = 4          # index of the land among the habitats
-DRY = (LAND, 5)   # with the high ground
+DRY = (LAND, 5, 8, 9)   # with the high ground, the cold and the far land
 CLOUDS = 6
 COMMON = 1e4      # mol of carbon, enough of a species or a habitat's life to be worth noting
 
@@ -296,5 +296,5 @@ class Historian:
             once("land bodies", "The first body on land that is large enough to see", one)
         if one["hunting"] > sum(one["energy"]):
             once("large hunters", "The first hunter large enough to see", one)
-        if earlier and home_of(earlier) in DRY and home < LAND:
+        if earlier and home_of(earlier) in DRY and home not in DRY and home != CLOUDS:
             once("back to sea", "A land creature's descendants return to the water", one)

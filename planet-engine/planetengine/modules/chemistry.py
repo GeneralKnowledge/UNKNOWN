@@ -64,6 +64,10 @@ BURIED_IN_AIR = 0.15             # burial with oxygen compared with without (0.3
 PHOSPHATE_FROM_LAND = 1.0e11     # mol/yr that life can use (10 to 15e10, as compiled by Hao et al. 2020)
 PHOSPHATE_LOSS = 1.5e-5          # share taken up by minerals each year; gives today's stay of about 30,000 years
 SULPHATE_LOSS = 4e-8
+LET_GO = 0.25                    # share of that loss left where the deep has no oxygen: mud then gives phosphate back. Dead matter buried
+                                 # there holds 4 to 20 times less of it (Van Cappellen & Ingall 1994, Algeo & Ingall 2007)
+OXIC = 0.02                      # mol/m3 of oxygen in the deep that keeps half of the rest in the mud. Order of magnitude
+BURNS_AT = 0.3                   # bar of oxygen at which half of what would become peat burns; fires spread readily above 0.25 to 0.35
 PYRITE = 1 / 7.5                 # mol of sulphur that ends in rock as sulphide with each mol of dead matter (Berner 1982: carbon to
                                  # sulphur 2.8 by weight). Life has turned it from sulphate, which leaves two O2 for each
 LITTLE_SULPHATE = 1.0            # mol/m3 below which sulphate runs short in the mud. Order of magnitude (Habicht et al. 2002: 0.2)
@@ -97,7 +101,15 @@ RAINS_OUT = 52.0                 # times a year that a cloud's droplets rain out
 DUST = 0.03                      # share of the phosphate from land that goes through the clouds as dust. Assumed
 BUOYED = 0.03                    # share of its weight that a body still has under water
 
-HABITATS = ("open water", "vents", "rock", "sunlit water", "land", "high ground", "clouds")
+# Regions of a planet with a sun
+COOL = 1 / 3                     # share of the open sea and of the land, the coldest, that counts as a region of its own
+ALIKE = 3.0                      # K; where the two differ less than this there is one region
+FAR = 0.3                        # share of the warmer low land that lies across the sea on a continent of its own. Assumed
+WANDERS = 400e6                  # years from one meeting of the continents to the next where plates move, about as on Earth
+MEETS = 0.2                      # share of that time that they stay joined. Order of magnitude
+
+LAND, COLD_SEA = 4, 7            # places in the next list
+HABITATS = ("open water", "vents", "rock", "sunlit water", "land", "high ground", "clouds", "cold sea", "cold land", "far land")
 
 
 class Chemistry:
@@ -154,10 +166,12 @@ class Chemistry:
         clear = np.maximum(1 - ice, np.maximum(ponds, max(state.openings, 1e-12)))
         clear = clear * (self.share > 0)             # a side that never sees its star is no home for what needs light
         sea = max(0.0, 1 - state.land)
-        opening = float(clear.mean()) * sea
-        layer = min(LIT, 0.5 * state.ocean_depth / max(sea, 0.01)) if deep["volume"] > 0 and opening > 1e-9 else 0.0
+        whole_opening = float(clear.mean()) * sea
+        warmer, colder = self._zones(bands, clear) if state.hydrogen_moles <= 0 else (clear, np.zeros(len(bands)))
+        opening = float(warmer.mean()) * sea
+        layer = min(LIT, 0.5 * state.ocean_depth / max(sea, 0.01)) if deep["volume"] > 0 and whole_opening > 1e-9 else 0.0
         volume = layer * opening * p.area
-        warm = max(271.0, float((bands * clear).sum() / clear.sum()))
+        warm = max(271.0, float((bands * warmer).sum() / warmer.sum()))
         volcanoes = state.outgassing / VOLCANIC_CO2
         inflow = [0.0] * COUNT
         inflow[HYDROGEN] = VOLCANIC_HYDROGEN * volcanoes + 2 * min(1.0, p.draws["cooked_gas"]) * COOKED * state.old_carbon
@@ -165,7 +179,8 @@ class Chemistry:
         sulphur = SULPHUR_FROM_LAND * aired
         inflow[SULPHATE] = VOLCANIC_SULPHUR * volcanoes
         inflow[PHOSPHATE] = PHOSPHATE_FROM_LAND / VOLCANIC_CO2 * p.draws["sea_floor_phosphate"] * state.floor_weathering
-        dry = self._ground(state, bands, clear, sulphur)
+        dry = self._ground(state, bands, clear, sulphur) + [self._cold_sea(state, bands, colder, layer, sea)]
+        dry += self._regions(state, dry[0], bands, clear)
         shore = state.runoff or ([0.0] * COUNT)      # what rivers brought and life on land gave to the air in the last step
         burned = UPLIFT * aired * state.old_carbon
         state.returned = burned + COOKED * state.old_carbon
@@ -176,9 +191,9 @@ class Chemistry:
         loss[METHANE] = 0.5 * loss[HYDROGEN]                          # two H2 for each, four needed to lose its carbon
         deep_oxygen = state.stocks.get("open water", [0.0] * COUNT)[OXYGEN] / max(deep["volume"], 1.0)
         sulphate = state.stocks.get("open water", [0.0] * COUNT)[SULPHATE] / max(deep["volume"], 1.0)
-        rising = MIXING * opening * p.area / max(deep["volume"], 1.0)
+        rising = MIXING * whole_opening * p.area / max(deep["volume"], 1.0)
         loss[SULPHATE], loss[IRON] = SULPHATE_LOSS, IRON_LOSS
-        loss[PHOSPHATE] = PHOSPHATE_LOSS + p.draws["iron_trap"] * rising / (1 + deep_oxygen / AIRLESS) / (1 + sulphate / LITTLE_SULPHATE)
+        loss[PHOSPHATE] = PHOSPHATE_LOSS * (LET_GO + (1 - LET_GO) * deep_oxygen / (deep_oxygen + OXIC)) + p.draws["iron_trap"] * rising / (1 + deep_oxygen / AIRLESS) / (1 + sulphate / LITTLE_SULPHATE)
         # Where sulphate is plentiful, the sulphide made from it takes the iron before phosphate can stick to it.
         pyrite = PYRITE * state.buried * sulphate / (sulphate + LITTLE_SULPHATE)
         loss[SULPHATE] += pyrite / max(1.0, sulphate * (deep["volume"] + volume))
@@ -201,14 +216,16 @@ class Chemistry:
         place = self._place("sunlit water", warm, volume, MIXING * opening * p.area if volume else 0.0, inflow)
         place.update(loss=loss, air=air, lit_area=opening * p.area, sinking=SINKING, death=TURNOVER, buried=buried,
                      air_scale=air_moles / DISSOLVES[OXYGEN] / 1e12 / size)
+        dry[COLD_SEA - LAND]["buried"] = buried
         spells = dark_spells(p.star["sky"], p.star["tilt"], p.star["day"], X, state.time / YEAR, p.star["facing"])
-        weight = clear / clear.sum()
-        shares = (weight[:, None] * spells[:, :, 0]).sum(axis=0)
-        lengths = (weight[:, None] * spells[:, :, 0] * spells[:, :, 1]).sum(axis=0) / np.maximum(shares, 1e-12)
         clouds, visible = clouds_by_place(p.star, self.share), float(p.star["sky"].tint(state.time / YEAR)[2])
         for one in [place] + dry:
+            zone = one.pop("zone", warmer if one is place else clear)
+            weight = zone / zone.sum()
+            shares = (weight[:, None] * spells[:, :, 0]).sum(axis=0)
+            lengths = (weight[:, None] * spells[:, :, 0] * spells[:, :, 1]).sum(axis=0) / np.maximum(shares, 1e-12)
             one["spells"] = [[float(a), float(b)] for a, b in zip(shares, lengths)]
-            one["light"] = state.sunlight / 4 * VISIBLE * visible * float((clear * self.share * (1 - clouds)).sum() / clear.sum())
+            one["light"] = state.sunlight / 4 * VISIBLE * visible * float((weight * self.share * (1 - clouds)).sum())
             if airs.rich(state):                     # so much air that it dims the light
                 one["light"] /= 1 + 0.07 * airs.scattering(p, state) / EARTH_AIR
         return [place] + dry
@@ -255,6 +272,56 @@ class Chemistry:
             place["given"] = True
         place.update(inflow=inflow, loss=loss)
 
+    @staticmethod
+    def _zones(bands, clear):
+        """The open bands in two parts, the warmer and the colder, as shares of each band. One part if they are alike."""
+        cold, left = np.zeros(len(bands)), COOL * clear.sum()
+        for i in np.argsort(bands):
+            cold[i] = min(clear[i], left)
+            left -= cold[i]
+        warm = clear - cold
+        if (bands * warm).sum() / warm.sum() - (bands * cold).sum() / cold.sum() < ALIKE:
+            return clear, np.zeros(len(bands))
+        return warm, cold
+
+    def _cold_sea(self, state, bands, colder, layer, sea):
+        """The lit layer of the colder part of the sea. It shares its gases with the air, all else with the deep."""
+        p, area = self.planet, float(colder.mean()) * sea * self.planet.area
+        if area <= 0 or layer <= 0 or state.hydrogen_moles > 0:
+            return self._place("cold sea", 273.0, 0.0, 0.0, [0.0] * COUNT)
+        warm = max(271.0, float((bands * colder).sum() / colder.sum()))
+        place = self._air_place(state, "cold sea", area, layer, 1.0, warm, 0.0, 0.0, 0.0)
+        place.update(exchange=MIXING * area, sinking=SINKING, dry=0.0, weight=BUOYED * p.gravity, thick=0.0, glare=0.0, zone=colder, joined=False)
+        return place
+
+    def _regions(self, state, land, bands, clear):
+        """Parts the low land: what lies across the sea and what is colder become places of their own."""
+        p, ground = self.planet, clear * (clear > 0.5)
+        none = [self._place(name, 273.0, 0.0, 0.0, [0.0] * COUNT) for name in ("cold land", "far land")]
+        if land["volume"] <= 0:
+            return none
+        warmer, colder = self._zones(bands, ground)
+        out, whole = [], dict(land)
+        shift = lambda zone: float((bands * zone).sum() / zone.sum()) - float((bands * ground).sum() / ground.sum())
+        cool = float(colder.sum() / ground.sum())
+        for name, zone, share in (("land", warmer, (1 - cool) * (1 - FAR)), ("cold land", colder, cool), ("far land", warmer, (1 - cool) * FAR)):
+            if share <= 0:
+                out.append(none[0])
+                continue
+            part = dict(whole, name=name, temperature=whole["temperature"] + shift(zone), volume=whole["volume"] * share, lit_area=whole["lit_area"] * share,
+                        inflow=[x * share for x in whole["inflow"]], loss=list(whole["loss"]), zone=zone)
+            out.append(part)
+        land.clear()
+        land.update(out[0])
+        out[2]["far"] = not self._joined(state)
+        return out[1:]
+
+    def _joined(self, state):
+        """Whether moving plates have brought the continents together for now."""
+        p = self.planet
+        turn = (state.time / YEAR + p.past) / WANDERS + ((p.seed or 0) % 97) / 97
+        return p.plates > 0 and turn % 1 < MEETS
+
     def _ground(self, state, bands, clear, sulphur):
         """The land and the clouds as homes for life. The air there is that of the last step; what life there changes, the ocean
         module passes on with the next."""
@@ -290,7 +357,7 @@ class Chemistry:
         inflow[OXYGEN] = AIRED * volume * DISSOLVES[OXYGEN] * air * max(0.0, state.oxygen)
         inflow[CARBON_DIOXIDE] = AIRED * volume * 40.0 * air * state.co2
         place = self._place(name, warm, volume, 0.0, inflow)
-        place.update(loss=loss, lit_area=area, sinking=ADRIFT, buried=PEAT, death=TURNOVER, dry=DRY, weight=self.planet.gravity, thick=heights.density(state, warm, air),
+        place.update(loss=loss, lit_area=area, sinking=ADRIFT, buried=PEAT / (1 + (max(0.0, state.oxygen) / BURNS_AT) ** 6), death=TURNOVER, dry=DRY, weight=self.planet.gravity, thick=heights.density(state, warm, air),
                      glare=1 / (1 + max(0.0, state.oxygen) / SHIELD), joined=True)
         return place
 
