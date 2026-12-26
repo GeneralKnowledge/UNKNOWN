@@ -2,7 +2,7 @@
 // walk and at a sprint, with nothing hunting it. It must never stand still for long, must reach safety, and every direction
 // must answer in the sand and in the surf. Exits with 1 if not.
 import '../server/base.mjs';
-const { ground, nest, HOME, SIDE, thingsAt, away, waterAt, beat } = await import('../js/shared/beach.js'), { newborn, move, STEP, SPRINT, DIVE, LAND, SWIM } = await import('../js/shared/move.js');
+const { ground, nest, HOME, SIDE, thingsAt, away, waterAt, beat } = await import('../js/shared/beach.js'), { newborn, move, STEP, SPRINT, DIVE, LAND, SWIM, STUN } = await import('../js/shared/move.js');
 let bad = 0; const say = (ok, what) => { console.log(`${ok ? 'fine ' : 'FAULT'} ${what}`); if (!ok) bad++; };
 for (const [how, bits] of [['walking', 0], ['sprinting all the way', SPRINT]]) {
   let slow = 0, lost = 0, worst = 0, sum = 0, n = 0, where = [];
@@ -26,5 +26,8 @@ for (const [where, x0, x1] of [['on the sand', -230, -30], ['in the shallows', 2
   say(low + high < n * 0.02, `at sea, not steered: ${(100 * (1 - (low + high) / n)).toFixed(1)}% of the time clear of the bed and the surface`);
   for (let i = 0; i < 80; i++) { const x = 50 + (i * 0.618 % 1) * 110, z = ((i * 0.5698) % 1 - 0.5) * 300; if (!wet(x, z)) continue; for (const [how, rise, bits] of [['up', 1, 0], ['down', -1, 0], ['dive', 0, DIVE]]) { const t = newborn({ x, z, y: ground(x, z) / 2, state: SWIM }), y = t.y; let now = i * 2.7; for (let k = 0; k < 24; k++) { move(t, { x: how === 'dive' ? 0 : 0.5, z: 0, rise, bits }, now); now += STEP; } tries++; if ((t.y - y) * (how === 'up' ? 1 : -1) < 1.2) deaf++; } }
   say(!deaf, `at sea: ${tries - deaf} of ${tries} times it goes up or down when told`);
+}
+{ // Knocked over before it has ever taken a step, it must still be somewhere when it gets up.
+  const t = newborn({ x: -200, y: ground(-200, 0), z: 0, state: STUN, stun: 0.3 }); for (let k = 0; k < 30; k++) move(t, { x: 0, z: 0, rise: 0, bits: 0 }, k * STEP); say(Number.isFinite(t.x + t.y + t.z) && t.state === LAND, 'knocked over before its first step, it gets up again');
 }
 process.exit(bad ? 1 : 0);
