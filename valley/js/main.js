@@ -17,6 +17,8 @@ import { Birds } from 'base/birds.js';
 import { Quality } from 'base/quality.js';
 import { Bench, show } from 'base/bench.js';
 import { scenes } from './scenes.js';
+import { Tour } from 'base/tour.js';
+import { tour } from './tour.js';
 import { Ruins } from './ruins.js';
 import { Waters } from './waters.js';
 
@@ -83,7 +85,7 @@ const STOPS = [['The gate', () => null], ['The bridge', () => ({ x: river(352) +
 let fresh = false;
 function visit(p) { if (!p) { home(); return settle(); } Object.assign(st, p); st.y = sample(st.x, st.z); Object.assign(body, { vx: 0, vz: 0, vy: 0, ground: true, bob: 0, dip: 0 }); settle(); for (const e of around(3)) st.y = Math.max(st.y, body.under(st.x, st.z, st.y + 2, { h: () => -1e9 }, [e])); one.yaw = st.yaw; one.place(st, st.yaw); camera.snap(); draw(true); }
 const shell = new Shell({ id: 'valley-1', title: 'Verdure', line: 'A valley that has had a long time to itself.', touchHow: 'Left thumb walks, and further out goes faster. Right thumb looks. Tap the left side twice to keep walking. Hold Rest and time passes.', keysHow: 'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks. The wheel moves the camera nearer or further, and V changes the view. Hold R to rest while time passes. Escape pauses.',
-  look: (dx, dy) => { looked = 0; st.yaw -= dx; st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy)); }, onPlay: () => { sound.vol = shell.prefs.vol; sound.start(); }, onPause: () => sound.mute(true), report: () => stage.report(),
+  look: (dx, dy) => { looked = 0; st.yaw -= dx; st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy)); }, onPlay: () => { sound.vol = shell.prefs.vol; sound.start(); }, onPause: () => sound.mute(true), report: () => stage.report(), test: () => tester,
   extras: [{ label: 'The view', buttons: [['Behind the traveller', () => view(false), () => !st.first], ["Through the traveller's eyes", () => view(true), () => st.first]], sliders: [['How far back', 3, 16, () => st.back, v => st.back = v], ['How high', -2, 6, () => st.high, v => st.high = v]] },
     { label: 'Go to', fold: true, buttons: STOPS.map(([n, f]) => [n, () => shell.blink(() => visit(f()))]) },
     { label: 'The hour', buttons: [['Sunrise', 0.985], ['Morning', 0.10], ['Noon', 0.32], ['Sunset', 0.60], ['Dusk', 0.665], ['Night', 0.80]].map(([n, T]) => [n, () => { st.T = Math.floor(st.T) + T; stage.frame = 0; update(0); fresh = true; }]) },
@@ -101,5 +103,8 @@ async function begin() {
 }
 function keep() { const was = { ...st }, ready = shell.ready, auto = quality.auto, sky0 = { ...skies.now }, kind = skies.kind, held = skies.held; quality.auto = false; shell.ready = false; shell.playing = true; document.body.classList.remove('play'); return () => { Object.assign(st, was); quality.auto = auto; Object.assign(skies.now, sky0); skies.kind = kind; skies.held = held; settle(); shell.ready = ready; document.body.classList.add('play'); }; }
 const bench = new Bench({ stage, update, draw, keep, scenes: scenes({ st, body, skies, STOPS, visit, one, camera }) });
-window.game = { birds, quality, bench, visit, STOPS, sound,  st, stage, U, sky, eye, body, shell, plants, grove, waters, skies, shafts, motes, ruins, one, camera, view, walk, update, draw, settle, sample, out, water, level, river, sites, set: o => { Object.assign(st, o); if (o.y === undefined) st.y = sample(st.x, st.z); one.yaw = st.yaw; settle(); } };
+const tester = new Tour({ game: 'verdure', shell, stage, bench, update, draw, at: () => [st.x, st.z], more: () => ({ plants: +quality.now('plants').toFixed(2), shadows: +quality.now('shadows').toFixed(2), clouds: +quality.now('clouds').toFixed(2) }),
+  keep() { const { auto, name } = quality, set = { ...quality.set }, cut = { ...quality.cut }, back = keep(); quality.auto = auto; return () => { back(); view(st.first); quality.name = name; Object.assign(quality.set, set); quality.cut = cut; quality.auto = auto; quality.push(); }; },
+  stops: () => tour({ st, skies, quality, STOPS, visit, view, update, hands: () => shell.hands }), wrong: () => !Number.isFinite(st.x + st.y + st.z + st.yaw + st.pitch) ? 'where the traveller is has stopped being a number' : st.y < sample(st.x, st.z) - 1.2 && 'under the ground' });
+window.game = { tester, birds, quality, bench, visit, STOPS, sound,  st, stage, U, sky, eye, body, shell, plants, grove, waters, skies, shafts, motes, ruins, one, camera, view, walk, update, draw, settle, sample, out, water, level, river, sites, set: o => { Object.assign(st, o); if (o.y === undefined) st.y = sample(st.x, st.z); one.yaw = st.yaw; settle(); } };
 begin();
