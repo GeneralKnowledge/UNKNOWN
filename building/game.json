@@ -1,6 +1,8 @@
 {
   "title": "Adjoining",
-  "hold": "its first version is not finished",
+  "link": "https://claude.ai/artifact/WaX3EgvYihfTGgzaRNMfhi",
+  "slug": "ef8713d4-bebe-4602-930e-3e1253a24ac1",
+  "live": "45ce939",
   "checks": [
     "node building/tools/topology.mjs",
     "node building/tools/rooms.mjs 300",
