@@ -54,6 +54,7 @@ PIECES = 6                      # sizes of food that each species offers: the yo
 YOUNG = 30.0                    # times narrower than the grown body that the young of an animal set out. Assumed
 DRIFT = 5e-7                    # m/s, stirring of the water that brings cells together without swimming
 HIDDEN = 0.2                    # share of new growth out of reach of eaters, in cracks too narrow for them
+CATCHING = 0.1                  # how sharply an infection takes hold, in new infections for each old one
 GONE = 1.0                      # mol of carbon on the whole planet; fewer counts as extinct
 # Populations are let change this many times slower than they could. They end in the same balance, without the boom and
 # bust on the way that no step of a million years could follow.
@@ -98,7 +99,7 @@ STEADY = 6                      # feet that stand safely at every moment; fewer 
 BARE, FINNED = 0.5, 1.0         # share of muscle's work that pushes water without and with fins or an eel's shape. Assumed
 HOLDS = 2.0                     # arms let an eater take food this much larger, besides what its mouth allows. Assumed
 MUSCLE = 0.06                   # what limbs cost to keep, against gut and nerve (about 0.6 against 10 W/kg in people)
-WIDTH = 25                      # numbers kept for each species
+WIDTH = 26                      # numbers kept for each species
 GLUE = 0.003                    # share of the body that holds it together, for each doubling of cells: a seventh of a large animal. Assumed
 FILM = 2e-4                     # m; smaller bodies move in the water that clings to the ground
 HEAVIEST_BIRD = 15.0            # kg, about the most that still flies by beating its wings on Earth
@@ -137,7 +138,7 @@ def arrays(genomes):
                      b["speed"], b["sensor"], b["armour"], b["glue"],
                      amounts[i].sum() + lights[i, :, 2].sum(), b["folds"], b["frame"], b["skin"], b["long"],
                      b["cells"] ** -SLOWER, b["rest"], genome.get("make", 0.0), b["wings"],
-                     b["legs"], b["leg"] * b["body_radius"], b["feet"], b["blades"], b["grip"], b["arm"], b["limbs"])
+                     b["legs"], b["leg"] * b["body_radius"], b["feet"], b["blades"], b["grip"], b["arm"], b["limbs"], b["guard"])
     return pairs, amounts, traits, lights
 
 
@@ -255,8 +256,8 @@ def stride(traits, i, weight):
 @njit(cache=True)
 def upkeep(traits, i, thrift, weight, thick=0.0, falls=0.0):
     """kJ per mol of carbon per year to stay alive, and the share of the cell taken by extra machinery."""
-    r, _, big, intake, mouth, speed, sensor, armour, glue, engines, folds, frame, skin, long, slow, rest, _, wings, _, _, _, blades, _, _, limbs = traits[i]
-    machinery = engines + intake + mouth + sensor + armour + GLUE * glue + folds + frame + skin + rest + wings + limbs
+    r, _, big, intake, mouth, speed, sensor, armour, glue, engines, folds, frame, skin, long, slow, rest, _, wings, _, _, _, blades, _, _, limbs, guard = traits[i]
+    machinery = engines + intake + mouth + sensor + armour + GLUE * glue + folds + frame + skin + rest + wings + limbs + guard
     # The genome and its readers take the same room in any cell. Membrane and wall take room with the surface, which a long
     # shape has more of; in a body only the outer cells feel that shape.
     fixed = (1.0e-7 / r) ** 3 + 3 * WALL / r * (1 + (long ** (1 / 3) - 1) * r / big)
@@ -279,7 +280,7 @@ def upkeep(traits, i, thrift, weight, thick=0.0, falls=0.0):
     height = big * long ** (2 / 3) * 1000.0 * weight / (JELLY + STIFF * frame * frame)      # against what it can bear
     # What it takes just not to die falls with the fourth root of the number of cells (Kleiber).
     idle = thrift * (r / big) ** 0.75 * (1 + 3 * machinery + fixed + height**4)
-    return idle + slow * (TISSUE * (mouth + sensor + MUSCLE * (limbs + wings)) / (1 + ORGANS * (r / big) ** 3)) + move * SECONDS / 1e3, machinery + fixed
+    return idle + slow * (TISSUE * (mouth + sensor + guard + MUSCLE * (limbs + wings)) / (1 + ORGANS * (r / big) ** 3)) + move * SECONDS / 1e3, machinery + fixed
 
 
 @njit(cache=True)
@@ -440,11 +441,12 @@ def _hunger(biomass, facts, bites):
 
 @njit(cache=True)
 def rates(biomass, stock, pairs, amounts, lights, facts, bites, temperature, volume, room, light, lit_area, sinking,
-          air_scale, dry, growth, net, fed, hunted, _DONOR, _ACCEPTOR):
+          air_scale, dry, growth, net, fed, hunted, _DONOR, _ACCEPTOR, grip, kills):
     """How fast everything in one habitat changes, as things stand. Species must come smallest first.
 
     Fills growth (per year), net (mol/yr that life and rust add to each chemical), and the energy each species gets
     from each reaction, from light and from swallowing others. Returns the dead matter that sinks out, mol/yr.
+    `grip` and `kills` are what viruses and parasites do, see strains.py.
     """
     L, K, t = len(biomass), pairs.shape[1], temperature
     net[:] = 0.0
@@ -647,6 +649,14 @@ def rates(biomass, stock, pairs, amounts, lights, facts, bites, temperature, vol
             growth[i] -= eaten[i] / biomass[i]
             net[ORGANIC] -= eaten[i]
             rain -= sinking * eaten[i]
+    for strain in range(kills.shape[1]):
+        spread = 0.0                # new infections for each old one, if nobody had it yet
+        for i in range(L):
+            spread += biomass[i] * grip[i, strain]
+        over = (spread - 1) / CATCHING
+        over = CATCHING * (over if over > 30 else math.log1p(math.exp(over)))
+        for i in range(L):
+            growth[i] -= kills[i, strain] * over / (1 + over)
     rust(stock, volume, room, air_scale, net)
     return max(0.0, rain)
 
@@ -692,7 +702,7 @@ def _back(a, order, x):
 
 @njit(cache=True)
 def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, room, exchange, inflow, loss, light, lit_area,
-          sinking, buried, death, air_scale, dry, glare, weight, spells, thick, falls, thrift, dt, _DONOR, _ACCEPTOR):
+          sinking, buried, death, air_scale, dry, glare, weight, spells, thick, falls, thrift, dt, grips, kills, _DONOR, _ACCEPTOR):
     """Carry life and water chemistry through `dt` years together. Changes biomass (habitat by species) and stock
     (habitat by chemical, mol/m3).
 
@@ -754,6 +764,11 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                     for v in range(m):
                         for k in range(PIECES):
                             E[q, v, k] = bites[h * L + mine[q], mine[v], k]
+                grip, kill = np.zeros((m, kills.shape[1])), np.zeros((m, kills.shape[1]))
+                for q in range(m):
+                    for strain in range(kills.shape[1]):
+                        grip[q, strain] = grips[h, mine[q], strain]
+                        kill[q, strain] = kills[mine[q], strain]
                 growth, net, fed, hunted = np.zeros(m), np.zeros(COUNT), np.zeros((m, K)), np.zeros(m)
                 first, first_rain = np.zeros(m + COUNT), 0.0
                 for v in range(-1, m + COUNT):
@@ -762,7 +777,7 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                         here[v] += 1e-5
                     b, s = np.exp(here[:m]), np.exp(here[m:])
                     fall = rates(b, s, P, A, G, F, E, temperature[h], volume[h], room[h], light[h], lit_area[h], sinking[h],
-                                 air_scale[h], dry[h], growth, net, fed, hunted, _DONOR, _ACCEPTOR)
+                                 air_scale[h], dry[h], growth, net, fed, hunted, _DONOR, _ACCEPTOR, grip, kill)
                     f = np.zeros(m + COUNT)
                     for q in range(m):
                         f[q] = here[q] - old[h, q] - tau * PATIENCE * growth[q]
@@ -936,10 +951,18 @@ def _columns(genomes, biomass, habitats):
             column("temperature"), volume, volume[:, None] + column("air"), column, order)
 
 
-def settle(genomes, biomass, habitats, thrift, dt):
+def _ill(ill, order, places, count):
+    """What strains.grips worked out, in the order of the solver. Nothing if there are no strains."""
+    if ill is None:
+        return np.zeros((places, count, 0)), np.zeros((count, 0))
+    return np.ascontiguousarray(ill[0][:, order]), np.ascontiguousarray(ill[1][order])
+
+
+def settle(genomes, biomass, habitats, thrift, dt, ill=None):
     """Python side of `solve`. Returns (biomass, stock, growth, fed, hunted, rain, steps, share of dt followed)."""
     biomass, stock, packed, temperature, volume, room, column, order = _columns(genomes, biomass, habitats)
     H, L = biomass.shape
+    grips, kills = _ill(ill, order, H, L)
     growth, fed, hunted, rain = np.zeros((H, L)), np.zeros((H, L, MAX_REACTIONS + MAX_LIGHT)), np.zeros((H, L)), np.zeros(H)
     # The open water and the lit layer above it are worked out together. Every other place meets the sea only through a
     # slow exchange and may have a quick rhythm of its own, so it goes first, by itself, with the sea as it was.
@@ -952,7 +975,7 @@ def settle(genomes, biomass, habitats, thrift, dt):
             some, water, *packed, temperature[part], volume[part], room[part], np.zeros(1) if part[0] != OPEN else exchange[part],
             inflow[part] + swap * sea, loss[part] + swap / room[part],
             *(column(x)[part] for x in ("light", "lit_area", "sinking", "buried", "death", "air_scale", "dry", "glare", "weight", "spells", "thick", "falls")),
-            thrift, float(dt), _DONOR, _ACCEPTOR)
+            thrift, float(dt), grips[part], kills, _DONOR, _ACCEPTOR)
         biomass[part], stock[part] = some, water
         growth[part], fed[part], hunted[part], rain[part] = found[:4]
         steps, followed = max(steps, found[4]), min(followed, found[5] / dt)
@@ -972,17 +995,18 @@ def settle(genomes, biomass, habitats, thrift, dt):
     return biomass[:, back], stock, growth[:, back], fed[:, back], hunted[:, back], rain, steps, followed
 
 
-def look(genomes, biomass, habitats, thrift):
+def look(genomes, biomass, habitats, thrift, ill=None):
     """Growth of each species in each habitat as things stand, nothing moved."""
     biomass, stock, packed, temperature, volume, room, column, order = _columns(genomes, biomass, habitats)
     light, area, sinking, death, scale = (column(x) for x in ("light", "lit_area", "sinking", "death", "air_scale"))
     dry, glare, weight, spells, thick, falls = (column(x) for x in ("dry", "glare", "weight", "spells", "thick", "falls"))
     count = len(genomes)
+    grips, kills = _ill(ill, order, len(habitats), count)
     growth = np.zeros((len(habitats), count))
     pairs, amounts, traits, lights = packed
     for h in range(len(habitats)):
         facts, bites = facts_of(pairs, traits, temperature[h], volume[h], death[h], dry[h], glare[h], weight[h], thrift, spells[h], _DONOR, thick[h], falls[h])
         rates(biomass[h], stock[h], pairs, amounts, lights, facts, bites, temperature[h], volume[h], room[h], light[h], area[h],
               sinking[h], scale[h], dry[h], growth[h], np.zeros(COUNT), np.zeros((count, MAX_REACTIONS + MAX_LIGHT)),
-              np.zeros(count), _DONOR, _ACCEPTOR)
+              np.zeros(count), _DONOR, _ACCEPTOR, grips[h], kills)
     return growth[:, np.argsort(order)]

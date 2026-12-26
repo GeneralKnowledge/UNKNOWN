@@ -16,7 +16,7 @@ from dataclasses import replace
 import numpy as np
 
 from ..constants import MYR, YEAR
-from ..life import ecology, founders, genome as genomes
+from ..life import ecology, founders, genome as genomes, strains
 from ..life.chemicals import COUNT, HYDROGEN
 from ..life.habitat import Habitat
 
@@ -53,12 +53,13 @@ def fewest(genome):
 
 
 class Biosphere:
-    writes = ("settled", "rain", "sent", "followed", "lineages", "sleeping", "fossils", "next_species", "ancestry", "failed_origins", "arrivals", "landed", "struck_out", "toll", "origins", "waiting", "turned_away")
+    writes = ("settled", "rain", "sent", "followed", "lineages", "sleeping", "fossils", "next_species", "ancestry", "failed_origins", "arrivals", "landed", "struck_out", "toll", "strains", "next_strain", "outbreaks", "origins", "waiting", "turned_away")
 
     def __init__(self, planet):
         self.planet = planet
         self.upkeep = planet.draws["upkeep"]
         self.most = MANY_SPECIES if planet.life["founders"] else MOST_SPECIES
+        self.strains = []
 
     def start(self, state):
         pass
@@ -67,6 +68,7 @@ class Biosphere:
         years = dt / (MYR / 1e6)
         if years == 0:
             return
+        self.strains = state.strains
         if self.planet.life["founders"] and state.next_species == 1:
             self._begin(state)
         elif state.waiting:
@@ -99,6 +101,9 @@ class Biosphere:
             living = self._vary(state, living, habitats, rng, years)
         self._spread(living, habitats, rng, years)
         self._settle(state, living, habitats, years)
+        if self.planet.life.get("viruses"):
+            state.strains, state.next_strain, state.outbreaks = strains.evolve(
+                state.strains, state.lineages, habitats, state.time, state.next_strain, rng, years)
 
     @staticmethod
     def _open(state, index):
@@ -287,7 +292,7 @@ class Biosphere:
 
     def _growth(self, plans, biomass, habitats):
         """Growth of each genome in each habitat as things stand, nothing moved."""
-        return ecology.look(plans, biomass, habitats, self.upkeep)
+        return ecology.look(plans, biomass, habitats, self.upkeep, strains.grips(plans, habitats, self.strains))
 
     def _first(self, state, rng, tries):
         """Try random first cells at the vents."""
@@ -373,7 +378,8 @@ class Biosphere:
     def _settle(self, state, living, habitats, years):
         biomass = np.array([one["biomass"] for one in living]).T
         biomass, stock, growth, fed, hunted, rain, self.rounds, self.followed = ecology.settle(
-            [one["genome"] for one in living], biomass, habitats, self.upkeep, years)
+            [one["genome"] for one in living], biomass, habitats, self.upkeep, years,
+            strains.grips([one["genome"] for one in living], habitats, self.strains))
         for h, place in enumerate(state.habitats):
             if place["volume"] <= 0:
                 biomass[h] = 0.0

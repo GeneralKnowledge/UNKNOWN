@@ -10,6 +10,7 @@ same rules as life that began here. A planet file may bring its own list in the 
 """
 
 import math
+import random
 
 from .chemicals import ACCEPTORS, DONORS, NAMES, WATER
 from .genome import KINDS, LONGEST, MOST_DOUBLINGS
@@ -93,4 +94,6 @@ def genome(creature, temperature):
         parts.append({"kind": "glue", "amount": glue})
     for limb in creature.get("limbs") or []:
         parts.append({"kind": "limb", **{k: (int if k == "count" else float)(limb[k]) for k in ("count", "long", "flat", "stiff", "amount")}})
-    return {"radius": radius, "suits": temperature, "long": min(LONGEST, float(creature.get("long", 1.0))), "make": 0.0, "parts": parts}
+    luck = random.Random(f"lock of {creature.get('name', '')}")          # strangers to each other, as far as viruses go
+    return {"radius": radius, "suits": temperature, "long": min(LONGEST, float(creature.get("long", 1.0))), "make": 0.0,
+            "lock": [luck.gauss(0, 1.5), luck.gauss(0, 1.5)], "parts": parts}

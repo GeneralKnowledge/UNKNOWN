@@ -247,6 +247,18 @@ The record counts species before and at the lowest, and the years until nine in 
 
 **Weak points.** An eruption of 1e18 mol raised CO2 by 1.4 times, not six: the engine's sea takes up carbon as if it always had lime to spare. No acid rain, no poisoned air, no ozone loss, no spreading fires. So eruptions are probably too mild here. Weather is spread over a region in one stroke.
 
+## Viruses and parasites
+
+An option (`biology.viruses`), on in the garden. They are followed as strains that live on a host, not as bodies with a chemistry of their own. A strain has a key that must fit its host's lock, a breadth, a kind of host it is made for, and a harm. Locks drift by mutation and pass from parent to child, so relatives share diseases and a changed lock is an escape.
+
+A strain lasts only where hosts live close enough together for each infected body to infect another. For a germ in the sea that comes out at some ten thousand cells of one variety in a millilitre; viruses of a common sea bacterium take off at [about a thousand](https://uni-due.de/imperia/md/content/water-science/ws0910/2031b_02z_ws0910_suttle_marine_viruses.pdf). Above that density more fall ill, so strains hold down whatever is most common. A body can evolve a guard, an immune system, which costs upkeep.
+
+Harm is not set. More of it sends out more offspring for a shorter time, and the variants that spread best replace the others. Where hosts are guarded, a strain does best by being more harmful, as [Gandon and others (2001)](https://link.springer.com/article/10.1038/414751a) found for vaccines that do not block infection.
+
+In four gardens followed for 30 million years strains appeared 208 times and leapt to another host 74 times. In each some species evolved a guard, unasked. In two of them a species died out right after a new strain took hold in it, one of 12 cm and one of 4 cm.
+
+**Assumed**: how often strains appear, everything about large bodies (contact, days ill, share that dies), how fast keys and locks drift. A parasite is a slower, milder strain that stays longer; its body, eggs and other hosts are not followed.
+
 ## Ice with holes, and moons that are kneaded
 
 **Holes in the ice.** On a planet frozen from pole to pole, light normally reaches no water. Volcanoes change that. Holding ice to a metre thick takes as much heat as a metre of ice conducts, so the open share follows from the magma that comes up. The deeper the water, the more of that heat spreads out before it reaches the ice (an assumption: a third is left after 3 km at Earth's gravity). Ice that flows in from the sides is not counted, so the holes are more likely too large than too small. Isfell keeps about one part in 6,000 of its surface open, and life learned to use the light there in 5 of 13 runs.
@@ -330,7 +342,7 @@ In this order. Each piece has to work alone and in every scenario before the nex
 3. **Start with a living planet.** Done, see the section of that name.
 4. **Regions.** Done, see "Regions". Closed lakes under ice are not in it.
 5. **Disasters and slow change.** Done, see the section of that name.
-6. **Viruses and parasites.**
+6. **Viruses and parasites.** Done, see the section of that name.
 7. **Colonies.** Cells that stay together, share food and divide the work. Possible, never certain.
 8. **Measures of open-ended evolution** in the spirit of MODES, next to the ten the laboratory has.
 9. **Open release.** Its own repository, a licence, a guide for adding features.

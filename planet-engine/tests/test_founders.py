@@ -67,7 +67,7 @@ def test_no_phosphate_is_lost_when_light_feeds_on_the_dead():
     facts, bites = ecology.facts_of(pairs, traits, 298.0, 1.0, 12.0, 0.0, 0.0, 0.3, 10.0, np.zeros((3, 2)), ecology._DONOR)
     growth, net = np.zeros(1), np.zeros(COUNT)
     ecology.rates(np.array([1e-3]), np.array([1e-9, 2.0, 1e-9, 28.0, 1e-9, 0.1, 0.2, 1e-3, 1e-9]), pairs, amounts, lights, facts, bites, 298.0, 1.0,
-                  np.ones(COUNT), 100.0, 1.0, 0.0, 0.0, 0.0, growth, net, np.zeros((1, pairs.shape[1] + lights.shape[1])), np.zeros(1), ecology._DONOR, ecology._ACCEPTOR)
+                  np.ones(COUNT), 100.0, 1.0, 0.0, 0.0, 0.0, growth, net, np.zeros((1, pairs.shape[1] + lights.shape[1])), np.zeros(1), ecology._DONOR, ecology._ACCEPTOR, np.zeros((1, 0)), np.zeros((1, 0)))
     built = 1e-3 * (growth[0] + facts[0, 4]) / CARBON_PER_PHOSPHORUS
     assert built > 0 and abs(net[PHOSPHATE] + net[ORGANIC] / CARBON_PER_PHOSPHORUS) < 1e-6 * built
 

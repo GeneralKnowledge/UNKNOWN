@@ -120,6 +120,7 @@ class Historian:
         self._rocks(old, new, once, out)
         self._troubles(old, new, once, out)
         self._life(old, new, once, out)
+        self._ills(old, new, once, out)
         return out
 
     def _troubles(self, old, new, once, out):
@@ -294,6 +295,31 @@ class Historian:
             self.seen.add("life ends")
         if new.lineages and not old.lineages and "life ends" in self.seen:
             out.append(("life again", "Life starts again from a new first cell"))
+
+    def _ills(self, old, new, once, out):
+        """Viruses and parasites: the first, leaps between hosts, plagues, and bodies that defend themselves."""
+        hosts = {one["id"]: one for one in new.lineages + old.lineages}
+        size = lambda one: _metres(2 * body(one["genome"])["body_radius"])
+        for news in new.outbreaks:
+            one, kind = news["strain"], news["strain"]["kind"]
+            host = hosts.get(one.get("host"))
+            if news["what"] == "gone" or not host:
+                continue
+            once(f"first {kind}", f"The first {kind}: it lives on a species {size(host)} across", host)
+            giver = hosts.get(news.get("from"))
+            if giver and f"first {kind}" in self.seen:
+                once(f"leap {kind}", f"A {kind} leaps to a new host, from a species {size(giver)} across to one of {size(host)}", host)
+        now = {one["id"]: sum(one["biomass"]) for one in new.lineages}
+        for news in old.outbreaks:
+            one = news["strain"]
+            before = next((sum(x["biomass"]) for x in old.lineages if x["id"] == one.get("host")), 0.0)
+            left = now.get(one.get("host"), 0.0)
+            if news["what"] != "gone" and before > COMMON and left < 0.2 * before and body(hosts[one["host"]]["genome"])["cells"] >= 1000:
+                fate = "nobody is left" if not left else f"{_percent(left / before)} are left"
+                once("plague" if left else "plague fatal", f"A new {one['kind']} takes hold in a species {size(hosts[one['host']])} across. When the record next looks, {fate}", hosts[one["host"]])
+        for one in new.lineages:
+            if new.strains and body(one["genome"])["guard"] > 0.005 and sum(one["biomass"]) > COMMON and "given" not in one:
+                once("guard", "The first species with defences against what gets inside it", one)
 
     @staticmethod
     def _bodies(one, earlier, once, state):

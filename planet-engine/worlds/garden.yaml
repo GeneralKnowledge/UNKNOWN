@@ -7,5 +7,5 @@ planet:
   interior: {tectonic_activity: high}
   atmosphere: {pressure_bar: 1.0, nitrogen: 0.7895, oxygen: 0.21, carbon_dioxide: 0.0005}
   hydrosphere: {ocean_depth_km: 2.7}
-  biology: {founders: true, evolution_enabled: true}
+  biology: {founders: true, evolution_enabled: true, viruses: true}
   simulation: {duration_years: 200000000, random_seed: 7}

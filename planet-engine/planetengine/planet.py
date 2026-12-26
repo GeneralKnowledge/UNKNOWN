@@ -23,7 +23,7 @@ KNOWN = {
                  "core_state", "tectonic_activity", "tidal_flux", "constant_heat_flux"},
     "atmosphere": {"pressure_bar", "nitrogen", "oxygen", "hydrogen", "carbon_dioxide", "methane", "other"},
     "hydrosphere": {"surface_water", "subsurface_ocean", "ice_coverage", "ocean_depth_km", "salinity"},
-    "biology": {"abiogenesis_enabled", "initial_life", "evolution_enabled", "intelligence_enabled", "several_origins", "founders"},
+    "biology": {"abiogenesis_enabled", "initial_life", "evolution_enabled", "intelligence_enabled", "several_origins", "founders", "viruses"},
     "neighbour": None,
     "disasters": {"eruptions", "weather", "swing", "planned"},
     "simulation": {"duration_years", "random_seed", "evolution_seed", "begins_at_age_years"},
@@ -336,4 +336,5 @@ def build(spec, seed="from file"):
         seed=chosen, luck=simulation.get("evolution_seed", chosen), draws=draws, star=star, host=host,
         relief=relief, impacts=impacts, disasters=disasters, past=past, first_oxygen=first_oxygen, neighbour=neighbour, link=link,
         life={"origin": bool(biology.get("abiogenesis_enabled")), "present": bool(biology.get("initial_life")),
-              "evolves": bool(biology.get("evolution_enabled")), "several": bool(biology.get("several_origins")), "founders": founders}, notes=notes, spec=spec)
+              "evolves": bool(biology.get("evolution_enabled")), "several": bool(biology.get("several_origins")), "founders": founders,
+              "viruses": bool(biology.get("viruses"))}, notes=notes, spec=spec)

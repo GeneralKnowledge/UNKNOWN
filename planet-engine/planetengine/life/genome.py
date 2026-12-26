@@ -14,9 +14,11 @@ Parts:
   skin      a seal against drying out and harsh light; amount
   rest      shuts the body down when the light stays away, and starts it again; amount
   wings     broad surfaces that carry a body on air; amount
+  guard     finds and fights what gets inside: an immune system; amount
   limb      a set of equal limbs. amount is their share of the body, count how many, long their length in body radii, flat how
             blade-like and stiff how rigid they are, both from 0 to 1. Nothing says what they are for: stiff struts carry a
             body over land, flat blades push water, soft ones reach and hold
+Its `lock` is what viruses have to recognise, see strains.py.
 Three numbers belong to the whole creature: the radius of its cells, the temperature its proteins suit, and how many
 times longer than wide it is. And every tree of life has its own `make`, fixed at its origin: the handedness of its molecules and
 which building blocks it uses. Those who are made differently digest each other badly.
@@ -26,9 +28,9 @@ import math
 
 from .chemicals import ACCEPTORS, DONORS, NAMES, WATER
 
-KINDS = ("reaction", "intake", "mouth", "swimmer", "sensor", "armour", "glue", "light", "folds", "frame", "skin", "rest", "wings", "limb")
+KINDS = ("reaction", "intake", "mouth", "swimmer", "sensor", "armour", "glue", "light", "folds", "frame", "skin", "rest", "wings", "guard", "limb")
 START_AMOUNT = {"reaction": 0.05, "intake": 0.02, "mouth": 0.05, "swimmer": 3e-6,
-                "sensor": 0.02, "armour": 0.05, "glue": 1.0, "light": 0.05, "folds": 0.02, "frame": 0.02, "skin": 0.01, "rest": 0.01, "wings": 0.01, "limb": 0.01}
+                "sensor": 0.02, "armour": 0.05, "glue": 1.0, "light": 0.05, "folds": 0.02, "frame": 0.02, "skin": 0.01, "rest": 0.01, "wings": 0.01, "guard": 0.01, "limb": 0.01}
 MAX_REACTIONS = 3
 MAX_LIGHT = 2
 SMALLEST_CELL = 1.5e-7  # m, room for the machinery of life
@@ -46,7 +48,7 @@ def random_first(rng, temperature):
             "parts": [{"kind": "reaction", "donor": rng.randrange(len(DONORS)),
                        "acceptor": rng.randrange(len(ACCEPTORS)), "amount": 0.05},
                       {"kind": "intake", "amount": 0.02}]}
-    return made | {"make": rng.randrange(2) + 0.9 * rng.random()}
+    return made | {"make": rng.randrange(2) + 0.9 * rng.random(), "lock": [rng.gauss(0, 1.5), rng.gauss(0, 1.5)]}
 
 
 def mutate(genome, rng):
@@ -66,21 +68,24 @@ def mutate(genome, rng):
 
 def _change(genome, rng):
     child = {"radius": genome["radius"], "suits": genome["suits"], "long": genome.get("long", 1.0), "make": genome.get("make", 0.0),
+             "lock": genome.get("lock", [0.0, 0.0]),
              "parts": [dict(part) for part in genome["parts"]]}
     parts, roll = child["parts"], rng.random()
     if roll < 0.70 or not parts:
         for _ in range(rng.choice((1, 1, 2, 3))):
-            pick = rng.randrange(len(parts) + 3)
+            pick = rng.randrange(len(parts) + 4)
             if pick == 0:
                 child["radius"] = max(SMALLEST_CELL, genome["radius"] * math.exp(rng.gauss(0, 0.35)))
             elif pick == 1:
                 child["suits"] += rng.gauss(0, 5)
             elif pick == 2:
                 child["long"] = min(LONGEST, max(1.0, child["long"] * math.exp(rng.gauss(0, 0.35))))
-            elif parts[pick - 3]["kind"] == "limb" and rng.random() < 0.7:
-                _reshape(parts[pick - 3], rng)
+            elif pick == 3:
+                child["lock"] = [x + rng.gauss(0, 0.3) for x in child["lock"]]
+            elif parts[pick - 4]["kind"] == "limb" and rng.random() < 0.7:
+                _reshape(parts[pick - 4], rng)
             else:
-                parts[pick - 3]["amount"] *= math.exp(rng.gauss(0, 0.35))
+                parts[pick - 4]["amount"] *= math.exp(rng.gauss(0, 0.35))
         child["parts"] = [part for part in parts if part["amount"] > (1e-7 if part["kind"] == "swimmer" else 1e-3)]
         return child
     if roll < 0.80 and len(parts) < MAX_PARTS:  # a new part appears, crude at first
@@ -164,7 +169,7 @@ def body(genome):
             "intake": total(genome, "intake"), "mouth": total(genome, "mouth"),
             "speed": 1 / (1 / max(1e-12, total(genome, "swimmer")) + 1 / (FASTEST * 2 * genome["radius"] * cells ** (1 / 3) * long)), "sensor": total(genome, "sensor"),
             "armour": total(genome, "armour"), "glue": total(genome, "glue"), "folds": total(genome, "folds"),
-            "frame": total(genome, "frame"), "skin": total(genome, "skin"), "rest": total(genome, "rest"), "wings": total(genome, "wings"), "long": long} | limbs(genome)
+            "frame": total(genome, "frame"), "skin": total(genome, "skin"), "rest": total(genome, "rest"), "wings": total(genome, "wings"), "guard": total(genome, "guard"), "long": long} | limbs(genome)
 
 
 def donor_name(donor):

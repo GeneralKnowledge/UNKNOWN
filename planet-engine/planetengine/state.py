@@ -101,6 +101,11 @@ class WorldState:
     erupting: float = q("mol/yr", "speculative", "Carbon from a great eruption that is under way", 0.0)
     crises: list = field(default_factory=list, metadata={
         "unit": "", "trust": "speculative", "text": "Extreme weather and eruptions that began in the last step, and what each did"})
+    strains: list = field(default_factory=list, metadata={
+        "unit": "", "trust": "speculative", "text": "Viruses and parasites: what they fit, how harmful they are and which species they live on"})
+    next_strain: int = q("", "speculative", "Number of the next strain", 1)
+    outbreaks: list = field(default_factory=list, metadata={
+        "unit": "", "trust": "speculative", "text": "Strains that appeared, leapt to another host or died out in the last step"})
     toll: list = field(default_factory=list, metadata={
         "unit": "", "trust": "speculative", "text": "Great disasters: species before and at the lowest, and the years until there were as many again"})
     strikes: list = field(default_factory=list, metadata={
