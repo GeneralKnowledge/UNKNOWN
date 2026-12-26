@@ -1,4 +1,7 @@
 {
   "title": "Ashlar",
-  "checks": []
+  "keeps": "game.st.played = 60",
+  "checks": [
+    "node ashlar/tools/realms.mjs 4 5"
+  ]
 }

@@ -45,6 +45,14 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `roomlight.js` | Light in rooms made of blocks, worked out once as the room opens: soft shadows, dark corners, colour off the walls |
 | `blocks.js` | `Mason` builds things from six-sided blocks; the walker bumps into them |
 | `storms.js` | Blown sand, plumes, twisters, lightning |
+| `dunes.js`, `weather.js` | The shape of open sand, and weather that comes and goes over it |
+| `world.js` | A living world without a picture: factions, settlements, named people, food, trade, disputes, leaders, and what caused what. Runs in Node too |
+| `homes.js`, `glsl-folk.js` | Its towns: houses, walls, banners, fires, smoke, carts and marks on the land, in the colours of whoever holds them |
+| `people.js`, `crowd.js` | Its people as someone walking past sees them, up to 80 at once in one draw call |
+| `talk.js` | What somebody says when you stop beside them, all of it true of that world |
+| `fight.js` | Blows, being hurt, being knocked out and waking up later |
+| `worn.js` | Stairs hollowed on one side, chipped doorways, walls taken apart for their stone |
+| `ways.js` | Packed ground and wheel ruts drawn in the sand |
 | `plants.js`, `trees.js`, `climbers.js`, `glsl-green.js` | Undergrowth, trees, ivy and roots, and how living ground is drawn |
 | `water.js`, `air.js`, `birds.js` | Rivers and falls; shafts of sun, pollen, rain; flocks |
 | `quality.js` | Gives up plants, shadows and clouds bit by bit when a phone falls behind |
@@ -55,6 +63,8 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `bench.js` | The speed test: a game lists scenes, the test plays and times them |
 | `tour.js` | The automatic test: one button plays through every place and effect, times it, looks for faults and sends what it found |
 | `random.js` | Seeded noise |
+
+Buttons of a game's own (Strike, Take) are `acts` in `new Shell({ acts })`; `shell.offer(id, label)` shows or hides one.
 
 ## The automatic test
 
