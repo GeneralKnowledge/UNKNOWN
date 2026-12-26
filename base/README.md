@@ -1,20 +1,53 @@
 # The base
 
 What every game here shares: drawing, ground, sky, weather, walking, touch and keyboard, menus,
-saving and sound. A fix or a speed-up made here reaches every game built on it. A game folder holds only what is
-its own. UNKNOWN, the cave game, is made in Godot and does not use this.
+saving and sound. A game folder holds only what is its own. UNKNOWN, the cave game, is made in Godot and does not use this.
 
-Start a game: `node base/tools/new-game.mjs my-game "My game"`. It copies `starter/`, a ground, one
-thing standing on it and a walk, in about 50 lines. Serve the repository's root folder and open `/my-game/`.
+## Start a game
+
+`node base/tools/new-game.mjs my-game "My game"` copies `starter/`: ground, one thing standing on it, a walk, a title, a menu,
+saving and a speed test, in about 60 lines. Serve the repository's root folder and open `/my-game/`. For rooms and
+doorways instead of open ground, start from how `building/js/main.js` uses `indoors.js`.
+
+## How a fix reaches every game
+
+There is one `base/`, on the branch `main`, and no game has a copy of its own in the repository. Only what is published is a copy.
+
+1. Before working, take in what others fixed: `git fetch origin main && git merge origin/main`.
+2. A fault in something shared is mended in `base/`, in a commit of its own, never worked around inside one game.
+3. `node base/tools/check.mjs` plays every game, the starter and a newly made game. If a change breaks a game, that game is put
+   right in the same commit, or the old way of calling is kept.
+4. Bring it to `main`. Then `node base/tools/release.mjs` says which published games are behind, and
+   `node base/tools/release.mjs /tmp/out` checks them all in full and lays them out to be published. A game that is on `hold`
+   gets the new base with its own files as last published, so nobody's half-finished work goes out.
+
+The pause menu says which template a published game has, as in "Template 1a2b3c4, 2026-12-26".
+
+A game has a `game.json` (`tools/games.mjs` says what is in it) and puts these on `window.game`: `st` (where the player is), `shell`,
+`stage`, `update(dt)`, `draw()`, `bench` with its `scenes`, and `ready()` if its places take time to appear. The checks use them.
+A fault that got past the checks earns a new check in `check.mjs`, so that it cannot come back in any game.
+
+## What is in it
 
 | File | What it gives a game |
 | --- | --- |
-| `stage.js` | The renderer, light and shadow, the frame, and sharpness that drops to hold the frame rate |
+| `frame.js` | The frame loop, and sharpness that drops to hold the frame rate. Both stages are built on it |
+| `stage.js` | Open ground: the renderer, light and shadow |
+| `indoors.js` | Rooms and what is seen through their doorways |
+| `draft.js`, `bake.js`, `interior.js` | Drawing up a room, its light, and its painted surfaces |
+| `hear.js` | Sound that comes through doorways |
+| `helper.js` | Heavy sums beside the game, also where a page refuses helpers |
+| `traveller.js`, `follow.js` | A figure seen from behind, and the camera that follows |
+| `forms.js` | Bodies melted together from simple shapes |
 | `ground.js` | Endless ground from one function, `sample(x, z)` |
 | `sky.js` | Sky light, sun, moon, stars |
 | `glsl.js`, `surfaces.js` | Every shader, and the sand, stone, cliff and gravel textures painted at the start |
+| `roomlight.js` | Light in rooms made of blocks, worked out once as the room opens: soft shadows, dark corners, colour off the walls |
 | `blocks.js` | `Mason` builds things from six-sided blocks; the walker bumps into them |
 | `storms.js` | Blown sand, plumes, twisters, lightning |
+| `plants.js`, `trees.js`, `climbers.js`, `glsl-green.js` | Undergrowth, trees, ivy and roots, and how living ground is drawn |
+| `water.js`, `air.js`, `birds.js` | Rivers and falls; shafts of sun, pollen, rain; flocks |
+| `quality.js` | Gives up plants, shadows and clouds bit by bit when a phone falls behind |
 | `prints.js`, `scatter.js` | Footprints; stones and tufts around the walker |
 | `walker.js`, `hands.js` | Walking; keys, mouse and thumbs |
 | `shell.js`, `shell.css` | Title, pause menu, hints, saving |
@@ -22,8 +55,8 @@ thing standing on it and a walk, in about 50 lines. Serve the repository's root 
 | `bench.js` | The speed test: a game lists scenes, the test plays and times them |
 | `random.js` | Seeded noise |
 
-Tools (the first needs Playwright): `tools/shot.mjs` takes stills of any game; `tools/pack.mjs game out-folder` puts a game and the base
-in one folder that can be shared. A change here should be looked at in every game.
+Tools (most need Playwright): `tools/check.mjs` and `tools/release.mjs` as above; `tools/shot.mjs` takes stills of any game;
+`tools/pack.mjs game out-folder` puts a game and the parts of the base it uses in one folder that can be shared.
 
 Before and after any change to how things are drawn: `tools/look.mjs game out` pictures every scene, `tools/ab.mjs game old-root new-root` compares
 the cost of a frame old against new, turn by turn, and `tools/bench.mjs game` times every scene. The cloud has no graphics card, so only
@@ -32,3 +65,21 @@ old against new means anything there. For real frame rates open the game with `?
 ## Rooms away from the world
 
 `stage.enter({ objects, ambient, lamps, fog, thick, sky })` draws only those objects, lit by up to three lamps, until `stage.enter(null)`. Use `stage.deepStone` for what is built there. `Mason.terrain()` lays ground in miniature. `desert/js/insides.js` is the example.
+
+Give `enter` the `things` the walker bumps into as well, `[{ d: { x, y, z, yaw }, solids }]`, and the room's light is worked out in a
+worker and comes up over half a second. It needs no change to how a room is built. Leave `things` out and rooms look as before.
+
+## Wear
+
+`new Stage(canvas, { ..., wear: [damp, rust, cracks, dust] })`, each 0 to 1, ages everything made of `PALE`, `DARK` or `IRON` blocks:
+damp from the foot and leaks from the head of a wall, wet floors that catch the light, mould, rust, lost patches of surface, dust.
+`[0.3, 0.25, 0.2, 0.4]` is old, `[0.8, 0.8, 0.8, 0.7]` is abandoned. `stage.wear.set(...)` changes it while playing. Left out, it is not even compiled.
+
+## Learnt the hard way
+
+- Never capture the mouse on a touchscreen: presses stop reaching the buttons.
+- Draw everything once before play starts. Some graphics drivers only finish a program on first use, which can stop the game for a second.
+- Move sounds a few times a second, not every frame, and keep echoes short: both cost a phone dearly.
+- A save may be from an older version, half written or missing. "Is there a save" is not "is x more than nothing".
+- Start helpers through `helper.js`, not `new Worker`: some pages refuse one started from a file.
+- Speed in the cloud only compares old with new. It says nothing about a phone.

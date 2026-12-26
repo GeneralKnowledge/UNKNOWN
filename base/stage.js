@@ -7,10 +7,12 @@ import { paintSurfaces } from './surfaces.js';
 import { hash, smooth } from './random.js';
 import { Mason } from './blocks.js';
 import { Meteors } from './storms.js';
-import { summary } from './bench.js';
+import { Frame, TOUCH } from './frame.js';
+import { light as roomLight } from './roomlight.js';
+import { Helper } from './helper.js';
 import * as SH from './glsl.js';
 
-export const TOUCH = matchMedia('(pointer:coarse)').matches;
+export { TOUCH };
 
 function noiseTexture() {
   const n = 256, d = new Uint8Array(n * n * 4), f = s => {
@@ -28,13 +30,14 @@ function noiseTexture() {
 }
 const v4 = () => [new THREE.Vector4(), new THREE.Vector4()];
 
-export class Stage {
+export class Stage extends Frame {
   // sample(x, z, T): ground height; out: where it leaves rock and hue. T is time in days.
   // land: another { v, f } to draw the ground with. tall: how far the highest ground stands over the lowest. dust: the colour of what
   // hangs in the air. haze: how much of it there is. gain: brighter for dark ground such as woods. moss: built things are overgrown.
-  constructor(canvas, { sample, out, wind = [1, 0], land = { v: SH.sandV, f: SH.sandF }, tall = 260, dust = [0.70, 0.45, 0.25], haze = 0.024, gain = 1, moss = false, uniforms = {} }) {
-    Object.assign(this, { landShader: land, tall, dust, gain, moss });
-    this.marks = {}; this.warm = new THREE.Scene(); this.mark('code');
+  // wear: [damp, rust, cracks, dust], each 0 to 1, for built things and rooms; leave it out and it costs nothing.
+  constructor(canvas, { sample, out, wind = [1, 0], land = { v: SH.sandV, f: SH.sandF }, tall = 260, dust = [0.70, 0.45, 0.25], haze = 0.024, gain = 1, moss = false, wear = null, uniforms = {} }) {
+    super(); Object.assign(this, { landShader: land, tall, dust, gain, moss, wear: wear && new THREE.Vector4(...wear) });
+    this.warm = new THREE.Scene(); this.mark('code');
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.autoClear = false; r.debug.checkShaderErrors = window.BASE_TEST === true; // asking makes the browser wait for each program in turn
     this.cam = new THREE.PerspectiveCamera(62, 1, 0.22, 26000); this.cam.rotation.order = 'YXZ';
@@ -42,7 +45,6 @@ export class Stage {
     this.sample = sample; this.clip = new Clip(sample, out); this.sky = new Sky(haze); this.shade = new THREE.Scene(); this.shadeFor = null;
     this.eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 }; this.placed = new Set();
     this.frame = 0; this.dark = 0; this.exposure = 1; this.overcast = 0; this.eclipse = 0; this.wide = [58, 72];
-    this.size = { w: 0, h: 0, px: 0, scale: 1, ms: 16 }; this.times = new Float32Array(240); this.timeN = 0;
     this.ceil = new THREE.WebGLArrayRenderTarget(256, 256, LEVELS, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
     this.ceil.texture.wrapS = this.ceil.texture.wrapT = THREE.RepeatWrapping;
     this.casc = [64, 400, 4200].map((R, i) => {
@@ -65,11 +67,11 @@ export class Stage {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.flat = new THREE.Camera();
     this.ceilMat = new THREE.ShaderMaterial({ vertexShader: SH.ceilV, fragmentShader: SH.ceilF, uniforms: { tH: this.U.tH, uO: this.U.uO, uLight: this.U.uLight, uL: u(0), uHard: u(0.12), uTall: u(tall) }, depthTest: false, depthWrite: false });
     this.depthMat = new THREE.ShaderMaterial({ vertexShader: SH.depthV, fragmentShader: SH.depthF, side: THREE.DoubleSide });
-    this.deepU = { uDeepAmb: u(new THREE.Vector3()), uDeepFog: u(new THREE.Vector4()), uLampP: u([0, 1, 2].map(() => new THREE.Vector3())), uLampC: u([0, 1, 2].map(() => new THREE.Vector4())) };
-    this.deepStone = this.mat(SH.builtV, SH.builtF, { uRoomA: { value: v4() }, uRoomB: { value: v4() }, uDoor: { value: v4() }, uSeen: { value: 1 }, uCarve: { value: 0 }, ...this.deepU }, { defines: { DEEP: 1 } }); this.rehearse(new THREE.Mesh(new Mason(0.5).block(0, 0, 0, 1, 1, 1).geometry(), this.deepStone));
+    this.deepU = { uDeepAmb: u(new THREE.Vector3()), uDeepFog: u(new THREE.Vector4()), uLampP: u([0, 1, 2].map(() => new THREE.Vector3())), uLampC: u([0, 1, 2].map(() => new THREE.Vector4())),
+      tLit: u(this.unlit = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1)), tBack: u(this.unlit), uBakeAt: u(new THREE.Vector3()), uBakeSize: u(new THREE.Vector3(1, 1, 1)), uBake: u(new THREE.Vector3()) }; this.unlit.needsUpdate = true;
+    this.deepStone = this.mat(SH.builtV, SH.builtF, { uRoomA: { value: v4() }, uRoomB: { value: v4() }, uDoor: { value: v4() }, uSeen: { value: 1 }, uCarve: { value: 0 }, uWear: { value: this.wear }, ...this.deepU }, { defines: this.wear ? { DEEP: 1, WEAR: 1 } : { DEEP: 1 } }); this.rehearse(new THREE.Mesh(new Mason(0.5).block(0, 0, 0, 1, 1, 1).geometry(), this.deepStone));
     this.stone = this.stoneMat(); this.mark('textures');
   }
-  mark(name) { this.marks[name] = Math.round(performance.now()); } // when each part of starting up was done, ms after the page opened
   // Things that are not on stage yet but will be: their programs are built now, not in the middle of play.
   rehearse(...objects) { for (const o of objects) { o.frustumCulled = false; this.warm.add(o); } }
   async compile() {
@@ -79,7 +81,7 @@ export class Stage {
   // Stone, for anything a Mason made. Rooms are dark boxes lit from a doorway.
   stoneMat(rooms = [], o = {}) {
     const A = v4(), B = v4(), D = v4(); rooms.slice(0, 2).forEach((r, i) => { A[i].set(...r.c, 1); B[i].set(...r.h, 0); D[i].set(...r.d, r.k); });
-    return this.mat(SH.builtV, SH.builtF, { uRoomA: { value: A }, uRoomB: { value: B }, uDoor: { value: D }, uSeen: { value: 1 }, uCarve: { value: 0 } }, this.moss ? { ...o, defines: { MOSS: 1, ...o.defines } } : o);
+    return this.mat(SH.builtV, SH.builtF, { uRoomA: { value: A }, uRoomB: { value: B }, uDoor: { value: D }, uSeen: { value: 1 }, uCarve: { value: 0 }, uWear: { value: this.wear } }, this.moss || this.wear ? { ...o, defines: { ...(this.moss && { MOSS: 1 }), ...(this.wear && { WEAR: 1 }), ...o.defines } } : o);
   }
   // Put an object at a place in the world. The eye is always the origin when drawing, so far places stay exact.
   put(object, at, casts = true) { (casts ? this.solid : this.scene).add(object); const e = { object, at }; this.placed.add(e); if (casts) this.dirty(); return e; }
@@ -167,8 +169,11 @@ export class Stage {
   // Somewhere new, all at once.
   // A room of its own, away from the world: only it is drawn, by its own lamps. sky: whether it is open above.
   // lamps: [{ at:[x,y,z] in the world, c:[r,g,b], r: reach }], at most three. null to come back out.
+  // things: what the walker bumps into there, [{ d: { x, y, z, yaw }, solids }]. Given these, the room's light is worked
+  // out as it opens: lamps throw soft shadows, corners are darker, and walls hand on their colour.
   enter(deep) {
-    this.deep = deep; const D = this.deepU; if (!deep) return; D.uDeepAmb.value.fromArray(deep.ambient); D.uDeepFog.value.set(...deep.fog, deep.thick);
+    this.deep = deep; const D = this.deepU; this.baked?.dispose(); this.baked = null; D.uBake.value.x = 0; D.tLit.value = D.tBack.value = this.unlit; if (!deep) return;
+    if (deep.things) this.#bake(deep); D.uDeepAmb.value.fromArray(deep.ambient); D.uDeepFog.value.set(...deep.fog, deep.thick);
     for (let i = 0; i < 3; i++) D.uLampC.value[i].set(...(deep.lamps[i]?.c ?? [0, 0, 0]), deep.lamps[i]?.r ?? 1);
   }
   settle(T, l) { const { x, z } = this.eye; if (l !== undefined) return this.clip.reset(l, x, z, T); for (let i = 0; i < LEVELS; i++) this.clip.reset(i, x, z, T); this.frame = 0; }
@@ -185,8 +190,20 @@ export class Stage {
     this.stars.visible = U.uNight.value > 0.01; this.stars.material.uniforms.uPx.value = Math.max(1.4, this.size.px * 1.35);
     r.setRenderTarget(null); if (!this.warmed) this.#dress(); r.clear(); r.render(this.scene, cam);
   }
+  // Off to one side, so that nothing waits for it; the light comes up over half a second when it is ready.
+  #bake({ things, lamps }) {
+    const o = things[0].d, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], id = this.bakeId = (this.bakeId ?? 0) + 1; for (const s of things[0].solids) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], s.lo[i]); hi[i] = Math.max(hi[i], s.hi[i]); }
+    const room = { lo, hi, things: things.map(({ d, solids }) => ({ solids, yaw: d.yaw, at: [d.x - o.x, d.y - o.y, d.z - o.z] })), lamps: lamps.map(l => ({ c: l.c, r: l.r, at: [l.at[0] - o.x, l.at[1] - o.y, l.at[2] - o.z] })) };
+    const show = (r, x) => {
+      if (id !== this.bakeId || !this.deep) return; const D = this.deepU, tex = d => { const t = new THREE.Data3DTexture(d, ...r.N); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+      this.baked = { ...r, lit: tex(r.lit), back: tex(r.back), from: [o.x + lo[0], o.y + lo[1], o.z + lo[2]], dispose() { this.lit.dispose(); this.back.dispose(); } }; D.tLit.value = this.baked.lit; D.tBack.value = this.baked.back; D.uBakeSize.value.fromArray(r.size); D.uBake.value.set(x, r.top, r.cell);
+    };
+    if (window.BASE_TEST) return show(roomLight(room), 1); // tests want it at once
+    this.bakeShow = show; this.baker ??= new Helper(new URL('./roomlight.js', import.meta.url), m => ({ id: m.id, r: roomLight(m.room) }), a => { if (a.id === this.bakeId) this.bakeShow(a.r, 0.01); }); this.baker.ask({ id, room });
+  }
   #drawDeep() {
     const { eye: e, deep, scene, cam, renderer: r, deepU: D, U } = this, keep = new Set(deep.sky ? [...deep.objects, this.dome, this.stars] : deep.objects), hid = scene.children.filter(o => o.visible && !keep.has(o));
+    if (this.baked) { const f = this.baked.from, b = D.uBake.value; b.x = Math.min(1, b.x + Math.min(0.05, (performance.now() - (this.lastDeep ?? 0)) / 1000) * 2); this.lastDeep = performance.now(); D.uBakeAt.value.set(f[0] - e.x, f[1] - e.y, f[2] - e.z); }
     deep.lamps.forEach((l, i) => { D.uLampP.value[i].set(l.at[0] - e.x, l.at[1] - e.y, l.at[2] - e.z); if (l.flicker) { const t = U.uTime.value, k = 1 + l.flicker * (Math.sin(t * 9.1) * 0.5 + Math.sin(t * 13.7 + 1) * 0.35 + Math.sin(t * 23.3) * 0.25); D.uLampC.value[i].set(l.c[0] * k, l.c[1] * k, l.c[2] * k, l.r); } });
     for (const o of hid) o.visible = false; if (deep.sky) this.stars.visible = U.uNight.value > 0.01; else U.uNight.value = 0;
     r.setRenderTarget(null); r.setClearColor(0, 1); r.clear(); r.render(scene, cam); for (const o of hid) o.visible = true;
@@ -197,22 +214,5 @@ export class Stage {
     this.warmed = true; const hid = [], few = [], { scene, warm, cam, renderer: r } = this;
     scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } const g = o.geometry; if (g?.isInstancedBufferGeometry && g.instanceCount === 0) { few.push(g); g.instanceCount = 1; } });
     r.clear(); r.render(scene, cam); r.render(warm, cam); for (const o of hid) o.visible = false; for (const g of few) g.instanceCount = 0;
-  }
-  // Runs step(dt) every frame, and draws a little coarser when the machine is struggling, finer when it is not.
-  // A step that returns false (paused, on the title) is not counted. hold, when set, takes the frames instead: the speed test.
-  run(step) {
-    let last = 0; const s = this.size;
-    const loop = t => {
-      requestAnimationFrame(loop); const raw = t - last; last = t;
-      if (this.hold) { s.since = 0; return this.hold(raw); }
-      const on = step(Math.min(0.05, raw / 1000)) !== false, counts = on && this.on && !document.hidden; this.on = on; if (!counts) return;
-      this.times[this.timeN++ % 240] = raw; s.ms += (raw - s.ms) * Math.min(0.5, raw / 550); s.since = (s.since ?? 0) + raw; if (s.since > 1000) { s.since = 0; if (s.ms > 21) s.scale = Math.max(0.55, s.scale * (s.ms > 33 ? 0.8 : 0.9)); else if (s.ms < 17.4 && s.scale < 1) s.scale = Math.min(1, s.scale * 1.04); }
-    };
-    requestAnimationFrame(t => { last = t; loop(t); });
-  }
-  // How it has been running over the last few seconds, in words.
-  report() {
-    const a = [...this.times.slice(0, Math.min(240, this.timeN))]; if (a.length < 30) return '';
-    const q = summary(a); return `${q.fps} frames a second, ${q.low} in the slowest hundredth, longest frame ${q.max} ms, sharpness ${Math.round(this.size.scale * 100)}%`;
   }
 }

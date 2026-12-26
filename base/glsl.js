@@ -244,8 +244,12 @@ void main(){
 export const builtF = /* glsl */`
 ${FRAG}
 uniform vec4 uRoomA[2],uRoomB[2],uDoor[2]; uniform float uSeen,uCarve;
+#ifdef WEAR
+uniform vec4 uWear; // damp, rust, cracks, dust
+#endif
 #ifdef DEEP
 uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];
+precision highp sampler3D;uniform sampler3D tLit,tBack;uniform vec3 uBakeAt,uBakeSize,uBake; // light worked out by roomlight.js. uBake: whether there is any, its scale, its cell
 // How much of a lamp gets past whoever is standing there: they are taken as an upright post.
 float hidden(vec3 p,vec3 lamp){
   if(uMan.w<=0.)return 1.;
@@ -305,8 +309,9 @@ void main(){
     #endif
     rn=1.5*(vec3(0.,X.w-.5,X.z-.5)*bl.x+vec3(Z.z-.5,Z.w-.5,0.)*bl.z+vec3(Y.z-.5,0.,Y.w-.5)*bl.y)*(1.-smoothstep(100.,400.,d));bump*=.4;}
   #ifdef DEEP
-  else if(id>5.5){alb=mix(vec3(.60,.40,.22),vec3(.70,.50,.30),n2.x);bump=(n3.zw-.5)*.10;}
+  else if(id>5.5&&id<6.5){alb=mix(vec3(.60,.40,.22),vec3(.70,.50,.30),n2.x);bump=(n3.zw-.5)*.10;}
   #endif
+  else if(id>6.5)alb=mix(vec3(.10,.10,.105),vec3(.17,.165,.16),n2.x)*(.8+.4*s1.x); // iron
   else{gl_FragColor=vec4(film(air(mix(vec3(.30,.22,.10),vec3(.62,.50,.27),vM.z)*(uLightCol*softSand(vP.xz,vP.y+uCam.y)*.13+uAmbUp*.3+flash(vec3(0.,1.,0.))),vP)),1.);return;}
   // courses of stone, no two lengths alike
   float ch=vM.y;
@@ -340,6 +345,28 @@ void main(){
   float ex=1.-smoothstep(0.,ew,ed.x),ey=1.-smoothstep(0.,ew,ed.y),ek=1.-smoothstep(.05,.4,fw);
   bump+=vec2(sign(uv.x)*ex,(uv.y<vF.w*.5?-1.:1.)*ey)*.5*ek;alb*=1.+.18*max(ex,ey)*ek;
   if(abs(g.y)<.7&&id<3.)alb*=.62+.62*stain;
+  #ifdef WEAR
+  float wet=0.;
+  if(id<1.5||id>6.5){ // what years of water, iron and neglect do. No new pictures: the ones above, read again
+    float wall=1.-smoothstep(.35,.7,abs(g.y)),up=smoothstep(.7,.95,g.y),top=vF.w-uv.y,far1=1.-smoothstep(60.,200.,d);
+    vec4 w1=texture2D(tN,(vL.xz+vL.y*vec2(.37,.61))/9.+.17),w2=texture2D(tN,vec2((vL.x+vL.z)/3.1,vL.y/41.)); // w2: runs down the wall
+    float old=(w1.x-.5)*1.6,run=w2.x*.7+w2.y*.3;
+    // skin of the stone gone in patches, with a lit lip round each
+    float gone=w1.y*.62+n2.x*.38,lim=.86-.34*uWear.z,m=smoothstep(lim,lim+.018+fw*.2,gone)*step(.01,uWear.z)*(1.-up),lip=m*(1.-smoothstep(lim+.018,lim+.055,gone));
+    alb=mix(alb,alb*vec3(.60,.55,.52)*(.7+.7*s1.x),m*.85);bump+=((n2.zw-.5)*2.6*lip+(s1.zw-.5)*1.1*m)*far1;
+    // damp: up from the foot, down from the head, and lying on floors; a pale tide line where it dries
+    float rise=uWear.x*1.5+old*.9+(n2.x-.5)*.5-uv.y*.95,leak=(run-.74+.26*uWear.x)*5.-top*.20,pool=(n1.y-.80+.30*uWear.x)*5.;
+    float a=max(max(rise,leak)*wall,pool*up)*step(.01,uWear.x),tide=smoothstep(-.16,-.02,a)*(1.-smoothstep(-.02,.10,a))*wall;wet=smoothstep(0.,.35,a);
+    alb*=mix(vec3(1.),vec3(.43,.46,.45),wet);alb=mix(alb,vec3(.55,.53,.47),tide*.28);
+    float mould=smoothstep(.56,.70,n3.x*.6+n2.y*.4)*wet*wall;alb=mix(alb,vec3(.045,.06,.04),mould*.6);bump*=1.-.45*wet;
+    // rust let down by something iron
+    float rs=smoothstep(.70-.20*uWear.y,.90-.20*uWear.y,w2.y*.65+n3.x*.12+w1.x*.23)*wall*step(.01,uWear.y)*(.45+.55*exp(-top*.35));
+    if(id>6.5)rs=max(rs,smoothstep(.72-.45*uWear.y,.95-.45*uWear.y,n2.x*.6+n3.y*.4));
+    alb=mix(alb,mix(vec3(.30,.115,.035),vec3(.46,.21,.07),n3.x)*(.6+.6*s1.x),rs*.72);
+    // dust on whatever faces up
+    alb=mix(alb,vec3(.40,.37,.32),up*uWear.w*(1.-wet)*(.30+.5*smoothstep(.35,.65,n1.x)));
+  }
+  #endif
   // carving, cut shallow: it reads when the light comes along the wall
   if(vM.w>0.){
     float s=vM.w,f=1.-smoothstep(.05,.22,fw/s);
@@ -349,9 +376,15 @@ void main(){
   }
   n=normalize(g+t*bump.x+b*bump.y+rn);
   #ifdef DEEP
-  { vec3 c=alb*uDeepAmb*(.6+.4*n.y)*under(vP);
-    for(int i=0;i<3;i++){vec3 q=uLampP[i]-vP;float r2=dot(q,q);vec3 l=q/sqrt(r2+1e-4);float r=uLampC[i].w,k=(.10+.90*sat(dot(n,l)*.85+.15)*hidden(vP,uLampP[i]))/(1.+r2/(r*r));c+=alb*uLampC[i].rgb*k;
-      if(id>.5&&id<1.5)c+=uLampC[i].rgb*pow(sat(dot(n,normalize(l+V))),36.)*.10/(1.+r2/(r*r));}
+  { vec4 see=vec4(1.),back=vec4(0.,0.,0.,1.);
+    if(uBake.x>0.){vec3 q=(vP-uBakeAt+g*uBake.z*.8)/uBakeSize;see=mix(see,texture(tLit,q),uBake.x);back=texture(tBack,q);back.rgb*=back.rgb*uBake.y*.95*uBake.x;back.a=min(1.,back.a*1.35);back.a=mix(1.,back.a*back.a,uBake.x);}
+    vec3 c=alb*(uDeepAmb*(.6+.4*n.y)*back.a+back.rgb*mix(1.,back.a,.8))*under(vP);float fill=.10-.08*uBake.x;
+    for(int i=0;i<3;i++){vec3 q=uLampP[i]-vP;float r2=dot(q,q);vec3 l=q/sqrt(r2+1e-4);float r=uLampC[i].w,k=(fill+.90*sat(dot(n,l)*.85+.15)*hidden(vP,uLampP[i])*see[i])/(1.+r2/(r*r));c+=alb*uLampC[i].rgb*k;
+      if(id>.5&&id<1.5)c+=uLampC[i].rgb*pow(sat(dot(n,normalize(l+V))),36.)*.10*see[i]/(1.+r2/(r*r));
+      #ifdef WEAR
+      if(wet>.01)c+=uLampC[i].rgb*pow(sat(dot(normalize(mix(g,n,.6)),normalize(l+V))),60.)*.22*wet*see[i]/(1.+r2/(r*r));
+      #endif
+    }
     if(id>2.5&&id<3.5)c+=vec3(.10,.62,.50)*(.30+.30*n1.x)*(.6+.4*sin(uTime*.35));
     c=mix(uDeepFog.rgb,c,exp(-d*uDeepFog.w));gl_FragColor=vec4(film(c),1.);return; }
   #endif
@@ -518,7 +551,7 @@ ${FRAG}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
 uniform float uShade;
 #ifdef DEEP
-uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];
+uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];precision highp sampler3D;uniform sampler3D tLit,tBack;uniform vec3 uBakeAt,uBakeSize,uBake;
 #endif
 void main(){
   float d=length(vP),id=vM.x;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 g=n;
@@ -531,8 +564,9 @@ void main(){
   vec3 t=normalize(cross(vec3(0.,1.,.01),g)),b=cross(g,t);n=normalize(n+(t*(n1.z-.5)+b*(n1.w-.5))*.9+(t*(n2.z-.5)+b*(n2.w-.5))*.35);
   float cloth=step(id,1.5);
   #ifdef DEEP
-  vec3 c=alb*uDeepAmb*(.7+.3*n.y);
-  for(int i=0;i<3;i++){vec3 q=uLampP[i]-vP;float r2=dot(q,q);vec3 l=q/sqrt(r2+1e-4);float r=uLampC[i].w;c+=alb*uLampC[i].rgb*(.08+.92*sat(dot(n,l))+cloth*.10*sat(-dot(n,l)))/(1.+r2/(r*r));}
+  vec4 see=vec4(1.),back=vec4(0.);if(uBake.x>0.){vec3 q=(vP-uBakeAt)/uBakeSize;see=mix(see,texture(tLit,q),uBake.x);back=texture(tBack,q);back.rgb*=back.rgb*uBake.y*.7*uBake.x;}
+  vec3 c=alb*(uDeepAmb*(.7+.3*n.y)+back.rgb);
+  for(int i=0;i<3;i++){vec3 q=uLampP[i]-vP;float r2=dot(q,q);vec3 l=q/sqrt(r2+1e-4);float r=uLampC[i].w;c+=alb*uLampC[i].rgb*(.08+.92*sat(dot(n,l))+cloth*.10*sat(-dot(n,l)))*see[i]/(1.+r2/(r*r));}
   c=mix(uDeepFog.rgb,c,exp(-d*uDeepFog.w));gl_FragColor=vec4(film(c),1.);
   #else
   vec3 L=uLight;float nl=dot(n,L),sh=softSand(vP.xz,vP.y+uCam.y);if(sh>0.)sh*=builtShadow(vP,g);

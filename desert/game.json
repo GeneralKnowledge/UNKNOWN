@@ -1,0 +1,11 @@
+{
+  "title": "Erg",
+  "link": "https://claude.ai/artifact/3sSvJLpmLKfdgDngF27keJ",
+  "slug": "173d705e-541f-4006-8afa-f26cbbf0247f",
+  "live": "d7e881d",
+  "hold": "a long round is under way in its thread; it goes out when that is finished",
+  "checks": [
+    "node desert/tools/walk.mjs"
+  ],
+  "keeps": "game.st.played = 60"
+}
