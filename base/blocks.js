@@ -97,7 +97,7 @@ export class Mason {
     const c = [[-k0, 0, -k0], [k0, 0, -k0], [k0, 0, k0], [-k0, 0, k0], [-k1, h, -k1], [k1, h, -k1], [k1, h, k1], [-k1, h, k1]].map(p => [p[0] + x + (p[1] ? dx : 0), p[1] + y, p[2] + z + (p[1] ? dz : 0)]);
     this.solidOnly(c); return this;
   }
-  solidOnly(c) { const { p, n, f, m } = this, k = [p.length, n.length, f.length, m.length]; this.hex(c); p.length = k[0]; n.length = k[1]; f.length = k[2]; m.length = k[3]; }
+  solidOnly(c) { const { p, n, f, m } = this, k = [p.length, n.length, f.length, m.length]; this.hex(c); p.length = k[0]; n.length = k[1]; f.length = k[2]; m.length = k[3]; if (this.solids.length) this.solids[this.solids.length - 1].unseen = true; }
   // rest(x, z): the height of the ground there, for stones lying on sand rather than on a floor
   rubble(x, y, z, r, n, s, { rest, ...o } = {}) {
     for (let i = 0; i < n; i++) {
