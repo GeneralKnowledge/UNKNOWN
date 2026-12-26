@@ -66,6 +66,8 @@ def radiated(temperature, co2, thin, thick):
         for j in range(4, -1, -1):
             row = row * y + rows[i, j]
         out = out * x + row
+    if temperature < 150.0:                    # colder than the fit: fall off like any warm body
+        out *= (temperature / 150.0) ** 4
     # The fit is for air full of moisture. Real air is drier where it sinks and lets more heat out there.
     # That stops helping when a hot, steamy atmosphere fills up everywhere.
     if temperature > 260.0:
@@ -164,6 +166,8 @@ class Climate:
 
     def _settle(self, state, co2):
         p = self.planet
+        # Only as much CO2 stays in the air as the coldest place can hold.
+        co2 = min(co2, vapour_pressure("carbon_dioxide", min(state.band_temperatures)) / 1e5)
         # Air scatters light: about 6% for Earth's column. CO2 scatters more than nitrogen per kilogram.
         column = (sum(self.other.values()) + 1.6 * co2 * 1e5 / p.gravity) / EARTH_AIR
         haze = 0.07 * column / (1 + 0.07 * column)

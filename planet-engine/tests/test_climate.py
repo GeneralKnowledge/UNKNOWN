@@ -48,6 +48,25 @@ def test_frozen_earth_thaws():
     assert settle(0.94, 0.05, 220.0) < -20 and settle(0.94, 0.4, 220.0) > 20
 
 
+def test_too_far_to_thaw():
+    """Beyond about 1.27 times Earth's distance a frozen Earth can never thaw: CO2 freezes out at the poles before
+    there is enough of it (Turbet et al. 2017). Not matched."""
+    def thaws(distance):
+        t = np.full(climate.BANDS, 200.0)
+        for total in 10 ** np.arange(-1, 2, 0.05):
+            for _ in range(3):
+                co2 = min(total, climate.vapour_pressure("carbon_dioxide", t.min()) / 1e5)
+                column = 1 + 1.6 * co2 * 1e5 / 9.82 / climate.EARTH_AIR
+                haze = 0.07 * column / (1 + 0.07 * column)
+                t = climate.balance(t, 1361 / 4 / distance**2 * climate.sunlight_by_band(23.4), 0.29, co2,
+                                    1 - (1 - climate.CLOUDS) * (1 - haze), climate.SPREADING_OF_HEAT * column,
+                                    climate.THIN, climate.THICK)
+            if t.mean() > 273:
+                return True
+        return False
+    assert thaws(1.15) and not thaws(1.4)
+
+
 def test_too_much_sun():
     """Three-dimensional models put the steam limit for Earth near 1.10 times today's sunlight (Leconte 2013)."""
     assert settle(1.05) < 30 and settle(1.15) > 55

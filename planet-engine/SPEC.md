@@ -1,6 +1,6 @@
 # Planetary Evolution Engine: v1 specification
 
-One engine that takes a planet's starting conditions and works out what happens to it over billions of years. A new world is a new settings file, never new code. The dark planet is built, with its physics (phase 1) and its life (phase 3). Everything marked *planned* below is a design, open to change.
+One engine that takes a planet's starting conditions and works out what happens to it over billions of years. A new world is a new settings file, never new code. The dark planet is built, with its physics (phase 1) and its life (phase 3). Planets with a sun have a climate (first part of phase 2). Everything marked *planned* below is a design, open to change.
 
 ## Three rules
 
@@ -20,14 +20,14 @@ Modules never call each other. They read and write one shared world state, and e
 | Chemistry | Places where life could be, and the chemicals that reach them | Built |
 | Biosphere | Origin of life, evolution, hunting, extinction | Built, first version |
 | Ocean | Mixes dissolved chemicals between places, applies what life takes and gives | Built |
-| Climate | Sunlight, greenhouse, ice cover, carbon cycle | *Planned, phase 2* |
-| Regions | Latitude bands, depth layers, land height | *Planned, phase 2* |
+| Climate | Sunlight, temperature by latitude, ice cover, carbon dioxide, loss of water. Takes the place of Surface when there is a sun | Built, first version |
+| Regions | Depth layers, separate seas, land height | *Planned* |
 
 A module is a class with four things: the fields it writes, `start`, `step`, and `limit`, the longest step it can safely take. To raise fidelity, swap one module for a better one that writes the same fields.
 
 **Time.** Each step is as long as the most impatient module allows: a thousand years while the first ice forms, ten million once the planet is quiet, one million while anything is alive. Runs can be saved and resumed from checkpoints with an identical result.
 
-**Chance.** Nine poorly known numbers, such as the stiffness of warm ice or how often life starts, are drawn from the seed. The same specification, seed and engine version give the same history. Conclusions come from many seeds, not one.
+**Chance.** Eleven poorly known numbers, such as the stiffness of warm ice or how often life starts, are drawn from the seed. The same specification, seed and engine version give the same history. Conclusions come from many seeds, not one.
 
 ## The border between planet and life
 
@@ -46,6 +46,14 @@ The dark planet has three: the open ocean, hot vents, and water in cracks of the
 - **Origin of life is a dial, not an answer.** Seeds spread the odds over a factor of a hundred and more, and results are reported with that dial next to them. No new life starts while old life is there to eat it.
 
 Known limit: evolution can only combine the kinds of parts the engine knows. New combinations are open-ended, new physics is not.
+
+## Climate
+
+The surface is 18 belts of latitude of equal area. In each, sunlight that is not reflected balances heat radiated away and heat passed to its neighbours. Heat loss through moist air with carbon dioxide comes from a published fit (Kadoya and Tajika, 2019). Ice reflects sunlight, so a planet can be warm or frozen under the same sun, depending on its past.
+
+Volcanoes add carbon dioxide and weathering takes it out, faster when it is warm. Nothing tells the planet what temperature to have; that loop finds it. Four things are matched to today's Earth: clouds, the spread of heat, dry air, and the amounts from volcanoes and weathering. Earth's past is not matched.
+
+Left out: seasons, methane as a greenhouse gas, planets that keep one face to their star, the colour of other stars, and clouds that react to climate.
 
 ## The three experiments
 
@@ -69,9 +77,13 @@ How solid is that? Whether life starts is mostly our own dial. That it lasts lea
 | Europa, stiff part of the ice shell | 23 km | 29 ± 10 km (Juno); heat flow taken from the same paper |
 | Earth, total heat flow today | 40 TW | 46 TW; the plate rule was matched to Earth, so this is a weak check |
 | Hydrogen left over by microbes that eat it with CO₂ | 1 to 100 nM | About the energy limit seen in nature; not matched on purpose |
+| Early Earth under a sun 30% fainter | Stays liquid for 4.5 billion years | Rocks show liquid water for almost all of that time |
+| Warming from doubled CO₂ | 3.1 °C | 2.5 to 4 likely (IPCC, 2021) |
+| Distance beyond which a frozen Earth can never thaw | between 1.25 and 1.3 times Earth's | about 1.27 ([Turbet and others, 2017](https://arxiv.org/abs/1703.04624)) |
+| Sunlight that turns Earth to steam | 1.08 to 1.10 times today's | about 1.10 ([Leconte and others, 2013](https://arxiv.org/abs/1312.3337)); chosen to agree |
 | No energy supply | Life always dies | It must |
 
-Known weak points: the ocean's lifetime depends most on how stiff warm ice is, which is poorly known. Dense ice is taken to seal the sea floor, though salts may pass through it slowly (Hernandez and others, 2022). Supplies of hydrogen, CO₂ and sulphate are scaled from Earth and may be off by ten or more. Most cells live near the smallest size the engine allows, so that limit matters. Freezing of dense ice releases heat that is not counted. "Moderate" tectonics is a halfway blend, not a physical theory.
+Known weak points: Earth never freezes over in these runs, although rocks say it did at least twice. Above about 70 °C the climate only says "too hot". The ocean's lifetime depends most on how stiff warm ice is, which is poorly known. Dense ice is taken to seal the sea floor, though salts may pass through it slowly (Hernandez and others, 2022). Supplies of hydrogen, CO₂ and sulphate are scaled from Earth and may be off by ten or more. Most cells live near the smallest size the engine allows, so that limit matters. Freezing of dense ice releases heat that is not counted. "Moderate" tectonics is a halfway blend, not a physical theory.
 
 ## The projects suggested in the brief
 
@@ -87,4 +99,6 @@ None of them is used so far. Copying GPL code in would put the whole engine unde
 
 ## Next
 
-1. **Phase 2:** a sun, a simple climate by latitude, the carbon cycle. Demonstration: a water world over a billion years, with the same life code.
+1. **Light as food.** Photosynthesis, oxygen, and a limit set by scarce nutrients, so that life can change the air. Until then life on sunlit worlds lives on rock and vents only.
+2. **Paired runs for experiment B** in which only gravity differs.
+3. **Regions:** depth layers and land, needed for the mountain planet.

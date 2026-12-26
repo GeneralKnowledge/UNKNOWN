@@ -1,9 +1,11 @@
-"""Runs the simulations that the viewer shows and writes them to viewer/data. Takes about ten minutes.
+"""Runs the simulations that the viewer shows and writes them to viewer/data. Takes about half an hour.
 
-  python tools/export_viewer.py            everything
-  python tools/export_viewer.py runs       only the full runs with life
+  python tools/export_viewer.py                everything
+  python tools/export_viewer.py runs           only the full runs, for every world
+  python tools/export_viewer.py earth grid     one world, one kind
 """
 
+import itertools
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -26,21 +28,48 @@ from planetengine.state import describe  # noqa: E402
 
 FIELDS = ["ice_thickness", "ocean_depth", "deep_ice", "surface_temperature", "heat_flux",
           "mantle_temperature", "chemical_power", "ocean_temperature", "lithosphere", "melt_rate"]
-SEEDS = 400
+SUNLIT = ["sunlight", "ice_cover", "co2", "coldest", "warmest"]
 SHOWN = range(1, 13)      # full runs to look into, besides the seed in the world file; not chosen by result
-MASSES = [0.1, 0.2, 0.35, 0.6, 1.0, 2.0, 3.5]
-DEPTHS = [3, 10, 20, 40, 80, 150]
-RADIOACTIVITY = [0.4, 0.7, 1.0, 2.0]
-TECTONICS = ["low", "moderate", "high"]
 SAMPLES, GRID_SAMPLES = 300, 60
 TREE = 40                 # species drawn in the family tree
 LISTED = 6                # species listed for each habitat at each moment
 LIFE_EVENTS = ("life", "settles rock", "settles open water", "feeds dead matter with carbon dioxide", "hunters",
                "bodies")
 
+# For each world: how many seeds, the event that ends its good years, the settings the page lets you change
+# (first the values, then where each one goes in the world file).
+WORLDS = {
+    "nereid": {"seeds": 400, "end": "ocean_ends", "options": {
+        "mass": [0.1, 0.2, 0.35, 0.6, 1.0, 2.0, 3.5], "depth": [3, 10, 20, 40, 80, 150], "heat": [0.4, 0.7, 1.0, 2.0],
+        "tectonics": ["low", "moderate", "high"]}},
+    "thalassa": {"seeds": 200, "end": "steam", "options": {
+        "distance": [0.8, 0.9, 0.95, 1.0, 1.1, 1.25, 1.4, 1.6], "mass": [0.35, 0.5, 1.0, 2.0], "depth": [3, 12, 50]}},
+    "earth": {"seeds": 200, "end": "steam", "options": {
+        "distance": [0.72, 0.85, 0.95, 1.0, 1.1, 1.25, 1.4, 1.52, 1.7], "mass": [0.35, 1.0, 2.0],
+        "depth": [0.5, 2.7, 10]}},
+}
+PLACE = {"mass": ("physical", "mass_earth"), "depth": ("hydrosphere", "ocean_depth_km"),
+         "heat": ("interior", "radiogenic_heat"), "tectonics": ("interior", "tectonic_activity"),
+         "distance": ("orbit", "stellar_distance")}
+
 
 def short(value, digits=3):
     return float(f"{value:.{digits}g}")
+
+
+def tracks(world, run, marks=None):
+    """One list for each field, at the samples' own times or at `marks`."""
+    out = []
+    for name in FIELDS + (SUNLIT if world.star else []):
+        if name in ("coldest", "warmest"):
+            pick = min if name == "coldest" else max
+            values = [pick(s["band_temperatures"]) for s in run.samples]
+        else:
+            values = [s[name] for s in run.samples]
+        digits = 5 if name in ("surface_temperature", "coldest", "warmest") else 3
+        out.append([short(x, digits) for x in (values if marks is None else np.interp(
+            marks, [s["time"] for s in run.samples], values))])
+    return out
 
 
 def record(world, run):
@@ -48,24 +77,25 @@ def record(world, run):
         "mass": world.spec["physical"]["mass_earth"],
         "radius_km": round(world.radius / 1e3), "core_km": round(world.core_radius / 1e3),
         "gravity": round(world.gravity / 9.82, 2),
+        "land": short(max(0.0, 1 - world.water / (3.8e6 / (world.gravity / 9.82)))),
         "events": [[short(years, 5), kind, text] for years, kind, text in run.events],
     }
 
 
 def variation(job):
-    """One planet of the grid, without life, on time marks that all of them share."""
-    base, mass, depth, heat, tectonics = job
+    """One changed planet, without life, on time marks that all of them share."""
+    base, choice = job
     spec = json.loads(json.dumps(base))["planet"]
-    spec["physical"] = {"mass_earth": mass}
-    spec["hydrosphere"]["ocean_depth_km"] = depth
-    spec["interior"].update(radiogenic_heat=heat, tectonic_activity=tectonics)
-    spec["biology"]["abiogenesis_enabled"] = False
+    if spec["physical"]["mass_earth"] != choice["mass"]:
+        spec["physical"] = {"mass_earth": choice["mass"]}      # let the engine work out radius and gravity
+    for name, value in choice.items():
+        section, key = PLACE[name]
+        spec[section][key] = value
+    spec["biology"] = {}
     world = planet.build(spec, None)
     run = Simulation(world).run(samples=GRID_SAMPLES)
-    times = [s["time"] for s in run.samples]
     marks = sample_times(world.duration_years * YEAR, GRID_SAMPLES)
-    tracks = [[short(x) for x in np.interp(marks, times, [s[name] for s in run.samples])] for name in FIELDS]
-    return {"depth": depth, "heat": heat, "tectonics": tectonics, **record(world, run), "tracks": tracks}
+    return {**choice, **record(world, run), "tracks": tracks(world, run, marks)}
 
 
 def species(one):
@@ -126,14 +156,20 @@ def life(run):
             "species": {i: species(known[i]) for i in sorted(listed)}}
 
 
+def defaults(base):
+    """The world file's own value for every setting."""
+    return {name: base["planet"][section][key] for name, (section, key) in PLACE.items()
+            if key in base["planet"].get(section, {})}
+
+
 def full(job):
     base, seed = job
     world = planet.build(base, seed)
     run = Simulation(world).run(samples=SAMPLES)
-    out = {"seed": seed, "depth": 80, "heat": 0.7, "tectonics": "moderate", **record(world, run),
+    out = {"seed": seed, **defaults(base), **record(world, run),
            "draws": {k: short(v) for k, v in world.draws.items()},
            "years": [short(s["time"] / YEAR, 6) for s in run.samples],
-           "tracks": [[short(s[name]) for s in run.samples] for name in FIELDS]}
+           "tracks": tracks(world, run)}
     if any(s["lineages"] for s in run.samples):
         out["life"] = life(run)
     return out
@@ -148,7 +184,7 @@ def dump(path, value):
     path.write_text(json.dumps(value, separators=(",", ":")) + "\n")
 
 
-def full_runs(base, data):
+def full_runs(name, base, data):
     own = base["planet"]["simulation"]["random_seed"]
     with ProcessPoolExecutor() as pool:
         runs = list(pool.map(full, [(base, seed) for seed in (own, *SHOWN)]))
@@ -158,35 +194,44 @@ def full_runs(base, data):
                                "species": run.get("life", {}).get("count", 0)} for run in runs])
 
 
-def grid(base, data):
-    jobs = [(base, m, d, h, t) for m in MASSES for d in DEPTHS for h in RADIOACTIVITY for t in TECTONICS]
+def grid(name, base, data):
+    options = WORLDS[name]["options"]
+    own = {**defaults(base), "mass": base["planet"]["physical"]["mass_earth"]}
+    jobs = [(base, {**{k: own[k] for k in options}, **dict(zip(options, values))})
+            for values in itertools.product(*options.values())]
     with ProcessPoolExecutor() as pool:
-        worlds = list(pool.map(variation, jobs, chunksize=8))
+        worlds = list(pool.map(variation, jobs, chunksize=2))
     (data / "grid.json").write_text("[\n" + ",\n".join(
         json.dumps(g, separators=(",", ":")) for g in worlds) + "\n]\n")
 
 
-def seeds(base, data):
-    results = ensemble.many(base, SEEDS)
-    duration = planet.build(base, None).duration_years
+def seeds(name, base, data):
+    count, end, options = (WORLDS[name][k] for k in ("seeds", "end", "options"))
+    results = ensemble.many(base, count)
+    world = planet.build(base, None)
+    duration = world.duration_years
     ages = [duration * i / 50 for i in range(51)]
-    ends = [r["ocean_ends"] or duration for r in results]
+    ends = [r[end] or duration for r in results]
     alive = [r for r in results if r["life_begins"] is not None]
+    last = [r["track"][-1] for r in results]
     dump(data / "about.json", {
-        "engine": __version__, "fields": FIELDS, "about": describe(), "habitats": HABITATS,
+        "engine": __version__, "name": world.name, "sun": bool(world.star), "life": world.life["origin"],
+        "fields": FIELDS + (SUNLIT if world.star else []), "about": describe(), "habitats": HABITATS,
         "chemicals": chemicals.NAMES, "donors": [d[0] for d in chemicals.DONORS],
         "acceptors": [a[0] for a in chemicals.ACCEPTORS],
         "grid_years": [short(t / YEAR, 6) for t in sample_times(duration * YEAR, GRID_SAMPLES)],
-        "options": {"mass": MASSES, "depth": DEPTHS, "heat": RADIOACTIVITY, "tectonics": TECTONICS},
+        "options": options, "own": {k: v for k, v in defaults(base).items() if k in options},
         "seeds": {
-            "count": SEEDS, "ages": ages,
-            "ocean": [ensemble.share_alive(results, "ocean_ends", a) for a in ages],
+            "count": count, "ages": ages, "end": end, "ended": sum(r[end] is not None for r in results),
+            "good": [ensemble.share_alive(results, end, a) for a in ages],
             "contact": [ensemble.share_alive(results, "contact_ends", a) for a in ages],
             "living": [ensemble.share_living(results, a) for a in ages],
-            "ocean_ends": [short(quantile(ends, q)) for q in (0.05, 0.5, 0.95)],
+            "froze": sum("snowball" in r["events"] for r in results),
+            "ends": [short(quantile(ends, q)) for q in (0.05, 0.5, 0.95)],
+            "last_temperature": [short(quantile([row[8] for row in last], q)) for q in (0.05, 0.5, 0.95)],
             "began": len(alive), "alive_at_end": sum(r["alive_at_end"] for r in alive),
             "life_events": {kind: sum(kind in r["events"] for r in alive) for kind in LIFE_EVENTS},
-            "influence": ensemble.influence(results, "ocean_ends", duration),
+            "influence": ensemble.influence(results, end, duration),
             "life_influence": {name: ensemble.rank_correlation([r["draws"][name] for r in results],
                                                                [float(r["life_begins"] is not None) for r in results])
                                for name in results[0]["draws"]}},
@@ -194,13 +239,18 @@ def seeds(base, data):
 
 
 def main():
-    base = yaml.safe_load((ROOT / "worlds/nereid.yaml").read_text())
-    data = ROOT / "viewer/data"
-    data.mkdir(exist_ok=True)
-    for name, job in (("runs", full_runs), ("grid", grid), ("seeds", seeds)):
-        if len(sys.argv) < 2 or name in sys.argv[1:]:
-            job(base, data)
-            print(name, "written")
+    asked = set(sys.argv[1:])
+    jobs = {"runs": full_runs, "grid": grid, "seeds": seeds}
+    for name in WORLDS:
+        if asked & set(WORLDS) and name not in asked:
+            continue
+        base = yaml.safe_load((ROOT / f"worlds/{name}.yaml").read_text())
+        data = ROOT / "viewer/data" / name
+        data.mkdir(parents=True, exist_ok=True)
+        for kind, job in jobs.items():
+            if not asked & set(jobs) or kind in asked:
+                job(name, base, data)
+                print(name, kind, "written", flush=True)
 
 
 if __name__ == "__main__":

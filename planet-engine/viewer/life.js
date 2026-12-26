@@ -98,7 +98,7 @@ export function createLife(about, goTo) {
     $('places').replaceChildren(...life.moments[moment].map(([amount, count, list, hydrogen], i) => {
       const box = el('div', null, 'place'), cells = el('div', null, 'cells');
       const closed = hydrogen == null;
-      box.append(el('h3', texts[i]), el('p', closed ? (i ? 'Closed. Ice covers the sea floor or the volcanoes are out.' : 'Frozen solid.')
+      box.append(el('h3', texts[i]), el('p', closed ? (i ? 'Closed. Ice covers the sea floor or the volcanoes are out.' : 'Frozen solid, or gone.')
         : count ? `${count} ${count === 1 ? 'species' : 'species'}, ${mass(amount)}.` : i ? 'Empty.' : 'Empty. The food is spread too thin here.'));
       cells.append(...list.filter(([, x], n) => n === 0 || x > 1e-3 * list[0][1]).slice(0, 4).map(([id]) => {
         const b = el('button');
@@ -129,7 +129,7 @@ export function createLife(about, goTo) {
     },
 
     now(t) {
-      if (!life) { $('lifeNow').textContent = run?.seed == null ? 'Life is calculated for Nereid only so far.' : 'Nothing ever lives in this run. Try another seed below.'; return; }
+      if (!life) { $('lifeNow').textContent = run?.seed == null ? 'Life is not calculated for changed planets yet.' : 'Nothing ever lives in this run. Try another seed below.'; return; }
       if (axis) { axis.cursor.setAttribute('x1', axis.x(t)); axis.cursor.setAttribute('x2', axis.x(t)); }
       let i = 0;
       while (i < run.years.length - 1 && run.years[i + 1] <= t) i++;
@@ -145,11 +145,11 @@ export function createLife(about, goTo) {
       places();
     },
 
-    tree(left, right) {
+    tree() {
       axis = null;
       const svg = $('tree').firstElementChild, tip = $('tree').lastElementChild, w = svg.clientWidth, h = svg.clientHeight;
       if (!life || !w) return;
-      left = 6; right = 8;
+      const left = 6, right = 8;
       const end = run.years.at(-1), start = Math.max(0, run.events.find((e) => e[1] === 'life')[0] - 0.02 * end);
       const top = 8, bottom = 26, x = (t) => left + (w - left - right) * Math.max(0, t - start) / (end - start);
       const children = new Map(), rows = new Map(), lines = new Map();
@@ -178,7 +178,7 @@ export function createLife(about, goTo) {
         svg.append(line);
       }
       const step = end - start > 2.5e9 ? 1e9 : 5e8;
-      for (let t = Math.ceil(start / step) * step; t <= end; t += step) svg.append(node('text', { x: x(t), y: h - 6, 'text-anchor': t >= end ? 'end' : x(t) < 12 ? 'start' : 'middle' }, t >= end ? `${t / 1e9} ${w < 500 ? 'bn' : 'billion years'}` : t / 1e9));
+      for (let t = Math.ceil(start / step) * step; t <= end; t += step) if (t >= end * 0.999 || x(t) < w - 110) svg.append(node('text', { x: x(t), y: h - 6, 'text-anchor': t >= end ? 'end' : x(t) < 12 ? 'start' : 'middle' }, t >= end * 0.999 ? `${t / 1e9} ${w < 500 ? 'bn' : 'billion years'}` : t / 1e9));
       const cursor = node('line', { y1: 0, y2: h - bottom, stroke: 'var(--hot)', 'stroke-width': 2 });
       svg.append(cursor);
       svg.setAttribute('aria-label', `Family tree of ${life.tree.length} species. The list of places above has the same species as buttons.`);

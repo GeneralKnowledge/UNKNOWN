@@ -19,9 +19,9 @@ export function createGlobe(box) {
 
   const shared = {
     core: { value: 0.55 }, rock: { value: 0.9 }, bed: { value: 0.92 }, sea: { value: 0.95 },
-    lid: { value: 0.03 }, heat: { value: 1 }, melt: { value: 0 }, frost: { value: 1 }, time: { value: 0 },
+    lid: { value: 0.03 }, heat: { value: 1 }, melt: { value: 0 }, frost: { value: 1 }, time: { value: 0 }, cover: { value: 1 }, land: { value: 0 },
   };
-  const names = 'uniform float core,rock,bed,sea,lid,heat,melt,frost,time;varying vec3 at;varying vec3 facing;';
+  const names = 'uniform float core,rock,bed,sea,lid,heat,melt,frost,time,cover,land;varying vec3 at;varying vec3 facing;';
   const vertexShader = `varying vec3 at;varying vec3 facing;void main(){at=position;facing=normalize(mat3(modelMatrix)*normal);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 
@@ -35,8 +35,15 @@ export function createGlobe(box) {
       vec3 ice=mix(vec3(.53,.62,.70),vec3(.86,.91,.92),smoothstep(.3,.65,big+.25*fine));
       ice=mix(ice,vec3(.93,.88,.86),frost*.4*smoothstep(.45,.6,fine));
       ice=mix(ice,vec3(.36,.30,.42),line*.55);
-      vec3 water=vec3(.10,.27,.40)+.06*fine;
-      vec3 col=mix(water,ice,step(sea,.9995));
+      vec3 water=vec3(.07,.24,.40)+.06*fine;
+      // Land where the noise is high; ice from the poles down to the latitude that gives the right share.
+      float shore=smoothstep(-.012,.012,big-mix(.80,.34,land))*step(.001,land);
+      vec3 ground=mix(vec3(.36,.30,.24),vec3(.50,.41,.31),smoothstep(.35,.65,fine));
+      vec3 col=mix(water,ground,shore);
+      float edge=1.-cover+.10*(fine-.47);
+      col=mix(col,ice,max(step(.999,cover),smoothstep(edge-.02,edge+.02,abs(normalize(at).y))*step(.001,cover)));
+      float cloud=smoothstep(.50,.72,fbm(vec3(p.x*2.6,p.y*6.,p.z*2.6)+fine*.8+time*.004));
+      col=mix(col,vec3(.93,.94,.95),cloud*.75*(1.-frost));
       float light=max(0.,dot(facing,normalize(vec3(-.55,.6,.65))));
       col*=.10+1.0*pow(light,.85);
       gl_FragColor=vec4(pow(col,vec3(.95)),1.);}`,
