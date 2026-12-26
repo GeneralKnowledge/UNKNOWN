@@ -1,8 +1,10 @@
 // What the vanished people built.
 // Local space: y 0 is the ground the thing was placed on, -z is its front.
 import { Mason, PALE, DARK, VOID, GREEN, ROCK } from 'base/blocks.js';
+import { all, skin, egg } from 'base/forms.js';
+import { noise } from 'base/random.js';
 import { onGiant } from './giant.js';
-import { worldToLocal, localToWorld, builtNear, sample } from './world.js';
+import { worldToLocal, localToWorld, builtNear, sample, CORNERS, MIDDLE, placedType } from './world.js';
 
 // A watcher. No face: where a head should be, a broken ring.
 export function watcher(b, k, x = 0, y = 0, z = 0, o = {}) {
@@ -15,6 +17,17 @@ export function watcher(b, k, x = 0, y = 0, z = 0, o = {}) {
   S(0, 12.6, 0, 1.2, 0.9, 1.1, {});
   b.ring(x, y + 15.3 * k, z, 1.75 * k, 0.62 * k, 0.8 * k, { n: 22, gap: 0.3, from: Math.PI / 2, course: 0, solid: k > 1.5, ...o });
 }
+
+// The mark: three rings and what lies between them, turned as the three places really lie. The one you stand in is filled.
+export function mark(b, d, x, y, z, R, { self = d.type, thick = 0.05, mat = GREEN, middle = true } = {}) {
+  for (const t of CORNERS) {
+    const p = placedType(t), a = p.x - MIDDLE[0], c = p.z - MIDDLE[1], l = Math.hypot(a, c), [u, v] = worldToLocal(d, d.x + a / l * R, d.z + c / l * R), o = { mat, solid: false, course: 0 };
+    b.ring(x + u, y, z + v, R * 0.22, R * 0.09, thick, { ...o, n: 24, gap: 0.3, pitch: Math.PI / 2 }); if (self === t || self === 'all') b.ring(x + u, y, z + v, R * 0.07, R * 0.13, thick, { ...o, n: 12, gap: 0, pitch: Math.PI / 2 });
+  }
+  if (middle) b.block(x, y - thick / 2, z, R * 0.1, thick, R * 0.1, { mat: DARK, solid: false });
+}
+// The same cut small in an upright face, for those who know it. (x, y, z) is its middle, n the way the face looks: [0, 1] is +z.
+export function smallMark(b, x, y, z, n, R) { for (let i = 0; i < 3; i++) { const a = Math.PI / 2 + i * 2.0944, u = Math.cos(a) * R, w = R * 0.34; b.block(x + n[1] * u, y + Math.sin(a) * R - w / 2, z - n[0] * u, n[0] ? 0.03 : w, w, n[0] ? w : 0.03, { mat: DARK, solid: false }); } }
 
 const BUILD = {
   temple(b, d) {
@@ -58,7 +71,13 @@ const BUILD = {
       }
       b.box(s * 17 - 1.9, s * 17 + 1.9, 37.1, 40, -26.9, -1.8, { course: 0, glyph: 2.6 });
       // the hall
-      b.box(s > 0 ? 29 : -34, s > 0 ? 34 : -29, 14, 40, 2, 62, { course: 2.2 });
+      const wall = (x0, x1, y0, y1, z0, z1, o) => b.box(Math.min(s * x0, s * x1), Math.max(s * x0, s * x1), y0, y1, z0, z1, { course: 2.2, ...o }); wall(29, 34, 17, 40, 2, 62);
+      if (s < 0) wall(29, 34, 14, 17, 2, 62); else { wall(29, 34, 14, 17, 2, 48.2); wall(29, 34, 14, 17, 51.8, 62); wall(33.4, 34, 14, 17, 48.2, 51.8); wall(29, 30.2, 14, 17, 48.2, 49, { course: 0 }); wall(29, 30.2, 14, 17, 51, 51.8, { course: 0 }); wall(29, 30.2, 16.2, 17, 49, 51, { course: 0 }); }
+      // the walls are faced with great stones. One of them does not belong to the wall
+      for (let j = 0; j < 3; j++) for (let z = 3; z < 61.9;) {
+        const loose = s > 0 && j === 0, to = Math.min(62, z + 1.7 + 1.3 * b.r()), end = loose && z < 49 && to > 47.4 ? 49 : loose && z === 49 ? 51 : 62 - to < 1 ? 62 : to, out = 28.62 - 0.1 * b.r();
+        if (loose && z === 49) b.slab = { id: 'temple', x0: 28.56, x1: 30.1, y0: 14, y1: 16.19, z0: 49.02, z1: 50.98, n: [1, 0] }; else wall(out, 29.02, 14 + j * 2.2, 14 + (j + 1) * 2.2 - 0.015, z + 0.012, end - 0.012, { course: 0 }); z = end;
+      }
       b.box(s > 0 ? 3.6 : -34, s > 0 ? 34 : -3.6, 14, 40, -2, 3, { course: 2.2, glyph: 0 });
       b.box(s * 5.2 - 1.6, s * 5.2 + 1.6, 14, 33.4, -2.7, -1.9, { mat: DARK, course: 0, glyph: 2.4 });
       for (let i = 0; i < 4; i++) { b.block(s * 15, 14, 12 + i * 13, 4.6, 0.9, 4.6, { mat: DARK }); b.pillar(s * 15, 14.9, 12 + i * 13, 1.4, 2.3, 25.1, { course: 1.6 }); }
@@ -70,6 +89,8 @@ const BUILD = {
     b.ring(0, 27.5, 61.2, 8.5, 2, 1.4, { mat: GREEN, n: 44, gap: 0.2, course: 0 });
     for (const s of [-1, 1]) for (let j = 0; j < 3; j++) b.box(s * 20 - 5.5, s * 20 + 5.5, 16.5 + j * 6.4, 21.9 + j * 6.4, 61.6, 62.01, { mat: DARK, glyph: 1.35 });
     b.block(0, 14, 38, 8, 0.55, 8, { mat: DARK }); b.block(0, 14.55, 38, 5.6, 0.5, 5.6, { mat: PALE, tx: 0.9, tz: 0.9 });
+    mark(b, d, 0, 14.02, 9.5, 1.9);
+    { b.block(32.35, 14, 50, 1.35, 0.7, 2.7, { mat: DARK, course: 0 }); smallMark(b, 33.39, 16.1, 50, [-1, 0], 0.3); } // what the loose stone hides; figure.js lays something on the table
     // lines in the floor, each pointing at something a long way off
     const all = builtNear(0, 0, 3300, 6000).filter(p => p.type !== 'temple' && ['ring', 'door', 'mountain', 'needle', 'village', 'statue', 'vault', 'blades'].includes(p.type)).slice(0, 9);
     for (const p of all) {
@@ -87,7 +108,7 @@ const BUILD = {
     for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.42 + Math.PI; b.block(43 + Math.cos(a) * 10, -6, Math.sin(a) * 9.4, 1.5, 1.1, 1.5, { yaw: -a, mat: i === 5 ? DARK : PALE }); b.block(43 + Math.cos(a) * 10.9, -6, Math.sin(a) * 10.2, 0.4, 2.7, 1.5, { yaw: -a, mat: i === 5 ? DARK : PALE }); }
     b.box(28.0, 28.3, -5, 3, -9, 9, { mat: DARK, glyph: 1.3 });
     b.box(30, 56, -5, 3, 11.7, 12, { glyph: 1.6 }); b.box(30, 56, -5, 3, -12, -11.7, { glyph: 1.6 });
-    b.rooms.push({ c: [0, 27, 32.5], h: [29, 13.05, 29.6], d: [0, 24, 2], k: 260 }, { c: [43, -1, 0], h: [15.05, 5.05, 12.05], d: [60, -3, 0], k: 70 });
+    b.rooms.push({ c: [0, 27, 32.5], h: [33.8, 13.05, 29.6], d: [0, 24, 2], k: 420 }, { c: [43, -1, 0], h: [15.05, 5.05, 12.05], d: [60, -3, 0], k: 70 });
     b.rooms[0].sky = true;
   },
   ring(b, d, rest) {
@@ -180,7 +201,15 @@ const BUILD = {
   arena(b, d, rest) { // seats too high for us, round a floor with one mark on it
     for (let r = 0; r < 5; r++) { const R = 92 + r * 11.5, n = 30 + r * 4, H = 5.5 + r * 6.4; for (let i = 0; i < n; i++) { const a = i / n * 6.28318, g = Math.abs(((a + 1.5708) % 3.14159) - 1.5708); if (g > 1.44 || b.r() < 0.05 + 0.035 * r) continue; const e = Math.sin(a * 1.5 + d.seed * 9) > 0.86 ? 0.45 + 0.3 * b.r() : 1; b.block(Math.cos(a) * R, -9, Math.sin(a) * R, 12, H * e + 9, 6.28318 * R / n * 0.985, { yaw: -a, course: 2.6 }); } }
     for (const s of [-1, 1]) for (const w of [-1, 1]) { b.block(w * 15, -9, s * 104, 11, 62, 34, { tx: 0.7, tz: 0.8, course: 2.8 }); b.box(w * 15 - 4, w * 15 + 4, 24, 32, s * 104 - 15.6, s * 104 + 15.6, { mat: DARK, glyph: 3.6, course: 0 }); }
-    b.box(-20, 20, 50, 60, 92, 116, { course: 2.8, glyph: 5 }); b.ring(0, 0.2, 0, 46, 5, 2.2, { pitch: Math.PI / 2, n: 64, gap: 0.22, mat: DARK }); b.block(0, -3, 0, 7, 5, 7, { mat: DARK, glyph: 1.6 }); b.pillar(0, 2, 0, 1.1, 1.8, 13, { mat: GREEN, course: 0 }); b.rubble(50, 0, -40, 50, 16, 5, { rest });
+    b.box(-20, 20, 50, 60, 92, 116, { course: 2.8, glyph: 5 }); b.ring(0, 0.2, 0, 46, 5, 2.2, { pitch: Math.PI / 2, n: 64, gap: 0.22, mat: DARK }); b.block(0, -3, 0, 7, 5, 7, { mat: DARK, glyph: 1.6 }); if (d.id === placedType('arena').id) mark(b, d, 0, -1.4, 0, 26, { thick: 4.6, middle: false }); b.pillar(0, 2, 0, 1.1, 1.8, 13, { mat: GREEN, course: 0 }); b.rubble(50, 0, -40, 50, 16, 5, { rest });
+  },
+  shaft(b, d, rest) { // rocks, like any others, until you are between them
+    const parts = [], lie = (x, z, w, h, l, up = 0) => { const y = Math.min(rest(x, z), 0.5) + up, e = egg([x, y + h * 0.30, z], [w * 0.55, h * 0.72, l * 0.55]); parts.push(e, egg([x + (b.r() - 0.5) * w * 0.7, y + h * 0.1, z + (b.r() - 0.5) * l * 0.6], [w * 0.5, h * 0.45, l * 0.5])); const a = w * 0.36, c = l * 0.36; b.solidOnly([[x - a * 1.2, y - 2, z - c * 1.2], [x + a * 1.2, y - 2, z - c * 1.2], [x + a * 1.2, y - 2, z + c * 1.2], [x - a * 1.2, y - 2, z + c * 1.2], [x - a * 0.7, y + h * 0.95, z - c * 0.7], [x + a * 0.7, y + h * 0.95, z - c * 0.7], [x + a * 0.7, y + h * 0.95, z + c * 0.7], [x - a * 0.7, y + h * 0.95, z + c * 0.7]], ROCK); };
+    lie(-5.6, -9, 5.6, 5.5, 7.5); lie(5.4, -10.4, 5.2, 3.6, 6.5); lie(-5.8, -1, 6.4, 8.5, 8); lie(6, -2, 6.6, 6.4, 8.5); lie(0.4, 6, 10.5, 10, 7.5); lie(-1.5, -21.5, 7, 4.2, 4.6); lie(12.5, 2, 4.6, 3, 5.4); lie(-13, -14, 5, 2.4, 4.4); parts.push(egg([0.2, 4.1, -2.2], [6.2, 1.6, 4.4]));
+    b.skin(all(skin({ parts, rough: (x, y, z) => 0.55 * noise(x / 3.1, (y + z) / 3.4, 71) + 0.22 * noise((x + z) / 1.1, y / 1.1, 72) + 0.16 * Math.sin(y * 3.1 + 2 * noise(x / 6, z / 6, 73)), most: 1, cell: 0.55, melt: 0.9, floor: -2 })).geometry); b.rubble(0, 0, -6, 19, 18, 0.9, { rest, mat: ROCK });
+    b.box(-1.25, 1.25, -7.4, 0.02, -15, -12.9, { course: 0 }); for (let i = 0; i < 14; i++) b.box(-1.25, 1.25, -7.4, -0.05 - i * 0.44, -13 + i * 0.86, -12.12 + i * 0.86, { course: 0 }); for (const s of [-1, 1]) b.box(s > 0 ? 1.25 : -2.6, s > 0 ? 2.6 : -1.25, -7.6, 0.35, -14.6, 1.2, { course: 1.1 });
+    b.box(-1.25, 1.25, -7.6, -5.75, -1.2, 1.2, { course: 0, mat: DARK }); b.box(-1.25, 1.25, -2.9, 0.4, -2.4, 1.2, { course: 1.1 }); b.box(-1.25, 1.25, -5.76, -2.9, 1.0, 1.3, { mat: VOID });
+    b.ring(0, -4.35, -1.05, 1.42, 0.34, 0.5, { mat: DARK, n: 30, gap: 0.42, course: 0, solid: false }); b.box(-1.25, 1.25, -5.75, -2.9, -0.3, -0.25, { mat: VOID, solid: false }); b.gates.push({ x: 0, w: 1.2, z0: -0.7, z1: 0.8 });
   },
   bowl(b) { // rows of seats looking down at nothing
     for (let r = 0; r < 6; r++) { const R = 11 + r * 3.9, n = 14 + r * 4; for (let i = 0; i < n; i++) { const a = i / n * 6.283; if (Math.abs(((a + 1.571) % 6.283) - 3.1416) > 2.9 || b.r() < 0.12) continue; const y = -11 * (1 - (R / 34) ** 2); b.block(Math.cos(a) * R, y - 1, Math.sin(a) * R, 1.3, 1.9, 6.283 * R / n * 0.93, { yaw: -a, course: 0 }); } }

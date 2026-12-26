@@ -234,7 +234,7 @@ void main(){
   #endif
   vL=lp;
   #ifdef LIVE
-  float bent=max(aLive,0.);lp.y+=bent*uStir.x*(1.2-.5*bent)+max(-aLive,0.)*uStir.y;lp.z-=bent*bent*uStir.x*.9;
+  float bent=max(aLive,0.);lp.y+=bent*uStir.x*(1.2-.5*bent)*(.62+.38*sin(uStir.z-lp.x*.13))+max(-aLive,0.)*uStir.y;lp.z-=bent*bent*uStir.x*.9;
   #endif
   vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vN=mat3(modelMatrix)*ln;vF=aFace;vM=aMat;
   vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
