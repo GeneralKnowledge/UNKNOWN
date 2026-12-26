@@ -98,6 +98,7 @@ export function createGlobe(box) {
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }).observe(box);
 
   function draw(now) {
+    if (!box.isConnected) { renderer.dispose(); renderer.forceContextLoss(); return; }
     if (visible && (dirty || !still)) {
       shared.time.value = still ? 0 : now / 1000;
       // The cut stays turned towards the viewer and sways a little.

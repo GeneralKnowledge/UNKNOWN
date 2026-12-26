@@ -30,363 +30,370 @@ const PLACES = {
   thalassa: { tab: 'Thalassa', what: 'Endless ocean', title: 'Thalassa, an endless ocean', start: 3.6e9 },
   earth: { tab: 'Earth', what: 'The check', title: 'Earth, to check the engine', start: 4.5e9 },
 };
-const place = location.hash.slice(1) in PLACES ? location.hash.slice(1) : 'nereid';
-const [data, runs] = await Promise.all([load(`${place}/about`), load(`${place}/runs`)]);
-const own = await load(`${place}/seed-${runs[0].seed}`);
-const END = own.years.at(-1), SUN = data.sun;
-const F = Object.fromEntries(data.fields.map((name, i) => [name, i]));
-let world = own, shown = own, years = own.years, now = 0, playing = 0, globe = null, grid = null;
-const choice = { ...data.own };
-$('worlds').append(...Object.entries(PLACES).map(([id, p]) => {
-  const a = el('a', p.tab);
-  a.href = `#${id}`;
-  a.append(el('span', p.what));
-  if (id === place) a.setAttribute('aria-current', 'page');
-  return a;
-}));
-addEventListener('hashchange', () => location.reload());
-document.body.classList.toggle('sunlit', SUN);
-const endText = (w) => `${trim(END / 1e9, 1)} ${w < 500 ? 'bn' : 'billion years'}`;
-const HOT = 1000;   // the engine stops working out temperatures once the oceans have boiled
-const celsius = (k) => k > HOT ? 'too hot to calculate' : `${Math.round(k - 273.15)} °C`;
-const gas = (bar) => (bar < 2e-6 ? 'almost none' : bar < 1e-3 ? `${Math.round(bar * 1e6)} ppm` : `${Number(bar.toPrecision(2))} bar`);
+const page = document.querySelector('main').innerHTML, top = document.querySelector('header').innerHTML;
 
-// One moment of the run, between two recorded samples.
-function at(t) {
-  let i = 1;
-  while (i < years.length - 1 && years[i] < t) i++;
-  const f = Math.min(1, Math.max(0, (t - years[i - 1]) / (years[i] - years[i - 1] || 1)));
-  return (name) => { const track = world.tracks[F[name]]; return track[i - 1] + (track[i] - track[i - 1]) * f; };
-}
+// Fills the page with one world. Choosing another world starts again from the empty page.
+async function start(place) {
+  document.querySelector('header').innerHTML = top;
+  document.querySelector('main').innerHTML = page;
+  const [data, runs] = await Promise.all([load(`${place}/about`), load(`${place}/runs`)]);
+  const own = await load(`${place}/seed-${runs[0].seed}`);
+  const END = own.years.at(-1), SUN = data.sun;
+  const F = Object.fromEntries(data.fields.map((name, i) => [name, i]));
+  let world = own, shown = own, years = own.years, now = 0, playing = 0, globe = null, grid = null;
+  const choice = { ...data.own };
+  $('worlds').append(...Object.entries(PLACES).map(([id, p]) => {
+    const a = el('button', p.tab);
+    a.onclick = () => { if (id !== place) { stop(); start(id).then(() => { scrollTo(0, 0); $('worlds').querySelector('[aria-current]').focus(); }); } };
+    a.append(el('span', p.what));
+    if (id === place) a.setAttribute('aria-current', 'page');
+    return a;
+  }));
+  document.body.classList.toggle('sunlit', SUN);
+  const endText = (w) => `${trim(END / 1e9, 1)} ${w < 500 ? 'bn' : 'billion years'}`;
+  const HOT = 1000;   // the engine stops working out temperatures once the oceans have boiled
+  const celsius = (k) => k > HOT ? 'too hot to calculate' : `${Math.round(k - 273.15)} °C`;
+  const gas = (bar) => (bar < 2e-6 ? 'almost none' : bar < 1e-3 ? `${Math.round(bar * 1e6)} ppm` : `${Number(bar.toPrecision(2))} bar`);
 
-function drawNow() {
-  const v = at(now), F0 = world.tracks[F.ocean_depth][0] + world.tracks[F.ice_thickness][0];
-  const ice = v('ice_thickness'), ocean = v('ocean_depth'), deep = v('deep_ice');
-  $('age').textContent = age(now);
-  const facts = SUN ? [
-    ['Average surface', celsius(v('surface_temperature'))],
-    ['Coldest and warmest belt', v('coldest') > 360 ? 'no difference' : `${Math.round(v('coldest') - 273.15)} and ${celsius(v('warmest'))}`],
-    ['Under ice', `${Math.round(v('ice_cover') * 100)}%`],
-    ['Carbon dioxide', gas(v('co2'))],
-    ['Sunlight, Earth now = 100', `${Math.round(v('sunlight') / 13.61)}`],
-    ['Ocean', ocean < 1 ? (v('surface_temperature') > 360 ? 'boiled away' : 'none') : `${km(ocean)} deep`],
-    ['Heat from below', `${trim(v('heat_flux') * 1000, 0)} mW/m²`],
-  ] : [
-    ['Surface', `${Math.round(v('surface_temperature') - 273.15)} °C`],
-    ['Ice shell', km(ice)],
-    ['Liquid ocean', km(ocean)],
-    ['Dense ice on the sea floor', km(deep)],
-    ['Heat from below', `${trim(v('heat_flux') * 1000, 0)} mW/m²`],
-    ['Mantle', `${Math.round(v('mantle_temperature') - 273.15).toLocaleString('en')} °C`],
-    ['Energy microbes could use', power(v('chemical_power'))],
-  ];
-  $('facts').replaceChildren(...facts.map(([k, x]) => { const d = el('div'); d.append(el('dt', k), el('dd', x)); return d; }));
-  for (const b of $('history').querySelectorAll('button')) b.classList.toggle('past', Number(b.dataset.t) <= now);
-  const c = $('column');
-  c.setAttribute('aria-valuenow', Math.round(now / 1e6));
-  for (const one of climate) { const x = one.x(now); one.cursor.setAttribute('x1', x); one.cursor.setAttribute('x2', x); }
-  c.setAttribute('aria-valuetext', `${age(now)}, ice ${km(ice)}, ocean ${km(ocean)}`);
-  if (chart) { const x = chart.x(now); chart.cursor.setAttribute('x1', x); chart.cursor.setAttribute('x2', x); }
-  life.now(now);
-  if (globe) {
-    const total = ice + ocean + deep || 1, steam = SUN && v('surface_temperature') > 360 ? 1 : 0;
-    // Water is a thin skin on a real planet, so its layers are drawn thicker than they are; the page says so.
-    const skin = Math.min(0.2, Math.max(0.05, 0.05 + 0.13 * Math.sqrt(world.depth / 80)));
-    const rock = steam ? 0.995 : 1 - skin, radius = world.radius_km * 1000;
-    globe.set({
-      core: rock * world.core_km / world.radius_km, rock, bed: rock + skin * deep / total,
-      sea: 1 - skin * ice / total, lid: rock * v('lithosphere') / radius,
-      heat: Math.min(1, Math.max(0.15, (v('mantle_temperature') - 1350) / 600)),
-      melt: Math.min(1, Math.log10(1 + v('melt_rate') * 0.3)), frost: SUN ? 0 : 1,
-      steam, cover: SUN ? v('ice_cover') : 1, land: SUN ? Math.max(0, 1 - (1 - (world.land ?? 0)) * (ocean + ice + deep) / (F0 || 1)) : 0,
-      size: 0.72 + 0.28 * Math.min(1, world.radius_km / 8900),
+  // One moment of the run, between two recorded samples.
+  function at(t) {
+    let i = 1;
+    while (i < years.length - 1 && years[i] < t) i++;
+    const f = Math.min(1, Math.max(0, (t - years[i - 1]) / (years[i] - years[i - 1] || 1)));
+    return (name) => { const track = world.tracks[F[name]]; return track[i - 1] + (track[i] - track[i - 1]) * f; };
+  }
+
+  function drawNow() {
+    const v = at(now), F0 = world.tracks[F.ocean_depth][0] + world.tracks[F.ice_thickness][0];
+    const ice = v('ice_thickness'), ocean = v('ocean_depth'), deep = v('deep_ice');
+    $('age').textContent = age(now);
+    const facts = SUN ? [
+      ['Average surface', celsius(v('surface_temperature'))],
+      ['Coldest and warmest belt', v('coldest') > 360 ? 'no difference' : `${Math.round(v('coldest') - 273.15)} and ${celsius(v('warmest'))}`],
+      ['Under ice', `${Math.round(v('ice_cover') * 100)}%`],
+      ['Carbon dioxide', gas(v('co2'))],
+      ['Sunlight, Earth now = 100', `${Math.round(v('sunlight') / 13.61)}`],
+      ['Ocean', ocean < 1 ? (v('surface_temperature') > 360 ? 'boiled away' : 'none') : `${km(ocean)} deep`],
+      ['Heat from below', `${trim(v('heat_flux') * 1000, 0)} mW/m²`],
+    ] : [
+      ['Surface', `${Math.round(v('surface_temperature') - 273.15)} °C`],
+      ['Ice shell', km(ice)],
+      ['Liquid ocean', km(ocean)],
+      ['Dense ice on the sea floor', km(deep)],
+      ['Heat from below', `${trim(v('heat_flux') * 1000, 0)} mW/m²`],
+      ['Mantle', `${Math.round(v('mantle_temperature') - 273.15).toLocaleString('en')} °C`],
+      ['Energy microbes could use', power(v('chemical_power'))],
+    ];
+    $('facts').replaceChildren(...facts.map(([k, x]) => { const d = el('div'); d.append(el('dt', k), el('dd', x)); return d; }));
+    for (const b of $('history').querySelectorAll('button')) b.classList.toggle('past', Number(b.dataset.t) <= now);
+    const c = $('column');
+    c.setAttribute('aria-valuenow', Math.round(now / 1e6));
+    for (const one of climate) { const x = one.x(now); one.cursor.setAttribute('x1', x); one.cursor.setAttribute('x2', x); }
+    c.setAttribute('aria-valuetext', `${age(now)}, ice ${km(ice)}, ocean ${km(ocean)}`);
+    if (chart) { const x = chart.x(now); chart.cursor.setAttribute('x1', x); chart.cursor.setAttribute('x2', x); }
+    life.now(now);
+    if (globe) {
+      const total = ice + ocean + deep || 1, steam = SUN && v('surface_temperature') > 360 ? 1 : 0;
+      // Water is a thin skin on a real planet, so its layers are drawn thicker than they are; the page says so.
+      const skin = Math.min(0.2, Math.max(0.05, 0.05 + 0.13 * Math.sqrt(world.depth / 80)));
+      const rock = steam ? 0.995 : 1 - skin, radius = world.radius_km * 1000;
+      globe.set({
+        core: rock * world.core_km / world.radius_km, rock, bed: rock + skin * deep / total,
+        sea: 1 - skin * ice / total, lid: rock * v('lithosphere') / radius,
+        heat: Math.min(1, Math.max(0.15, (v('mantle_temperature') - 1350) / 600)),
+        melt: Math.min(1, Math.log10(1 + v('melt_rate') * 0.3)), frost: SUN ? 0 : 1,
+        steam, cover: SUN ? v('ice_cover') : 1, land: SUN ? Math.max(0, 1 - (1 - (world.land ?? 0)) * (ocean + ice + deep) / (F0 || 1)) : 0,
+        size: 0.72 + 0.28 * Math.min(1, world.radius_km / 8900),
+      });
+    }
+  }
+
+  let chart = null, climate = [];
+  const axis = (svg, x, w, h) => {
+    // Whole billions, and the end; a number that would run into the end's label is left out.
+    const room = x(END) - endText(w).length * 7 - 8;
+    for (let b = 0; b === 0 || x(b * 1e9) < room; b++) svg.append(node('text', { x: x(b * 1e9), y: h - 6, 'text-anchor': b ? 'middle' : 'start' }, b));
+    svg.append(node('text', { x: x(END), y: h - 6, 'text-anchor': 'end' }, endText(w)));
+  };
+
+  // Temperature and carbon dioxide, one chart each on the same time axis.
+  function drawClimate() {
+    climate = [];
+    if (!SUN) return;
+    const track = (name) => world.tracks[F[name]], left = 58, right = 10, top = 10, bottom = 26;
+    const plot = (id, low, high, marks, label) => {
+      const svg = $(id).firstElementChild, w = svg.clientWidth, h = svg.clientHeight;
+      const x = (t) => left + (w - left - right) * t / END, y = (v) => top + (h - top - bottom) * (1 - (Math.min(high, Math.max(low, v)) - low) / (high - low));
+      svg.replaceChildren();
+      for (const m of marks) if (m >= low && m <= high) svg.append(node('line', { x1: left, x2: w - right, y1: y(m), y2: y(m), stroke: 'var(--line)' }), node('text', { x: left - 8, y: y(m) + 4, 'text-anchor': 'end' }, label(m)));
+      axis(svg, x, w, h);
+      const line = (values) => `M${values.map((v, i) => `${x(years[i]).toFixed(1)},${y(v).toFixed(1)}`).join('L')}`;
+      const cursor = node('line', { y1: top, y2: h - bottom, stroke: 'var(--hot)', 'stroke-width': 2 });
+      svg.onpointerdown = svg.onpointermove = (e) => {
+        const t = Math.min(END, Math.max(0, (e.clientX - svg.getBoundingClientRect().left - left) / (w - left - right) * END)), v = at(t), tip = $(id).lastElementChild;
+        if (e.type === 'pointerdown' || e.buttons) { stop(); now = t; drawNow(); }
+        tip.hidden = false;
+        tip.replaceChildren(el('strong', age(t)), document.createElement('br'), id === 'warmth' ? v('surface_temperature') > 360 ? 'too hot to calculate' : `${celsius(v('surface_temperature'))} on average, ${Math.round(v('coldest') - 273.15)} to ${celsius(v('warmest'))}` : `${gas(v('co2'))} of carbon dioxide`);
+        tip.style.top = '14px'; tip.style.left = `${Math.min(w - tip.offsetWidth - 4, Math.max(4, x(t) + 12))}px`;
+      };
+      svg.onpointerleave = () => { $(id).lastElementChild.hidden = true; };
+      climate.push({ x, cursor });
+      return { svg, line, cursor };
+    };
+    const c = (name) => track(name).map((k) => Math.min(100, k - 273.15)), cold = c('coldest'), warm = c('warmest');
+    const low = Math.min(-20, ...cold), high = Math.max(40, ...warm), step = high - low > 130 ? 50 : 20;
+    const marks = []; for (let m = Math.ceil(low / step) * step; m <= high; m += step) marks.push(m);
+    if (!$('warmth').firstElementChild.clientWidth) return;
+    const a = plot('warmth', low, high, marks, (m) => `${m} °C`);
+    a.svg.append(node('path', { d: `${a.line(warm)}L${a.line(cold).slice(1).split('L').reverse().join('L')}Z`, fill: 'var(--hot)', opacity: 0.28 }),
+      node('path', { d: a.line(c('surface_temperature')), fill: 'none', stroke: 'var(--hot)', 'stroke-width': 2.5 }), a.cursor);
+    const levels = track('co2').map((v) => Math.log10(Math.max(1e-7, v))), least = Math.max(-7, Math.floor(Math.min(...levels, -4)));
+    const b = plot('carbon', least, Math.max(0, Math.ceil(Math.max(...levels))), [-6, -4, -2, 0, 2, 4], (m) => (m === -6 ? '1 ppm' : m === -4 ? '100 ppm' : m === -2 ? '0.01 bar' : `${10 ** m} bar`));
+    b.svg.append(node('path', { d: b.line(levels), fill: 'none', stroke: 'var(--ocean)', 'stroke-width': 2.5 }), b.cursor);
+  }
+
+  const life = createLife(data, (t) => { stop(); now = t; drawNow(); });
+  function drawColumn() {
+    const svg = $('column').firstElementChild, w = svg.clientWidth, h = svg.clientHeight;
+    if (!w) return;
+    const left = 46, right = 10, top = 26, bottom = 26;
+    const [ice, ocean, deep] = ['ice_thickness', 'ocean_depth', 'deep_ice'].map((n) => world.tracks[F[n]]);
+    const most = Math.max(1, ...years.map((_, i) => ice[i] + ocean[i] + deep[i]));
+    const x = (t) => left + (w - left - right) * t / END, y = (m) => top + (h - top - bottom) * m / most;
+    const area = (upper, lower) => `M${years.map((t, i) => `${x(t).toFixed(1)},${y(upper(i)).toFixed(1)}`).join('L')}L${
+      years.map((t, i) => `${x(t).toFixed(1)},${y(lower(i)).toFixed(1)}`).reverse().join('L')}Z`;
+    svg.replaceChildren(
+      node('rect', { x: left, y: top, width: w - left - right, height: h - top - bottom, fill: 'var(--rock)' }),
+      node('path', { d: area(() => 0, (i) => ice[i]), fill: COLOURS.ice }),
+      node('path', { d: area((i) => ice[i], (i) => ice[i] + ocean[i]), fill: COLOURS.ocean }),
+      node('path', { d: area((i) => ice[i] + ocean[i], (i) => ice[i] + ocean[i] + deep[i]), fill: COLOURS.deep }));
+    axis(svg, x, w, h);
+    const step = [1, 2, 5, 10, 20, 50].find((s) => most / 1000 / s <= 5) || 100;
+    for (let d = 0; d * 1000 <= most; d += step) svg.append(node('text', { x: left - 8, y: y(d * 1000) + 4, 'text-anchor': 'end' }, d ? `${d} km` : '0'));
+    for (const [t, kind, text] of world.events) if (['sealed', 'frozen', 'churn', 'volcanoes end', 'thawed', 'snowball', 'snowball ends', 'steam', 'dry'].includes(kind) && t > 0) {
+      const mark = node('path', { d: `M${x(t) - 5},${top - 12}h10l-5,8z`, fill: 'var(--hot)' });
+      mark.append(node('title', {}, text));
+      svg.append(mark);
+    }
+    const cursor = node('line', { y1: top - 4, y2: h - bottom, stroke: 'var(--hot)', 'stroke-width': 3 });
+    svg.append(cursor);
+    chart = { x, cursor, time: (px) => Math.min(END, Math.max(0, (px - left) / (w - left - right) * END)) };
+    drawClimate();
+    life.tree();
+    drawNow();
+  }
+
+  function lede() {
+    if (SUN) return sunlitLede();
+    const when = (kind) => world.events.find((e) => e[1] === kind)?.[0];
+    const frozen = when('frozen'), sealed = when('sealed');
+    if (world.seed != null) {
+      const began = when('life'), last = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
+      const water = `Its ocean freezes solid after ${(frozen / 1e9).toFixed(1)} billion years.`;
+      if (began == null) return `${water} In this run life never starts.`;
+      return `Life starts at its hot vents after ${age(began)}. ${water} ${last ? 'Microbes in the warm rock below are still alive at five billion.' : 'By five billion years nothing is left alive.'}`;
+    }
+    const contact = sealed == null ? frozen : sealed;
+    if (frozen == null && sealed == null) return 'This planet keeps a liquid ocean touching warm rock for all five billion years, without any sun.';
+    if (sealed === 0) return `Dense ice covers this planet's sea floor from the start, so its ocean never touches rock. ${frozen == null ? 'The ocean stays liquid for all five billion years.' : `It freezes solid after ${age(frozen)}.`}`;
+    if (frozen == null) return `The ocean stays liquid for five billion years, but dense ice cuts it off from the rock after ${age(sealed)}.`;
+    return contact < frozen ? `The ocean loses touch with the rock after ${age(contact)} and freezes solid after ${age(frozen)}.` : `The ocean freezes solid after ${age(frozen)}.`;
+  }
+
+  function sunlitLede() {
+    const when = (kind) => world.events.find((e) => e[1] === kind)?.[0];
+    const v = at(END), steam = when('steam'), dry = when('dry'), end = trim(END / 1e9, 1), began = when('life');
+    const living = world.seed == null || !data.life ? '' : began == null ? ' In this run life never starts.' : ` Life starts at its hot vents after ${age(began)}${when('life ends') >= steam ? ' and dies when the oceans boil' : ''}.`;
+    if (steam != null || dry != null || v('surface_temperature') > 360) return `${steam == null || steam < 1e7 ? 'It is too close to its sun from the start' : `Its brightening sun boils the oceans after ${age(steam)}`}, and the steam ${dry == null ? 'slowly escapes to space' : `is ${dry < 1e7 ? 'soon gone' : `gone after ${age(dry)}`}`}.${living}`;
+    const frozen = world.events.filter((e) => e[1] === 'snowball').length;
+    if (v('ice_cover') > 0.99) return `Ice covers it from pole to pole at the end, at ${celsius(v('surface_temperature'))} on average.${v('ocean_depth') > 1 ? ' An ocean survives underneath.' : ''}${living}`;
+    return `Volcanoes and weathering keep it liveable for all ${end} billion years, although its sun grows ${Math.round((v('sunlight') / world.tracks[F.sunlight][0] - 1) * 100)}% brighter. It ends at ${celsius(v('surface_temperature'))} on average${frozen ? `, after freezing over ${frozen === 1 ? 'once' : `${frozen} times`}` : ''}.${living}`;
+  }
+
+  function show(next, times) {
+    world = next; years = times;
+    $('name').textContent = world.seed != null ? PLACES[place].title : SUN ? 'Another planet with this sun' : 'Another planet without a sun';
+    $('lede').textContent = lede();
+    $('verdict').textContent = world.seed != null ? '' : `${lede()} Its gravity is ${world.gravity} times Earth's.${data.life ? ' Life is not calculated for changed planets yet.' : ''}`;
+    life.show(world);
+    for (const b of $('runs').children) b.setAttribute('aria-pressed', Number(b.dataset.seed) === world.seed);
+    $('history').replaceChildren(...world.events.map(([t, , text]) => {
+      const li = el('li'), b = el('button');
+      b.dataset.t = t;
+      b.append(el('span', age(t)), el('span', text));
+      b.onclick = () => { stop(); now = t; drawNow(); };
+      li.append(b);
+      return li;
+    }));
+    drawColumn();
+  }
+
+  function stop() { cancelAnimationFrame(playing); playing = 0; $('play').textContent = 'Play'; }
+  $('play').onclick = () => {
+    if (playing) return stop();
+    if (now >= END) now = 0;
+    $('play').textContent = 'Pause';
+    let last = performance.now();
+    const tick = (t) => {
+      now = Math.min(END, now + (t - last) / 25000 * END);
+      last = t;
+      drawNow();
+      if (now >= END) stop(); else playing = requestAnimationFrame(tick);
+    };
+    playing = requestAnimationFrame(tick);
+  };
+  $('jumps').append(...JUMPS.map(([text, t]) => { const b = el('button', text); b.onclick = () => { stop(); now = t; drawNow(); }; return b; }));
+
+  {
+    const c = $('column'), tip = $('tip');
+    let down = false;
+    const move = (e) => {
+      const box = c.getBoundingClientRect(), t = chart.time(e.clientX - box.left), v = at(t);
+      if (down) { now = t; drawNow(); }
+      tip.hidden = false;
+      tip.replaceChildren(el('strong', age(t)), document.createElement('br'), `ice ${km(v('ice_thickness'))}, ocean ${km(v('ocean_depth'))}, dense ice ${km(v('deep_ice'))}`);
+      tip.style.top = '34px';
+      tip.style.left = `${Math.min(box.width - tip.offsetWidth - 4, Math.max(4, e.clientX - box.left + 14))}px`;
+    };
+    c.addEventListener('pointerdown', (e) => { stop(); down = true; c.setPointerCapture(e.pointerId); move(e); });
+    c.addEventListener('pointermove', move);
+    for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, () => { down = false; });
+    c.addEventListener('pointerleave', () => { tip.hidden = true; });
+    c.addEventListener('keydown', (e) => {
+      const by = { ArrowRight: 5e7, ArrowUp: 5e7, ArrowLeft: -5e7, ArrowDown: -5e7, PageUp: 5e8, PageDown: -5e8, Home: -END, End: END }[e.key];
+      if (by) { e.preventDefault(); stop(); now = Math.min(END, Math.max(0, now + by)); drawNow(); }
     });
   }
-}
 
-let chart = null, climate = [];
-const axis = (svg, x, w, h) => {
-  // Whole billions, and the end; a number that would run into the end's label is left out.
-  const room = x(END) - endText(w).length * 7 - 8;
-  for (let b = 0; b === 0 || x(b * 1e9) < room; b++) svg.append(node('text', { x: x(b * 1e9), y: h - 6, 'text-anchor': b ? 'middle' : 'start' }, b));
-  svg.append(node('text', { x: x(END), y: h - 6, 'text-anchor': 'end' }, endText(w)));
-};
+  // Other planets
+  const LABELS = {
+    distance: ['Distance from its sun', (v) => `${v} × Earth's`],
+    mass: ['Mass', (v) => `${v} × Earth`], depth: ['Water, if it were all liquid', (v) => `${v} km deep`],
+    heat: ['Radioactive rock', (v) => `${v} × Earth`],
+  };
+  async function pick() {
+    if (Object.entries(data.own).every(([k, v]) => choice[k] === v)) return show(shown, shown.years);
+    if (!grid) {
+      $('verdict').textContent = 'Loading the other planets.';
+      try { grid ??= await load(`${place}/grid`); } catch { $('verdict').textContent = 'The other planets could not be loaded. Try again.'; return; }
+    }
+    const found = grid.find((g) => Object.keys(choice).every((k) => g[k] === choice[k]));
+    if (found) show(found, data.grid_years);
+  }
+  function controls() {
+    const box = $('controls');
+    box.replaceChildren();
+    for (const key of ['distance', 'mass', 'depth', 'heat']) {
+      if (!data.options[key]) continue;
+      const steps = data.options[key], [name, format] = LABELS[key];
+      const wrap = el('div', null, 'control'), label = el('label', name), out = el('output', format(choice[key])), input = el('input');
+      Object.assign(input, { type: 'range', id: `set-${key}`, min: 0, max: steps.length - 1, step: 1, value: steps.indexOf(choice[key]) });
+      input.setAttribute('aria-valuetext', format(choice[key]));
+      label.htmlFor = input.id;
+      label.append(out);
+      input.oninput = () => { choice[key] = steps[input.value]; out.textContent = format(choice[key]); input.setAttribute('aria-valuetext', out.textContent); pick(); };
+      wrap.append(label, input);
+      box.append(wrap);
+    }
+    if (!data.options.tectonics) return;
+    const set = el('fieldset', null, 'control'), row = el('div', null, 'choice');
+    set.append(el('legend', 'Moving plates'), row);
+    for (const [value, text] of [['low', 'None'], ['moderate', 'Sluggish'], ['high', 'Like Earth']]) {
+      const b = el('button', text);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', choice.tectonics === value);
+      b.onclick = () => { choice.tectonics = value; for (const o of row.children) o.setAttribute('aria-pressed', o === b); pick(); };
+      row.append(b);
+    }
+    box.append(set);
+  }
+  $('reset').textContent = `Back to ${data.name}`;
+  $('reset').onclick = () => { Object.assign(choice, data.own); controls(); pick(); };
 
-// Temperature and carbon dioxide, one chart each on the same time axis.
-function drawClimate() {
-  climate = [];
-  if (!SUN) return;
-  const track = (name) => world.tracks[F[name]], left = 58, right = 10, top = 10, bottom = 26;
-  const plot = (id, low, high, marks, label) => {
-    const svg = $(id).firstElementChild, w = svg.clientWidth, h = svg.clientHeight;
-    const x = (t) => left + (w - left - right) * t / END, y = (v) => top + (h - top - bottom) * (1 - (Math.min(high, Math.max(low, v)) - low) / (high - low));
-    svg.replaceChildren();
-    for (const m of marks) if (m >= low && m <= high) svg.append(node('line', { x1: left, x2: w - right, y1: y(m), y2: y(m), stroke: 'var(--line)' }), node('text', { x: left - 8, y: y(m) + 4, 'text-anchor': 'end' }, label(m)));
-    axis(svg, x, w, h);
-    const line = (values) => `M${values.map((v, i) => `${x(years[i]).toFixed(1)},${y(v).toFixed(1)}`).join('L')}`;
-    const cursor = node('line', { y1: top, y2: h - bottom, stroke: 'var(--hot)', 'stroke-width': 2 });
-    svg.onpointerdown = svg.onpointermove = (e) => {
-      const t = Math.min(END, Math.max(0, (e.clientX - svg.getBoundingClientRect().left - left) / (w - left - right) * END)), v = at(t), tip = $(id).lastElementChild;
-      if (e.type === 'pointerdown' || e.buttons) { stop(); now = t; drawNow(); }
-      tip.hidden = false;
-      tip.replaceChildren(el('strong', age(t)), document.createElement('br'), id === 'warmth' ? v('surface_temperature') > 360 ? 'too hot to calculate' : `${celsius(v('surface_temperature'))} on average, ${Math.round(v('coldest') - 273.15)} to ${celsius(v('warmest'))}` : `${gas(v('co2'))} of carbon dioxide`);
-      tip.style.top = '14px'; tip.style.left = `${Math.min(w - tip.offsetWidth - 4, Math.max(4, x(t) + 12))}px`;
+  // The same planet with other seeds
+  $('runs').append(...runs.map((run) => {
+    const b = el('button', String(run.seed));
+    b.dataset.seed = run.seed;
+    if (data.life) b.append(el('i', run.life == null ? 'no life' : `${run.species.toLocaleString('en')} species`));
+    b.onclick = async () => {
+      stop();
+      try { shown = await load(`${place}/seed-${run.seed}`); } catch { $('runsNote').textContent = 'That run could not be loaded. Try again.'; return; }
+      Object.assign(choice, data.own);
+      controls();
+      show(shown, shown.years);
     };
-    svg.onpointerleave = () => { $(id).lastElementChild.hidden = true; };
-    climate.push({ x, cursor });
-    return { svg, line, cursor };
-  };
-  const c = (name) => track(name).map((k) => Math.min(100, k - 273.15)), cold = c('coldest'), warm = c('warmest');
-  const low = Math.min(-20, ...cold), high = Math.max(40, ...warm), step = high - low > 130 ? 50 : 20;
-  const marks = []; for (let m = Math.ceil(low / step) * step; m <= high; m += step) marks.push(m);
-  if (!$('warmth').firstElementChild.clientWidth) return;
-  const a = plot('warmth', low, high, marks, (m) => `${m} °C`);
-  a.svg.append(node('path', { d: `${a.line(warm)}L${a.line(cold).slice(1).split('L').reverse().join('L')}Z`, fill: 'var(--hot)', opacity: 0.28 }),
-    node('path', { d: a.line(c('surface_temperature')), fill: 'none', stroke: 'var(--hot)', 'stroke-width': 2.5 }), a.cursor);
-  const levels = track('co2').map((v) => Math.log10(Math.max(1e-7, v))), least = Math.max(-7, Math.floor(Math.min(...levels, -4)));
-  const b = plot('carbon', least, Math.max(0, Math.ceil(Math.max(...levels))), [-6, -4, -2, 0, 2, 4], (m) => (m === -6 ? '1 ppm' : m === -4 ? '100 ppm' : m === -2 ? '0.01 bar' : `${10 ** m} bar`));
-  b.svg.append(node('path', { d: b.line(levels), fill: 'none', stroke: 'var(--ocean)', 'stroke-width': 2.5 }), b.cursor);
-}
-
-const life = createLife(data, (t) => { stop(); now = t; drawNow(); });
-function drawColumn() {
-  const svg = $('column').firstElementChild, w = svg.clientWidth, h = svg.clientHeight;
-  if (!w) return;
-  const left = 46, right = 10, top = 26, bottom = 26;
-  const [ice, ocean, deep] = ['ice_thickness', 'ocean_depth', 'deep_ice'].map((n) => world.tracks[F[n]]);
-  const most = Math.max(1, ...years.map((_, i) => ice[i] + ocean[i] + deep[i]));
-  const x = (t) => left + (w - left - right) * t / END, y = (m) => top + (h - top - bottom) * m / most;
-  const area = (upper, lower) => `M${years.map((t, i) => `${x(t).toFixed(1)},${y(upper(i)).toFixed(1)}`).join('L')}L${
-    years.map((t, i) => `${x(t).toFixed(1)},${y(lower(i)).toFixed(1)}`).reverse().join('L')}Z`;
-  svg.replaceChildren(
-    node('rect', { x: left, y: top, width: w - left - right, height: h - top - bottom, fill: 'var(--rock)' }),
-    node('path', { d: area(() => 0, (i) => ice[i]), fill: COLOURS.ice }),
-    node('path', { d: area((i) => ice[i], (i) => ice[i] + ocean[i]), fill: COLOURS.ocean }),
-    node('path', { d: area((i) => ice[i] + ocean[i], (i) => ice[i] + ocean[i] + deep[i]), fill: COLOURS.deep }));
-  axis(svg, x, w, h);
-  const step = [1, 2, 5, 10, 20, 50].find((s) => most / 1000 / s <= 5) || 100;
-  for (let d = 0; d * 1000 <= most; d += step) svg.append(node('text', { x: left - 8, y: y(d * 1000) + 4, 'text-anchor': 'end' }, d ? `${d} km` : '0'));
-  for (const [t, kind, text] of world.events) if (['sealed', 'frozen', 'churn', 'volcanoes end', 'thawed', 'snowball', 'snowball ends', 'steam', 'dry'].includes(kind) && t > 0) {
-    const mark = node('path', { d: `M${x(t) - 5},${top - 12}h10l-5,8z`, fill: 'var(--hot)' });
-    mark.append(node('title', {}, text));
-    svg.append(mark);
-  }
-  const cursor = node('line', { y1: top - 4, y2: h - bottom, stroke: 'var(--hot)', 'stroke-width': 3 });
-  svg.append(cursor);
-  chart = { x, cursor, time: (px) => Math.min(END, Math.max(0, (px - left) / (w - left - right) * END)) };
-  drawClimate();
-  life.tree();
-  drawNow();
-}
-
-function lede() {
-  if (SUN) return sunlitLede();
-  const when = (kind) => world.events.find((e) => e[1] === kind)?.[0];
-  const frozen = when('frozen'), sealed = when('sealed');
-  if (world.seed != null) {
-    const began = when('life'), last = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
-    const water = `Its ocean freezes solid after ${(frozen / 1e9).toFixed(1)} billion years.`;
-    if (began == null) return `${water} In this run life never starts.`;
-    return `Life starts at its hot vents after ${age(began)}. ${water} ${last ? 'Microbes in the warm rock below are still alive at five billion.' : 'By five billion years nothing is left alive.'}`;
-  }
-  const contact = sealed == null ? frozen : sealed;
-  if (frozen == null && sealed == null) return 'This planet keeps a liquid ocean touching warm rock for all five billion years, without any sun.';
-  if (sealed === 0) return `Dense ice covers this planet's sea floor from the start, so its ocean never touches rock. ${frozen == null ? 'The ocean stays liquid for all five billion years.' : `It freezes solid after ${age(frozen)}.`}`;
-  if (frozen == null) return `The ocean stays liquid for five billion years, but dense ice cuts it off from the rock after ${age(sealed)}.`;
-  return contact < frozen ? `The ocean loses touch with the rock after ${age(contact)} and freezes solid after ${age(frozen)}.` : `The ocean freezes solid after ${age(frozen)}.`;
-}
-
-function sunlitLede() {
-  const when = (kind) => world.events.find((e) => e[1] === kind)?.[0];
-  const v = at(END), steam = when('steam'), dry = when('dry'), end = trim(END / 1e9, 1), began = when('life');
-  const living = world.seed == null || !data.life ? '' : began == null ? ' In this run life never starts.' : ` Life starts at its hot vents after ${age(began)}${when('life ends') >= steam ? ' and dies when the oceans boil' : ''}.`;
-  if (steam != null || dry != null || v('surface_temperature') > 360) return `${steam == null || steam < 1e7 ? 'It is too close to its sun from the start' : `Its brightening sun boils the oceans after ${age(steam)}`}, and the steam ${dry == null ? 'slowly escapes to space' : `is ${dry < 1e7 ? 'soon gone' : `gone after ${age(dry)}`}`}.${living}`;
-  const frozen = world.events.filter((e) => e[1] === 'snowball').length;
-  if (v('ice_cover') > 0.99) return `Ice covers it from pole to pole at the end, at ${celsius(v('surface_temperature'))} on average.${v('ocean_depth') > 1 ? ' An ocean survives underneath.' : ''}${living}`;
-  return `Volcanoes and weathering keep it liveable for all ${end} billion years, although its sun grows ${Math.round((v('sunlight') / world.tracks[F.sunlight][0] - 1) * 100)}% brighter. It ends at ${celsius(v('surface_temperature'))} on average${frozen ? `, after freezing over ${frozen === 1 ? 'once' : `${frozen} times`}` : ''}.${living}`;
-}
-
-function show(next, times) {
-  world = next; years = times;
-  $('name').textContent = world.seed != null ? PLACES[place].title : SUN ? 'Another planet with this sun' : 'Another planet without a sun';
-  $('lede').textContent = lede();
-  $('verdict').textContent = world.seed != null ? '' : `${lede()} Its gravity is ${world.gravity} times Earth's.${data.life ? ' Life is not calculated for changed planets yet.' : ''}`;
-  life.show(world);
-  for (const b of $('runs').children) b.setAttribute('aria-pressed', Number(b.dataset.seed) === world.seed);
-  $('history').replaceChildren(...world.events.map(([t, , text]) => {
-    const li = el('li'), b = el('button');
-    b.dataset.t = t;
-    b.append(el('span', age(t)), el('span', text));
-    b.onclick = () => { stop(); now = t; drawNow(); };
-    li.append(b);
-    return li;
+    return b;
   }));
-  drawColumn();
-}
 
-function stop() { cancelAnimationFrame(playing); playing = 0; $('play').textContent = 'Play'; }
-$('play').onclick = () => {
-  if (playing) return stop();
-  if (now >= END) now = 0;
-  $('play').textContent = 'Pause';
-  let last = performance.now();
-  const tick = (t) => {
-    now = Math.min(END, now + (t - last) / 25000 * END);
-    last = t;
+  // Four hundred seeds
+  const LINES = [data.life && ['living', 'Something is alive', 'var(--feed-dead)'], ['good', SUN ? 'Oceans not yet boiled' : 'Still has an ocean', 'var(--ocean)'],
+    !SUN && ['contact', 'Ocean still touches rock', 'var(--hot)']].filter(Boolean);
+  function drawAlive() {
+    const svg = $('alive').firstElementChild, w = svg.clientWidth, h = svg.clientHeight, s = data.seeds;
+    if (!w) return;
+    const left = 42, right = 10, top = 10, bottom = 26;
+    const x = (t) => left + (w - left - right) * t / END, y = (v) => top + (h - top - bottom) * (1 - v);
+    svg.replaceChildren();
+    svg.setAttribute('aria-label', `Share of ${s.count} runs at each age: ${LINES.map((l) => l[1].toLowerCase()).join(', ')}`);
+    for (const v of [0, 0.5, 1]) svg.append(node('line', { x1: left, x2: w - right, y1: y(v), y2: y(v), stroke: 'var(--line)' }), node('text', { x: left - 8, y: y(v) + 4, 'text-anchor': 'end' }, `${v * 100}%`));
+    axis(svg, x, w, h);
+    for (const [key, , colour] of LINES) svg.append(node('path', { d: `M${s.ages.map((t, i) => `${x(t)},${y(s[key][i])}`).join('L')}`, fill: 'none', stroke: colour, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
+    const rule = node('line', { y1: top, y2: h - bottom, stroke: 'var(--soft)', visibility: 'hidden' }), tip = $('alive').lastElementChild;
+    svg.append(rule);
+    svg.onpointermove = (e) => {
+      const px = e.clientX - svg.getBoundingClientRect().left;
+      const i = Math.min(50, Math.max(0, Math.round((px - left) / (w - left - right) * 50)));
+      rule.setAttribute('x1', x(s.ages[i])); rule.setAttribute('x2', x(s.ages[i])); rule.setAttribute('visibility', 'visible');
+      tip.hidden = false;
+      tip.replaceChildren(el('strong', age(s.ages[i])), ...LINES.flatMap(([k, text]) => [document.createElement('br'), `${text}: ${Math.round(s[k][i] * 100)}%`]));
+      tip.style.top = '14px'; tip.style.left = `${Math.min(w - tip.offsetWidth - 4, x(s.ages[i]) + 12)}px`;
+    };
+    svg.onpointerleave = () => { tip.hidden = true; rule.setAttribute('visibility', 'hidden'); };
+  }
+  function lifeInSeeds(s, bars) {
+    const e = s.life_events, share = (n) => `${n} (${Math.round(n / s.began * 100)}%)`;
+    $('lifeTitle').textContent = `Life started in ${s.began} of the ${s.count} runs, and in ${s.alive_at_end === s.began ? 'all' : s.alive_at_end || 'none'} of them something is still alive at the end.`.replace('in none of them something is still', 'in none of them is anything');
+    const rows = [['It spread into the rock', e['settles rock']], ['It lived in the open ocean', e['settles open water']],
+      ['Something fed on dead matter', e['feeds dead matter with carbon dioxide']], ['Hunters appeared', e.hunters], ['Bodies of eight cells or more', e.bodies]];
+    $('lifeCounts').replaceChildren(...rows.map(([k, n]) => { const d = el('div'); d.append(el('dt', k), el('dd', share(n || 0))); return d; }));
+    $('lifePull').append(...bars(Object.entries(s.life_influence).map(([k, v]) => [PULLS[k], Math.abs(v)]).sort((a, b) => b[1] - a[1]).slice(0, 3)));
+  }
+  const key = (items) => items.map(([text, colour]) => { const s = el('span', text), i = el('i'); i.style.background = colour; s.prepend(i); return s; });
+  $('legend').append(...key([['Ice shell', COLOURS.ice], ['Liquid ocean', COLOURS.ocean], ['Dense ice', COLOURS.deep], ['Rock', 'var(--rock)'], ['Turning point', 'var(--hot)']]));
+  $('treeLegend').append(...key(feeding.map(({ text, colour }) => [text, colour])));
+  $('aliveLegend').append(...key(LINES.map(([, text, colour]) => [text, colour])));
+  {
+    const s = data.seeds, [low, , high] = s.ends.map((t) => (t / 1e9).toFixed(1));
+    const kept = s.count - s.ended, [cool, , hot] = s.last_temperature.map((k) => Math.round(k - 273.15));
+    const whole = trim(END / 1e9, 1), froze = s.froze ? ` ${s.froze === 1 ? 'One' : s.froze} froze over at least once.` : ' None froze over.';
+    $('luckTitle').textContent = SUN ? (s.ended === 0 ? `In ${s.count} runs with different seeds, none boiled its oceans. Nine in ten end between ${cool} and ${hot} °C on average.${froze}`
+      : `In ${s.count} runs with different seeds, ${s.ended === s.count ? 'all' : s.ended} boiled their oceans within ${whole} billion years${s.ended === s.count ? `, nine in ten of them between ${low} and ${high} billion` : ''}.${froze}`)
+      : `In ${s.count} runs with different seeds, ${kept ? `${kept} kept` : 'none kept'} an ocean for five billion years. Nine in ten froze solid between ${low} and ${high} billion.`;
+    const pulls = Object.entries(s.influence).filter(([, v]) => Math.abs(v) > 0.1).map(([k, v]) => [PULLS[k], Math.abs(v)]).sort((a, b) => b[1] - a[1]);
+    const bars = (rows) => rows.map(([name, v]) => { const d = el('div'), track = el('span'), b = el('b'); b.style.cssText = `display:block;width:${v * 100}%`; track.append(b); d.append(el('span', name), track, el('em', v.toFixed(2))); return d; });
+    $('pull').append(...bars(pulls));
+    $('pullTitle').textContent = SUN ? 'What decides when the oceans boil' : 'What decides how long the ocean lasts';
+    $('pullBox').hidden = !pulls.length;
+    $('pullBox').parentElement.hidden = !s.ended && !data.life;   // a flat line at 100% says nothing the title does not
+    $('lifeLuck').hidden = !data.life;
+    if (data.life) lifeInSeeds(s, bars);
+  }
+
+  controls();
+  now = PLACES[place].start;
+  for (const part of document.querySelectorAll('[data-for]')) part.hidden = part.dataset.for !== (SUN ? 'sun' : 'dark');
+  $('life').hidden = !data.life;
+  $('climate').hidden = !SUN;
+  show(own, own.years);
+  const resized = new ResizeObserver(() => { drawColumn(); drawAlive(); });
+  resized.observe($('column')); resized.observe($('climate')); resized.observe($('tree')); resized.observe($('alive'));
+  try {
+    globe = (await import('./globe.js')).createGlobe($('globe'));
     drawNow();
-    if (now >= END) stop(); else playing = requestAnimationFrame(tick);
-  };
-  playing = requestAnimationFrame(tick);
-};
-$('jumps').append(...JUMPS.map(([text, t]) => { const b = el('button', text); b.onclick = () => { stop(); now = t; drawNow(); }; return b; }));
-
-{
-  const c = $('column'), tip = $('tip');
-  let down = false;
-  const move = (e) => {
-    const box = c.getBoundingClientRect(), t = chart.time(e.clientX - box.left), v = at(t);
-    if (down) { now = t; drawNow(); }
-    tip.hidden = false;
-    tip.replaceChildren(el('strong', age(t)), document.createElement('br'), `ice ${km(v('ice_thickness'))}, ocean ${km(v('ocean_depth'))}, dense ice ${km(v('deep_ice'))}`);
-    tip.style.top = '34px';
-    tip.style.left = `${Math.min(box.width - tip.offsetWidth - 4, Math.max(4, e.clientX - box.left + 14))}px`;
-  };
-  c.addEventListener('pointerdown', (e) => { stop(); down = true; c.setPointerCapture(e.pointerId); move(e); });
-  c.addEventListener('pointermove', move);
-  for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, () => { down = false; });
-  c.addEventListener('pointerleave', () => { tip.hidden = true; });
-  c.addEventListener('keydown', (e) => {
-    const by = { ArrowRight: 5e7, ArrowUp: 5e7, ArrowLeft: -5e7, ArrowDown: -5e7, PageUp: 5e8, PageDown: -5e8, Home: -END, End: END }[e.key];
-    if (by) { e.preventDefault(); stop(); now = Math.min(END, Math.max(0, now + by)); drawNow(); }
-  });
-}
-
-// Other planets
-const LABELS = {
-  distance: ['Distance from its sun', (v) => `${v} × Earth's`],
-  mass: ['Mass', (v) => `${v} × Earth`], depth: ['Water, if it were all liquid', (v) => `${v} km deep`],
-  heat: ['Radioactive rock', (v) => `${v} × Earth`],
-};
-async function pick() {
-  if (Object.entries(data.own).every(([k, v]) => choice[k] === v)) return show(shown, shown.years);
-  if (!grid) {
-    $('verdict').textContent = 'Loading the other planets.';
-    try { grid ??= await load(`${place}/grid`); } catch { $('verdict').textContent = 'The other planets could not be loaded. Try again.'; return; }
+  } catch (error) {
+    console.warn('No 3D here', error);
+    $('globe').append(el('p', 'This browser cannot draw the 3D planet. The timeline below shows the same layers.', 'quiet'));
   }
-  const found = grid.find((g) => Object.keys(choice).every((k) => g[k] === choice[k]));
-  if (found) show(found, data.grid_years);
-}
-function controls() {
-  const box = $('controls');
-  box.replaceChildren();
-  for (const key of ['distance', 'mass', 'depth', 'heat']) {
-    if (!data.options[key]) continue;
-    const steps = data.options[key], [name, format] = LABELS[key];
-    const wrap = el('div', null, 'control'), label = el('label', name), out = el('output', format(choice[key])), input = el('input');
-    Object.assign(input, { type: 'range', id: `set-${key}`, min: 0, max: steps.length - 1, step: 1, value: steps.indexOf(choice[key]) });
-    input.setAttribute('aria-valuetext', format(choice[key]));
-    label.htmlFor = input.id;
-    label.append(out);
-    input.oninput = () => { choice[key] = steps[input.value]; out.textContent = format(choice[key]); input.setAttribute('aria-valuetext', out.textContent); pick(); };
-    wrap.append(label, input);
-    box.append(wrap);
-  }
-  if (!data.options.tectonics) return;
-  const set = el('fieldset', null, 'control'), row = el('div', null, 'choice');
-  set.append(el('legend', 'Moving plates'), row);
-  for (const [value, text] of [['low', 'None'], ['moderate', 'Sluggish'], ['high', 'Like Earth']]) {
-    const b = el('button', text);
-    b.type = 'button';
-    b.setAttribute('aria-pressed', choice.tectonics === value);
-    b.onclick = () => { choice.tectonics = value; for (const o of row.children) o.setAttribute('aria-pressed', o === b); pick(); };
-    row.append(b);
-  }
-  box.append(set);
-}
-$('reset').textContent = `Back to ${data.name}`;
-$('reset').onclick = () => { Object.assign(choice, data.own); controls(); pick(); };
-
-// The same planet with other seeds
-$('runs').append(...runs.map((run) => {
-  const b = el('button', String(run.seed));
-  b.dataset.seed = run.seed;
-  if (data.life) b.append(el('i', run.life == null ? 'no life' : `${run.species.toLocaleString('en')} species`));
-  b.onclick = async () => {
-    stop();
-    try { shown = await load(`${place}/seed-${run.seed}`); } catch { $('runsNote').textContent = 'That run could not be loaded. Try again.'; return; }
-    Object.assign(choice, data.own);
-    controls();
-    show(shown, shown.years);
-  };
-  return b;
-}));
-
-// Four hundred seeds
-const LINES = [data.life && ['living', 'Something is alive', 'var(--feed-dead)'], ['good', SUN ? 'Oceans not yet boiled' : 'Still has an ocean', 'var(--ocean)'],
-  !SUN && ['contact', 'Ocean still touches rock', 'var(--hot)']].filter(Boolean);
-function drawAlive() {
-  const svg = $('alive').firstElementChild, w = svg.clientWidth, h = svg.clientHeight, s = data.seeds;
-  if (!w) return;
-  const left = 42, right = 10, top = 10, bottom = 26;
-  const x = (t) => left + (w - left - right) * t / END, y = (v) => top + (h - top - bottom) * (1 - v);
-  svg.replaceChildren();
-  svg.setAttribute('aria-label', `Share of ${s.count} runs at each age: ${LINES.map((l) => l[1].toLowerCase()).join(', ')}`);
-  for (const v of [0, 0.5, 1]) svg.append(node('line', { x1: left, x2: w - right, y1: y(v), y2: y(v), stroke: 'var(--line)' }), node('text', { x: left - 8, y: y(v) + 4, 'text-anchor': 'end' }, `${v * 100}%`));
-  axis(svg, x, w, h);
-  for (const [key, , colour] of LINES) svg.append(node('path', { d: `M${s.ages.map((t, i) => `${x(t)},${y(s[key][i])}`).join('L')}`, fill: 'none', stroke: colour, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
-  const rule = node('line', { y1: top, y2: h - bottom, stroke: 'var(--soft)', visibility: 'hidden' }), tip = $('alive').lastElementChild;
-  svg.append(rule);
-  svg.onpointermove = (e) => {
-    const px = e.clientX - svg.getBoundingClientRect().left;
-    const i = Math.min(50, Math.max(0, Math.round((px - left) / (w - left - right) * 50)));
-    rule.setAttribute('x1', x(s.ages[i])); rule.setAttribute('x2', x(s.ages[i])); rule.setAttribute('visibility', 'visible');
-    tip.hidden = false;
-    tip.replaceChildren(el('strong', age(s.ages[i])), ...LINES.flatMap(([k, text]) => [document.createElement('br'), `${text}: ${Math.round(s[k][i] * 100)}%`]));
-    tip.style.top = '14px'; tip.style.left = `${Math.min(w - tip.offsetWidth - 4, x(s.ages[i]) + 12)}px`;
-  };
-  svg.onpointerleave = () => { tip.hidden = true; rule.setAttribute('visibility', 'hidden'); };
-}
-function lifeInSeeds(s, bars) {
-  const e = s.life_events, share = (n) => `${n} (${Math.round(n / s.began * 100)}%)`;
-  $('lifeTitle').textContent = `Life started in ${s.began} of the ${s.count} runs, and in ${s.alive_at_end === s.began ? 'all' : s.alive_at_end || 'none'} of them something is still alive at the end.`;
-  const rows = [['It spread into the rock', e['settles rock']], ['It lived in the open ocean', e['settles open water']],
-    ['Something fed on dead matter', e['feeds dead matter with carbon dioxide']], ['Hunters appeared', e.hunters], ['Bodies of eight cells or more', e.bodies]];
-  $('lifeCounts').replaceChildren(...rows.map(([k, n]) => { const d = el('div'); d.append(el('dt', k), el('dd', share(n || 0))); return d; }));
-  $('lifePull').append(...bars(Object.entries(s.life_influence).map(([k, v]) => [PULLS[k], Math.abs(v)]).sort((a, b) => b[1] - a[1]).slice(0, 3)));
-}
-const key = (items) => items.map(([text, colour]) => { const s = el('span', text), i = el('i'); i.style.background = colour; s.prepend(i); return s; });
-$('legend').append(...key([['Ice shell', COLOURS.ice], ['Liquid ocean', COLOURS.ocean], ['Dense ice', COLOURS.deep], ['Rock', 'var(--rock)'], ['Turning point', 'var(--hot)']]));
-$('treeLegend').append(...key(feeding.map(({ text, colour }) => [text, colour])));
-$('aliveLegend').append(...key(LINES.map(([, text, colour]) => [text, colour])));
-{
-  const s = data.seeds, [low, , high] = s.ends.map((t) => (t / 1e9).toFixed(1));
-  const kept = s.count - s.ended, [cool, , hot] = s.last_temperature.map((k) => Math.round(k - 273.15));
-  const whole = trim(END / 1e9, 1), froze = s.froze ? ` ${s.froze === 1 ? 'One' : s.froze} froze over at least once.` : ' None froze over.';
-  $('luckTitle').textContent = SUN ? (s.ended === 0 ? `In ${s.count} runs with different seeds, none boiled its oceans. Nine in ten end between ${cool} and ${hot} °C on average.${froze}`
-    : `In ${s.count} runs with different seeds, ${s.ended === s.count ? 'all' : s.ended} boiled their oceans within ${whole} billion years${s.ended === s.count ? `, nine in ten of them between ${low} and ${high} billion` : ''}.${froze}`)
-    : `In ${s.count} runs with different seeds, ${kept ? `${kept} kept` : 'none kept'} an ocean for five billion years. Nine in ten froze solid between ${low} and ${high} billion.`;
-  const pulls = Object.entries(s.influence).filter(([, v]) => Math.abs(v) > 0.1).map(([k, v]) => [PULLS[k], Math.abs(v)]).sort((a, b) => b[1] - a[1]);
-  const bars = (rows) => rows.map(([name, v]) => { const d = el('div'), track = el('span'), b = el('b'); b.style.cssText = `display:block;width:${v * 100}%`; track.append(b); d.append(el('span', name), track, el('em', v.toFixed(2))); return d; });
-  $('pull').append(...bars(pulls));
-  $('pullTitle').textContent = SUN ? 'What decides when the oceans boil' : 'What decides how long the ocean lasts';
-  $('pullBox').hidden = !pulls.length;
-  $('pullBox').parentElement.hidden = !s.ended && !data.life;   // a flat line at 100% says nothing the title does not
-  $('lifeLuck').hidden = !data.life;
-  if (data.life) lifeInSeeds(s, bars);
 }
 
-controls();
-now = PLACES[place].start;
-for (const part of document.querySelectorAll('[data-for]')) part.hidden = part.dataset.for !== (SUN ? 'sun' : 'dark');
-$('life').hidden = !data.life;
-$('climate').hidden = !SUN;
-show(own, own.years);
-const resized = new ResizeObserver(() => { drawColumn(); drawAlive(); });
-resized.observe($('column')); resized.observe($('climate')); resized.observe($('tree')); resized.observe($('alive'));
-try {
-  globe = (await import('./globe.js')).createGlobe($('globe'));
-  drawNow();
-} catch (error) {
-  console.warn('No 3D here', error);
-  $('globe').append(el('p', 'This browser cannot draw the 3D planet. The timeline below shows the same layers.', 'quiet'));
-}
+await start(location.hash.slice(1) in PLACES ? location.hash.slice(1) : 'nereid');
