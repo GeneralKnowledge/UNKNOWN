@@ -3,7 +3,7 @@
 // be if it had walked through, only inside the doorway's outline. That repeats for the doorways seen through it.
 // No pictures of rooms are kept: everything goes straight to the screen, so edges stay sharp and phones keep up.
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Stage, TOUCH } from './stage.js';
+import { Frame, TOUCH } from './frame.js';
 import { DOOR } from './draft.js';
 import { M, LAYERS, SURFACE, ALBEDO, paintV, paintF, roomV, roomF, maskV, maskF } from './interior.js';
 import { pack, bake } from './bake.js';
@@ -36,10 +36,10 @@ export class Bakery {
   }
 }
 
-export class Indoors {
+export class Indoors extends Frame {
   constructor(canvas) {
-    this.marks = {}; this.mark('code'); const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' }); r.autoClear = false; r.debug.checkShaderErrors = window.BASE_TEST === true; r.outputColorSpace = THREE.LinearSRGBColorSpace;
-    this.size = { w: 0, h: 0, px: 0, scale: 1, ms: 16 }; this.times = new Float32Array(240); this.timeN = 0; this.wide = [62, 78]; this.deepest = TOUCH ? 5 : 7; this.most = TOUCH ? 12 : 20;
+    super(); this.mark('code'); const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' }); r.autoClear = false; r.debug.checkShaderErrors = window.BASE_TEST === true; r.outputColorSpace = THREE.LinearSRGBColorSpace;
+    this.wide = [62, 78]; this.deepest = TOUCH ? 5 : 7; this.most = TOUCH ? 12 : 20;
     this.cams = Array.from({ length: 9 }, () => { const c = new THREE.PerspectiveCamera(62, 1, 0.04, 160); c.matrixAutoUpdate = c.matrixWorldAutoUpdate = false; return c; });
     this.U = { tM: u(this.#paint()), uSurf: u([...SURFACE, [1, 0, 1]].slice(0, 16).map(s => new THREE.Vector4(...s, 0))), uTorch: u(0), uTime: u(0), uExp: u(1), uFace: u(new THREE.Vector3()) };
     const mask = o => { const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: maskV, fragmentShader: maskF, uniforms: { uFar: u(o.far ? 1 : 0), uC: u(new THREE.Vector3()) }, side: o.far ? THREE.DoubleSide : THREE.BackSide, colorWrite: false, depthWrite: !!o.far, depthFunc: o.far ? THREE.AlwaysDepth : THREE.LessEqualDepth, stencilWrite: true, stencilFunc: o.far ? THREE.GreaterStencilFunc : THREE.EqualStencilFunc, stencilZPass: o.far ? THREE.ReplaceStencilOp : THREE.ZeroStencilOp }); return m; };
@@ -47,7 +47,6 @@ export class Indoors {
     const hole = new THREE.BoxGeometry(DOOR.w, DOOR.h, 0.3); hole.translate(0, DOOR.h / 2, 0.15); this.cut = solo(hole, mask({})); this.far = solo(new THREE.PlaneGeometry(1, 1), mask({ far: true }));
     this.v = new THREE.Vector3(); this.m = new THREE.Matrix4(); this.half = new THREE.Matrix4().makeRotationY(Math.PI); this.drawn = 0; this.mark('textures');
   }
-  mark(name) { this.marks[name] = Math.round(performance.now()); }
   #paint() {
     const n = window.BASE_DETAIL ?? 512, rt = new THREE.WebGLArrayRenderTarget(n, n, LAYERS, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8 }), m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: paintV, fragmentShader: paintF, uniforms: { uL: u(0) }, depthTest: false }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), c = new THREE.Camera(); q.frustumCulled = false;
     for (let l = 0; l < LAYERS; l++) { m.uniforms.uL.value = l; m.uniformsNeedUpdate = true; this.renderer.setRenderTarget(rt, l); this.renderer.render(q, c); } this.renderer.setRenderTarget(null); m.dispose(); return rt.texture;
@@ -98,5 +97,4 @@ export class Indoors {
   get cam() { return this.cams[0]; }
 }
 // Keeping pace and telling how it went are the same as out of doors.
-Indoors.prototype.run = Stage.prototype.run; Indoors.prototype.report = Stage.prototype.report;
 export { pack, ALBEDO, DOOR, M };
