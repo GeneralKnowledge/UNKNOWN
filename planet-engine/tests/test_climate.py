@@ -11,15 +11,17 @@ from planetengine.constants import YEAR
 from planetengine.engine import Simulation
 from planetengine import sky
 from planetengine.modules import climate
+from planetengine.sky import light_by_place
 
+LIGHT = light_by_place({"facing": False, "tilt": 23.4}, climate.X)
 WORLDS = Path(__file__).parent.parent / "worlds"
 
 
 def settle(sunlight=1.0, co2=climate.CO2_EARTH, start=288.0):
     """Average temperature in C of an Earth with this much of today's sunlight and this much CO2 in bar."""
     haze = 0.07 / 1.07
-    t = climate.balance(np.full(climate.BANDS, start), sunlight * 1361 / 4 * climate.sunlight_by_band(23.4), 0.29,
-                        co2, 1 - (1 - climate.CLOUDS) * (1 - haze), climate.SPREADING_OF_HEAT, climate.THIN,
+    t = climate.balance(np.full(climate.BANDS, start), sunlight * 1361 / 4 * LIGHT, 0.29,
+                        co2, np.full(climate.BANDS, 1 - (1 - climate.CLOUDS) * (1 - haze)), climate.SPREADING_OF_HEAT, climate.THIN,
                         climate.THICK)
     return t.mean() - 273.15
 
@@ -66,8 +68,8 @@ def test_too_far_to_thaw():
                 co2 = min(total, climate.vapour_pressure("carbon_dioxide", t.min()) / 1e5)
                 column = 1 + 1.6 * co2 * 1e5 / 9.82 / climate.EARTH_AIR
                 haze = 0.07 * column / (1 + 0.07 * column)
-                t = climate.balance(t, 1361 / 4 / distance**2 * climate.sunlight_by_band(23.4), 0.29, co2,
-                                    1 - (1 - climate.CLOUDS) * (1 - haze), climate.SPREADING_OF_HEAT * column,
+                t = climate.balance(t, 1361 / 4 / distance**2 * LIGHT, 0.29, co2,
+                                    np.full(climate.BANDS, 1 - (1 - climate.CLOUDS) * (1 - haze)), climate.SPREADING_OF_HEAT * column,
                                     climate.THIN, climate.THICK)
             if t.mean() > 273:
                 return True

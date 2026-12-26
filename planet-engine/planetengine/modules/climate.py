@@ -11,8 +11,11 @@ Methane that life gives off adds warmth.
 Where the light swings over years, because the orbit is oval or another star comes and goes, the temperatures are carried
 through whole rounds of the strongest such swing. When a star is lost, air freezes out and the surface is left with the heat from inside.
 
-Not included: seasons in temperature, other greenhouse gases, change of the star's colour,
-planets that always keep one face to their star, clouds that react to climate.
+Where a planet keeps one face to its star, the bands are rings around the point below the star instead of around the poles.
+Land is then taken to be spread evenly over day and night.
+
+Not included: seasons in temperature, other greenhouse gases, clouds that react to climate, water piling up as ice
+on a night side, heat carried by the sea alone.
 """
 
 import math
@@ -21,11 +24,11 @@ import numpy as np
 from numba import njit
 
 from ..constants import GAS, MYR, YEAR
-from ..sky import daily_light
+from ..sky import light_by_place
 from .surface import Surface, frozen_out, vapour_pressure
 
 BANDS = 18
-X = np.linspace(-1, 1, 2 * BANDS + 1)[1::2]      # sine of latitude at the middle of each band
+X = np.linspace(-1, 1, 2 * BANDS + 1)[1::2]      # sine of latitude at the middle of each band, or of the star's height, see above
 HEAT = 8.0                     # W yr/m2/K that the top of the sea stores
 EARTH_AIR = 1.0e4              # kg/m2
 FREEZING = 271.0               # K, sea water
@@ -34,6 +37,11 @@ DRY_AIR = 0.8                  # W/m2/K, extra heat let out by dry air, matched 
 CLOUD_GREENHOUSE = 24.0        # W/m2 less heat lost than under clear sky, matched to Earth
 OCEAN_ALBEDO, LAND_ALBEDO, ICE_ALBEDO = 0.07, 0.22, 0.60
 SPREADING_OF_HEAT = 0.45       # W/m2/K, matched to Earth; published models use 0.4 to 0.6
+# From a three-dimensional model of a planet that shows its star one face (Checlair, Menou & Abbot 2017, table 1): heat travels
+# 7.6 times as easily as on Earth, and standing clouds send back about 0.1 more of the light. They stand
+# where the star is high, so their share is taken to follow the light.
+SLOW_TURNING = 7.6
+FACING_CLOUDS = 0.30
 CO2_EARTH = 2.8e-4             # bar, before industry
 VOLCANIC_CO2 = 7.5e12          # mol/yr on Earth
 SEAFLOOR_SHARE = 0.06          # part of Earth's weathering done by the sea floor
@@ -100,14 +108,15 @@ def frozen_share(temperature):
 
 
 @njit(cache=True)
-def _advance(t, step, sunlight, land, co2, scatter, spreading, thin, thick, extra, work):
+def _advance(t, step, sunlight, land, co2, scatter, spreading, thin, thick, extra, shine, work):
     """Carry the temperatures `t` through `step` years, in place. Returns the largest change."""
     n, width = len(t), 2.0 / len(t)
     upper, lower, middle, right = work[0], work[1], work[2], work[3]
     for i in range(n):
         ice = frozen_share(t[i])
-        ground = ice * ICE_ALBEDO + (1 - ice) * (land * LAND_ALBEDO + (1 - land) * OCEAN_ALBEDO)
-        back = scatter + (1 - scatter) ** 2 * ground / (1 - scatter * ground)
+        ground = ice * shine + (1 - ice) * (land * LAND_ALBEDO + (1 - land) * OCEAN_ALBEDO)
+        above = scatter[i]
+        back = above + (1 - above) ** 2 * ground / (1 - above * ground)
         clear = radiated(t[i], co2, thin, thick)
         slope = max(0.5, (radiated(t[i] + 1, co2, thin, thick) - clear))
         edge_low, edge_high = -1 + i * width, -1 + (i + 1) * width
@@ -132,17 +141,19 @@ def _advance(t, step, sunlight, land, co2, scatter, spreading, thin, thick, extr
 
 
 @njit(cache=True)
-def balance(start, sunlight, land, co2, scatter, spreading, thin, thick, extra=0.0):
-    """Temperatures that settle from `start`, K. `extra` is heat held in by other gases, W/m2."""
+def balance(start, sunlight, land, co2, scatter, spreading, thin, thick, extra=0.0, shine=ICE_ALBEDO):
+    """Temperatures that settle from `start`, K. `extra` is heat held in by other gases, W/m2, `shine` the share
+    of light that ice sends back, `scatter` the share in each band that clouds and air send back."""
     t, work = start.copy(), np.zeros((4, len(start)))
     for _ in range(400):
-        if _advance(t, 4.0, sunlight, land, co2, scatter, spreading, thin, thick, extra, work) < 1e-3:
+        if _advance(t, 4.0, sunlight, land, co2, scatter, spreading, thin, thick, extra, shine, work) < 1e-3:
             break
     return t
 
 
 @njit(cache=True)
-def through_swings(start, sunlight, series, period, land, co2, scatter, spreading, thin, thick, extra=0.0):
+def through_swings(start, sunlight, series, period, land, co2, scatter, spreading, thin, thick, extra=0.0,
+                   shine=ICE_ALBEDO):
     """Mean, lowest and highest temperatures once light that rises and falls as `series` over `period` years has run
     for so long that every round is like the last. What the sea stores evens out what is quick."""
     t, work, n, places = start.copy(), np.zeros((4, len(start))), len(series), len(start)
@@ -154,7 +165,7 @@ def through_swings(start, sunlight, series, period, land, co2, scatter, spreadin
         for k in range(n):
             for i in range(places):
                 lit[i] = sunlight[i] * series[k]
-            _advance(t, period / n, lit, land, co2, scatter, spreading, thin, thick, extra, work)
+            _advance(t, period / n, lit, land, co2, scatter, spreading, thin, thick, extra, shine, work)
             for i in range(places):
                 mean[i] += t[i] / n
                 low[i], high[i] = min(low[i], t[i]), max(high[i], t[i])
@@ -166,10 +177,9 @@ def through_swings(start, sunlight, series, period, land, co2, scatter, spreadin
     return mean, low, high
 
 
-def sunlight_by_band(tilt):
-    """Yearly mean sunlight in each band, relative to the planet's mean; `tilt` in degrees."""
-    share = daily_light(tilt, X).mean(axis=1)
-    return share / share.mean()
+def clouds_by_place(star, share):
+    """Share of light that clouds send back in each band."""
+    return FACING_CLOUDS * share * share.sum() / (share**2).sum() if star["facing"] else np.full(BANDS, CLOUDS)
 
 
 class Climate:
@@ -180,11 +190,13 @@ class Climate:
     def __init__(self, planet):
         self.planet = planet
         star = planet.star
-        self.share = sunlight_by_band(star["tilt"])
+        self.share = light_by_place(star, X)
+        self.clouds = clouds_by_place(star, self.share)
         self.other = {gas: column for gas, column in planet.gases.items() if gas not in ("carbon_dioxide", "methane")}
         air = sum(planet.gases.values())
-        # Thick air and slow turning carry heat further (Williams & Kasting 1997).
-        self.spreading = min(50.0, max(0.02, SPREADING_OF_HEAT * air / EARTH_AIR * (star["day"] / 24.0) ** 2))
+        # Thick air and slow turning carry heat further (Williams & Kasting 1997), up to what a hardly turning planet reaches.
+        turning = SLOW_TURNING if star["facing"] else min(SLOW_TURNING, (star["day"] / 24.0) ** 2)
+        self.spreading = min(50.0, max(0.02, SPREADING_OF_HEAT * air / EARTH_AIR * turning))
         # Mountains stand higher in low gravity, so land survives deeper water. Matched to Earth's 29%.
         self.relief = 3.8e6 / (planet.gravity / 9.82)      # kg/m2 of water that would just cover the land
 
@@ -199,6 +211,14 @@ class Climate:
     def _sunlight(self, state):
         return self.planet.star["sky"].light(state.time / YEAR)
 
+    def _shine(self, state):
+        """Share of light that ice sends back; less of a red star's."""
+        return ICE_ALBEDO * float(self.planet.star["sky"].tint(state.time / YEAR)[0])
+
+    def _scatter(self, state, co2):
+        """Share of light that clouds and air send back before it reaches the ground."""
+        return 1 - (1 - self.clouds) * (1 - self._haze(co2, float(self.planet.star["sky"].tint(state.time / YEAR)[1])))
+
     def _swung(self, state, temperatures):
         """The same climate with the coming and going of the light: (mean, lowest, highest) for each band."""
         swings = [s for s in self.planet.star["sky"].swings(state.time / YEAR) if np.ptp(s[1]) > 0.1 and s[0] > 0.3]
@@ -208,16 +228,16 @@ class Climate:
         period, series = max(swings, key=lambda s: np.ptp(s[1]) * min(1.0, s[0] / 5.0))
         series = series.reshape(SWING_STEPS, -1).mean(axis=1)
         co2 = min(state.co2, self._holds(state))
-        scatter = 1 - (1 - CLOUDS) * (1 - self._haze(co2))
+        scatter = self._scatter(state, co2)
         return through_swings(temperatures, self._sunlight(state) / 4 * self.share, series, period, self._land(state), co2,
-                              scatter, self.spreading, THIN, THICK, methane_warming(state.methane, co2))
+                              scatter, self.spreading, THIN, THICK, methane_warming(state.methane, co2), self._shine(state))
 
     def _settle(self, state, co2):
         # Only as much CO2 stays in the air as the coldest place can hold.
         co2 = min(co2, self._holds(state))
-        scatter = 1 - (1 - CLOUDS) * (1 - self._haze(co2))
+        scatter = self._scatter(state, co2)
         return balance(np.array(state.band_temperatures), self._sunlight(state) / 4 * self.share, self._land(state), co2,
-                       scatter, self.spreading, THIN, THICK, methane_warming(state.methane, co2))
+                       scatter, self.spreading, THIN, THICK, methane_warming(state.methane, co2), self._shine(state))
 
     @staticmethod
     def _holds(state):
@@ -230,15 +250,15 @@ class Climate:
         if state.surface_temperature >= STEAM:
             return True
         lit = self._sunlight(state) / 4 * self.share
-        scatter = 1 - (1 - CLOUDS) * (1 - self._haze(CO2_EARTH))
+        scatter = self._scatter(state, CO2_EARTH)
         return balance(np.full(BANDS, 300.0), lit, self._land(state), CO2_EARTH, scatter, self.spreading, THIN,
-                       THICK).mean() > RUNAWAY
+                       THICK, 0.0, self._shine(state)).mean() > RUNAWAY
 
-    def _haze(self, co2):
+    def _haze(self, co2, blue=1.0):
         """Share of light that the air itself scatters: about 6% for Earth's column. CO2 scatters more than nitrogen
-        per kilogram."""
+        per kilogram. `blue` is how well the star's light scatters, 1 for our sun's."""
         column = (sum(self.other.values()) + 1.6 * co2 * 1e5 / self.planet.gravity) / EARTH_AIR
-        return 0.07 * column / (1 + 0.07 * column)
+        return 0.07 * blue * column / (1 + 0.07 * blue * column)
 
     def outgassing(self, state):
         """mol of CO2 a year. Carbon leaves with the first drop of melt, so it follows the rock that passes through

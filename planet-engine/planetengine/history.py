@@ -110,8 +110,9 @@ class Historian:
         if not new.band_temperatures:
             return
         warmth = f"{new.surface_temperature - 273.15:.0f} °C on average"
+        facing = new.band_temperatures[-1] - new.band_temperatures[0] > 1       # bands run from a night side to a day side
         if new.freezes > old.freezes:
-            out.append(("snowball", f"Ice spreads to the equator and covers the whole planet, {warmth}"))
+            out.append(("snowball", f"Ice spreads {'over the day side' if facing else 'to the equator'} and covers the whole planet, {warmth}"))
         if old.ice_cover >= 0.999 > new.ice_cover:
             out.append(("snowball ends", f"Volcanic carbon dioxide has built up to {new.co2:.2g} bar and the ice melts, "
                                          f"{warmth}"))
@@ -123,7 +124,7 @@ class Historian:
         if new.tidal_power > new.radiogenic_power:
             once("kneaded", "The orbit has stretched so far that tides now heat the rock more than radioactivity does")
         if old.ice_cover < 0.01 <= new.ice_cover < 0.999:
-            once("ice caps", f"Ice settles at the poles, {warmth}")
+            once("ice caps", f"Ice settles {'on the night side' if facing else 'at the poles'}, {warmth}")
         if old.surface_temperature < 647 < new.surface_temperature:
             once("steam", "The oceans boil. The air fills with steam and heat can no longer get out")
         if new.surface_temperature > 647 and new.water_lost == old.water_lost > 0:

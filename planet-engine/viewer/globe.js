@@ -20,8 +20,10 @@ export function createGlobe(box) {
   const shared = {
     core: { value: 0.55 }, rock: { value: 0.9 }, bed: { value: 0.92 }, sea: { value: 0.95 },
     lid: { value: 0.03 }, heat: { value: 1 }, melt: { value: 0 }, frost: { value: 1 }, time: { value: 0 }, cover: { value: 1 }, land: { value: 0 }, steam: { value: 0 }, holes: { value: 0 },
+    // For a planet with one face to its star: 1, and the way to the star as the planet sees it.
+    oneFace: { value: 0 }, sunward: { value: new THREE.Vector3(0, 0, 1) },
   };
-  const names = 'uniform float core,rock,bed,sea,lid,heat,melt,frost,time,cover,land,steam,holes;varying vec3 at;varying vec3 facing;';
+  const names = 'uniform float core,rock,bed,sea,lid,heat,melt,frost,time,cover,land,steam,holes,oneFace;uniform vec3 sunward;varying vec3 at;varying vec3 facing;';
   const vertexShader = `varying vec3 at;varying vec3 facing;void main(){at=position;facing=normalize(mat3(modelMatrix)*normal);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 
@@ -44,12 +46,12 @@ export function createGlobe(box) {
       vec3 ground=mix(vec3(.36,.30,.24),vec3(.50,.41,.31),smoothstep(.35,.65,fine));
       vec3 col=mix(water,ground,shore);
       float edge=1.-cover+.10*(fine-.47);
-      col=mix(col,ice,max(step(.999,cover),smoothstep(edge-.02,edge+.02,abs(normalize(at).y))*step(.001,cover)));
+      col=mix(col,ice,max(step(.999,cover),smoothstep(edge-.02,edge+.02,mix(abs(normalize(at).y),.5-.5*dot(normalize(at),sunward),oneFace))*step(.001,cover)));
       float cloud=smoothstep(.50,.72,fbm(vec3(p.x*2.6,p.y*6.,p.z*2.6)+fine*.8+time*.004));
       col=mix(col,vec3(.93,.94,.95),cloud*.75*(1.-frost));
       col=mix(col,mix(vec3(.80,.72,.60),vec3(.96,.92,.84),fbm(vec3(p.x*1.6,p.y*7.,p.z*1.6)+fine*.4)),steam);
-      float light=max(0.,dot(facing,normalize(vec3(-.55,.6,.65))));
-      col*=.10+1.0*pow(light,.85);
+      float light=max(0.,mix(dot(facing,normalize(vec3(-.55,.6,.65))),dot(normalize(at),sunward),oneFace));
+      col*=mix(.10,.20,oneFace)+1.0*pow(light,.85);
       gl_FragColor=vec4(pow(col,vec3(.95)),1.);}`,
   });
   const cut = new THREE.ShaderMaterial({
@@ -72,6 +74,7 @@ export function createGlobe(box) {
       col=mix(col,ice,smoothstep(sea-e,sea+e,r));
       gl_FragColor=vec4(col,1.);}`,
   });
+  shared.sunward.value.set(-0.9, 0.35, 0.25).normalize().applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.32, Math.PI * 0.25, 0)).invert());
   const gap = Math.PI / 2;
   const segments = 96;
   planet.add(new THREE.Mesh(new THREE.SphereGeometry(1, segments, segments, gap, 2 * Math.PI - gap), shell));

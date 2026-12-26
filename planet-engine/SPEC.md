@@ -10,7 +10,7 @@ Underneath is the Planetary Evolution Engine: it takes one planet's starting con
 
 | Layer | Does | Status |
 | --- | --- | --- |
-| Stellar systems | Stars, their light, their orbits | None to three stars, checked for orbits that last. A star can be lost |
+| Stellar systems | Stars, their light, their orbits | None to three stars, checked for orbits that last. A star can be lost. Close planets keep one face to it |
 | Planetary systems | Planets, moons, orbits, collisions | One planet or moon at a time, on a round or an oval path. A giant planet kneads its moon |
 | Planet physics | Interior, surface, water, ice, air, climate | Built, first versions |
 | Habitats and chemistry | Five kinds of places, what reaches them, what reacts | Built. Air as a place to live and land with height *planned* |
@@ -24,7 +24,7 @@ Each layer knows only the ones below it. The engine cannot tell that it is part 
 
 ## Scenarios
 
-A scenario is a file of circumstances with room to vary: "a planet without a star, 0.2 to 5 Earth masses, water 3 to 100 km deep". It never asks for a kind of life. Twelve run today. Three more are written down with the physics they wait for: twin worlds, the collision of two kinds of life, and the mountain world. One of the twelve, "Anything goes", draws as widely as the engine allows.
+A scenario is a file of circumstances with room to vary: "a planet without a star, 0.2 to 5 Earth masses, water 3 to 100 km deep". It never asks for a kind of life. Thirteen run today. Three more are written down with the physics they wait for: twin worlds, the collision of two kinds of life, and the mountain world. One of them, "Anything goes", draws as widely as the engine allows.
 
 Every planet passes the engine's own physics check. A refused draw is kept with its reason and rolled again. A request in plain words works too (`python -m laboratory ask "..."`): fixed phrases stand for settings, and the answer lists what was assumed and what the engine cannot do yet.
 
@@ -158,11 +158,21 @@ Volcanoes add carbon dioxide and weathering takes it out, faster when it is warm
 
 **Orbits.** A second or third star makes a close pair that the planet circles, or stands further out; its distance decides. Orbits that would not last are refused, with the limits that Holman and Wiegert (1999) found by simulation. The limit for a third star is a simple rule: at its nearest it must stay three times further away than the others ever part. Orbits then stay as they are. In reality they slowly change, and pull the planet's orbit along.
 
-**Light.** The light of all stars is added, averaged over the orbits, and each star brightens at its own pace. Where the light swings because the path is oval or a star comes near every few years, temperatures are carried through whole rounds of the strongest swing. The quick dance of a close pair, eclipses, and the colour of the stars are left out.
+**Light.** The light of all stars is added, averaged over the orbits, and each star brightens at its own pace. Where the light swings because the path is oval or a star comes near every few years, temperatures are carried through whole rounds of the strongest swing. The quick dance of a close pair and eclipses are left out.
 
 **Nights and winters for life.** Each place has three rhythms of darkness: night, winter, and the coming and going of stars. What lives on light first uses what it has laid by, then its own body. A small cell gets through a night easily and a winter badly; a large body lasts longer. A new part, *rest*, shuts a body down in the dark. Nothing tells life to use it. How much can be laid by and how long falling asleep takes are assumptions.
 
 **Losing the star.** At a set moment the light ends. The air falls as snow, gas by gas, the sea freezes from the top, and only heat from inside is left. In first tests life near the surface ended within the first step, and life at the vents or in the rock went on, as long as liquid water touched them. What throws the star out, and what its passing does to the orbit, is not simulated.
+
+## Always day, always night
+
+**When it happens.** Tides end the spin of a planet close to its star. The engine takes this to be so from the start within 0.32 astronomical units, times the cube root of the star's mass. That is the rule by which habitable planets of stars up to 0.42 Suns are caught within 4.5 billion years (Kasting and others, 1993, as quoted by [Barnes, 2017](https://arxiv.org/abs/1708.02981)). On an orbit more than 12% uneven the planet turns three times in every two years instead. A settings file can also force it either way.
+
+**Climate.** The bands of the climate model become rings around the point below the star. Heat travels 7.6 times as easily as on Earth and standing clouds send back about a tenth more light, both taken from a comparison with a three-dimensional model by [Checlair and others, 2017](https://www.arxiv.org/pdf/1705.08904). With one bar of air and Earth's light the night side freezes at about −25 °C while the sea by day stays open; with eight bars the two sides differ by some 12 °C. The midday point is probably too hot. Land is spread evenly over both sides. Water piling up as ice on night-side land, and heat carried by the sea, are left out.
+
+**Red stars.** Ice sends back about half as much of a red dwarf's light as of our sun's ([Joshi and Haberle, 2012](https://www.arxiv.org/pdf/1110.4525)), air scatters less of it, and only about a fifth as much of it is visible. Pigments are assumed to use the same colours everywhere, which may be unfair to life under red stars. Flares and the bright youth of such stars are left out.
+
+**Life.** Whatever needs light can live only on the day side, and never meets a night. Vents and rock do not notice.
 
 ## Ice with holes, and moons that are kneaded
 
@@ -170,7 +180,7 @@ Volcanoes add carbon dioxide and weathering takes it out, faster when it is warm
 
 **Kneading.** A moon on an uneven orbit is squeezed and released on every lap. The heat follows the standard formula for a moon that keeps one face to its planet, with rock that yields by Andrade's law. The soft layer that does most of the rubbing is matched to Io: the engine gives 1.0e14 W, the measured amount. How uneven the orbit gets, and how slowly that swings, belong to the settings file. Moons that would be torn apart or pulled away by the star are refused. Tides in the sea and in the ice, and the orbit losing energy, are left out.
 
-Left out of the climate: temperatures through the seasons, planets that keep one face to their star, the colour of other stars, and clouds that react to climate.
+Left out of the climate: temperatures through the seasons, and clouds that react to climate.
 
 ## The three experiments
 
@@ -238,8 +248,7 @@ The page can run the engine itself, for a planet that a visitor sets up. `browse
 
 New physics, in this order. Each step makes waiting scenarios run.
 
-1. **Planets that keep one face to their star.** Several of today's planets of dim stars should already do so and do not.
-2. **Impacts and transfer between worlds**, and with it several trees of life on one planet.
-3. **Richer air and ground:** hydrogen that holds heat in, land with height, and air as a place to live.
+1. **Impacts and transfer between worlds**, and with it several trees of life on one planet.
+2. **Richer air and ground:** hydrogen that holds heat in, land with height, and air as a place to live.
 
 Alongside: what the engine lacks for Earth's freezes and oxygen.

@@ -112,7 +112,7 @@ async function start(place, mine = null, from = null) {
     const lost = SUN && now >= (world.sky?.leaves ?? Infinity);
     const facts = SUN ? [
       ['Average surface', celsius(v('surface_temperature'))],
-      ['Coldest and warmest belt', v('coldest') > 360 ? 'no difference' : `${Math.round(v('coldest') - 273.15)} and ${celsius(v('warmest'))}`],
+      [world.sky?.facing ? 'Deep night side and midday point' : 'Coldest and warmest belt', v('coldest') > 360 ? 'no difference' : `${Math.round(v('coldest') - 273.15)} and ${celsius(v('warmest'))}`],
       ['Under ice', `${Math.round(v('ice_cover') * 100)}%`],
       [v('ice_cover') > 0.99 && v('co2') > 1 ? 'Carbon dioxide, much of it frozen' : 'Carbon dioxide', gas(v('co2'))],
       ['Oxygen', gas(v('oxygen'))],
@@ -148,7 +148,7 @@ async function start(place, mine = null, from = null) {
         sea: 1 - skin * ice / total, lid: rock * v('lithosphere') / radius,
         heat: Math.min(1, Math.max(0.15, (v('mantle_temperature') - 1350) / 600)),
         melt: Math.min(1, Math.log10(1 + v('melt_rate') * 0.3)), frost: SUN && !lost ? 0 : 1,
-        steam, cover: SUN ? v('ice_cover') : 1, land: SUN ? Math.max(0, 1 - (1 - (world.land ?? 0)) * (ocean + ice + deep) / (F0 || 1)) : 0,
+        steam, oneFace: world.sky?.facing ? 1 : 0, cover: SUN ? v('ice_cover') : 1, land: SUN ? Math.max(0, 1 - (1 - (world.land ?? 0)) * (ocean + ice + deep) / (F0 || 1)) : 0,
         holes: SUN && v('ice_cover') > 0.99 && v('openings') > 0 ? Math.min(1, Math.max(0.15, (Math.log10(v('openings')) + 5) / 3)) : 0, giant: world.giant ? 1 : 0,
         size: 0.72 + 0.28 * Math.min(1, world.radius_km / 8900),
       });
@@ -254,11 +254,13 @@ async function start(place, mine = null, from = null) {
       return `It loses its star after ${age(gone)}. The air falls as snow and the surface cools to ${celsius(v('surface_temperature'))}. ${v('ocean_depth') > 1 ? `An ocean ${km(v('ocean_depth'))} deep stays liquid under the ice.` : 'The sea freezes to the bottom.'}${began == null ? ' In this run life never starts.' : ` Life started after ${age(began)}, and ${left ? `${left === 1 ? 'one species is' : `${left} species are`} still alive at the end.` : 'nothing is alive at the end.'}`}`;
     }
     if (steam != null || dry != null || v('surface_temperature') > 360) return `${steam == null || steam < 1e7 ? 'It is too close to its sun from the start' : `Its brightening ${world.sky?.stars.length > 1 ? "suns boil" : "sun boils"} the oceans after ${age(steam)}`}, and the steam ${dry == null ? 'slowly escapes to space' : `is ${dry < 1e7 ? 'soon gone' : `gone after ${age(dry)}`}`}.${living}`;
+    const sides = world.sky?.facing ? 'One side always has day, the other always night. ' : '';
     const frozen = world.events.filter((e) => e[1] === 'snowball').length;
     if (world.tracks[F.ocean_depth][0] + world.tracks[F.ice_thickness][0] < 1) return `It has no water, so nothing can live there. It ends at ${celsius(v('surface_temperature'))} on average.`;
-    if (v('ice_cover') > 0.99) return `Ice covers it from pole to pole at the end, at ${celsius(v('surface_temperature'))} on average.${v('ocean_depth') > 1 ? ' An ocean survives underneath.' : ''}${when('openings') != null ? ' Volcanoes keep holes in the ice open to the light.' : ''}${living}`;
+    if (v('ice_cover') > 0.99) return `${sides}Ice covers all of it at the end, at ${celsius(v('surface_temperature'))} on average.${v('ocean_depth') > 1 ? ' An ocean survives underneath.' : ''}${when('openings') != null ? ' Volcanoes keep holes in the ice open to the light.' : ''}${living}`;
     const thaw = world.tracks[F.ice_cover][3] > 0.99 && when('snowball ends');
-    if (thaw) return `It starts frozen from pole to pole and thaws after ${age(thaw)}, when its sun is brighter and the air is thick with volcanic gas.${when('openings') != null ? ' Until then volcanoes keep holes in the ice open to the light.' : ''} It ends at ${celsius(v('surface_temperature'))} on average.${living}`;
+    if (thaw) return `${sides}It starts frozen all over and thaws after ${age(thaw)}, when its sun is brighter and the air is thick with volcanic gas.${when('openings') != null ? ' Until then volcanoes keep holes in the ice open to the light.' : ''} It ends at ${celsius(v('surface_temperature'))} on average.${living}`;
+    if (sides) return `${sides}The midday point ends at ${celsius(v('warmest'))}, the deep night side at ${celsius(v('coldest'))}, and ice covers ${Math.round(v('ice_cover') * 100)}% of it.${living}`;
     return `Volcanoes and weathering keep it liveable for all ${end} billion years, although its sun grows ${Math.round((v('sunlight') / world.tracks[F.sunlight][0] - 1) * 100)}% brighter. It ends at ${celsius(v('surface_temperature'))} on average${frozen ? `, after freezing over ${frozen === 1 ? 'once' : `${frozen} times`}` : ''}.${living}`;
   }
 

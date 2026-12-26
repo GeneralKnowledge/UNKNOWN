@@ -21,8 +21,8 @@ import numpy as np
 from ..constants import EARTH_AGE, MYR, R_EARTH, YEAR
 from ..life.chemicals import (CARBON_DIOXIDE, COUNT, HYDROGEN, IRON, METHANE, ORGANIC, OXYGEN, PHOSPHATE, SULPHATE,
                               SULPHIDE)
-from ..sky import dark_spells
-from .climate import CLOUDS, CO2_EARTH, EARTH_LAND, VOLCANIC_CO2, X, frozen_share, sunlight_by_band
+from ..sky import dark_spells, light_by_place
+from .climate import CO2_EARTH, EARTH_LAND, VOLCANIC_CO2, X, clouds_by_place, frozen_share
 from .interior import radiogenic_per_kg
 
 EARTH_CRUST = 20e9               # m3/yr of new sea floor
@@ -91,7 +91,7 @@ class Chemistry:
 
     def __init__(self, planet):
         self.planet = planet
-        self.share = sunlight_by_band(planet.star["tilt"]) if planet.star else None
+        self.share = light_by_place(planet.star, X) if planet.star else None
 
     def start(self, state):
         self.step(state, 0.0)
@@ -136,6 +136,7 @@ class Chemistry:
         ice = np.array([frozen_share(t) for t in bands])
         ponds = CRACKS * np.clip((bands - PONDLESS[0]) / (PONDLESS[1] - PONDLESS[0]), 0.0, 1.0)
         clear = np.maximum(1 - ice, np.maximum(ponds, max(state.openings, 1e-12)))
+        clear = clear * (self.share > 0)             # a side that never sees its star is no home for what needs light
         sea = max(0.0, 1 - state.land)
         opening = float(clear.mean()) * sea
         layer = min(LIT, 0.5 * state.ocean_depth / max(sea, 0.01)) if deep["volume"] > 0 and opening > 1e-9 else 0.0
@@ -179,13 +180,14 @@ class Chemistry:
         place = self._place("sunlit water", warm, volume, MIXING * opening * p.area if volume else 0.0, inflow)
         place.update(loss=loss, air=air, lit_area=opening * p.area, sinking=SINKING, death=TURNOVER, buried=buried,
                      air_scale=air_moles / DISSOLVES[OXYGEN] / 1e12 / size)
-        spells = dark_spells(p.star["sky"], p.star["tilt"], p.star["day"], X, state.time / YEAR)
+        spells = dark_spells(p.star["sky"], p.star["tilt"], p.star["day"], X, state.time / YEAR, p.star["facing"])
         weight = clear / clear.sum()
         shares = (weight[:, None] * spells[:, :, 0]).sum(axis=0)
         lengths = (weight[:, None] * spells[:, :, 0] * spells[:, :, 1]).sum(axis=0) / np.maximum(shares, 1e-12)
+        clouds, visible = clouds_by_place(p.star, self.share), float(p.star["sky"].tint(state.time / YEAR)[2])
         for one in (place, ground):
             one["spells"] = [[float(a), float(b)] for a, b in zip(shares, lengths)]
-            one["light"] = state.sunlight / 4 * VISIBLE * (1 - CLOUDS) * float((clear * self.share).sum() / clear.sum())
+            one["light"] = state.sunlight / 4 * VISIBLE * visible * float((clear * self.share * (1 - clouds)).sum() / clear.sum())
         return [place, ground]
 
     def _ground(self, state, bands, clear, sulphur):

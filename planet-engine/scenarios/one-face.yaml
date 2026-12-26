@@ -1,0 +1,8 @@
+name: One face to the star
+question: What does life do where it is always day on one side and always night on the other?
+planet:
+  physical: {mass_earth: {from: 0.3, to: 3, log: true}}
+  orbit: {type: star, star_mass: {from: 0.1, to: 0.5}, light: {from: 0.35, to: 1.6}, one_face: true}
+  interior: {tectonic_activity: {one_of: [low, moderate, high]}, radiogenic_heat: {from: 0.5, to: 2}}
+  atmosphere: {pressure_bar: {from: 0.3, to: 10, log: true}, carbon_dioxide: {from: 0.0005, to: 0.3, log: true}}
+  hydrosphere: {ocean_depth_km: {from: 0.8, to: 20, log: true}}

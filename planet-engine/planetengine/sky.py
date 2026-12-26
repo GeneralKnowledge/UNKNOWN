@@ -17,6 +17,10 @@ SUNLIGHT = 1361.0            # W/m2 from our sun at 1 astronomical unit
 DIM = 0.1                    # share of a planet's mean light below which a place counts as dark. Assumed
 APART = 3.0                  # at its nearest, the outermost star stays this many times further off than the inner two ever part
 PHASES = 720
+HELD = 0.32                  # nearer than this many astronomical units, times the cube root of the star's mass, tides stop a planet's
+                             # own spin within a few billion years. Kasting (1993) found it for habitable planets of stars up to 0.42 Suns
+UNEVEN = 0.12                # on an orbit less round than this, a held planet turns three times in two years (Barnes 2017)
+SOLAR = 5772.0               # K
 
 
 class Impossible(ValueError):
@@ -33,6 +37,18 @@ def luminosity(mass, years):
 def steady(mass):
     """Years that a star burns quietly."""
     return 1e10 * mass**-2.5
+
+
+def warmth(mass):
+    """Temperature of a star's surface, K, for ordinary stars that burn steadily."""
+    return float(np.interp(mass, [0.1, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.5], [2800, 3200, 3450, 4000, 5150, SOLAR, 6200, 6900]))
+
+
+def _seen(temperature):
+    """Share of a glowing body's light between 0.4 and 0.7 micrometres, the colours that life on Earth feeds on."""
+    wave = np.linspace(0.1, 20.0, 40000)
+    glow = wave**-5 / np.expm1(14388.0 / (wave * temperature))
+    return float(glow[(wave >= 0.4) & (wave <= 0.7)].sum() / glow.sum())
 
 
 def nearest_around_pair(share, e):
@@ -97,6 +113,11 @@ class Sky:
         self.held_by = self.masses[0] + (self.pair["mass"] if self.pair else 0.0)
         self.year = math.sqrt(self.distance**3 / self.held_by)
         self._parts = self._light_of_each()
+        heats = [warmth(mass) for mass, _ in self._parts]
+        # Red light: ice swallows more of it (Joshi & Haberle 2012: snow and ice together send back 0.53 times as much
+        # under a red dwarf), air scatters less of it (the fourth power of wavelength), and less of it is visible.
+        self._tints = np.array([[min(1.0, max(0.53, 1 - 0.47 * (SOLAR - h) / (SOLAR - 3450))), (h / SOLAR) ** 4, _seen(h) / _seen(SOLAR)]
+                                for h in heats])
 
     def _add(self, star):
         unknown = set(star) - {"mass", "separation", "eccentricity"}
@@ -159,6 +180,17 @@ class Sky:
             return 0.0
         return SUNLIGHT * sum(luminosity(mass, self.age + years) * near for mass, near in self._parts)
 
+    def held(self):
+        """Whether tides have ended the planet's own spin: 'one face' always lit, 'slow' for three turns in two years, or None."""
+        if self.distance > HELD * self.held_by ** (1 / 3):
+            return None
+        return "one face" if self.eccentricity <= UNEVEN else "slow"
+
+    def tint(self, years):
+        """What the stars' colour changes, next to our sun: (light sent back by ice, light scattered by air, visible light)."""
+        glow = np.array([luminosity(mass, self.age + years) * near for mass, near in self._parts])
+        return (glow[:, None] * self._tints).sum(axis=0) / glow.sum()
+
     def swings(self, years):
         """How the light changes besides the seasons: (period in years, light at evenly spaced times over its mean).
         The planet's own oval orbit first, then the slow approach and retreat of far stars. The dance of a close pair
@@ -208,12 +240,20 @@ def daily_light(tilt, x):
     return 4 * (half_day * np.sin(lat) * np.sin(sun) + np.cos(lat) * np.cos(sun) * np.sin(half_day)) / math.pi
 
 
-def dark_spells(sky, tilt, day_hours, x, years):
+def light_by_place(star, x):
+    """Yearly mean light at each place, relative to the planet's mean. Places are sines of latitude, or for a planet with one
+    face to its star, the height of the star in the sky (as a sine) with the night side below 0."""
+    share = np.maximum(0.0, x) if star["facing"] else daily_light(star["tilt"], x).mean(axis=1)
+    return share / share.mean()
+
+
+def dark_spells(sky, tilt, day_hours, x, years, facing=False):
     """For each place: the rhythms of darkness as (share of time in the dark, length of one dark spell in years).
     Three of them: night, winter, and the coming and going of the stars."""
     out = np.zeros((len(x), 3, 2))
-    out[:, 0] = 0.5, 0.5 * day_hours / 24 / 365.25
-    season = daily_light(tilt, x)
+    if not facing:
+        out[:, 0] = 0.5, 0.5 * day_hours / 24 / 365.25
+    season = np.ones((len(x), 360)) if facing else daily_light(tilt, x)
     swings = sky.swings(years)
     if sky.eccentricity > 0.02:
         season = season * np.interp(np.arange(360) / 360, np.arange(PHASES) / PHASES, swings[0][1])

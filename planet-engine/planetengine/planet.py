@@ -14,7 +14,8 @@ KNOWN = {
     "description": None,
     "physical": {"mass_earth", "radius_earth", "surface_gravity", "magnetic_field"},
     "orbit": {"type", "stellar_distance", "orbital_period", "surface_temperature", "star_mass", "star_age",
-              "axial_tilt", "day_hours", "moon_of", "eccentricity", "second_star", "third_star", "star_leaves_after_years"},
+              "axial_tilt", "day_hours", "moon_of", "eccentricity", "second_star", "third_star", "star_leaves_after_years",
+              "one_face"},
     "interior": {"composition", "primordial_heat", "initial_mantle_temperature", "radiogenic_heat",
                  "core_state", "tectonic_activity", "tidal_flux", "constant_heat_flux"},
     "atmosphere": {"pressure_bar", "nitrogen", "carbon_dioxide", "methane", "other"},
@@ -117,8 +118,13 @@ def _star(orbit, duration):
         sky = Sky(orbit, duration)
     except Impossible as problem:
         raise PlanetError(str(problem)) from None
-    return {"mass": sky.masses[0], "distance": sky.distance, "age": sky.age, "sky": sky,
+    star = {"mass": sky.masses[0], "distance": sky.distance, "age": sky.age, "sky": sky, "facing": False,
             "tilt": float(orbit.get("axial_tilt", 23.4)), "day": float(orbit.get("day_hours", 24.0))}
+    wanted = orbit.get("one_face")                 # left out: tides decide
+    spin = None if orbit.get("moon_of") or wanted is False else sky.held() or ("one face" if wanted else None)
+    if spin:                                       # tides also set the axis upright
+        star.update(facing=spin == "one face", tilt=0.0, day=sky.year * 365.25 * 24 * (1 if spin == "one face" else 2))
+    return star
 
 
 def _host(moon, star, mass, radius):
@@ -186,6 +192,11 @@ def build(spec, seed="from file"):
         raise PlanetError("orbit type 'prescribed' needs a surface_temperature in K")
 
     star = _star(orbit, float(spec.get("simulation", {}).get("duration_years", 4.5e9))) if kind == "star" else None
+
+    if star and star["facing"]:
+        notes.append("this planet always keeps one face to its star; axial_tilt and day_hours are not used")
+    elif star and not orbit.get("moon_of") and orbit.get("one_face") is not False and star["sky"].held():
+        notes.append("tides let this planet turn three times in every two years; axial_tilt and day_hours are not used")
 
     host = None
     if orbit.get("moon_of"):

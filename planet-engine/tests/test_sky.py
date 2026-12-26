@@ -75,3 +75,47 @@ def test_nights_do_not_starve_but_a_dark_year_does():
     assert in_the_dark(0.0, 40.0, night)[1] < 0.01 < 0.3 < in_the_dark(0.0, 40.0, year)[1]
     asleep, hungry = in_the_dark(0.1, 40.0, year)
     assert asleep > 0.3 and hungry < 0.1
+
+
+def test_close_planets_of_dim_stars_keep_one_face_to_them():
+    def spin(**orbit):
+        return planet.build(with_orbit(**orbit)).star
+    assert not spin(stellar_distance=0.39)["facing"]                                    # Mercury's distance from our sun
+    assert spin(star_mass=0.2, stellar_distance=0.07)["facing"]
+    uneven = spin(star_mass=0.2, stellar_distance=0.07, eccentricity=0.2)
+    assert not uneven["facing"] and uneven["day"] == pytest.approx(2 * uneven["sky"].year * 365.25 * 24)
+    assert not spin(star_mass=0.2, stellar_distance=0.07, one_face=False)["facing"]
+
+
+def faced(**air):
+    spec = with_orbit(star_mass=0.2, stellar_distance=0.0713)
+    spec["atmosphere"].update(air)
+    spec["hydrosphere"]["ocean_depth_km"] = 2.7
+    return Simulation(planet.build(spec, None)).run().samples[-1]
+
+
+def test_a_lit_side_stays_open_while_the_night_side_freezes():
+    now = faced()
+    night, day = now["band_temperatures"][0], now["band_temperatures"][-1]
+    # Three-dimensional models of such planets with one bar of air find nights of about 240 K and open water by day.
+    assert 225 < night < 255 and day > 290
+    assert 0.2 < now["ice_cover"] < 0.6
+
+
+def test_thick_air_evens_out_day_and_night():
+    def gap(state):
+        return state["band_temperatures"][-1] - state["band_temperatures"][0]
+    assert gap(faced(pressure_bar=8.0)) < 0.35 * gap(faced())
+
+
+def test_life_that_needs_light_has_only_the_day_side():
+    spells = sky.dark_spells(sky.Sky({"stellar_distance": 0.07, "star_mass": 0.2}, 1e9), 0.0, 400.0, np.array([-0.5, 0.5]), 0.0, True)
+    assert spells.sum() == 0
+    share = sky.light_by_place({"facing": True}, np.linspace(-0.95, 0.95, 20))
+    assert (share[:10] == 0).all() and share[-1] == pytest.approx(3.8, abs=0.05)
+
+
+def test_red_light_warms_ice_and_feeds_less():
+    ice, haze, visible = sky.Sky({"stellar_distance": 0.07, "star_mass": 0.2}, 1e9).tint(0.0)
+    assert ice == pytest.approx(0.53, abs=0.01) and haze < 0.15 and 0.1 < visible < 0.3
+    assert sky.Sky({"stellar_distance": 1.0}, 1e9).tint(0.0) == pytest.approx([1.0, 1.0, 1.0])

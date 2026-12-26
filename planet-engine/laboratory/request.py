@@ -24,7 +24,7 @@ MEANS = [
     (r"desert|\bdry\b|little water|small seas", {"hydrosphere": {"ocean_depth_km": 0.5}}, "Dry is read as water 0.5 km deep if spread evenly"),
     (r"\bice\b|\bicy\b|frozen|cold", {"orbit": {"stellar_distance": 2.5}}, "Cold is read as 2.5 times Earth's distance from a sun like ours"),
     (r"\bhot\b(?! rock| interior)|scorch|close to (its|the|a) (sun|star)", {"orbit": {"stellar_distance": 0.85}}, "Hot is read as 0.85 of Earth's distance from its sun"),
-    (r"moon of|\bmoon\b|tidal|kneaded", {"orbit": {"type": "star", "moon_of": {"mass_jupiter": 1.0, "distance_km": 1200000, "eccentricity": [0.003, 0.08], "cycle_years": 3e8}}},
+    (r"moon of|\bmoon\b|\btidal\b(?! lock)|kneaded", {"orbit": {"type": "star", "moon_of": {"mass_jupiter": 1.0, "distance_km": 1200000, "eccentricity": [0.003, 0.08], "cycle_years": 3e8}}},
      "A moon is read as one that circles a planet like Jupiter at 1.2 million km, on an orbit that is uneven by up to 8%"),
     (r"short.?lived star|bright star|heavy star", {"orbit": {"star_mass": 1.3, "stellar_distance": 1.8}}, "A bright star is read as 1.3 times our sun's mass"),
     (r"two (suns|stars)|binary|double star", {"orbit": {"star_mass": 0.85, "second_star": {"mass": 0.8, "separation": 0.2, "eccentricity": 0.2}}},
@@ -32,6 +32,8 @@ MEANS = [
     (r"three (suns|stars)|trinary|triple", {"orbit": {"star_mass": 0.8, "second_star": {"mass": 0.7, "separation": 0.2, "eccentricity": 0.2},
                                                       "third_star": {"mass": 1.1, "separation": 14.0, "eccentricity": 0.5}}},
      "Three suns are read as a close pair that the planet circles, and a third star that comes near every few decades"),
+    (r"one face|same (side|face)|tidally locked|locked|(always|eternal|endless|permanent) (day|night)|night side|day side|red dwarf|dim star",
+     {"orbit": {"star_mass": 0.2, "stellar_distance": 0.071, "one_face": True}}, "One face to the star is read as a planet close to a red dwarf of a fifth of our sun's mass"),
     (r"loses? (its|the) (star|sun)|ejected|(star|sun) (is|gets) lost", {"orbit": {"star_leaves_after_years": 2.5e9}}, "The star is taken to be lost after 2.5 billion years"),
 ]
 # What is asked for now and then, and what it needs first.
