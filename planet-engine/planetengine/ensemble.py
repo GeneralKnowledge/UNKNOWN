@@ -21,8 +21,11 @@ def _one(job):
         "seed": seed, "draws": planet.draws,
         "ocean_ends": when(run, "frozen"), "contact_ends": min(ends, default=None),
         "volcanoes_end": when(run, "volcanoes end"),
+        "life_begins": when(run, "life"), "life_ends": when(run, "life ends"),
+        "events": {kind: years for years, kind, _ in run.events},
         "track": [[s["time"] / YEAR, s["ice_thickness"], s["ocean_depth"], s["deep_ice"],
-                   s["heat_flux"], s["chemical_power"]] for s in run.samples],
+                   s["heat_flux"], s["chemical_power"], len(s["lineages"]),
+                   sum(sum(one["biomass"]) for one in s["lineages"])] for s in run.samples],
     }
 
 
@@ -30,7 +33,13 @@ def many(spec, count, first_seed=1, samples=120):
     """Results for `count` consecutive seeds, in seed order."""
     jobs = [(spec, first_seed + i, samples) for i in range(count)]
     with ProcessPoolExecutor() as pool:
-        return list(pool.map(_one, jobs, chunksize=4))
+        return list(pool.map(_one, jobs, chunksize=1))
+
+
+def share_living(results, years):
+    """Share of runs with something alive at `years`."""
+    return sum(r["life_begins"] is not None and r["life_begins"] <= years
+               and (r["life_ends"] is None or r["life_ends"] > years) for r in results) / len(results)
 
 
 def share_alive(results, key, years):

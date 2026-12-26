@@ -41,11 +41,14 @@ class Simulation:
                     raise ValueError(f"{name} is written by both {owner[name]} and {type(module).__name__}")
                 owner[name] = type(module).__name__
 
-    def run(self, samples=400, checkpoints=10, resume=None):
-        """Run to the end of the planet's duration. `resume` continues from a checkpoint."""
+    def run(self, samples=400, checkpoints=10, resume=None, longest=float("inf")):
+        """Run to the end of the planet's duration. `resume` continues from a checkpoint.
+
+        Steps never depend on how many samples are kept: a sample is the first state at or after its mark.
+        `longest` caps the step in seconds, to check that results do not hang on step length.
+        """
         run, historian = Run(self.planet), Historian()
         end = self.planet.duration_years * YEAR
-        # Sample times are fixed before the run so that they never change the steps' outcome by seed.
         marks = sample_times(end, samples)
         keep = {round((i + 1) * (len(marks) - 1) / checkpoints) for i in range(checkpoints)} - {0}
         if resume:
@@ -59,27 +62,24 @@ class Simulation:
             # A second pass lets the modules that ran first see what the later ones set up.
             for module in self.modules:
                 module.step(state, 0.0)
-            run.samples.append(copy.deepcopy(state.to_dict()))
+            run.samples.append(state.to_dict())
             run.events += [(0.0, *event) for event in historian.look(None, state)]
-        while index < len(marks) - 1:
-            target = marks[index + 1]
-            while state.time < target:
-                before = copy.deepcopy(state)
-                dt = min(module.limit(state) for module in self.modules)
-                left = target - state.time
-                last = dt >= left
-                dt = left if last else dt
-                for module in self.modules:
-                    module.step(state, dt)
-                state.time = target if last else state.time + dt
-                run.steps += 1
-                years = state.time / YEAR
-                run.events += [(years, *event) for event in historian.look(before, state)]
-            index += 1
-            run.samples.append(copy.deepcopy(state.to_dict()))
-            if index in keep:
-                run.checkpoints.append({"index": index, "seen": sorted(historian.seen),
-                                        "state": copy.deepcopy(state.to_dict())})
+        while state.time < end:
+            before = copy.copy(state)
+            dt = min(longest, end - state.time, *(module.limit(state) for module in self.modules))
+            for module in self.modules:
+                module.step(state, dt)
+            state.time = end if dt == end - state.time else state.time + dt
+            run.steps += 1
+            run.events += [(state.time / YEAR, *event) for event in historian.look(before, state)]
+            passed = index
+            while index < len(marks) - 1 and state.time >= marks[index + 1]:
+                index += 1
+            if index > passed:
+                run.samples.append(state.to_dict())
+                if any(passed < k <= index for k in keep):
+                    run.checkpoints.append({"index": index, "seen": sorted(historian.seen),
+                                            "state": state.to_dict()})
         return run
 
 
@@ -107,7 +107,7 @@ def save(run, path):
                  "draws": run.planet.draws, "notes": run.planet.notes, "steps": run.steps}
         db.executemany("INSERT INTO about VALUES (?, ?)", [(k, json.dumps(v)) for k, v in about.items()])
         db.executemany("INSERT INTO samples VALUES (?, ?)",
-                       [(s["time"] / YEAR, json.dumps(s)) for s in run.samples])
+                       [(s["time"] / YEAR, json.dumps({**s, "fossils": []})) for s in run.samples])
         db.executemany("INSERT INTO events VALUES (?, ?, ?)", run.events)
         db.executemany("INSERT INTO checkpoints VALUES (?, ?)",
                        [(c["state"]["time"] / YEAR, json.dumps(c)) for c in run.checkpoints])

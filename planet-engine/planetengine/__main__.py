@@ -48,6 +48,9 @@ def main():
         for share in (0.2, 0.4, 0.6, 0.8, 1.0):
             years = duration * share
             print(f"{show_years(years):>16} years  {text}: {ensemble.share_alive(results, key, years):.0%}")
+    for share in (0.1, 0.2, 0.4, 0.6, 0.8, 1.0):
+        print(f"{show_years(duration * share):>16} years  something alive: "
+              f"{ensemble.share_living(results, duration * share):.0%}")
     for name, value in ensemble.influence(results, "ocean_ends", duration).items():
         print(f"{name:>28}  pull on how long the ocean lasts: {value:+.2f}")
 

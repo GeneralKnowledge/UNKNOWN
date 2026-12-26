@@ -22,7 +22,10 @@ def spec(name):
 
 
 def run(name, seed=None, **kwargs):
-    return Simulation(planets.build(spec(name), seed)).run(**kwargs)
+    """The planet alone; life has its own checks in test_life.py."""
+    world = planets.build(spec(name), seed)
+    world.life["origin"] = False
+    return Simulation(world).run(**kwargs)
 
 
 # Known science
@@ -117,7 +120,7 @@ def test_heat_is_conserved():
 
 
 def test_result_does_not_depend_on_step_length():
-    coarse, fine = run("nereid", samples=100).final, run("nereid", samples=3000).final
+    coarse, fine = run("nereid").final, run("nereid", longest=1e6 * YEAR).final
     assert fine.mantle_temperature == pytest.approx(coarse.mantle_temperature, rel=0.005)
     assert fine.heat_flux == pytest.approx(coarse.heat_flux, rel=0.02)
 
@@ -144,7 +147,7 @@ def test_the_brief_is_a_valid_planet():
     world = planets.build(spec("nereid"))
     assert world.seed == 12345
     assert world.gravity / 9.82 == pytest.approx(0.67, abs=0.02)
-    assert any("abiogenesis" in note for note in world.notes)
+    assert any("intelligence" in note for note in world.notes)
 
 
 @pytest.mark.parametrize("path, value, reason", [

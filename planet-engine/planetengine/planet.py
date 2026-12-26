@@ -26,7 +26,7 @@ NOT_MODELLED = {
     "physical": ["magnetic_field"],
     "orbit": ["stellar_distance", "orbital_period"],
     "interior": ["core_state"],
-    "biology": ["abiogenesis_enabled", "initial_life", "evolution_enabled", "intelligence_enabled"],
+    "biology": ["intelligence_enabled"],
 }
 
 # How much of the plate-tectonics heat flow a planet gets; the rest behaves as one unbroken shell.
@@ -40,6 +40,10 @@ UNCERTAIN = {
     "radiogenic_factor": (1.0, 0.15, "add"),
     "ice_viscosity": (1e13, 0.5, "log10"),          # Pa s at the melting point
     "vent_efficiency": (0.3, 0.4, "log10"),         # share of new crust that seawater reaches
+    "origin_rate": (3e-9, 1.0, "log10"),            # tries at a first cell per year; nobody knows this
+    "upkeep": (40.0, 0.5, "log10"),                 # kJ per mol of carbon per year to stay alive
+    "mutation_tempo": (40.0, 0.3, "log10"),         # new variants tested per million years
+    "rock_carbon": (0.1, 0.7, "log10"),             # mol of CO2 from minerals per mol of hydrogen in deep rock
 }
 
 
@@ -65,6 +69,7 @@ class Planet:
     duration_years: float
     seed: int
     draws: dict
+    life: dict
     notes: list = field(default_factory=list)
     spec: dict = field(default_factory=dict)
 
@@ -147,7 +152,7 @@ def build(spec, seed="from file"):
                      "unbroken shell")
 
     hydro = spec.get("hydrosphere", {})
-    simulation = spec.get("simulation", {})
+    simulation, biology = spec.get("simulation", {}), spec.get("biology", {})
     chosen = simulation.get("random_seed") if seed == "from file" else seed
     draws = draw(chosen)
 
@@ -176,4 +181,6 @@ def build(spec, seed="from file"):
         water=float(hydro.get("ocean_depth_km", 0.0)) * 1e3 * 1000.0,
         salinity=float(hydro.get("salinity", 35.0)),
         duration_years=float(simulation.get("duration_years", 4.5e9)),
-        seed=chosen, draws=draws, notes=notes, spec=spec)
+        seed=chosen, draws=draws,
+        life={"origin": bool(biology.get("abiogenesis_enabled")), "present": bool(biology.get("initial_life")),
+              "evolves": bool(biology.get("evolution_enabled"))}, notes=notes, spec=spec)

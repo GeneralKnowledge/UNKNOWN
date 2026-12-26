@@ -1,0 +1,105 @@
+"""Genomes: lists of parts, each with numbers. What a body can do is worked out from its parts.
+
+Parts:
+  reaction  moves electrons from a donor to an acceptor; amount
+  intake    pulls chemicals in from thin water; amount
+  mouth     swallows other organisms; amount
+  swimmer   moves; speed in m/s
+  sensor    finds food and danger further away; amount
+  armour    resists being swallowed; amount
+  glue      keeps cells together after division; doublings of cell number
+Two numbers belong to the whole cell: its radius and the temperature its proteins suit.
+"""
+
+import math
+
+from .chemicals import ACCEPTORS, DONORS, NAMES
+
+KINDS = ("reaction", "intake", "mouth", "swimmer", "sensor", "armour", "glue")
+START_AMOUNT = {"reaction": 0.05, "intake": 0.02, "mouth": 0.05, "swimmer": 3e-6,
+                "sensor": 0.02, "armour": 0.05, "glue": 1.0}
+MAX_REACTIONS = 3
+SMALLEST_CELL = 1.5e-7  # m, room for the machinery of life
+MAX_PARTS = 12
+
+
+def random_first(rng, temperature):
+    """A first cell: one random reaction and a crude way of taking things in. Most cannot live."""
+    return {"radius": 10 ** rng.uniform(-6.6, -5.8), "suits": temperature + rng.uniform(-15, 15),
+            "parts": [{"kind": "reaction", "donor": rng.randrange(len(DONORS)),
+                       "acceptor": rng.randrange(len(ACCEPTORS)), "amount": 0.05},
+                      {"kind": "intake", "amount": 0.02}]}
+
+
+def mutate(genome, rng):
+    """A changed copy, and whether its plan of parts changed; None if it could not live at all.
+
+    Populations are so large that cells with two or three changes at once always exist somewhere.
+    """
+    child = genome
+    for _ in range(rng.choice((1, 1, 1, 2, 2, 3))):
+        child = _change(child, rng)
+    if sum(part["kind"] == "reaction" for part in child["parts"]) > MAX_REACTIONS:
+        return child, None
+    return child, plan(child) != plan(genome)
+
+
+def _change(genome, rng):
+    child = {"radius": genome["radius"], "suits": genome["suits"],
+             "parts": [dict(part) for part in genome["parts"]]}
+    parts, roll = child["parts"], rng.random()
+    if roll < 0.70 or not parts:
+        for _ in range(rng.choice((1, 1, 2, 3))):
+            pick = rng.randrange(len(parts) + 2)
+            if pick == 0:
+                child["radius"] = max(SMALLEST_CELL, genome["radius"] * math.exp(rng.gauss(0, 0.35)))
+            elif pick == 1:
+                child["suits"] += rng.gauss(0, 5)
+            else:
+                parts[pick - 2]["amount"] *= math.exp(rng.gauss(0, 0.35))
+        child["parts"] = [part for part in parts if part["amount"] > (1e-7 if part["kind"] == "swimmer" else 1e-3)]
+        return child
+    if roll < 0.80 and len(parts) < MAX_PARTS:  # a new part appears, crude at first
+        kind = rng.choice(KINDS)
+        part = {"kind": kind, "amount": START_AMOUNT[kind] * math.exp(rng.gauss(0, 0.5))}
+        if kind == "reaction":
+            part.update(donor=rng.randrange(len(DONORS)), acceptor=rng.randrange(len(ACCEPTORS)))
+        parts.append(part)
+    elif roll < 0.85 and len(parts) < MAX_PARTS:  # a part is copied and drifts
+        part = dict(rng.choice(parts))
+        part["amount"] *= math.exp(rng.gauss(0, 0.35))
+        parts.append(part)
+    elif roll < 0.95:  # a part is lost
+        parts.pop(rng.randrange(len(parts)))
+    else:  # a reaction is rewired
+        reactions = [part for part in parts if part["kind"] == "reaction"]
+        if reactions:
+            part = rng.choice(reactions)
+            if rng.random() < 0.5:
+                part["donor"] = rng.randrange(len(DONORS))
+            else:
+                part["acceptor"] = rng.randrange(len(ACCEPTORS))
+    return child
+
+
+def plan(genome):
+    """The kinds of parts present, ignoring numbers. A change here makes a new species."""
+    return tuple(sorted({(part["kind"], part.get("donor", -1), part.get("acceptor", -1))
+                         for part in genome["parts"]}))
+
+
+def total(genome, kind):
+    return sum(part["amount"] for part in genome["parts"] if part["kind"] == kind)
+
+
+def body(genome):
+    """Measurements that follow from the parts."""
+    cells = 2 ** min(40.0, total(genome, "glue"))
+    return {"cells": cells, "body_radius": genome["radius"] * cells ** (1 / 3),
+            "intake": total(genome, "intake"), "mouth": total(genome, "mouth"),
+            "speed": total(genome, "swimmer"), "sensor": total(genome, "sensor"),
+            "armour": total(genome, "armour"), "glue": total(genome, "glue")}
+
+
+def reaction_text(donor, acceptor):
+    return f"{NAMES[DONORS[donor][0]]} with {NAMES[ACCEPTORS[acceptor][0]]}"

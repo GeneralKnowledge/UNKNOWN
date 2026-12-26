@@ -9,7 +9,7 @@ Every field carries its unit and how far to trust it:
   speculative  depends heavily on an assumption nobody can check yet
 """
 
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import dataclass, field, fields
 
 
 def q(unit, trust, text, default=0.0):
@@ -51,12 +51,29 @@ class WorldState:
         "unit": "kg/m2", "trust": "calculated", "text": "Each gas lying frozen on the ground"})
 
     # Chemistry
+    habitats: list = field(default_factory=list, metadata={
+        "unit": "", "trust": "speculative", "text": "Places where life could be, and what reaches them"})
+    stocks: dict = field(default_factory=dict, metadata={
+        "unit": "mol", "trust": "speculative", "text": "Dissolved chemicals in each habitat"})
     hydrogen_vents: float = q("mol/yr", "speculative", "Hydrogen from water reacting with fresh rock")
     hydrogen_radiolysis: float = q("mol/yr", "speculative", "Hydrogen from radioactivity splitting water in rock")
     chemical_power: float = q("W", "speculative", "Energy that hydrogen-eating microbes could draw on")
 
+    # Life
+    made: dict = field(default_factory=dict, metadata={
+        "unit": "mol/yr", "trust": "speculative", "text": "What life gives off in each habitat"})
+    taken: dict = field(default_factory=dict, metadata={
+        "unit": "1/yr", "trust": "speculative", "text": "Share of each chemical that life takes up"})
+    lineages: list = field(default_factory=list, metadata={
+        "unit": "", "trust": "speculative", "text": "Every living species, its genome and where it lives"})
+    fossils: list = field(default_factory=list, metadata={
+        "unit": "", "trust": "speculative", "text": "Species that died out after lasting a while"})
+    next_species: int = q("", "speculative", "Number the next species will get", 1)
+    failed_origins: int = q("", "speculative", "First cells that could not live", 0)
+
+    # Modules replace lists and dicts, never change them in place, so copies may share them.
     def to_dict(self):
-        return asdict(self)
+        return {f.name: getattr(self, f.name) for f in fields(self)}
 
     @classmethod
     def from_dict(cls, values):
