@@ -34,10 +34,14 @@ export class Draft {
   box(x0, x1, y0, y1, z0, z1, style, { solid = true, skip = '', shade = true, top } = {}) {
     const a = this.point(x0, y0, z0), b = this.point(x1, y1, z1), lo = a.map((v, i) => Math.min(v, b[i])), hi = a.map((v, i) => Math.max(v, b[i])), [X, Y, Z] = lo, w = hi[0] - X, h = hi[1] - Y, d = hi[2] - Z;
     const F = { x: [[X, Y, Z], [0, 0, d], [0, h, 0], [-1, 0, 0]], X: [[hi[0], Y, Z], [0, 0, d], [0, h, 0], [1, 0, 0]], y: [[X, Y, Z], [w, 0, 0], [0, 0, d], [0, -1, 0]], Y: [[X, hi[1], Z], [w, 0, 0], [0, 0, d], [0, 1, 0]], z: [[X, Y, Z], [w, 0, 0], [0, h, 0], [0, 0, -1]], Z: [[X, Y, hi[2]], [w, 0, 0], [0, h, 0], [0, 0, 1]] };
-    for (const k in F) if (!skip.includes(k)) this.face(...F[k], k === 'Y' && top ? top : style);
+    const side = { X: [1, 0], x: [-1, 0], Z: [0, 1], z: [0, -1] }, gone = [...skip].map(k => { if (!side[k]) return k; const [a, b] = this.#turn(...side[k]); return a > 0 ? 'X' : a < 0 ? 'x' : b > 0 ? 'Z' : 'z'; }); // skip is said as the thing stands, so it turns with it
+    for (const k in F) if (!gone.includes(k)) this.face(...F[k], k === 'Y' && top ? top : style);
     if (solid) this.solids.push({ lo, hi, planes: planes(lo, hi) }); if (shade && !style.e) this.blocks.push(...lo, ...hi); return this;
   }
   face(o, u, v, n, style) { const c = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; if (c[0] * n[0] + c[1] * n[1] + c[2] * n[2] < 0) [u, v] = [v, u]; this.quads.push({ o, u, v, n, ...style }); }
+  // A face with pieces cut out of it. The whole of it is lit as one, so no edge shows where it was cut; only the pieces,
+  // [a0, a1, b0, b1] as shares of u and v, are drawn.
+  cut(o, u, v, n, style, pieces) { if (pieces.length === 1 && pieces[0].join() === '0,1,0,1') return this.face(o, u, v, n, style); this.face(o, u, v, n, style); const q = this.quads.at(-1), swap = q.u !== u; q.hidden = true; for (const p of pieces) { const [a0, a1, b0, b1] = swap ? [p[2], p[3], p[0], p[1]] : p; this.quads.push({ ...style, o: q.o.map((k, i) => k + q.u[i] * a0 + q.v[i] * b0), u: q.u.map(k => k * (a1 - a0)), v: q.v.map(k => k * (b1 - b0)), n: q.n, of: q, part: [a0, a1, b0, b1] }); } }
   // A round thing along one axis, from (x, y, z) for a length l: axis 'x', 'y' or 'z'.
   tube(axis, x, y, z, l, r, style, { n = 10, solid = false, caps = true } = {}) {
     const P = (a, t) => { const c = Math.cos(a) * r, s = Math.sin(a) * r, p = axis === 'y' ? [x + c, y + t, z + s] : axis === 'x' ? [x + t, y + c, z + s] : [x + c, y + s, z + t]; return this.point(...p); };
@@ -66,15 +70,18 @@ export class Draft {
     const X = [...new Set(this.zones.flatMap(z => [z.x0, z.x1]))].sort((a, b) => a - b), Z = [...new Set(this.zones.flatMap(z => [z.z0, z.z1]))].sort((a, b) => a - b);
     const cell = (i, j) => { if (i < 0 || j < 0 || i >= X.length - 1 || j >= Z.length - 1) return null; const x = (X[i] + X[i + 1]) / 2, z = (Z[j] + Z[j + 1]) / 2; for (let k = this.zones.length - 1; k >= 0; k--) { const e = this.zones[k]; if (x > e.x0 && x < e.x1 && z > e.z0 && z < e.z1) return e.y1 > e.y0 ? e : null; } return null; };
     const slab = (lo, hi, block = true) => { this.solids.push({ lo, hi, planes: planes(lo, hi) }); if (block) this.blocks.push(...lo, ...hi); };
-    // Floors and ceilings, joined along x where they are the same.
-    for (let j = 0; j < Z.length - 1; j++) for (let i = 0; i < X.length - 1; i++) { const e = cell(i, j); if (!e) continue; let k = i; while (cell(k + 1, j) === e) k++; const x = X[i], z = Z[j], w = X[k + 1] - x, d = Z[j + 1] - z; this.face([x, e.y0, z], [w, 0, 0], [0, 0, d], [0, 1, 0], e.floor); this.face([x, e.y1, z], [w, 0, 0], [0, 0, d], [0, -1, 0], e.ceil); slab([x, e.y0 - 1.2, z], [x + w, e.y0, z + d]); slab([x, e.y1, z], [x + w, e.y1 + 0.2, z + d]); i = k; }
+    // Floors and ceilings: all that lie at one height and look alike are lit as one.
+    const flats = new Map(), flat = (y, up, style, r) => { const k = `${y},${up},${style.m},${style.c}`; (flats.get(k) ?? flats.set(k, { y, up, style, l: [] }).get(k)).l.push(r); };
+    for (let j = 0; j < Z.length - 1; j++) for (let i = 0; i < X.length - 1; i++) { const e = cell(i, j); if (!e) continue; let k = i; while (cell(k + 1, j) === e) k++; const x = X[i], z = Z[j], w = X[k + 1] - x, d = Z[j + 1] - z; flat(e.y0, 1, e.floor, [x, x + w, z, z + d]); flat(e.y1, -1, e.ceil, [x, x + w, z, z + d]); slab([x, e.y0 - 1.2, z], [x + w, e.y0, z + d]); slab([x, e.y1, z], [x + w, e.y1 + 0.2, z + d]); i = k; }
+    for (const { y, up, style, l } of flats.values()) { const x0 = Math.min(...l.map(r => r[0])), x1 = Math.max(...l.map(r => r[1])), z0 = Math.min(...l.map(r => r[2])), z1 = Math.max(...l.map(r => r[3])), W = x1 - x0, D = z1 - z0; this.cut([x0, y, z0], [W, 0, 0], [0, 0, D], [0, up, 0], style, l.map(r => [(r[0] - x0) / W, (r[1] - x0) / W, (r[2] - z0) / D, (r[3] - z0) / D])); }
     // Walls wherever two neighbours differ.
     const wall = (axis, at, s0, s1, sign, e, y0, y1, outer, part = 'all') => { // facing sign along axis, seen from zone e
       if (outer && part !== 'faces') this.edges.push(axis === 0 ? [at, s0, at, s1] : [s0, at, s1, at]);
       const holes = outer ? this.doors.filter(d => (axis === 0 ? d.q % 2 === 1 : d.q % 2 === 0) && Math.abs((axis === 0 ? d.x : d.z) - at) < 0.2 && (axis === 0 ? (d.q === 1) === (sign < 0) : (d.q === 0) === (sign < 0)) && (axis === 0 ? d.z : d.x) > s0 && (axis === 0 ? d.z : d.x) < s1).map(d => [(axis === 0 ? d.z : d.x) - DOOR.w / 2, (axis === 0 ? d.z : d.x) + DOOR.w / 2, d.y, d.y + DOOR.h]) : [];
-      const put = (a, b, lo, hi) => { if (part === 'solid' || b - a < 1e-4 || hi - lo < 1e-4) return; let y = lo; for (const band of e.wall) { const t = Math.min(hi, (e.base ?? e.y0) + band.to); if (t <= y + 1e-4) continue; const o = axis === 0 ? [at, y, a] : [a, y, at]; this.face(o, axis === 0 ? [0, 0, b - a] : [b - a, 0, 0], [0, t - y, 0], axis === 0 ? [sign, 0, 0] : [0, 0, sign], band); y = t; if (y >= hi - 1e-4) break; } };
+      const L = s1 - s0, open = holes.sort((a, b) => a[0] - b[0]); if (part !== 'solid') { let y = y0; for (const band of e.wall) { const t = Math.min(y1, (e.base ?? e.y0) + band.to); if (t <= y + 1e-4) continue; const H = t - y, bits = []; let s = s0; const bit = (a, b, lo, hi) => { lo = Math.max(lo, y); hi = Math.min(hi, t); if (b - a > 1e-4 && hi - lo > 1e-4) bits.push([(a - s0) / L, (b - s0) / L, (lo - y) / H, (hi - y) / H]); };
+        for (const h of open) { bit(s, h[0], y, t); bit(h[0], h[1], y, h[2]); bit(h[0], h[1], h[3], t); s = h[1]; } bit(s, s1, y, t); if (bits.length) this.cut(axis === 0 ? [at, y, s0] : [s0, y, at], axis === 0 ? [0, 0, L] : [L, 0, 0], [0, H, 0], axis === 0 ? [sign, 0, 0] : [0, 0, sign], band, bits); y = t; if (y >= y1 - 1e-4) break; } }
       const block = (a, b, lo, hi) => { if (part === 'faces' || b - a < 1e-4 || hi - lo < 1e-4) return; const p = at, q = at - sign * WALL; slab(axis === 0 ? [Math.min(p, q), lo, a] : [a, lo, Math.min(p, q)], axis === 0 ? [Math.max(p, q), hi, b] : [b, hi, Math.max(p, q)]); };
-      holes.sort((a, b) => a[0] - b[0]); let s = s0; for (const h of holes) { put(s, h[0], y0, y1); if (outer) block(s, h[0], y0, y1); put(h[0], h[1], y0, h[2]); put(h[0], h[1], h[3], y1); if (outer) { block(h[0], h[1], h[3], y1); block(h[0], h[1], y0 - 1, h[2]); } s = h[1]; } put(s, s1, y0, y1); if (outer) block(s, s1, y0, y1);
+      if (!outer) return; let s = s0; for (const h of open) { block(s, h[0], y0, y1); block(h[0], h[1], h[3], y1); block(h[0], h[1], y0 - 1, h[2]); s = h[1]; } block(s, s1, y0, y1);
     };
     const line = (axis, A, B, get) => { for (let i = 0; i < A.length; i++) for (let j = 0; j < B.length - 1; j++) { const L = get(i - 1, j), R = get(i, j); if (L === R) continue; let k = j; while (k + 1 < B.length - 1 && get(i - 1, k + 1) === L && get(i, k + 1) === R) k++; const s0 = B[j], s1 = B[k + 1];
       if (!L) wall(axis, A[i], s0, s1, 1, R, R.y0, R.y1, true, R.run ? 'solid' : 'all'); else if (!R) wall(axis, A[i], s0, s1, -1, L, L.y0, L.y1, true, L.run ? 'solid' : 'all');
@@ -87,10 +94,12 @@ export class Draft {
     for (const d of this.doors) this.at(d.x, d.y, d.z, d.q, () => {
       const w = DOOR.w / 2, h = DOOR.h, t = DOOR.deep, F = (o, u, v, n, s) => { const a = this.point(...o), T = this.T; this.T = { x: 0, y: 0, z: 0, q: T.q }; const U = this.point(...u), V = this.point(...v), N = this.point(...n); this.T = T; this.face(a, U, V, N, s); };
       F([-w, 0, -t], [0, 0, t], [0, h, 0], [1, 0, 0], frame); F([w, 0, -t], [0, 0, t], [0, h, 0], [-1, 0, 0], frame); F([-w, h, -t], [2 * w, 0, 0], [0, 0, t], [0, -1, 0], frame); F([-w, 0.004, -t], [2 * w, 0, 0], [0, 0, t], [0, 1, 0], sill);
-      for (const s of [-1, 1]) { this.box(s < 0 ? -w - 0.1 : w, s < 0 ? -w : w + 0.1, 0, h + 0.1, -t - 0.035, -t, frame, { solid: false, shade: false, skip: 'yZ' }); this.#ghost(s < 0 ? -w - 0.3 : w, s < 0 ? -w : w + 0.3, -0.2, h + 0.2, -t, 0.8); } this.box(-w, w, h, h + 0.1, -t - 0.035, -t, frame, { solid: false, shade: false, skip: 'ZxX' });
+      for (const s of [-1, 1]) { this.box(s < 0 ? -w - 0.1 : w, s < 0 ? -w : w + 0.1, 0, h, -t - 0.035, -t, frame, { solid: false, shade: false, skip: 'yYZ' }); this.#ghost(s < 0 ? -w - 0.3 : w, s < 0 ? -w : w + 0.3, -0.2, h + 0.2, -t, 0.8); } this.box(-w - 0.1, w + 0.1, h, h + 0.1, -t - 0.035, -t, frame, { solid: false, shade: false, skip: 'Z' });
       this.#ghost(-w - 0.3, w + 0.3, -1.2, 0, -t - 0.01, 0.8);
     });
     return this;
   }
+  // Something to bump into that is not seen.
+  wallOff(lo, hi) { this.solids.push({ lo, hi, planes: planes(lo, hi) }); }
   #ghost(x0, x1, y0, y1, z0, z1) { const a = this.point(x0, y0, z0), b = this.point(x1, y1, z1), lo = a.map((v, i) => Math.min(v, b[i])), hi = a.map((v, i) => Math.max(v, b[i])); this.solids.push({ lo, hi, planes: planes(lo, hi) }); }
 }

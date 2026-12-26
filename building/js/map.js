@@ -25,7 +25,7 @@ export class MapSheet {
   xy(p) { return [(p[0] - this.at.x) * this.at.s + innerWidth / 2, (p[1] - this.at.z) * this.at.s + innerHeight / 2]; }
   pick(x, y) { const p = [(x - innerWidth / 2) / this.at.s + this.at.x, (y - innerHeight / 2) / this.at.s + this.at.z], pad = Math.max(0, 11 / this.at.s - 1); for (const [id, r] of [...this.atlas.rooms].reverse()) { const b = this.atlas.box(id, r.at); if (p[0] > b[0] - pad && p[0] < b[1] + pad && p[1] > b[2] - pad && p[1] < b[3] + pad) return id; } return null; }
   door(id, i) { const d = this.atlas.plan(id).doors[i], r = this.atlas.rooms.get(id).at, p = placed(r, d.x, d.z), q = (d.q + r.q) % 4, n = [[0, 1], [1, 0], [0, -1], [-1, 0]][q]; return { p, n }; }
-  title(id) { const n = this.names(id); return `${n.kind} ${n.room}`; }
+  title(id) { return this.names(id).title; }
 
   show() {
     const { atlas: A } = this, t = A.counts(); $('tally').textContent = `${t.rooms} ${t.rooms === 1 ? 'room' : 'rooms'}, ${t.walked} of ${t.doors} doors walked` + (t.folds ? `, ${t.folds} ${t.folds === 1 ? 'place' : 'places'} that cannot be` : '');
