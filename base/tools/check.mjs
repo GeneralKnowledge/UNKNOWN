@@ -14,7 +14,7 @@ const wanted = n => !args.length || args.includes(n), faults = [], fault = (game
 const WAIT = 120000, READY = () => !!window.game && document.getElementById('go')?.disabled === false;
 
 async function open(b, url, name, { test, ...ctx }, before) {
-  const c = await b.newContext(ctx), p = await c.newPage(), errors = [];
+  const c = await b.newContext(ctx), p = await c.newPage(), errors = []; c.setDefaultTimeout(WAIT);
   p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load resource|Creating a worker from/.test(m.text())) errors.push(m.text().replace(/\s+/g, ' ').slice(0, 400)); });
   await c.route(u => u.hostname !== 'localhost' && /^http/.test(u.protocol), r => r.abort()); // fonts: a game has to start without them
   await p.addInitScript(test => { window.BASE_DETAIL = 128; if (test) window.BASE_TEST = true; }, test); if (before) await p.addInitScript(before);
