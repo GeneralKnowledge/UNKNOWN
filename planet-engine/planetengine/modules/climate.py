@@ -103,7 +103,7 @@ def frozen_share(temperature):
 def _advance(t, step, sunlight, land, co2, scatter, spreading, thin, thick, extra, work):
     """Carry the temperatures `t` through `step` years, in place. Returns the largest change."""
     n, width = len(t), 2.0 / len(t)
-    upper, lower, middle, right = work
+    upper, lower, middle, right = work[0], work[1], work[2], work[3]
     for i in range(n):
         ice = frozen_share(t[i])
         ground = ice * ICE_ALBEDO + (1 - ice) * (land * LAND_ALBEDO + (1 - land) * OCEAN_ALBEDO)
@@ -145,16 +145,23 @@ def balance(start, sunlight, land, co2, scatter, spreading, thin, thick, extra=0
 def through_swings(start, sunlight, series, period, land, co2, scatter, spreading, thin, thick, extra=0.0):
     """Mean, lowest and highest temperatures once light that rises and falls as `series` over `period` years has run
     for so long that every round is like the last. What the sea stores evens out what is quick."""
-    t, work, n = start.copy(), np.zeros((4, len(start))), len(series)
-    mean, low, high = start.copy(), start.copy(), start.copy()
+    t, work, n, places = start.copy(), np.zeros((4, len(start))), len(series), len(start)
+    mean, low, high, lit = start.copy(), start.copy(), start.copy(), start.copy()
     for _ in range(80):
         before = mean.copy()
-        mean, low, high = np.zeros(len(t)), t.copy(), t.copy()
+        for i in range(places):
+            mean[i], low[i], high[i] = 0.0, t[i], t[i]
         for k in range(n):
-            _advance(t, period / n, sunlight * series[k], land, co2, scatter, spreading, thin, thick, extra, work)
-            mean += t / n
-            low, high = np.minimum(low, t), np.maximum(high, t)
-        if np.abs(mean - before).max() < 0.02:
+            for i in range(places):
+                lit[i] = sunlight[i] * series[k]
+            _advance(t, period / n, lit, land, co2, scatter, spreading, thin, thick, extra, work)
+            for i in range(places):
+                mean[i] += t[i] / n
+                low[i], high[i] = min(low[i], t[i]), max(high[i], t[i])
+        moved = 0.0
+        for i in range(places):
+            moved = max(moved, abs(mean[i] - before[i]))
+        if moved < 0.02:
             break
     return mean, low, high
 

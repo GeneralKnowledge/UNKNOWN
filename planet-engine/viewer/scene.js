@@ -41,7 +41,12 @@ function backdrop(c, w, h, s) {
       c.save(); c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip(); c.translate(x, y); c.rotate(-0.16); c.translate(-x, -y); c.fillStyle = g; c.fillRect(x - 2 * r, y - 1.2 * r, 4 * r, 2.4 * r); c.restore();
       const dim = c.createLinearGradient(x + r, y - r * 0.4, x - r, y + r * 0.4); dim.addColorStop(0.3, rgb(day, 0)); dim.addColorStop(1, rgb(mix(day, [20, 24, 60], 0.35), 0.75)); c.beginPath(); c.arc(x, y, r * 1.01, 0, TAU); c.fillStyle = dim; c.fill();
     }
-    c.beginPath(); c.arc(w * 0.78, h * 0.2, h * 0.045 * clamp((air.sun_size ?? 0.533) / 0.533, 0.15, 4), 0, TAU); c.fillStyle = '#fff8e4'; c.shadowColor = '#fff0c8'; c.shadowBlur = h * 0.1; c.fill(); c.shadowBlur = 0;
+    // Every star at the width it has in this sky; a far one is a point with a glow. Small stars are redder.
+    for (const [i, star] of (air.sun ? air.suns ?? [{ mass: 1, wide: air.sun_size ?? 0.533 }] : []).entries()) {
+      const r = h * 0.045 * clamp(star.wide / 0.533, 0.12, 4), side = star.near ? 1 : 0, colour = mix(mix([255, 176, 120], [255, 248, 228], clamp((star.mass - 0.3) / 0.6, 0, 1)), [214, 228, 255], clamp((star.mass - 1.05) / 0.4, 0, 1));
+      c.beginPath(); c.arc(w * (i === 0 ? 0.78 : side ? 0.78 - 0.02 : 0.52), h * (i === 0 ? 0.2 : side ? 0.2 : 0.13) + (side ? h * 0.045 * clamp(air.suns[0].wide / 0.533, 0.12, 4) + r + h * 0.02 : 0), r, 0, TAU);
+      c.fillStyle = rgb(colour); c.shadowColor = rgb(colour); c.shadowBlur = h * (star.wide < 0.06 ? 0.05 : 0.1); c.fill(); c.shadowBlur = 0;
+    }
     const rock = air.cold ? [206, 220, 228] : mix([124, 84, 64], [146, 104, 72], clamp(Math.log10(air.oxygen + 1e-9) / 6 + 1, 0, 1));
     hills(h * 0.7, h * 0.2, rgb(mix(rock, day, 0.6)), 7); hills(h * 0.77, h * 0.12, rgb(mix(rock, day, 0.3)), 11); hills(ground + h * 0.02, h * 0.03, rgb(mix(rock, [20, 12, 18], 0.25)), 5);
   } else if (place === 2) {

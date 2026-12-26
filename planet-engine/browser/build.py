@@ -41,13 +41,14 @@ UNUSED = ("tests/", "typing/", "f2py/", "random/", "fft/", "polynomial/", "ma/",
           "rec/", "strings/", "core/")
 IDLE = ("pydoc_data/", "xmlrpc/", "wsgiref/", "curses/", "ensurepip/", "venv/", "idlelib/", "turtle", "tkinter/", "unittest/",
         "_pyrepl/", "dbm/", "multiprocessing/", "http/", "xml/")     # parts of Python that nothing here asks for
-DOORS = ("facts_of", "rates", "solve", "balance")
+DOORS = ("facts_of", "rates", "solve", "balance", "through_swings")
 
 
 def source(folder):
     """Runs a short history so that numba meets every fast function, then writes them as C++."""
     spec = yaml.safe_load((ROOT / "worlds/earth.yaml").read_text())
     spec["planet"]["simulation"]["duration_years"] = 1e8
+    spec["planet"]["orbit"]["eccentricity"] = 0.2
     Simulation(planet.build(spec, 4)).run()
     code, menu = translate([f for module in (climate, ecology) for f in vars(module).values()
                             if hasattr(f, "overloads") and f.overloads], DOORS)

@@ -109,13 +109,14 @@ async function start(place, mine = null, from = null) {
     const v = at(now), F0 = world.tracks[F.ocean_depth][0] + world.tracks[F.ice_thickness][0];
     const ice = v('ice_thickness'), ocean = v('ocean_depth'), deep = v('deep_ice');
     $('age').textContent = age(now);
+    const lost = SUN && now >= (world.sky?.leaves ?? Infinity);
     const facts = SUN ? [
       ['Average surface', celsius(v('surface_temperature'))],
       ['Coldest and warmest belt', v('coldest') > 360 ? 'no difference' : `${Math.round(v('coldest') - 273.15)} and ${celsius(v('warmest'))}`],
       ['Under ice', `${Math.round(v('ice_cover') * 100)}%`],
       [v('ice_cover') > 0.99 && v('co2') > 1 ? 'Carbon dioxide, much of it frozen' : 'Carbon dioxide', gas(v('co2'))],
       ['Oxygen', gas(v('oxygen'))],
-      ['Sunlight, Earth now = 100', `${Math.round(v('sunlight') / 13.61)}`],
+      [world.sky?.stars.length > 1 ? 'Light of all its stars, Earth now = 100' : 'Sunlight, Earth now = 100', lost ? 'none, the star is gone' : `${Math.round(v('sunlight') / 13.61)}`],
       ['Ocean', ocean < 1 ? (v('surface_temperature') > 360 ? 'boiled away' : 'none') : `${km(ocean)} deep`],
       ['Heat from below', `${trim(v('heat_flux') * 1000, 0)} mW/m²`],
       ...v('ice_cover') > 0.99 ? [['Ice shell', km(ice)], ['Open to the light', v('openings') > 0 ? `1 part in ${Math.round(Number((1 / v('openings')).toPrecision(1))).toLocaleString('en')}` : 'nowhere']] : [],
@@ -146,7 +147,7 @@ async function start(place, mine = null, from = null) {
         core: rock * world.core_km / world.radius_km, rock, bed: rock + skin * deep / total,
         sea: 1 - skin * ice / total, lid: rock * v('lithosphere') / radius,
         heat: Math.min(1, Math.max(0.15, (v('mantle_temperature') - 1350) / 600)),
-        melt: Math.min(1, Math.log10(1 + v('melt_rate') * 0.3)), frost: SUN ? 0 : 1,
+        melt: Math.min(1, Math.log10(1 + v('melt_rate') * 0.3)), frost: SUN && !lost ? 0 : 1,
         steam, cover: SUN ? v('ice_cover') : 1, land: SUN ? Math.max(0, 1 - (1 - (world.land ?? 0)) * (ocean + ice + deep) / (F0 || 1)) : 0,
         holes: SUN && v('ice_cover') > 0.99 && v('openings') > 0 ? Math.min(1, Math.max(0.15, (Math.log10(v('openings')) + 5) / 3)) : 0, giant: world.giant ? 1 : 0,
         size: 0.72 + 0.28 * Math.min(1, world.radius_km / 8900),
@@ -198,9 +199,11 @@ async function start(place, mine = null, from = null) {
     b.svg.append(node('path', { d: b.line(levels), fill: 'none', stroke: 'var(--ocean)', 'stroke-width': 2.5 }), b.cursor);
   }
 
+  // How wide each star stands in the sky, in degrees.
+  const suns = (sky) => sky?.stars.map((star, i) => ({ mass: star.mass, near: !!star.near, wide: 0.533 * star.mass ** 0.8 / (i === 0 || star.near ? sky.distance : star.separation) }));
   const airAt = (t) => {
     const v = at(t), temperature = v('surface_temperature');
-    return SUN ? { sun: true, co2: v('co2'), oxygen: v('oxygen'), methane: v('methane'), temperature, cold: v('ice_cover') > 0.9, giant: world.giant?.wide, sun_size: world.sun_size } : { sun: false, co2: 0, oxygen: 0, methane: 0, temperature, cold: true };
+    return SUN && v('sunlight') > 0 ? { sun: true, suns: suns(world.sky), co2: v('co2'), oxygen: v('oxygen'), methane: v('methane'), temperature, cold: v('ice_cover') > 0.9, giant: world.giant?.wide, sun_size: world.sun_size } : { sun: false, co2: 0, oxygen: 0, methane: 0, temperature, cold: true };
   };
   const life = createLife(data, (t) => { stop(true); now = t; drawNow(); }, airAt);
   function drawColumn() {
@@ -220,7 +223,7 @@ async function start(place, mine = null, from = null) {
     axis(svg, x, w, h);
     const step = [1, 2, 5, 10, 20, 50].find((s) => most / 1000 / s <= 5) || 100;
     for (let d = 0; d * 1000 <= most; d += step) svg.append(node('text', { x: left - 8, y: y(d * 1000) + 4, 'text-anchor': 'end' }, d ? `${d} km` : '0'));
-    for (const [t, kind, text] of world.events) if (['sealed', 'frozen', 'churn', 'volcanoes end', 'thawed', 'snowball', 'snowball ends', 'steam', 'dry', 'openings', 'openings close', 'kneaded'].includes(kind) && t > 0) {
+    for (const [t, kind, text] of world.events) if (['sealed', 'frozen', 'churn', 'volcanoes end', 'thawed', 'snowball', 'snowball ends', 'steam', 'dry', 'openings', 'openings close', 'kneaded', 'star leaves'].includes(kind) && t > 0) {
       const mark = node('path', { d: `M${x(t) - 5},${top - 12}h10l-5,8z`, fill: 'var(--hot)' });
       mark.append(node('title', {}, text));
       svg.append(mark);
@@ -244,8 +247,12 @@ async function start(place, mine = null, from = null) {
 
   function sunlitLede() {
     const when = (kind) => world.events.find((e) => e[1] === kind)?.[0];
-    const v = at(END), steam = when('steam'), dry = when('dry'), end = trim(END / 1e9, 1), began = when('life');
+    const gone = when('star leaves'), v = at(END), steam = when('steam'), dry = when('dry'), end = trim(END / 1e9, 1), began = when('life');
     const living = began == null ? ' In this run life never starts.' : ` Life starts at its hot vents after ${age(began)}${when('life ends') >= steam ? ' and dies when the oceans boil' : ''}.`;
+    if (gone != null) {
+      const left = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
+      return `It loses its star after ${age(gone)}. The air falls as snow and the surface cools to ${celsius(v('surface_temperature'))}. ${v('ocean_depth') > 1 ? `An ocean ${km(v('ocean_depth'))} deep stays liquid under the ice.` : 'The sea freezes to the bottom.'}${began == null ? ' In this run life never starts.' : ` Life started after ${age(began)}, and ${left ? `${left === 1 ? 'one species is' : `${left} species are`} still alive at the end.` : 'nothing is alive at the end.'}`}`;
+    }
     if (steam != null || dry != null || v('surface_temperature') > 360) return `${steam == null || steam < 1e7 ? 'It is too close to its sun from the start' : `Its brightening sun boils the oceans after ${age(steam)}`}, and the steam ${dry == null ? 'slowly escapes to space' : `is ${dry < 1e7 ? 'soon gone' : `gone after ${age(dry)}`}`}.${living}`;
     const frozen = world.events.filter((e) => e[1] === 'snowball').length;
     if (world.tracks[F.ocean_depth][0] + world.tracks[F.ice_thickness][0] < 1) return `It has no water, so nothing can live there. It ends at ${celsius(v('surface_temperature'))} on average.`;
