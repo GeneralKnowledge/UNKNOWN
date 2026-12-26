@@ -1,0 +1,10 @@
+{
+  "title": "Ashlar",
+  "keeps": "game.st.played = 60",
+  "checks": [
+    "node ashlar/tools/realms.mjs 4 5"
+  ],
+  "link": "https://claude.ai/artifact/PTejCMKXZMdg6VYvpAv8GB",
+  "slug": "b5e1a391-e85c-4900-a00f-a05495250264",
+  "live": "64fa8ca"
+}

@@ -116,5 +116,7 @@ export class Grove {
   }
   #trunk(t) { const r = this.kinds[t.kind].trunk * t.s * 1.05, planes = []; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832; planes.push([Math.cos(a), 0, Math.sin(a), r]); } planes.push([0, 1, 0, 9], [0, -1, 0, 1]); return { tree: true, d: { x: t.x, y: t.y, z: t.z, yaw: 0 }, solids: [{ planes, lo: [-r, -1, -r], hi: [r, 9, r] }] }; }
   // Tree tops near a place, for birds. Returns up to n of { x, y, z }.
+  // The trees round a place are planted again, because the rule for them has changed there.
+  renew(x, z, r) { for (const [k, c] of this.cells) if (Math.hypot((c.i + 0.5) * CELL - x, (c.j + 0.5) * CELL - z) < r + CELL) { this.free.push(c.row); this.cells.delete(k); } this.ci = null; this.stage.dirty(); }
   tops(x, z, r, n, rand = Math.random) { const L = []; for (const c of this.cells.values()) if (Math.abs((c.i + 0.5) * CELL - x) < r + 48 && Math.abs((c.j + 0.5) * CELL - z) < r + 48) for (const t of c.list) if (Math.hypot(t.x - x, t.z - z) < r) L.push(t); const o = []; for (let i = 0; i < n && L.length; i++) { const t = L[Math.floor(rand() * L.length)], a = rand() * 6.28, w = this.shape[t.kind].x * t.s * 0.45 * rand(); o.push({ x: t.x + Math.cos(a) * w, y: t.y + this.kinds[t.kind].high * t.s * (0.97 - 0.10 * rand()), z: t.z + Math.sin(a) * w }); } return o; }
 }

@@ -236,6 +236,24 @@ void main(){
   gl_FragColor=vec4(film(air(c,vP)),1.);
 }`;
 
+// Writing of the ones who built the ruins.
+export const SIGNS = /* glsl */`
+float ringSdf(vec2 p,float r,float w){float d=abs(length(p)-r)-w;float gap=abs(p.x)-w*1.7;return p.y<0.?max(d,-gap):d;}
+// Their writing: broken rings, with strokes and dots counted round them.
+float sign1(vec2 p,float h){
+  float n=floor(h*7.)+1.,m=floor(fract(h*13.7)*4.);
+  float d=ringSdf(p,.27+.05*fract(h*5.3),.032);
+  float a=atan(p.x,p.y),k=6.2831853/7.,i=floor(a/k+.5);
+  if(mod(i+7.,7.)<n){vec2 q=vec2(cos(i*k)*p.x-sin(i*k)*p.y,sin(i*k)*p.x+cos(i*k)*p.y);vec2 b=abs(q-vec2(0.,.42))-vec2(.022,.055);d=min(d,max(b.x,b.y));}
+  if(m<1.)d=min(d,length(p)-.07);else if(m<2.)d=min(d,max(abs(p.x)-.022,abs(p.y)-.17));
+  else if(m<3.)d=min(d,ringSdf(p*vec2(1.,-1.),.13,.026));
+  return d;
+}
+float carve(vec2 uv,float size,float seed){
+  vec2 q=uv/size,i=floor(q);float h=hash12(i+seed*91.7);
+  if(h<.12)return 0.;
+  return 1.-smoothstep(-.012,.016,sign1(fract(q)-.5,fract(h*7.77)));
+}`;
 export const builtV = /* glsl */`
 ${COMMON}
 uniform float uHorizon;
@@ -278,22 +296,7 @@ float hidden(vec3 p,vec3 lamp){
 }
 #endif
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
-float ringSdf(vec2 p,float r,float w){float d=abs(length(p)-r)-w;float gap=abs(p.x)-w*1.7;return p.y<0.?max(d,-gap):d;}
-// Their writing: broken rings, with strokes and dots counted round them.
-float sign1(vec2 p,float h){
-  float n=floor(h*7.)+1.,m=floor(fract(h*13.7)*4.);
-  float d=ringSdf(p,.27+.05*fract(h*5.3),.032);
-  float a=atan(p.x,p.y),k=6.2831853/7.,i=floor(a/k+.5);
-  if(mod(i+7.,7.)<n){vec2 q=vec2(cos(i*k)*p.x-sin(i*k)*p.y,sin(i*k)*p.x+cos(i*k)*p.y);vec2 b=abs(q-vec2(0.,.42))-vec2(.022,.055);d=min(d,max(b.x,b.y));}
-  if(m<1.)d=min(d,length(p)-.07);else if(m<2.)d=min(d,max(abs(p.x)-.022,abs(p.y)-.17));
-  else if(m<3.)d=min(d,ringSdf(p*vec2(1.,-1.),.13,.026));
-  return d;
-}
-float carve(vec2 uv,float size,float seed){
-  vec2 q=uv/size,i=floor(q);float h=hash12(i+seed*91.7);
-  if(h<.12)return 0.;
-  return 1.-smoothstep(-.012,.016,sign1(fract(q)-.5,fract(h*7.77)));
-}
+${SIGNS}
 void main(){
   float d=length(vP);vec3 V=-vP/d,n=normalize(vN),g=n;
   if(uSeen<1.&&hash12(gl_FragCoord.xy+.5)>uSeen)discard;
