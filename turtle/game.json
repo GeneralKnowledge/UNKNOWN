@@ -2,7 +2,7 @@
   "title": "Turtle Day",
   "link": "https://claude.ai/artifact/YZ1y6rtwCs9y4X18CFxndq",
   "slug": "ff83b1f8-4244-4f65-b711-2b76daf252c4",
-  "live": "4756d73",
+  "live": "06b2d0f",
   "hold": "waiting for Reuben to try it",
   "checks": [
     "node turtle/tools/stuck.mjs",
