@@ -39,7 +39,7 @@ float cloudAt(vec2 w){
   vec2 q=w/5200.+uCover.zw;float a=textureLod(tN,q,0.).x*.60+textureLod(tN,q*2.63+.31,0.).y*.27+textureLod(tN,q*7.7+.6,0.).x*.13;
   return smoothstep(.80-.62*uCover.x,.98-.50*uCover.x,a);
 }
-float cloudSun(vec2 rel,float y){if(uCover.x<=0.)return 1.;return 1.-.86*cloudAt(uCam.xz+rel+uLight.xz/max(uLight.y,.12)*(uCover.y-y));}
+float cloudSun(vec2 rel,float y){if(uCover.x<=0.)return 1.;return 1.-.70*cloudAt(uCam.xz+rel+uLight.xz/max(uLight.y,.12)*(uCover.y-y));}
 float softSand(vec2 rel,float y){float s=.25*exp2(lodAt(rel));float c=clipTex(tC,rel).r,h=smoothstep(-.10-.30*s,.06+.05*s,y-c);return h>0.?h*cloudSun(rel,y):h;}
 float casc(sampler2DShadow t,mat4 m,vec3 p,out float edge){
   vec4 q=m*vec4(p,1.);vec3 u=q.xyz*.5+.5;vec2 e=abs(q.xy);edge=smoothstep(.9,1.,max(e.x,e.y));
@@ -396,7 +396,7 @@ void main(){
   #ifdef MOSS
   { // moss on whatever faces up or away from the sun, damp and darker near the ground, black streaks under every edge
     float wetf=exp(-max(gy,0.)*.16),shy=.5-.5*dot(g.xz,normalize(vec2(.35,.93))),grow1=n1.x*.42+n2.x*.33+n3.y*.25;
-    float ms=smoothstep(.50,.68,grow1*.62+.30*smoothstep(.2,.95,g.y)+.26*wetf*(1.-.6*sat(g.y))+.15*shy-.06*smoothstep(20.,60.,gy)+.10*(s1.x<.4?1.:0.));
+    float ms=smoothstep(.50,.68,grow1*.62+.17*smoothstep(.2,.95,g.y)+.26*wetf*(1.-.75*sat(g.y))+.15*shy-.06*smoothstep(20.,60.,gy)+.10*(s1.x<.4?1.:0.));
     alb*=1.-.40*wetf*(.5+.5*n1.y);alb*=mix(1.,.50+.70*stain,step(abs(g.y),.6)*.7);
     vec3 moss=mix(vec3(.036,.066,.012),vec3(.110,.150,.030),n3.x*.6+n2.y*.4);alb=mix(alb,moss,ms*(1.-inA*.75));n=normalize(mix(n,normalize(g+vec3(n3.z-.5,.2,n3.w-.5)*.9),ms*.6));
     alb=mix(alb,vec3(.42,.43,.33),smoothstep(.70,.80,n2.y*.7+n3.y*.35)*.30*(1.-ms)*(1.-wetf)); // pale rounds of lichen
