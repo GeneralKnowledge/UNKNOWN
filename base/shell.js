@@ -3,18 +3,20 @@ import { Hands } from './hands.js';
 const $ = id => document.getElementById(id);
 
 export class Shell {
+  // test: gives the game's Tour (tour.js). A button for it is then on the title and in the pause menu.
   // rest: whether there is a button to sit down. id: where the save is kept. how: the controls in words. play/pause: called when the game starts and stops.
   // buttons: [[name, words]] for the right thumb, lowest first; ask hands.held(name). They only show on a touchscreen.
-  constructor({ id, title, line, touchHow, keysHow, look, onPlay, onPause, report, rest = true, buttons = [], extras = [] }) {
+  constructor({ id, title, line, touchHow, keysHow, look, onPlay, onPause, report, rest = true, buttons = [], extras = [], test }) {
     this.id = id; this.marks = []; // buttons that show whether they are on
     this.prefs = { vol: 0.8, look: 1 }; this.playing = false; this.report = report;
     document.body.insertAdjacentHTML('beforeend', `<div id="fade"></div><div id="hint" role="status"></div><div id="stick"><i></i></div>
 <button class="hud" id="pause">Pause</button><button class="hud" id="rest">Rest</button>
-<main id="title"><h1></h1><p></p><div class="row"><button id="go" disabled>One moment</button><button class="quiet" id="again" hidden>Begin again</button></div></main>
-<section id="menu" hidden><h2>Paused</h2><div class="row"><button id="back">Keep going</button><button class="quiet" id="home"></button></div><p id="keys"></p><div id="extras"></div>
+<main id="title"><h1></h1><p></p><div class="row"><button id="go" disabled>One moment</button><button class="quiet" id="again" hidden>Begin again</button></div><p id="testing" hidden></p></main>
+<section id="menu" hidden><h2>Paused</h2><div class="row"><button id="back">Keep going</button><button class="quiet" id="home"></button><button class="quiet" id="test" hidden></button></div><p id="keys"></p><div id="extras"></div>
 <label for="vol">Sound<input type="range" id="vol" min="0" max="1" step="0.01"></label><label for="look">Look speed<input type="range" id="look" min="0.3" max="2.5" step="0.05"></label>
 <p id="report"></p></section>`);
     $('title').querySelector('h1').textContent = title; $('title').querySelector('p').textContent = line;
+    if (test) { const b = $('test'), c = b.cloneNode(); c.id = 'test0'; $('again').after(c); for (const x of [b, c]) { x.hidden = false; x.textContent = 'Run the automatic test'; x.onclick = () => test().run(); } c.disabled = true; this.test = test; }
     $('rest').hidden = !rest; this.onPlay = onPlay; this.onPause = onPause;
     this.hands = new Hands($('view'), { stick: $('stick'), rest: $('rest'), look, onPause: () => this.pause(), onResume: () => !$('menu').hidden && this.play() });
     const acts = document.createElement('div'); acts.id = 'acts'; this.acts = {}; for (const [name, words] of buttons) { const b = this.acts[name] = document.createElement('button'); b.className = 'hud act'; b.textContent = words; this.hands.button(name, b); acts.append(b); } if (buttons.length && this.hands.touch) document.body.append(acts);
@@ -33,11 +35,12 @@ export class Shell {
   load() { let s = null; try { s = JSON.parse(localStorage.getItem(this.id)); } catch { /* nothing kept here */ } Object.assign(this.prefs, s?.prefs); $('vol').value = this.prefs.vol; $('look').value = this.hands.speed = this.prefs.look; return s; }
   save() { if (!this.ready || !this.state) return; try { localStorage.setItem(this.id, JSON.stringify({ ...this.state(), prefs: this.prefs })); } catch { /* no storage: the game is just not kept */ } }
   open({ saved, go, home, onGo, onAgain, onHome }) { // the title is up and the world is ready behind it
-    this.ready = true; const g = $('go'); g.disabled = false; g.textContent = saved ? 'Keep going' : go; $('again').hidden = !saved; $('fade').style.opacity = 0;
+    this.ready = true; const g = $('go'); g.disabled = false; g.textContent = saved ? 'Keep going' : go; $('again').hidden = !saved; if (this.test) { $('test0').disabled = false; const cut = this.test().unfinished(), p = $('testing'); if (cut) { p.textContent = `The page closed during the last automatic test, at ${cut.n} of ${cut.of}: ${cut.doing}. Claude can see how far it got.`; p.hidden = false; } } $('fade').style.opacity = 0;
     g.onclick = () => { onGo?.(); this.play(); }; $('again').onclick = () => { onAgain(); this.play(); }; $('home').textContent = home; $('home').onclick = () => { if (onHome() !== false) this.play(); }; // an onHome that returns false has gone somewhere of its own, such as the title
   }
   play() { $('title').hidden = $('menu').hidden = true; this.playing = true; document.body.classList.add('play'); this.hands.start(); this.onPlay?.(); }
-  pause() { if (!this.playing) return; this.playing = false; clearTimeout(this.ht); $('hint').style.opacity = 0; this.hands.stop(); document.body.classList.remove('play'); $('menu').hidden = false; for (const f of this.marks) f(); $('report').textContent = [this.report?.(), document.querySelector('meta[name=base]') && 'Template ' + document.querySelector('meta[name=base]').content].filter(Boolean).join('. '); this.onPause?.(); this.save(); }
+  pause() { if (!this.playing || this.busy) return; // busy: a test is playing and must not be stopped by the page being left for a moment
+    this.playing = false; clearTimeout(this.ht); $('hint').style.opacity = 0; this.hands.stop(); document.body.classList.remove('play'); $('menu').hidden = false; for (const f of this.marks) f(); $('report').textContent = [this.report?.(), document.querySelector('meta[name=base]') && 'Template ' + document.querySelector('meta[name=base]').content].filter(Boolean).join('. '); this.onPause?.(); this.save(); }
   // Back to the title, with the game stopped behind it.
   title() { if (this.playing) this.pause(); $('menu').hidden = true; $('title').hidden = false; }
   get paused() { return !this.playing && !$('menu').hidden; }

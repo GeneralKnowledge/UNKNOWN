@@ -23,11 +23,12 @@ class Timer {
 const SIZES = [['phone upright', 390, 844, 2], ['phone sideways', 844, 390, 2], ['laptop', 1366, 768, 1], ['full HD', 1920, 1080, 1]];
 export class Bench {
   // scenes: [{ name, set(), each?(seconds) }]. update(dt) and draw(full) are the game's own. keep() returns a function that puts the player back.
-  constructor({ stage, scenes, update, draw, keep }) { Object.assign(this, { stage, scenes, update, draw, keep }); this.gl = stage.renderer.getContext(); }
+  constructor({ stage, scenes, update, draw, keep }) { Object.assign(this, { stage, scenes, update, draw, keep }); }
+  get gl() { return this.stage.renderer.getContext(); } // null for a game drawn in 2D
   // Chance is fixed while a scene plays, so that two runs see the same thing.
   async fair(f) { const was = Math.random; let s = 12345; Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; try { return await f(); } finally { Math.random = was; } }
   one(dt, t, scene, timer) { scene.each?.(t); const a = performance.now(); this.update(dt); timer?.begin(); this.draw(false); timer?.end(); return performance.now() - a; }
-  finish() { this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, this.px ??= new Uint8Array(4)); } // waits until the card is done
+  finish() { if (!this.gl) { const c = this.dot ??= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }); c.drawImage(this.stage.renderer.domElement, 0, 0, 1, 1); c.getImageData(0, 0, 1, 1); return; } this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, this.px ??= new Uint8Array(4)); } // waits until the card is done
   // n frames as fast as they will go
   flat(scene, n) { const ms = []; for (let i = 0; i < n; i++) { const a = performance.now(); this.one(1 / 60, i / 60, scene); this.finish(); ms.push(performance.now() - a); } return median(ms.slice(Math.min(3, n >> 1))); }
   play(scene, seconds, timer) { // at the screen's own pace
