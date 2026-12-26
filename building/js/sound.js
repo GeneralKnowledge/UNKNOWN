@@ -29,6 +29,14 @@ export class Halls extends Sound {
   latch(place, metal) { if (!this.ears) return; const n = this.#from(place, 1.5); this.#hit(n, 1900, 0.05, 0.5, 0, 6000, 2); this.#hit(n, 900, 0.07, 0.6, 0.06, 3000, 2); this.#hit(n, 260, 0.5, 0.25, 0.1, 700); if (metal) this.#tone(n, 330, 300, 0.5, 0.012, 0.05); }
   close(place) { if (!this.ears) return; const n = this.#from(place, 1.5, { near: 4 }); this.#hit(n, 120, 0.28, 2.0, 0, 500, 0.8); this.#hit(n, 1500, 0.05, 0.5, 0.03, 3500, 2); }
   chalk() { if (!this.ctx) return; for (let i = 0; i < 3; i++) this.#hit(this.out, 3600 + 500 * i, 0.13, 0.35, i * 0.17, 9000, 1.4); }
+  // The walker's own hands: 'apart', 'box', 'hammer' or 'latch'.
+  work(kind) {
+    if (!this.ctx) return; const o = this.out, r = Math.random;
+    if (kind === 'hammer') for (let i = 0; i < 3; i++) { const t = i * (0.24 + 0.03 * r()); this.#hit(o, 420 + 60 * r(), 0.09, 0.8, t, 2600, 1.6); this.#hit(o, 2300, 0.03, 0.25, t, 5000, 2); }
+    else if (kind === 'apart') { this.#tone(o, 190 + 40 * r(), 150, 0.16, 0.05); for (let i = 0; i < 4; i++) this.#hit(o, 700 + 900 * r(), 0.05 + 0.05 * r(), 0.45, 0.05 + i * 0.09 + 0.04 * r(), 3500, 2); this.#hit(o, 170, 0.2, 0.9, 0.42, 900); }
+    else if (kind === 'latch') { this.#hit(o, 2100, 0.04, 0.45, 0, 6000, 3); this.#hit(o, 1100, 0.07, 0.5, 0.09, 4000, 2); }
+    else { this.#hit(o, 900, 0.12, 0.35, 0, 2600, 0.8); this.#hit(o, 260, 0.14, 0.7, 0.13, 900); }
+  }
   // Every so often something happens in one of these rooms: [{ id, kind, x, y, z }].
   distant(dt, rooms) {
     if (!this.ears || !rooms.length) return; this.far -= dt; if (this.far > 0) return; this.far = 20 + Math.random() * 45; const r = rooms[Math.floor(Math.random() * rooms.length)], at = { room: r.id, x: r.x, y: r.y + 1, z: r.z }, k = Math.random(), O = { near: 7, reach: 90 };
