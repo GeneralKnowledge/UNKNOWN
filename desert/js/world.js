@@ -85,7 +85,7 @@ const PLACED = [
   { type: 'ring', x: -1120, z: -330, yaw: 1.25, seed: 0.31, sink: 9 },
   { type: 'blades', x: -520, z: 760, yaw: 0.7, seed: 0.12, sink: 5 },
   { type: 'village', x: -1750, z: 900, yaw: 0.3, seed: 0.77, sink: 0 },
-  { type: 'stair', x: 640, z: -900, yaw: 2.3, seed: 0.5, sink: 2 },
+  { type: 'stair', x: 640, z: -900, yaw: -2.997, /* it climbs towards the shaft */ seed: 0.5, sink: 2 },
   { type: 'statue', x: -2300, z: -820, yaw: 1.9, seed: 0.9, k: 5.2, sink: 38 },
   { type: 'door', x: -3050, z: -2450, yaw: -2.25, seed: 0.42, sink: 6 },
   { type: 'dusk', x: -900, z: 1900, yaw: 0, seed: 0.2, sink: 3 },
@@ -94,11 +94,15 @@ const PLACED = [
   { type: 'mountain', x: -4350, z: 3500, yaw: -0.89, seed: 0.66, sink: 25 },
   { type: 'giant', x: 1500, z: 3650, yaw: 0.35, seed: 0.5, r: 300, sink: 2 },
   { type: 'span', x: 3300, z: 250, yaw: 1.2, seed: 0.37, r: 200, sink: 8 },
-  { type: 'arena', x: -1500, z: -2350, yaw: 0.6, seed: 0.58, r: 120, sink: 3 },
+  { type: 'arena', x: -422, z: -2669, yaw: 0.6, seed: 0.58, r: 120, sink: 3 },
+  { type: 'shaft', x: 559, z: -1456, yaw: 2.2, seed: 0.71, sink: 0 }, // in the middle of the three below; to look at, only rocks
 ];
+// The temple, the needle and the arena stand at the corners of a triangle with equal sides, and each has it cut in its floor.
+export const CORNERS = ['temple', 'needle', 'arena'], MIDDLE = [559, -1456];
+export const placedType = t => getPlaced().find(p => p.type === t);
 const BIG = new Set(['mountain', 'temple', 'giant', 'span', 'arena', 'needle', 'door']); // seen from much further off
 export const placedAt = i => getPlaced()[i];
-const REACH = { giant: 800, span: 700, arena: 330, mountain: 1000, temple: 480, door: 170, village: 110, vault: 90, ring: 130, needle: 80, bowl: 130, blades: 110, statue: 90, stair: 90, dusk: 60, pillars: 110, arch: 90 };
+const REACH = { giant: 800, span: 700, arena: 330, shaft: 70, mountain: 1000, temple: 480, door: 170, village: 110, vault: 90, ring: 130, needle: 80, bowl: 130, blades: 110, statue: 90, stair: 90, dusk: 60, pillars: 110, arch: 90 };
 const KINDS = [ // type, how common near the temple, how common far away
   ['arch', 5, 2.5], ['pillars', 3, 2], ['ring', 1.2, 1.5], ['blades', 1.6, 1.6], ['village', 2.4, 1], ['stair', 1.4, 1.6],
   ['statue', 1, 3.2], ['vault', 1.1, 1.8], ['needle', 0.7, 1.4], ['bowl', 1, 1], ['door', 0.25, 1.3], ['dusk', 0.6, 1.4],
@@ -192,6 +196,7 @@ function modsFor(d) {
     case 'door': return [flat(d, 0, -34, 16, 70, 6, 0.1), pit(d, 0, 13, 17, 17, 5.2)];
     case 'village': return [flat(d, 0, 0, 34, 105, 0, 0.25)];
     case 'vault': return [flat(d, 0, 0, 22, 85, 0, 0.12), pit(d, 0, 0, 9.5, 9.5, -7.2), pit(d, 0, -16, 2.6, 8, -8.2)];
+    case 'shaft': return [flat(d, 0, -4, 16, 75, 0, 0.15), pit(d, 0, -6.2, 2.5, 7.6, -7)];
     case 'bowl': return [flat(d, 0, 0, 34, 120, 0, 0.1), { k: 3, x: d.x, z: d.z, r: 34, a: 11, R: 40, y: d.y }];
     case 'needle': return lee(d, 14, 4);
     case 'statue': return lee(d, 5 + 4 * d.k, 1 + 0.9 * d.k);
