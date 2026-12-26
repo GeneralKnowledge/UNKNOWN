@@ -8,8 +8,9 @@ export class Follow {
   snap() { this.at = null; }
   // p: the feet. yaw, pitch: the look. ground(x, z); things: [{ d: { x, y, z, yaw }, solids, gates }] near by.
   update(dt, p, yaw, pitch, ground, things) {
-    const { eye } = this, head = this.head + this.height * 0.25, fresh = !this.at || Math.hypot(p.x - this.at.x, p.z - this.at.z) > 5 || Math.abs(p.y - this.at.y) > 5, ease = k => fresh ? 1 : 1 - Math.exp(-dt * k);
-    if (fresh) { this.at = { x: p.x, y: p.y, z: p.z }; this.yaw = yaw; } const a = this.at; a.x += (p.x - a.x) * ease(7); a.z += (p.z - a.z) * ease(7); a.y += (p.y - a.y) * ease(6); this.yaw += wrap(yaw - this.yaw) * ease(13);
+    const { eye } = this, head = this.head + this.height * 0.25, fresh = !this.at || !(Math.hypot(p.x - this.at.x, p.z - this.at.z) <= 5 && Math.abs(p.y - this.at.y) <= 5), // written so that a place that is not a number does not stay one
+      ease = k => fresh ? 1 : 1 - Math.exp(-dt * k);
+    if (fresh) { if (!Number.isFinite(this.rise)) this.rise = 0; if (!Number.isFinite(this.out)) this.out = this.far; this.at = { x: p.x, y: p.y, z: p.z }; this.yaw = yaw; } const a = this.at; a.x += (p.x - a.x) * ease(7); a.z += (p.z - a.z) * ease(7); a.y += (p.y - a.y) * ease(6); this.yaw += wrap(yaw - this.yaw) * ease(13);
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), low = Math.max(-0.10, Math.min(1.35, 0.13 + this.height * 0.09 - pitch)); let need = low; const y0 = a.y + head;
     // up over the ground behind
     for (let i = 1; i <= 7; i++) { const r = this.far * i / 7, g = ground(a.x + s * r * Math.cos(low), a.z + c * r * Math.cos(low)) + 0.5 * Math.min(1, r / 2.5) - y0; need = Math.max(need, Math.min(1.3, Math.atan2(g, r))); }
