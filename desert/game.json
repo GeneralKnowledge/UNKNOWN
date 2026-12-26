@@ -6,6 +6,5 @@
   "checks": [
     "node desert/tools/walk.mjs"
   ],
-  "keeps": "game.st.played = 60",
-  "base": "45ce939"
+  "keeps": "game.st.played = 60"
 }
