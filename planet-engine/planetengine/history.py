@@ -113,6 +113,13 @@ class Historian:
         if old.ice_cover >= 0.999 > new.ice_cover:
             out.append(("snowball ends", f"Volcanic carbon dioxide has built up to {new.co2:.2g} bar and the ice melts, "
                                          f"{warmth}"))
+        if new.openings > 0 and new.ice_cover >= 0.999:
+            once("openings", f"Volcanoes under the ice keep holes in it open. Sunlight reaches the water in about one part "
+                             f"in {float(f'{1 / new.openings:.1g}'):,.0f} of the planet")
+        if old.openings > 0 == new.openings and new.ice_cover >= 0.999:
+            once("openings close", "The last holes in the ice freeze shut")
+        if new.tidal_power > new.radiogenic_power:
+            once("kneaded", "The orbit has stretched so far that tides now heat the rock more than radioactivity does")
         if old.ice_cover < 0.01 <= new.ice_cover < 0.999:
             once("ice caps", f"Ice settles at the poles, {warmth}")
         if old.surface_temperature < 647 < new.surface_temperature:
@@ -127,7 +134,7 @@ class Historian:
                                 (0.1, "oxygen half", "Oxygen passes half of today's amount on Earth")):
             if old.oxygen < bar <= new.oxygen:
                 once(kind, text)
-        if old.methane < 1e-4 <= new.methane:
+        if new.lineages and new.methane >= 1e-4 > old.methane or old.methane >= 1e-4 and new.lineages and not old.lineages:
             once("methane", "Methane from life builds up in the air and helps to keep the planet warm")
 
     def _life(self, old, new, once, out):

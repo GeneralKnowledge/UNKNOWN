@@ -50,7 +50,8 @@ KEPT = 1e-3                      # share renewed each year by those minerals
 # With a sun. Numbers are for Earth, scaled by surface, land or volcanism.
 LIT = 100.0                      # m of water that light reaches
 MIXING = 10.0                    # m of water a year swapped between the lit layer and the deep
-CRACKS = 1e-3                    # share of a frozen ocean still open: cracks and meltwater ponds. Assumed
+CRACKS = 1e-3                    # share of frozen sea still open where it is not too cold: cracks and meltwater ponds. Assumed
+PONDLESS = (210.0, 230.0)        # K, between these the ponds and cracks disappear. Assumed
 VISIBLE = 0.45                   # share of sunlight that pigments can use
 SINKING = 0.15                   # share of what dies in the lit layer that sinks out of it; 10 to 20% today
 TURNOVER = 12.0                  # times a year that life in the lit layer is replaced, by viruses, storms and age. Assumed
@@ -131,10 +132,11 @@ class Chemistry:
         p, size = self.planet, self.planet.area / (4 * math.pi * R_EARTH**2)
         bands = np.array(state.band_temperatures)
         ice = np.array([frozen_share(t) for t in bands])
-        clear = np.maximum(1 - ice, CRACKS)
+        ponds = CRACKS * np.clip((bands - PONDLESS[0]) / (PONDLESS[1] - PONDLESS[0]), 0.0, 1.0)
+        clear = np.maximum(1 - ice, np.maximum(ponds, max(state.openings, 1e-12)))
         sea = max(0.0, 1 - state.land)
         opening = float(clear.mean()) * sea
-        layer = min(LIT, 0.5 * state.ocean_depth / max(sea, 0.01)) if deep["volume"] > 0 else 0.0
+        layer = min(LIT, 0.5 * state.ocean_depth / max(sea, 0.01)) if deep["volume"] > 0 and opening > 1e-9 else 0.0
         volume = layer * opening * p.area
         warm = max(271.0, float((bands * clear).sum() / clear.sum()))
         volcanoes = state.outgassing / VOLCANIC_CO2

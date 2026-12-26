@@ -42,11 +42,12 @@ class Simulation:
                     raise ValueError(f"{name} is written by both {owner[name]} and {type(module).__name__}")
                 owner[name] = type(module).__name__
 
-    def run(self, samples=400, checkpoints=10, resume=None, longest=float("inf")):
+    def run(self, samples=400, checkpoints=10, resume=None, longest=float("inf"), watch=None):
         """Run to the end of the planet's duration. `resume` continues from a checkpoint.
 
         Steps never depend on how many samples are kept: a sample is the first state at or after its mark.
         `longest` caps the step in seconds, to check that results do not hang on step length.
+        `watch(state, events)` is called after every step, for those who want to follow along.
         """
         run, historian = Run(self.planet), Historian()
         run.actors = historian.actors
@@ -73,7 +74,10 @@ class Simulation:
                 module.step(state, dt)
             state.time = end if dt == end - state.time else state.time + dt
             run.steps += 1
-            run.events += [(state.time / YEAR, *event) for event in historian.look(before, state)]
+            news = [(state.time / YEAR, *event) for event in historian.look(before, state)]
+            run.events += news
+            if watch:
+                watch(state, news)
             passed = index
             while index < len(marks) - 1 and state.time >= marks[index + 1]:
                 index += 1

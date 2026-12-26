@@ -39,6 +39,7 @@ EARTH_MELTING = 1.13e11        # m3/yr of mantle passing through melting, what t
 EARTH_LAND = 1.48e14           # m2
 CO2_MOLAR = 0.044
 WET_LIMIT = 340.0              # K, water vapour reaches the top of the air (Kasting 1988)
+FROST_LIMIT = 5.0         # bar. Dry ice is heavier than water ice: more than this sinks through the shell and stays on the sea floor. Assumed
 SUBSTEP = 0.5 * MYR
 TOP = 350.0                    # K, end of the fit below
 RUNAWAY = 330.0                # K; hotter than this with no more CO2 than Earth has, sunlight alone boils the oceans
@@ -178,10 +179,15 @@ class Climate:
 
     def _settle(self, state, co2):
         # Only as much CO2 stays in the air as the coldest place can hold.
-        co2 = min(co2, vapour_pressure("carbon_dioxide", min(state.band_temperatures)) / 1e5)
+        co2 = min(co2, self._holds(state))
         scatter = 1 - (1 - CLOUDS) * (1 - self._haze(co2))
         return balance(np.array(state.band_temperatures), self._sunlight(state) / 4 * self.share, self._land(state), co2,
                        scatter, self.spreading, THIN, THICK, methane_warming(state.methane, co2))
+
+    @staticmethod
+    def _holds(state):
+        """Bar of CO2 that the air can hold over the coldest place."""
+        return vapour_pressure("carbon_dioxide", min(state.band_temperatures)) / 1e5
 
     def _boils(self, state):
         """A hot, CO2-rich planet cools again as rock takes up the gas. It boils for good only if sunlight alone would
@@ -267,7 +273,7 @@ class Climate:
                 low = middle
             else:
                 high = middle
-        state.co2 = math.exp(0.5 * (low + high))
+        state.co2 = min(math.exp(0.5 * (low + high)), self._holds(state) + FROST_LIMIT)
         self._update(state, dt, self._settle(state, state.co2))
 
     def _update(self, state, dt, temperatures):

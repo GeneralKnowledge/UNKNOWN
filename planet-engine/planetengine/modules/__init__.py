@@ -6,10 +6,11 @@ from .climate import Climate
 from .interior import Interior
 from .ocean import Ocean
 from .surface import Surface
+from .tides import Tides
 from .water import Water
 
 
 def standard(planet):
     """The reduced models, in the order they run. Replace any entry to raise its fidelity."""
-    return [Interior(planet), Climate(planet) if planet.star else Surface(planet), Water(planet), Chemistry(planet),
-            Biosphere(planet), Ocean(planet)]
+    return [*([Tides(planet)] if planet.host else []), Interior(planet), Climate(planet) if planet.star else Surface(planet),
+            Water(planet), Chemistry(planet), Biosphere(planet), Ocean(planet)]

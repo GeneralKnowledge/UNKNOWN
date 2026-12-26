@@ -1,0 +1,11 @@
+# An ice world: far from its sun, sealed under kilometres of ice, with enough heat in the rock that volcanoes keep
+# a few places open to the light.
+planet:
+  name: "Isfell"
+  physical: {mass_earth: 1.0, radius_earth: 1.0}
+  orbit: {type: star, stellar_distance: 2.8, star_mass: 1.0}
+  interior: {tectonic_activity: high, radiogenic_heat: 2.0, primordial_heat: 0.75}
+  atmosphere: {pressure_bar: 0.5, nitrogen: 0.95, carbon_dioxide: 0.05}
+  hydrosphere: {ocean_depth_km: 5}
+  biology: {abiogenesis_enabled: true, evolution_enabled: true}
+  simulation: {duration_years: 4500000000, random_seed: 12345}

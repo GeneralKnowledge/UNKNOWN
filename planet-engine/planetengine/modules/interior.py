@@ -48,7 +48,7 @@ def solidus(pressure):
 
 class Interior:
     writes = ("mantle_temperature", "core_temperature", "radiogenic_power", "core_power",
-              "interior_power", "heat_flux", "lithosphere", "melt_rate", "mantle_melting")
+              "interior_power", "heat_flux", "volcanic_flux", "lithosphere", "melt_rate", "mantle_melting")
 
     def __init__(self, planet):
         self.planet = planet
@@ -133,8 +133,9 @@ class Interior:
         state.melt_rate = melt * p.area
         state.mantle_melting = (shell_passing * (1 - w) + plate_passing * w) * p.area
         # Magma carries its own heat out as it freezes and cools at the surface.
-        magma = melt * SHALLOW_DENSITY * (LATENT_HEAT + HEAT_CAPACITY * 0.5 * (
-            state.mantle_temperature - surface)) * (1 - w)
+        carried = melt * SHALLOW_DENSITY * (LATENT_HEAT + HEAT_CAPACITY * 0.5 * (state.mantle_temperature - surface))
+        magma = carried * (1 - w)                      # with plates it is already part of their heat flow
+        state.volcanic_flux = min(carried, flux + magma)
         state.interior_power = (flux + magma) * p.area
         state.heat_flux = flux + magma + p.tidal_flux
         state.radiogenic_power = radiogenic_per_kg(state.time) * p.radiogenic * p.mantle_mass
@@ -154,7 +155,7 @@ class Interior:
         state.core_temperature -= dt * state.core_power / (p.core_mass * CORE_HEAT_CAPACITY)
 
     def _warming(self, state):
-        return (state.radiogenic_power + state.core_power - state.interior_power) / (
+        return (state.radiogenic_power + state.tidal_power + state.core_power - state.interior_power) / (
             self.planet.mantle_mass * HEAT_CAPACITY)
 
     def limit(self, state):

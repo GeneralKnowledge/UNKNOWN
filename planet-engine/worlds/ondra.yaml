@@ -1,0 +1,14 @@
+# A moon on an uneven orbit around a giant planet like Jupiter. The giant kneads it, harder in some ages than in others.
+planet:
+  name: "Ondra"
+  physical: {mass_earth: 0.3}
+  orbit:
+    type: star
+    stellar_distance: 1.12
+    star_mass: 1.0
+    moon_of: {mass_jupiter: 1.0, distance_km: 2400000, eccentricity: [0.003, 0.08], cycle_years: 300000000}
+  interior: {tectonic_activity: low, radiogenic_heat: 1.0, primordial_heat: 0.75}
+  atmosphere: {pressure_bar: 2.0, nitrogen: 0.8, carbon_dioxide: 0.2}
+  hydrosphere: {ocean_depth_km: 4}
+  biology: {abiogenesis_enabled: true, evolution_enabled: true}
+  simulation: {duration_years: 4500000000, random_seed: 12345}

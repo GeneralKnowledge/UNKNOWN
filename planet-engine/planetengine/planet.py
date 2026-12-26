@@ -6,14 +6,14 @@ from dataclasses import dataclass, field
 
 import yaml
 
-from .constants import (CORE_DENSITY_RATIO, CORE_MASS_FRACTION, G, M_EARTH, R_EARTH)
+from .constants import AU, CORE_DENSITY_RATIO, CORE_MASS_FRACTION, G, M_EARTH, M_JUPITER, M_SUN, R_EARTH
 
 KNOWN = {
     "name": None,
     "description": None,
     "physical": {"mass_earth", "radius_earth", "surface_gravity", "magnetic_field"},
     "orbit": {"type", "stellar_distance", "orbital_period", "surface_temperature", "star_mass", "star_age",
-              "axial_tilt", "day_hours"},
+              "axial_tilt", "day_hours", "moon_of"},
     "interior": {"composition", "primordial_heat", "initial_mantle_temperature", "radiogenic_heat",
                  "core_state", "tectonic_activity", "tidal_flux", "constant_heat_flux"},
     "atmosphere": {"pressure_bar", "nitrogen", "carbon_dioxide", "methane", "other"},
@@ -78,6 +78,7 @@ class Planet:
     draws: dict
     life: dict
     star: dict | None = None
+    host: dict | None = None
     notes: list = field(default_factory=list)
     spec: dict = field(default_factory=dict)
 
@@ -118,6 +119,24 @@ def _star(orbit, duration):
                           "shorten duration_years")
     return {"mass": mass, "distance": float(distance), "age": age,
             "tilt": float(orbit.get("axial_tilt", 23.4)), "day": float(orbit.get("day_hours", 24.0))}
+
+
+def _host(moon, star, mass, radius):
+    """The giant planet that a moon circles. Distance in km, mass in Jupiters, and how far from round the orbit gets."""
+    unknown = set(moon) - {"mass_jupiter", "distance_km", "eccentricity", "cycle_years"}
+    if unknown:
+        raise PlanetError(f"unknown setting 'orbit.moon_of.{unknown.pop()}'")
+    heavy, distance = float(moon.get("mass_jupiter", 1.0)) * M_JUPITER, float(moon["distance_km"]) * 1e3
+    low, high = (list(moon.get("eccentricity", [0.0])) * 2)[:2]
+    if not 0 <= low <= high < 0.3:
+        raise PlanetError("moon_of.eccentricity needs a lowest and a highest value, from 0 to 0.3")
+    if distance * (1 - high) < 2.5 * radius * (heavy / mass) ** (1 / 3):
+        raise PlanetError("this moon comes so close to its planet that the tides would tear it apart")
+    held = star["distance"] * AU * (heavy / (3 * star["mass"] * M_SUN)) ** (1 / 3)
+    if distance * (1 + high) > 0.4 * held:
+        raise PlanetError(f"the star would pull this moon away; it must stay within {0.4 * held / 1e9:.1f} million km")
+    return {"mass": heavy, "distance": distance, "round": low, "stretched": high,
+            "cycle": float(moon.get("cycle_years", 2e8)), "rhythm": math.sqrt(G * heavy / distance**3)}
 
 
 def load(path, seed="from file"):
@@ -168,6 +187,13 @@ def build(spec, seed="from file"):
 
     star = _star(orbit, float(spec.get("simulation", {}).get("duration_years", 4.5e9))) if kind == "star" else None
 
+    host = None
+    if orbit.get("moon_of"):
+        if not star:
+            raise PlanetError("a moon needs orbit type 'star', so that its giant planet has a place")
+        host = _host(orbit["moon_of"], star, mass * M_EARTH, radius * R_EARTH)
+        star["day"] = 2 * math.pi / host["rhythm"] / 3600       # one face always towards the giant
+
     tectonics = interior.get("tectonic_activity", "low")
     if tectonics not in TECTONICS:
         raise PlanetError(f"tectonic_activity must be one of {', '.join(TECTONICS)}")
@@ -205,6 +231,6 @@ def build(spec, seed="from file"):
         water=float(hydro.get("ocean_depth_km", 0.0)) * 1e3 * 1000.0,
         salinity=float(hydro.get("salinity", 35.0)),
         duration_years=float(simulation.get("duration_years", 4.5e9)),
-        seed=chosen, draws=draws, star=star,
+        seed=chosen, draws=draws, star=star, host=host,
         life={"origin": bool(biology.get("abiogenesis_enabled")), "present": bool(biology.get("initial_life")),
               "evolves": bool(biology.get("evolution_enabled"))}, notes=notes, spec=spec)

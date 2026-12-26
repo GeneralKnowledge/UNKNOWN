@@ -27,6 +27,9 @@ class WorldState:
     core_power: float = q("W", "modelled", "Heat passing from core to mantle")
     interior_power: float = q("W", "modelled", "Heat leaving the rock, including heat carried by magma")
     heat_flux: float = q("W/m2", "modelled", "Interior and tidal heat reaching the base of the water")
+    volcanic_flux: float = q("W/m2", "modelled", "The part of that heat which magma carries")
+    eccentricity: float = q("", "modelled", "How far the orbit around a giant planet is from round, for a moon")
+    tidal_power: float = q("W", "modelled", "Heat from being kneaded by the tides of a giant planet")
     lithosphere: float = q("m", "modelled", "Thickness of the stiff outer rock layer")
     melt_rate: float = q("m3/s", "modelled", "Magma produced in the mantle")
     mantle_melting: float = q("m3/s", "modelled", "Mantle rock that passes through melting and gives up its gases")
@@ -41,6 +44,8 @@ class WorldState:
     salinity: float = q("g/kg", "calculated", "Salt in the remaining liquid water")
     seafloor_pressure: float = q("Pa", "calculated", "Pressure at the top of the rock")
     ice_convecting: bool = q("", "modelled", "Whether warm ice churns under a stiff lid", False)
+
+    openings: float = q("", "speculative", "Share of a global ice shell that volcanic heat keeps open or thinner than a metre")
 
     # Surface and atmosphere
     surface_temperature: float = q("K", "calculated", "Temperature of the visible surface")

@@ -23,6 +23,8 @@ OCEAN_ADIABAT = 2e-8       # K/Pa
 SALT_DEPRESSION = 0.056    # K per g/kg
 SALT_LIMIT = 230.0         # g/kg, beyond this salt settles out
 CONVECTION_CONTRAST = 10.0
+CLEAR_ICE = 1.0            # m of ice that still lets enough light through
+VOLCANO_REACH = 3000.0     # m of water that a volcano's heat rises through before it is spread too thin, at Earth's gravity. Assumed
 
 
 def melting_point(pressure):
@@ -41,7 +43,7 @@ def melting_point(pressure):
 
 class Water:
     writes = ("ice_mass", "ice_thickness", "ice_lid", "ocean_depth", "deep_ice", "ocean_temperature",
-              "salinity", "seafloor_pressure", "ice_convecting")
+              "salinity", "seafloor_pressure", "ice_convecting", "openings")
 
     def __init__(self, planet):
         self.planet = planet
@@ -105,6 +107,17 @@ class Water:
             state.ice_convecting = churning
             state.ice_mass = min(total, max(0.0, thickness * ICE_DENSITY))
         self._layers(state, lid)
+        state.openings = self._openings(state)
+
+    def _openings(self, state):
+        """Share of a global shell that volcanoes keep open. Holding ice to a metre takes the heat that a metre of ice
+        conducts. Only magma is hot enough in one spot, and the deeper the water, the more of its heat is spread out
+        before it reaches the ice. Ice flowing in from the sides is not counted."""
+        if state.ice_mass == 0 or state.ocean_depth == 0:
+            return 0.0
+        needed = ICE_CONDUCTION / CLEAR_ICE * math.log(max(1.05, state.ocean_temperature / state.ice_top_temperature))
+        reach = VOLCANO_REACH * 9.82 / self.planet.gravity
+        return min(0.5, state.volcanic_flux * math.exp(-state.ocean_depth / reach) / needed)
 
     def _layers(self, state, lid):
         """Split the water column into shell, ocean and dense ice; conserves water and salt."""
