@@ -7,7 +7,7 @@ const planes = (a, b) => [[1, 0, 0, b[0]], [-1, 0, 0, -a[0]], [0, 1, 0, b[1]], [
 const WALL = 0.3, SIDES = [[0, 1], [1, 0], [0, -1], [-1, 0]]; // which way is out, by quarter: +z, +x, -z, -x
 
 export class Draft {
-  constructor(r) { this.r = r; this.quads = []; this.solids = []; this.blocks = []; this.lights = []; this.zones = []; this.doors = []; this.taken = []; this.edges = []; this.T = { x: 0, y: 0, z: 0, q: 0 }; }
+  constructor(r) { this.r = r; this.quads = []; this.solids = []; this.blocks = []; this.lights = []; this.zones = []; this.doors = []; this.taken = []; this.edges = []; this.items = []; this.T = { x: 0, y: 0, z: 0, q: 0 }; }
 
   // ---- the shell. A later zone cuts into an earlier one. floor and ceil are styles; wall is a list of bands [{ to: height, ...style }].
   zone(x0, x1, z0, z1, y0, y1, o) { this.zones.push({ x0, x1, z0, z1, y0, y1, ...o }); return this; }
@@ -51,6 +51,17 @@ export class Draft {
     if (caps && axis === 'y') { const e = k * 1.02; const p = this.point(x - e, y + l, z - e), q = this.point(x + e, y + l, z + e); this.face([Math.min(p[0], q[0]), p[1], Math.min(p[2], q[2])], [2 * e, 0, 0], [0, 0, 2 * e], [0, 1, 0], style); }
     return this;
   }
+  // Everything f draws is one thing, which can be told apart from the rest and taken out again whole: { k: what it is, lo, hi: the space it fills,
+  // from, to: which faces, solids, blocks and lights are its own }. A thing inside another is part of that one.
+  item(k, f, more) {
+    if (this.inside) return f(this); const lists = [this.quads, this.solids, this.blocks, this.lights], from = lists.map(l => l.length); this.inside = true; f(this); this.inside = false;
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = from[0]; i < this.quads.length; i++) { const q = this.quads[i]; for (let c = 0; c < 4; c++) for (let j = 0; j < 3; j++) { const v = q.o[j] + (c & 1 ? q.u[j] : 0) + (c & 2 ? q.v[j] : 0); lo[j] = Math.min(lo[j], v); hi[j] = Math.max(hi[j], v); } }
+    this.items.push({ k, lo, hi, from, to: lists.map(l => l.length), ...more });
+  }
+  // Takes things out again, by their place in items. The others keep theirs. Before finish.
+  without(which) {
+    const lists = [this.quads, this.solids, this.blocks, this.lights]; for (const i of which) { const it = this.items[i]; if (!it || it.gone) continue; it.gone = true; const n = it.to.map((v, j) => v - it.from[j]); lists.forEach((l, j) => l.splice(it.from[j], n[j])); for (const o of this.items) if (o.from[0] >= it.to[0] && o !== it) { o.from = o.from.map((v, j) => v - n[j]); o.to = o.to.map((v, j) => v - n[j]); } it.to = [...it.from]; }
+  }
   // Something that shines. half: how far it reaches each way; n: the way it faces, or null for every way.
   light(x, y, z, half, n, rgb) { const c = this.point(x, y, z), [a, b] = this.#turn(half[0], half[2]); this.lights.push({ c, h: [Math.abs(a), half[1], Math.abs(b)], n, rgb }); return this; }
   // Whether a rectangle is free of doorways and other furniture; takes it if so.
@@ -66,6 +77,7 @@ export class Draft {
 
   // ---- once everything is in
   finish({ frame, sill }) {
+    this.shell = this.solids.length; // from here on they are walls and floors
     for (const z of this.zones) for (const k of ['x0', 'x1', 'z0', 'z1']) z[k] = Math.round(z[k] * 1000) / 1000; // or rounding leaves hair-thin gaps between them
     const X = [...new Set(this.zones.flatMap(z => [z.x0, z.x1]))].sort((a, b) => a - b), Z = [...new Set(this.zones.flatMap(z => [z.z0, z.z1]))].sort((a, b) => a - b);
     const cell = (i, j) => { if (i < 0 || j < 0 || i >= X.length - 1 || j >= Z.length - 1) return null; const x = (X[i] + X[i + 1]) / 2, z = (Z[j] + Z[j + 1]) / 2; for (let k = this.zones.length - 1; k >= 0; k--) { const e = this.zones[k]; if (x > e.x0 && x < e.x1 && z > e.z0 && z < e.z1) return e.y1 > e.y0 ? e : null; } return null; };

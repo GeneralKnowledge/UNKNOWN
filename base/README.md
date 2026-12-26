@@ -83,3 +83,9 @@ damp from the foot and leaks from the head of a wall, wet floors that catch the 
 - A save may be from an older version, half written or missing. "Is there a save" is not "is x more than nothing".
 - Start helpers through `helper.js`, not `new Worker`: some pages refuse one started from a file.
 - Speed in the cloud only compares old with new. It says nothing about a phone.
+- The browser tells of the mouse being let go some time after it was asked. `hands.js` no longer takes a sheet opened and shut quickly for a wish to pause.
+
+## Things that can be taken out of a room
+
+Wrap what draws a thing in `draft.item('chair', () => ...)`. It is then listed in `items` with the space it fills. `draft.without([0, 3])`, before `finish`, draws
+the room up without some of them; `stage.hide(cell, item.from[0], item.to[0])` stops showing one at once. `building/js/main.js`, `redo`, is the example.

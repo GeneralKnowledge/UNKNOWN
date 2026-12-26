@@ -2,12 +2,15 @@
   "title": "Adjoining",
   "link": "https://claude.ai/artifact/WaX3EgvYihfTGgzaRNMfhi",
   "slug": "ef8713d4-bebe-4602-930e-3e1253a24ac1",
-  "live": "45ce939",
+  "live": "181e227",
+  "hold": "waiting for Reuben to try it",
   "checks": [
     "node building/tools/topology.mjs",
     "node building/tools/rooms.mjs 300",
     "node building/tools/seams.mjs 24",
-    "node building/tools/hear.mjs"
+    "node building/tools/hear.mjs",
+    "node building/tools/works.mjs",
+    "node building/tools/hands.mjs"
   ],
   "keeps": "{ const d = game.T.room(game.T.home).doors[0]; game.atlas.walk(game.T.home, 0, d.room, d.door, 0); }"
 }
