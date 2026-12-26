@@ -21,6 +21,8 @@ GAS = 8.314e-3                  # kJ/mol/K
 CARBON_DENSITY = 1.2e4          # mol of carbon per m3 of cell
 DIFFUSION = 1e-9 * 3.156e7      # m2/yr
 TOP_SPEED_OF_REACTIONS = 2e4    # mol electrons per mol carbon per year for each unit of amount, 298 K
+TOP_SPEED_OF_EATING = 1e4      # mol eaten per mol of eater per year for each unit of mouth. A single cell with 0.1 of mouth eats
+                                # twice its weight a day; flagellates that grow 0.7 to 2 a day need 2 to 5 (PMC9303649, table 2)
 SAVED = 0.4                     # share of reaction energy a cell can keep
 LEAST_USEFUL = 1.5              # kJ per mol of electrons, below this nothing can be stored
 BUILD_FROM_CO2 = 300.0          # kJ per mol of carbon
@@ -204,7 +206,7 @@ def facts_of(pairs, traits, temperature, volume, death, dry, glare, weight, thri
         free = max(0.0, 1.0 - taken)
         speedup = warmth(temperature, traits[i, 1]) * slow
         facts[i] = np.array([cost, free, exchange_of(traits, i), speedup, death * slow + harm(traits, i, dry, glare),
-                             50.0 * mouth * speedup * free])      # swallowed carbon per carbon per year
+                             TOP_SPEED_OF_EATING * mouth * speedup * free])      # swallowed carbon per carbon per year
         burns = False
         for k in range(pairs.shape[1]):
             if pairs[i, k, 0] >= 0 and int(_DONOR[pairs[i, k, 0], 0]) == ORGANIC:

@@ -27,6 +27,7 @@ MAX_REACTIONS = 3
 MAX_LIGHT = 2
 SMALLEST_CELL = 1.5e-7  # m, room for the machinery of life
 MAX_PARTS = 16
+FASTEST = 50.0          # body lengths a second; small plankton manage 10 to 100 (PMC3565800)
 LONGEST = 30.0          # times longer than wide
 
 
@@ -111,12 +112,12 @@ def total(genome, kind):
 
 def body(genome):
     """Measurements that follow from the parts."""
-    cells = 2 ** min(40.0, total(genome, "glue"))
+    cells, long = 2 ** min(40.0, total(genome, "glue")), genome.get("long", 1.0)
     return {"cells": cells, "body_radius": genome["radius"] * cells ** (1 / 3),
             "intake": total(genome, "intake"), "mouth": total(genome, "mouth"),
-            "speed": total(genome, "swimmer"), "sensor": total(genome, "sensor"),
+            "speed": 1 / (1 / max(1e-12, total(genome, "swimmer")) + 1 / (FASTEST * 2 * genome["radius"] * cells ** (1 / 3) * long)), "sensor": total(genome, "sensor"),
             "armour": total(genome, "armour"), "glue": total(genome, "glue"), "folds": total(genome, "folds"),
-            "frame": total(genome, "frame"), "skin": total(genome, "skin"), "long": genome.get("long", 1.0)}
+            "frame": total(genome, "frame"), "skin": total(genome, "skin"), "long": long}
 
 
 def donor_name(donor):
