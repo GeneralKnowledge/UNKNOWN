@@ -44,6 +44,8 @@ WORLDS = {
         "tectonics": ["low", "moderate", "high"]}},
     "thalassa": {"seeds": 100, "end": "steam", "options": {
         "distance": [0.8, 0.9, 0.95, 1.0, 1.1, 1.25, 1.4, 1.6], "mass": [0.35, 0.5, 1.0, 2.0], "depth": [3, 12, 50]}},
+    "skerra": {"seeds": 100, "end": "steam", "options": {
+        "distance": [0.85, 0.95, 1.0, 1.1, 1.25, 1.4], "mass": [0.5, 1.0, 2.0], "depth": [2.7, 3.3, 3.7, 5, 12]}},
     "earth": {"seeds": 100, "end": "steam", "options": {
         "distance": [0.72, 0.85, 0.95, 1.0, 1.1, 1.25, 1.4, 1.52, 1.7], "mass": [0.35, 1.0, 2.0],
         "depth": [0.5, 2.7, 10]}},
@@ -231,42 +233,48 @@ def grid(name, base, data):
         json.dumps(g, separators=(",", ":")) for g in worlds) + "\n]\n")
 
 
-def seeds(name, base, data):
-    count, end, options = (WORLDS[name][k] for k in ("seeds", "end", "options"))
-    results = ensemble.many(base, count)
+def about(name, base, data):
+    """What the page needs to know before it shows any run."""
     world = planet.build(base, None)
-    duration = world.duration_years
-    ages = [duration * i / 50 for i in range(51)]
-    ends = [r[end] or duration for r in results]
-    alive = [r for r in results if r["life_begins"] is not None]
-    last = [r["track"][-1] for r in results]
+    options = WORLDS[name]["options"]
     dump(data / "about.json", {
         "engine": __version__, "name": world.name, "sun": bool(world.star), "life": world.life["origin"],
         "fields": FIELDS + (SUNLIT if world.star else []), "about": describe(), "habitats": HABITATS,
         "chemicals": chemicals.NAMES, "donors": [d[0] for d in chemicals.DONORS],
         "acceptors": [a[0] for a in chemicals.ACCEPTORS],
-        "grid_years": [short(t / YEAR, 6) for t in sample_times(duration * YEAR, GRID_SAMPLES)],
+        "grid_years": [short(t / YEAR, 6) for t in sample_times(world.duration_years * YEAR, GRID_SAMPLES)],
         "options": options, "own": {k: v for k, v in defaults(base).items() if k in options},
-        "seeds": {
-            "count": count, "ages": ages, "end": end, "ended": sum(r[end] is not None for r in results),
-            "good": [ensemble.share_alive(results, end, a) for a in ages],
-            "contact": [ensemble.share_alive(results, "contact_ends", a) for a in ages],
-            "living": [ensemble.share_living(results, a) for a in ages],
-            "froze": sum("snowball" in r["events"] for r in results),
-            "ends": [short(quantile(ends, q)) for q in (0.05, 0.5, 0.95)],
-            "last_temperature": [short(quantile([row[8] for row in last], q)) for q in (0.05, 0.5, 0.95)],
-            "began": len(alive), "alive_at_end": sum(r["alive_at_end"] for r in alive),
-            "life_events": {kind: sum(kind in r["events"] for r in alive) for kind in LIFE_EVENTS},
-            "influence": ensemble.influence(results, end, duration),
-            "life_influence": {name: ensemble.rank_correlation([r["draws"][name] for r in results],
-                                                               [float(r["life_begins"] is not None) for r in results])
-                               for name in results[0]["draws"]}},
+    })
+
+
+def seeds(name, base, data):
+    count, end = (WORLDS[name][k] for k in ("seeds", "end"))
+    results = ensemble.many(base, count)
+    duration = planet.build(base, None).duration_years
+    ages = [duration * i / 50 for i in range(51)]
+    ends = [r[end] or duration for r in results]
+    alive = [r for r in results if r["life_begins"] is not None]
+    last = [r["track"][-1] for r in results]
+    dump(data / "seeds.json", {
+        "count": count, "ages": ages, "end": end, "ended": sum(r[end] is not None for r in results),
+        "good": [ensemble.share_alive(results, end, a) for a in ages],
+        "contact": [ensemble.share_alive(results, "contact_ends", a) for a in ages],
+        "living": [ensemble.share_living(results, a) for a in ages],
+        "froze": sum("snowball" in r["events"] for r in results),
+        "ends": [short(quantile(ends, q)) for q in (0.05, 0.5, 0.95)],
+        "last_temperature": [short(quantile([row[8] for row in last], q)) for q in (0.05, 0.5, 0.95)],
+        "began": len(alive), "alive_at_end": sum(r["alive_at_end"] for r in alive),
+        "life_events": {kind: sum(kind in r["events"] for r in alive) for kind in LIFE_EVENTS},
+        "influence": ensemble.influence(results, end, duration),
+        "life_influence": {draw: ensemble.rank_correlation([r["draws"][draw] for r in results],
+                                                           [float(r["life_begins"] is not None) for r in results])
+                           for draw in results[0]["draws"]},
     })
 
 
 def main():
     asked = set(sys.argv[1:])
-    jobs = {"runs": full_runs, "grid": grid, "seeds": seeds}
+    jobs = {"about": about, "runs": full_runs, "grid": grid, "seeds": seeds}
     for name in WORLDS:
         if asked & set(WORLDS) and name not in asked:
             continue

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The dark planet</title>
-<meta name="claude:search" content="An interactive viewer for a planetary evolution simulator. It shows three worlds: Nereid, a frozen planet without a sun; Thalassa, an endless ocean; and Earth as a check, each cut open to its core, with a five-billion-year timeline of its ice, ocean and heat, the microbes that evolve there, their family tree and bodies drawn from their parts. Drag through time, read its history, try other seeds, compare 400 runs, or change the planet's mass, water, radioactivity and tectonics. Dark plum page with a 3D planet.">
+<title>Planets where life finds its own way</title>
+<meta name="claude:search" content="An interactive viewer for a planetary evolution simulator. Four worlds: Nereid, a frozen planet without a sun; Thalassa, an endless ocean; Skerra, an ocean with a few islands; and Earth as a check. Living scenes show the creatures that evolved there, drawn from their genes, from the first cells to animals in the sea and on land, with a story, a family tree, a timeline of billions of years and a planet cut open to its core. Other seeds and other settings can be tried. Dark plum page with a 3D planet.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="viewer.css">
 </head>
@@ -81,7 +81,7 @@
   </div>
 </section>
 
-<section class="band luck">
+<section class="band luck" id="luck">
   <h2 id="luckTitle"></h2>
   <div class="split">
     <div><div class="legend" id="aliveLegend"></div><div id="alive"><svg role="img"></svg><div class="tip" hidden></div></div></div>
@@ -107,11 +107,11 @@
   </div>
   <div class="three" data-for="sun" hidden>
     <div><h3>Calculated</h3><p>Gravity, sunlight at that distance, how the sun brightens with age, how much light each latitude gets, heat lost to space through moist air with carbon dioxide.</p></div>
-    <div><h3>Modelled</h3><p>Clouds, ice and how heat spreads are set so that today's Earth comes out right. Its past is not: the engine keeps the young Earth from freezing under a sun 30% fainter. Earth froze over in only 1 of 200 runs, although rocks say it did at least twice.</p></div>
+    <div><h3>Modelled</h3><p>Clouds, ice and how heat spreads are set so that today's Earth comes out right. Its past is not: the engine keeps the young Earth from freezing under a sun 30% fainter. How often Earth freezes over, and when its air fills with oxygen, differ widely between runs and mostly do not match what the rocks record.</p></div>
     <div><h3>Speculative</h3><p>How fast water escapes once the air is full of steam, volcanic carbon in the distant past, and everything alive. Once the oceans boil the engine no longer works out how hot it gets.</p></div>
   </div>
-  <p>No plant, animal or history here was written by hand. Cells are lists of parts, changes are random, and what survives is what can pay its energy bill. The kinds of parts are ours, though: life here cannot invent a part we did not think of. Left out: a magnetic field, a thick hydrogen atmosphere, moons, salts passing slowly through deep ice, life arriving from elsewhere, seasons, methane in the air, and life that uses light.</p>
-  <p class="quiet">The globe's surface pattern, coastlines and lighting are decoration. A real planet far from any star would look black. The water and ice layers are drawn several times thicker than they are, or they would be a hairline. Colours inside follow the simulated temperatures and layers.</p>
+  <p>No plant, animal or history here was written by hand. Cells are lists of parts, changes are random, and what survives is what can pay its energy bill. The kinds of parts are ours, though: life here cannot invent a part we did not think of. Left out: a magnetic field, a thick hydrogen atmosphere, moons, salts passing slowly through deep ice, life arriving from elsewhere, and seasons. Large creatures sometimes weigh far more in total than all life on the real Earth, so read their numbers with care.</p>
+  <p class="quiet">A creature's length, width, frame, skin, mouth, senses and speed come from its genes, and its colour from what it eats. How many legs and eyes that gives, its pattern, the hills, the water and the light are drawn by us. The globe's surface pattern, coastlines and lighting are decoration. A real planet far from any star would look black. The water and ice layers are drawn several times thicker than they are, or they would be a hairline. Colours inside follow the simulated temperatures and layers.</p>
 </section>
 </main>
 <script type="module" src="viewer.js"></script>

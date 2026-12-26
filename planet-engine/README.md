@@ -1,12 +1,12 @@
 # Planetary Evolution Engine
 
-Starts from a planet's physical properties and works out what happens to it over billions of years. This version covers dark planets and planets with a sun: heat, volcanoes, ice, oceans, climate, the carbon cycle, and microbes that evolve on chemical energy. The design is in [SPEC.md](SPEC.md). Separate from the games in this repository.
+Starts from a planet's physical properties and works out what happens to it over billions of years. This version covers dark planets and planets with a sun: heat, volcanoes, ice, oceans, climate, air, land, and life that evolves on chemical energy, light and each other, from single cells to bodies. The design is in [SPEC.md](SPEC.md). Separate from the games in this repository.
 
     pip install -e ".[test]"
     python -m planetengine run worlds/nereid.yaml            # one history; --seed 7, --middle, --out run.db
     python -m planetengine many worlds/nereid.yaml --count 200
     python -m pytest -q
-    python tools/export_viewer.py                            # refresh the viewer's data, about half an hour
+    python tools/export_viewer.py                            # refresh the viewer's data, about an hour
     python -m http.server -d viewer                          # then open http://localhost:8000
 
 | Path | What it holds |

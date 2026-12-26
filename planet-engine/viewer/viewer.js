@@ -28,6 +28,7 @@ const load = async (name) => { const r = await fetch(`data/${name}.json`); if (!
 const PLACES = {
   nereid: { tab: 'Nereid', what: 'No sun at all', title: 'Nereid, a planet without a sun', start: 1.2e9 },
   thalassa: { tab: 'Thalassa', what: 'Endless ocean', title: 'Thalassa, an endless ocean', start: 3.6e9 },
+  skerra: { tab: 'Skerra', what: 'Only islands', title: 'Skerra, a world of islands', start: 2.5e9 },
   earth: { tab: 'Earth', what: 'The check', title: 'Earth, to check the engine', start: 4.5e9 },
 };
 const page = document.querySelector('main').innerHTML, top = document.querySelector('header').innerHTML;
@@ -36,7 +37,7 @@ const page = document.querySelector('main').innerHTML, top = document.querySelec
 async function start(place) {
   document.querySelector('header').innerHTML = top;
   document.querySelector('main').innerHTML = page;
-  const [data, runs] = await Promise.all([load(`${place}/about`), load(`${place}/runs`)]);
+  const [data, runs, seeds] = await Promise.all([load(`${place}/about`), load(`${place}/runs`), load(`${place}/seeds`).catch(() => null)]);
   const own = await load(`${place}/seed-${runs[0].seed}`);
   const END = own.years.at(-1), SUN = data.sun;
   const F = Object.fromEntries(data.fields.map((name, i) => [name, i]));
@@ -196,7 +197,7 @@ async function start(place) {
       const began = when('life'), last = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
       const water = `Its ocean freezes solid after ${(frozen / 1e9).toFixed(1)} billion years.`;
       if (began == null) return `${water} In this run life never starts.`;
-      return `Life starts at its hot vents after ${age(began)}. ${water} ${last ? 'Microbes in the warm rock below are still alive at five billion.' : 'By five billion years nothing is left alive.'}`;
+      return `Life starts at its hot vents after ${age(began)}. ${water} ${last ? 'Something is still alive below at five billion.' : 'By five billion years nothing is left alive.'}`;
     }
     const contact = sealed == null ? frozen : sealed;
     if (frozen == null && sealed == null) return 'This planet keeps a liquid ocean touching warm rock for all five billion years, without any sun.';
@@ -332,12 +333,12 @@ async function start(place) {
     return b;
   }));
 
-  // Four hundred seeds
+  // Many seeds, once they have been run
   const LINES = [data.life && ['living', 'Something is alive', 'var(--feed-dead)'], ['good', SUN ? 'Oceans not yet boiled' : 'Still has an ocean', 'var(--ocean)'],
     !SUN && ['contact', 'Ocean still touches rock', 'var(--hot)']].filter(Boolean);
   function drawAlive() {
-    const svg = $('alive').firstElementChild, w = svg.clientWidth, h = svg.clientHeight, s = data.seeds;
-    if (!w) return;
+    const svg = $('alive').firstElementChild, w = svg.clientWidth, h = svg.clientHeight, s = seeds;
+    if (!w || !s) return;
     const left = 42, right = 10, top = 10, bottom = 26;
     const x = (t) => left + (w - left - right) * t / END, y = (v) => top + (h - top - bottom) * (1 - v);
     svg.replaceChildren();
@@ -371,8 +372,9 @@ async function start(place) {
   $('legend').append(...key([['Ice shell', COLOURS.ice], ['Liquid ocean', COLOURS.ocean], ['Dense ice', COLOURS.deep], ['Rock', 'var(--rock)'], ['Turning point', 'var(--hot)']]));
   $('treeLegend').append(...key(feeding.map(({ text, colour }) => [text, colour])));
   $('aliveLegend').append(...key(LINES.map(([, text, colour]) => [text, colour])));
-  {
-    const s = data.seeds, [low, , high] = s.ends.map((t) => (t / 1e9).toFixed(1));
+  $('luck').hidden = !seeds;
+  if (seeds) {
+    const s = seeds, [low, , high] = s.ends.map((t) => (t / 1e9).toFixed(1));
     const kept = s.count - s.ended, [cool, , hot] = s.last_temperature.map((k) => Math.round(k - 273.15));
     const whole = trim(END / 1e9, 1), froze = s.froze ? ` ${s.froze === 1 ? 'One' : s.froze} froze over at least once.` : ' None froze over.';
     $('luckTitle').textContent = SUN ? (s.ended === 0 ? `In ${s.count} runs with different seeds, none boiled its oceans. Nine in ten end between ${cool} and ${hot} °C on average.${froze}`

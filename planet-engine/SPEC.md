@@ -1,6 +1,6 @@
 # Planetary Evolution Engine: v1 specification
 
-One engine that takes a planet's starting conditions and works out what happens to it over billions of years. A new world is a new settings file, never new code. The dark planet is built, with its physics (phase 1) and its life (phase 3). Planets with a sun have a climate (first part of phase 2). Everything marked *planned* below is a design, open to change.
+One engine that takes a planet's starting conditions and works out what happens to it over billions of years. A new world is a new settings file, never new code. The dark planet is built, with its physics (phase 1) and its life (phase 3). Planets with a sun have a climate, life that feeds on light, land, and an air that life changes. Everything marked *planned* below is a design, open to change.
 
 ## Three rules
 
@@ -21,7 +21,7 @@ Modules never call each other. They read and write one shared world state, and e
 | Biosphere | Origin of life, evolution, hunting, extinction | Built, first version |
 | Ocean | Mixes dissolved chemicals between places, applies what life takes and gives | Built |
 | Climate | Sunlight, temperature by latitude, ice cover, carbon dioxide, loss of water. Takes the place of Surface when there is a sun | Built, first version |
-| Regions | Depth layers, separate seas, land height | *Planned* |
+| Regions | Separate seas and continents, land height | *Planned* |
 
 A module is a class with four things: the fields it writes, `start`, `step`, and `limit`, the longest step it can safely take. To raise fidelity, swap one module for a better one that writes the same fields.
 
@@ -33,17 +33,27 @@ A module is a class with four things: the fields it writes, `start`, `step`, and
 
 Life sees only **habitats**: a place with a name, a temperature, a volume, an exchange with the ocean, and a supply of each chemical. It never learns what kind of planet it is on. Life hands back only **exchanges**: how much of each chemical it took and released. The planet applies those like any other source.
 
-The dark planet has three: the open ocean, hot vents, and water in cracks of the rock, where natural radioactivity splits water into hydrogen. Pressure, salt and light come in when a planet needs them.
+The dark planet has three: the open ocean, hot vents, and water in cracks of the rock, where natural radioactivity splits water into hydrogen. A planet with a sun adds two:
+
+- **Sunlit water**, the top 100 m of the sea with the air above it. Light, volcanic gas, and phosphate from rivers arrive here.
+- **Land**, a thin wet soil. Gases reach a body faster than in water, but air dries it out, its full weight counts, and raw ultraviolet kills until oxygen shields the ground.
+
+**Life changes the air, and the air changes the climate.** Oxygen, methane and hydrogen are followed as amounts. Methane warms the planet and oxygen destroys it (rates from [Claire and others, 2006](https://faculty.washington.edu/dcatling/Claire2006-Geobiology.pdf)). Buried dead matter takes carbon dioxide out of the air and leaves oxygen behind. Phosphate from weathered rock limits how much can live ([Reinhard and others, 2017](https://reinhard.gatech.edu/uploads/5/4/1/0/54106417/reinhard_nature_2017.pdf)).
 
 ## Organisms
 
-- **A genome is a list of parts, not a list of upgrades.** Seven kinds: a reaction, an intake, a mouth, a swimmer, a sensor, armour, and glue that keeps cells together. Mutation changes their numbers, and copies, deletes, adds or rewires them.
-- **A reaction is any of four electron givers with any of three takers.** Whether it pays follows from the concentrations around the cell. Nothing is named methanogen or predator; those are what the parts turn out to do.
-- **Every part costs** energy and room in the cell. Size limits how fast food arrives, and swimming costs follow from drag.
+- **A genome is a list of parts, not a list of upgrades.** Eleven kinds: a reaction, a pigment that catches light, an intake, a mouth, a swimmer, a sensor, armour, glue that keeps cells together, folds that add surface, a stiff frame, and a skin that holds water in. Three numbers belong to the whole creature: the size of its cells, the temperature it suits, and its shape, from round to thirty times longer than wide. Mutation changes their numbers, and copies, deletes, adds or rewires them.
+- **A reaction is any of five electron givers with any of three takers.** With light, a sixth giver opens up: water, which leaves oxygen. One stage of pigments lifts an electron 0.9 V, so water takes two. Whether it pays follows from the concentrations around the cell. Nothing is named methanogen or predator; those are what the parts turn out to do.
+- **Every part costs** energy and room in the cell. Size limits how fast food arrives. Swimming costs follow from drag, walking from weight, and a tall body without a frame collapses. Large bodies live slower, by the fourth root of their number of cells. Nothing moves more than 50 of its own lengths a second.
 - **There is no fitness score.** A variant spreads if it gathers more than it spends beside the species already there. A new plan of parts counts as a new species.
-- **Species, not individuals.** The engine follows up to 32 species at once and solves how they share the food. A species below one mole of carbon on the whole planet is extinct.
-- **Matter balances.** Carbon and sulphur in what life takes and gives agree within 0.1%.
+- **Eating at a measured pace.** Small grazers reach a few times their own weight a day, set from flagellates that double about once a day ([table 2 of this study](https://pmc.ncbi.nlm.nih.gov/articles/PMC9303649)). A mouth takes what fits its width.
+- **Species, not individuals.** The engine follows up to 16 species at once and solves how they share food and light. A species below one mole of carbon on the whole planet falls back to sleeping cells, which can return within 100 million years; after that it is extinct.
+- **Matter balances.** Once a sunlit sea has settled, carbon, sulphur, phosphorus and electrons that enter and leave agree within 0.2%. In steps where life swings too fast to follow to the end, the engine extends the trend, never beyond what flows in.
 - **Origin of life is a dial, not an answer.** Seeds spread the odds over a factor of a hundred and more, and results are reported with that dial next to them. No new life starts while old life is there to eat it.
+
+**Turning points are noticed, not planned.** The record names the species behind each one: the first to feed on light, to breathe oxygen, to hunt, to be large enough to see, to live on land as a visible creature, and to go back to the water from there. None of these has to happen, and in most runs several never do.
+
+**What the pictures show.** Size, shape, place, food and company are recorded. Each feature drawn stands for a part in the genome. How a part looks, how many eyes or legs there are, and every colour are drawing choices.
 
 Known limit: evolution can only combine the kinds of parts the engine knows. New combinations are open-ended, new physics is not.
 
@@ -53,7 +63,7 @@ The surface is 18 belts of latitude of equal area. In each, sunlight that is not
 
 Volcanoes add carbon dioxide and weathering takes it out, faster when it is warm. Nothing tells the planet what temperature to have; that loop finds it. Four things are matched to today's Earth: clouds, the spread of heat, dry air, and the amounts from volcanoes and weathering. Earth's past is not matched.
 
-Left out: seasons, methane as a greenhouse gas, planets that keep one face to their star, the colour of other stars, and clouds that react to climate.
+Left out: seasons, planets that keep one face to their star, the colour of other stars, and clouds that react to climate.
 
 ## The three experiments
 
@@ -101,6 +111,6 @@ None of them is used so far. Copying GPL code in would put the whole engine unde
 
 ## Next
 
-1. **Light as food.** Photosynthesis, oxygen, and a limit set by scarce nutrients, so that life can change the air. Until then life on sunlit worlds lives on rock and vents only.
-2. **Paired runs for experiment B** in which only gravity differs.
-3. **Regions:** depth layers and land, needed for the mountain planet.
+1. **New worlds:** 2 to 3% land, an ice world whose vents open the ice to sunlight, and a moon on an uneven orbit that is kneaded by tides.
+2. **A settings screen** to change a world in many ways.
+3. **Paired runs for experiment B** in which only gravity differs, then the mountain planet.
