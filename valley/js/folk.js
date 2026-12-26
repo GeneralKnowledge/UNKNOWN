@@ -1,9 +1,10 @@
 // Who lives in the valley and how it is laid out for them: the setting that base/world.js runs on. The names are starting points.
 // Nobody here built the old stones, and nobody knows who did.
-import { middle, river, half } from './land.js';
+import { middle, river, half, sample, lived } from './land.js';
+import { hash } from 'base/random.js';
 const E = (z, d = 0) => [river(z) + half(z) + d, z], W = (z, d = 0) => [river(z) - half(z) - d, z], road = (f, z0, z1, d, n = Math.ceil(Math.abs(z1 - z0) / 28)) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, z = z0 + (z1 - z0) * t; return f(z, typeof d === 'function' ? d(t) : d); });
 export const FORD = -225;
-const at = { mouth: E(980, 70), oxlow: E(120, 95), bridgeend: W(372, 62), cinder: W(-395, 80), underbough: W(-845, 62), stair: E(-640, 105), bridge: E(318, 22), far: W(318, 22), ford: E(FORD, 20), fordfar: W(FORD, 20) };
+const at = { mouth: E(980, 70), oxlow: E(120, 95), bridgeend: W(372, 62), cinder: W(-395, 80), underbough: W(-845, 62), stair: E(-715, 88), bridge: E(318, 22), far: W(318, 22), ford: E(FORD, 20), fordfar: W(FORD, 20) };
 export const spots = at;
 export const setting = {
   mouth: 'mouth', most: 50,
@@ -31,7 +32,15 @@ export const setting = {
     { id: 'ford', a: 'ford', b: 'fordfar', near: 'ford', crossing: 'ford', weak: 0, rough: 6, gate: E(FORD, 10), way: [at.ford, [river(FORD), FORD], at.fordfar] },
     { id: 'works', a: 'fordfar', b: 'cinder', way: [at.fordfar, ...road(W, FORD - 25, -370, t => 24 + 46 * t), at.cinder] },
     { id: 'high', a: 'cinder', b: 'underbough', way: [at.cinder, ...road(W, -430, -815, t => 70 - 14 * t), at.underbough] },
-    { id: 'stairway', a: 'ford', b: 'stair', way: [at.ford, ...road(E, FORD - 25, -615, t => 24 + 75 * t), at.stair] },
+    { id: 'stairway', a: 'ford', b: 'stair', way: [at.ford, ...road(E, FORD - 25, -685, t => 24 + 58 * t), at.stair] },
   ],
   ruins: { head: { at: [river(-610) + 74, -610], iron: 45 }, aqueduct: { at: [middle(20) - 160, 20], iron: 70 }, temple: { at: [middle(-270) - 215, -270], iron: 130 }, round: { at: [middle(-800) - 150, -800], iron: 60 }, gate: { at: [middle(560) + 150, 560], iron: 60 } },
 };
+// The ground they live on. side: which way is away from the river. Fields lie on that side, behind the houses.
+const segs = new Map(); for (const r of setting.roads) if (!r.crossing) for (let i = 1; i < r.way.length; i++) { const [a, b] = [r.way[i - 1], r.way[i]]; for (let k = Math.floor((Math.min(a[1], b[1]) - 8) / 16); k <= Math.floor((Math.max(a[1], b[1]) + 8) / 16); k++) { if (!segs.has(k)) segs.set(k, []); segs.get(k).push([a[0], a[1], b[0] - a[0], b[1] - a[1], 1 / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1)]); } }
+lived.road = (x, z) => { const l = segs.get(Math.floor(z / 16)); let best = 99; if (l) for (const [ax, az, vx, vz, o] of l) { const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) * o)), d = Math.hypot(x - ax - vx * t, z - az - vz * t); if (d < best) best = d; } return best; };
+export const homes = Object.entries(setting.places).filter(([id]) => id !== setting.mouth).map(([id, P]) => {
+  const [x, z] = P.at, side = Math.sign(x - river(z)), n = Math.ceil(P.fields / 3), fields = Array.from({ length: n }, (_, i) => { const yaw = (hash(i, id.length, 801) - 0.5) * 0.25; return { x: side * (45 + 5 * hash(i, id.length, 802)) , z: (i - (n - 1) / 2) * 31, yaw, c: Math.cos(yaw), s: Math.sin(yaw), w: 14 + 3 * hash(i, id.length, 803), d: 12.5, used: false }; });
+  return { id, x, z, y: sample(x, z), side, pad: 44, soft: 34, wild: 1, fields };
+});
+lived.homes.push(...homes); lived.ford = FORD;

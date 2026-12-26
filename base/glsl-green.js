@@ -18,7 +18,7 @@ vec3 leafLight(vec3 alb,vec3 n,vec3 V,float sun,float ao,float thin){
 
 export const turfF = /* glsl */`
 ${FRAG}
-uniform vec4 uTurf; // plants drawn on top this far out; snow line; how wet everything is; 0
+uniform vec4 uTurf; // plants drawn on top this far out; snow line; how wet everything is; how far the crops are: 0 bare, 1 green, above 1 ripe
 varying vec3 vP;
 void main(){
   vec2 rel=vP.xz;float d=length(vP);vec3 V=-vP/d;vec4 a=clipTex(tA,rel);
@@ -45,6 +45,10 @@ void main(){
   // soil shows where it is steep or worn
   float steep=smoothstep(.80,.66,n.y+(n2.x-.5)*.12);
   vec3 soil=mix(vec3(.085,.058,.034),vec3(.150,.105,.062),n2.y)*(.6+.8*g4.x);alb=mix(alb,soil,steep*.55);
+  // earth that people keep bare: dug fields, which show their crop from far off, and trodden ways
+  float dug=smoothstep(.05,.13,bare1)*(1.-smoothstep(.27,.36,bare1))*smoothstep(.72,.9,n.y);
+  if(dug>0.){float path=smoothstep(.17,.21,bare1);vec3 e=mix(vec3(.095,.066,.040),vec3(.185,.140,.090),n2.x*.5+n3.x*.5)*(.65+.7*g4.x);
+    vec3 crop=uTurf.w<1.?mix(vec3(.060,.110,.026),vec3(.115,.150,.040),n2.y):mix(vec3(.30,.225,.075),vec3(.42,.32,.12),n2.y);alb=mix(alb,mix(mix(e,crop,min(uTurf.w,1.)*.8*smoothstep(12.,60.,d)+min(uTurf.w,1.)*.15),e*1.25,path),dug);shadeW*=1.-dug;}
   // living rock, seen from whichever side it faces, with green on its ledges
   float cover=max(smoothstep(.22,.55,bare1+(n2.x-.5)*.35),smoothstep(.70,.52,n.y+(n1.x-.5)*.16));vec3 nr=n;
   float snow=smoothstep(uTurf.y,uTurf.y+260.,y+(n1.x-.5)*160.)*smoothstep(.52,.74,n.y);cover=max(cover,smoothstep(uTurf.y-260.,uTurf.y,y+(n0.x-.5)*240.));
