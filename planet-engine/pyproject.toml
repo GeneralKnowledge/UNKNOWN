@@ -1,14 +1,14 @@
 [project]
 name = "planetengine"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.10"
-dependencies = ["pyyaml"]
+dependencies = ["pyyaml", "numpy", "numba"]
 
 [project.optional-dependencies]
 test = ["pytest"]
 
 [tool.setuptools]
-packages = ["planetengine", "planetengine.modules"]
+packages = ["planetengine", "planetengine.modules", "planetengine.life"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

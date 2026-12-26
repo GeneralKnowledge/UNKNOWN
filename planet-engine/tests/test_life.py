@@ -130,7 +130,8 @@ def test_family_tree_holds_together(lively):
     end = lively.samples[-1]
     seen = [one["id"] for one in end["lineages"]] + [one["id"] for one in end["fossils"]]
     assert len(seen) == len(set(seen)) > 1
-    assert all(one["parent"] < one["id"] for one in end["lineages"] + end["fossils"])
+    assert len(end["ancestry"]) == end["next_species"] - 1
+    assert all(end["ancestry"][one["id"] - 1] == one["parent"] < one["id"] for one in end["lineages"] + end["fossils"])
 
 
 def test_same_seed_same_life(lively):
@@ -163,7 +164,7 @@ def pond(richness, seed, steps=500):
                              life={"origin": True, "present": True, "evolves": True})
     spots = [{"name": h.name, "temperature": h.temperature, "volume": h.volume, "exchange": h.exchange,
               "inflow": h.inflow, "loss": h.loss} for h in places(6e11 * richness)]
-    state = SimpleNamespace(time=0.0, habitats=spots, made={}, taken={}, lineages=[], fossils=[], next_species=1,
+    state = SimpleNamespace(time=0.0, habitats=spots, made={}, taken={}, lineages=[], fossils=[], next_species=1, ancestry=[],
                             failed_origins=0, stocks={h.name: [x * h.volume for x in h.stock] for h in places(6e11)})
     life, water = Biosphere(planet), Ocean(planet)
     life.start(state)

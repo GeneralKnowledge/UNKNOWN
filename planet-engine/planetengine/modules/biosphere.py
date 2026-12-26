@@ -25,7 +25,7 @@ BETTER = 1e-3           # growth per year a variant needs to count as an improve
 
 
 class Biosphere:
-    writes = ("made", "taken", "lineages", "fossils", "next_species", "failed_origins")
+    writes = ("made", "taken", "lineages", "fossils", "next_species", "ancestry", "failed_origins")
 
     def __init__(self, planet):
         self.planet = planet
@@ -88,6 +88,7 @@ class Biosphere:
                 state.lineages = [{"id": state.next_species, "parent": 0, "born": state.time, "genome": made, "peak": 0.0,
                                    "biomass": [0.0, SETTLER, 0.0], "energy": [], "hunting": 0.0, "thrives": False}]
                 state.next_species += 1
+                state.ancestry = state.ancestry + [0]
                 return
             state.failed_origins += 1
 
@@ -124,6 +125,7 @@ class Biosphere:
             living.append({"id": state.next_species, "parent": old["id"], "born": state.time, "genome": child,
                            "peak": 0.0, "biomass": start, "energy": [], "hunting": 0.0, "thrives": False})
             state.next_species += 1
+        state.ancestry = state.ancestry + [one["parent"] for one in living[len(plans) - len(tests):]]
         return living
 
     def _spread(self, living, habitats):

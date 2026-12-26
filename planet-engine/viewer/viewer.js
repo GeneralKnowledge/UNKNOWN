@@ -1,11 +1,13 @@
 // Shows recorded simulations. Nothing here decides what happens to a planet; it only reads the runs.
 const $ = (id) => document.getElementById(id);
+import { createLife, feeding } from './life.js';
 const COLOURS = { ice: 'var(--ice)', ocean: 'var(--ocean)', deep: 'var(--deepice)' };
 const JUMPS = [['Start', 0], ['1 million', 1e6], ['100 million', 1e8], ['500 million', 5e8], ['1 billion', 1e9], ['4 billion', 4e9]];
 const PULLS = {
   ice_viscosity: 'Stiffness of warm ice', radiogenic_factor: 'Radioactive rock',
   initial_temperature_shift: 'Heat at the start', mantle_viscosity: 'Stiffness of the mantle',
-  vent_efficiency: 'Water reaching new crust',
+  vent_efficiency: 'Water reaching new crust', origin_rate: 'How often life can start',
+  upkeep: 'Energy cells need to stay alive', mutation_tempo: 'Speed of mutation', rock_carbon: 'Carbon in deep rock',
 };
 
 const trim = (x, d) => x.toFixed(d).replace(/\.0+$|(\.\d*?)0+$/, '$1');
@@ -21,10 +23,12 @@ const node = (tag, attrs, text) => {
   return e;
 };
 
-const data = await (await fetch('data/nereid.json')).json();
-const END = data.years.at(-1);
+const load = async (name) => { const r = await fetch(`data/${name}.json`); if (!r.ok) throw new Error(name); return r.json(); };
+const [data, runs] = await Promise.all([load('about'), load('runs')]);
+const own = await load(`seed-${runs[0].seed}`);
+const END = own.years.at(-1);
 const F = Object.fromEntries(data.fields.map((name, i) => [name, i]));
-let world = data.nereid, years = data.years, now = 0, playing = 0, globe = null, grid = null;
+let world = own, nereid = own, years = own.years, now = 0, playing = 0, globe = null, grid = null;
 const choice = { mass: 0.35, depth: 80, heat: 0.7, tectonics: 'moderate' };
 
 // One moment of the run, between two recorded samples.
@@ -54,6 +58,7 @@ function drawNow() {
   c.setAttribute('aria-valuenow', Math.round(now / 1e6));
   c.setAttribute('aria-valuetext', `${age(now)}, ice ${km(ice)}, ocean ${km(ocean)}`);
   if (chart) { const x = chart.x(now); chart.cursor.setAttribute('x1', x); chart.cursor.setAttribute('x2', x); }
+  life.now(now);
   if (globe) {
     const total = ice + ocean + deep || 1;
     // Water is a thin skin on a real planet, so its layers are drawn thicker than they are; the page says so.
@@ -70,6 +75,7 @@ function drawNow() {
 }
 
 let chart = null;
+const life = createLife(data, (t) => { stop(); now = t; drawNow(); });
 function drawColumn() {
   const svg = $('column').firstElementChild, w = svg.clientWidth, h = svg.clientHeight;
   if (!w) return;
@@ -95,14 +101,18 @@ function drawColumn() {
   const cursor = node('line', { y1: top - 4, y2: h - bottom, stroke: 'var(--hot)', 'stroke-width': 3 });
   svg.append(cursor);
   chart = { x, cursor, time: (px) => Math.min(END, Math.max(0, (px - left) / (w - left - right) * END)) };
+  life.tree(left, right);
   drawNow();
 }
 
 function lede() {
   const when = (kind) => world.events.find((e) => e[1] === kind)?.[0];
   const frozen = when('frozen'), sealed = when('sealed');
-  if (world === data.nereid) {
-    return `Its ocean lasts about ${(frozen / 1e9).toFixed(1)} billion years on the planet's own heat. Then it freezes solid. Contact between water and warm rock, where life without light would find its energy, ends even earlier, at ${(sealed / 1e9).toFixed(1)} billion.`;
+  if (world.seed != null) {
+    const began = when('life'), last = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
+    const water = `Its ocean freezes solid after ${(frozen / 1e9).toFixed(1)} billion years.`;
+    if (began == null) return `${water} In this run life never starts.`;
+    return `Life starts at its hot vents after ${age(began)}. ${water} ${last ? 'Microbes in the warm rock below are still alive at five billion.' : 'By five billion years nothing is left alive.'}`;
   }
   const contact = sealed == null ? frozen : sealed;
   if (frozen == null && sealed == null) return 'This planet keeps a liquid ocean touching warm rock for all five billion years, without any sun.';
@@ -113,9 +123,11 @@ function lede() {
 
 function show(next, times) {
   world = next; years = times;
-  $('name').textContent = world === data.nereid ? 'Nereid, a planet without a sun' : 'Another planet without a sun';
+  $('name').textContent = world.seed != null ? 'Nereid, a planet without a sun' : 'Another planet without a sun';
   $('lede').textContent = lede();
-  $('verdict').textContent = world === data.nereid ? '' : `${lede()} Its gravity is ${world.gravity} times Earth's.`;
+  $('verdict').textContent = world.seed != null ? '' : `${lede()} Its gravity is ${world.gravity} times Earth's. Life is not calculated for these planets yet.`;
+  life.show(world);
+  for (const b of $('runs').children) b.setAttribute('aria-pressed', Number(b.dataset.seed) === world.seed);
   $('history').replaceChildren(...world.events.map(([t, , text]) => {
     const li = el('li'), b = el('button');
     b.dataset.t = t;
@@ -170,10 +182,10 @@ const LABELS = {
   heat: ['Radioactive rock', (v) => `${v} × Earth`],
 };
 async function pick() {
-  if (Object.entries({ mass: 0.35, depth: 80, heat: 0.7, tectonics: 'moderate' }).every(([k, v]) => choice[k] === v)) return show(data.nereid, data.years);
+  if (Object.entries({ mass: 0.35, depth: 80, heat: 0.7, tectonics: 'moderate' }).every(([k, v]) => choice[k] === v)) return show(nereid, nereid.years);
   if (!grid) {
     $('verdict').textContent = 'Loading the other planets.';
-    try { grid ??= await (await fetch('data/grid.json')).json(); } catch { $('verdict').textContent = 'The other planets could not be loaded. Try again.'; return; }
+    try { grid ??= await load('grid'); } catch { $('verdict').textContent = 'The other planets could not be loaded. Try again.'; return; }
   }
   const found = grid.find((g) => Object.keys(choice).every((k) => g[k] === choice[k]));
   if (found) show(found, data.grid_years);
@@ -205,8 +217,24 @@ function controls() {
 }
 $('reset').onclick = () => { Object.assign(choice, { mass: 0.35, depth: 80, heat: 0.7, tectonics: 'moderate' }); controls(); pick(); };
 
+// The same planet with other seeds
+$('runs').append(...runs.map((run) => {
+  const b = el('button', String(run.seed));
+  b.dataset.seed = run.seed;
+  b.title = run.life == null ? 'No life in this run' : `Life from ${age(run.life)}`;
+  b.append(el('i', run.life == null ? 'no life' : `${run.species.toLocaleString('en')} species`));
+  b.onclick = async () => {
+    stop();
+    try { nereid = await load(`seed-${run.seed}`); } catch { $('runsNote').textContent = 'That run could not be loaded. Try again.'; return; }
+    Object.assign(choice, { mass: 0.35, depth: 80, heat: 0.7, tectonics: 'moderate' });
+    controls();
+    show(nereid, nereid.years);
+  };
+  return b;
+}));
+
 // Four hundred seeds
-const LINES = [['ocean', 'Still has an ocean', 'var(--ocean)'], ['contact', 'Ocean still touches rock', 'var(--hot)']];
+const LINES = [['living', 'Something is alive', 'var(--feed-dead)'], ['ocean', 'Still has an ocean', 'var(--ocean)'], ['contact', 'Ocean still touches rock', 'var(--hot)']];
 function drawAlive() {
   const svg = $('alive').firstElementChild, w = svg.clientWidth, h = svg.clientHeight, s = data.seeds;
   if (!w) return;
@@ -229,22 +257,33 @@ function drawAlive() {
   };
   svg.onpointerleave = () => { tip.hidden = true; rule.setAttribute('visibility', 'hidden'); };
 }
+function lifeInSeeds(s, bars) {
+  const e = s.life_events, share = (n) => `${n} (${Math.round(n / s.began * 100)}%)`;
+  $('lifeTitle').textContent = `Life started in ${s.began} of the ${s.count} runs, and in ${s.alive_at_end} of them something is still alive at the end.`;
+  const rows = [['It spread into the rock', e['settles rock']], ['It lived in the open ocean', e['settles open water']],
+    ['Something fed on dead matter', e['feeds dead matter with carbon dioxide']], ['Hunters appeared', e.hunters], ['Bodies of eight cells or more', e.bodies]];
+  $('lifeCounts').replaceChildren(...rows.map(([k, n]) => { const d = el('div'); d.append(el('dt', k), el('dd', share(n || 0))); return d; }));
+  $('lifePull').append(...bars(Object.entries(s.life_influence).map(([k, v]) => [PULLS[k], Math.abs(v)]).sort((a, b) => b[1] - a[1]).slice(0, 3)));
+}
 const key = (items) => items.map(([text, colour]) => { const s = el('span', text), i = el('i'); i.style.background = colour; s.prepend(i); return s; });
 $('legend').append(...key([['Ice shell', COLOURS.ice], ['Liquid ocean', COLOURS.ocean], ['Dense ice', COLOURS.deep], ['Rock', 'var(--rock)'], ['Turning point', 'var(--hot)']]));
+$('treeLegend').append(...key(feeding.map(({ text, colour }) => [text, colour])));
 $('aliveLegend').append(...key(LINES.map(([, text, colour]) => [text, colour])));
 {
   const s = data.seeds, [low, , high] = s.ocean_ends.map((t) => (t / 1e9).toFixed(1));
   const kept = Math.round(s.ocean.at(-1) * s.count);
   $('luckTitle').textContent = `In ${s.count} runs with different seeds, ${kept ? `${kept} kept` : 'none kept'} an ocean for five billion years. Nine in ten froze solid between ${low} and ${high} billion.`;
-  const pulls = Object.entries(s.influence).map(([k, v]) => [PULLS[k], Math.abs(v)]).sort((a, b) => b[1] - a[1]);
-  $('pull').append(...pulls.map(([name, v]) => { const d = el('div'), track = el('span'), b = el('b'); b.style.cssText = `display:block;width:${v * 100}%`; track.append(b); d.append(el('span', name), track, el('em', v.toFixed(2))); return d; }));
+  const pulls = Object.entries(s.influence).filter(([, v]) => Math.abs(v) > 0.1).map(([k, v]) => [PULLS[k], Math.abs(v)]).sort((a, b) => b[1] - a[1]);
+  const bars = (rows) => rows.map(([name, v]) => { const d = el('div'), track = el('span'), b = el('b'); b.style.cssText = `display:block;width:${v * 100}%`; track.append(b); d.append(el('span', name), track, el('em', v.toFixed(2))); return d; });
+  $('pull').append(...bars(pulls));
+  lifeInSeeds(s, bars);
 }
 
 controls();
 now = 1.2e9;
-show(data.nereid, data.years);
+show(own, own.years);
 const resized = new ResizeObserver(() => { drawColumn(); drawAlive(); });
-resized.observe($('column')); resized.observe($('alive'));
+resized.observe($('column')); resized.observe($('tree')); resized.observe($('alive'));
 try {
   globe = (await import('./globe.js')).createGlobe($('globe'));
   drawNow();

@@ -1,12 +1,12 @@
 # Planetary Evolution Engine
 
-Starts from a planet's physical properties and works out what happens to it over billions of years. This version covers planets without a sun: heat, volcanoes, ice, hidden oceans and frozen air. There is no life in it yet. The design is in [SPEC.md](SPEC.md). Separate from the games in this repository.
+Starts from a planet's physical properties and works out what happens to it over billions of years. This version covers planets without a sun: heat, volcanoes, ice, hidden oceans, frozen air, and microbes that evolve in the dark. The design is in [SPEC.md](SPEC.md). Separate from the games in this repository.
 
     pip install -e ".[test]"
     python -m planetengine run worlds/nereid.yaml            # one history; --seed 7, --middle, --out run.db
     python -m planetengine many worlds/nereid.yaml --count 200
     python -m pytest -q
-    python tools/export_viewer.py                            # refresh the viewer's data
+    python tools/export_viewer.py                            # refresh the viewer's data, about ten minutes
     python -m http.server -d viewer                          # then open http://localhost:8000
 
 | Path | What it holds |
@@ -15,6 +15,7 @@ Starts from a planet's physical properties and works out what happens to it over
 | `planetengine/state.py` | The shared world state, with unit and trust for every field |
 | `planetengine/planet.py` | Reads and checks a specification; the uncertain numbers each seed draws |
 | `planetengine/modules/` | The science, one file per subject, sources noted at the top |
+| `planetengine/life/` | Genomes, the chemistry cells can use, and how species share food. Knows nothing about planets |
 | `planetengine/engine.py` | Step length, checkpoints, saving |
 | `planetengine/history.py` | The rules that notice events |
 | `viewer/` | The web page. It only reads recorded runs from `viewer/data/` |

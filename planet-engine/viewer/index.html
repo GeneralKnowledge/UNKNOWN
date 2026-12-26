@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The dark planet</title>
-<meta name="claude:search" content="An interactive viewer for a planetary evolution simulator. It shows Nereid, a frozen planet without a sun, cut open to its core, with a five-billion-year timeline of its ice, ocean and heat. Drag through time, read its history, compare 400 runs, or change the planet's mass, water, radioactivity and tectonics. Dark plum page with a 3D planet.">
+<meta name="claude:search" content="An interactive viewer for a planetary evolution simulator. It shows Nereid, a frozen planet without a sun, cut open to its core, with a five-billion-year timeline of its ice, ocean and heat, the microbes that evolve there, their family tree and bodies drawn from their parts. Drag through time, read its history, try other seeds, compare 400 runs, or change the planet's mass, water, radioactivity and tectonics. Dark plum page with a 3D planet.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="viewer.css">
 </head>
@@ -32,7 +32,22 @@
   </div>
 </section>
 
-<section class="band split">
+<section class="band" id="life" aria-label="Life">
+  <div class="head"><h2>What lives there</h2><p id="lifeNow" class="quiet"></p></div>
+  <div id="places"></div>
+  <div class="split tree">
+    <div>
+      <div class="head"><h3 id="treeTitle">Family tree</h3><div id="treeLegend" class="legend"></div></div>
+      <div id="tree"><svg role="img"></svg><div class="tip" hidden></div></div>
+    </div>
+    <div id="card"></div>
+  </div>
+  <h3 class="again">The same planet, other luck</h3>
+  <p class="quiet" id="runsNote">Every number starts a separate run. The first is the one in the planet's file, the rest are seeds 1 to 12, not picked by result.</p>
+  <div id="runs"></div>
+</section>
+
+<section class="band split past">
   <div>
     <h2>Planetary history</h2>
     <p class="quiet">Written by the simulation from what happened in this run. Choose a line to go there.</p>
@@ -54,8 +69,13 @@
     <div>
       <h3>What decides how long the ocean lasts</h3>
       <div id="pull"></div>
-      <p class="quiet">Each seed draws its own value for five numbers that science does not pin down. A longer bar means that number moves the ocean's end more. Rank correlation, 0 to 1.</p>
+      <p class="quiet">Each seed draws its own value for the numbers that science does not pin down. A longer bar means that number moves the ocean's end more. Rank correlation, 0 to 1.</p>
     </div>
+  </div>
+  <div class="split">
+    <div><h3 id="lifeTitle"></h3><dl id="lifeCounts"></dl></div>
+    <div><h3>What decides whether life starts</h3><div id="lifePull"></div>
+    <p class="quiet">Nobody knows how often life starts, so the first bar is mostly our own guess coming back. What life does once it exists says more than how often it appears.</p></div>
   </div>
 </section>
 
@@ -64,9 +84,9 @@
   <div class="three">
     <div><h3>Calculated</h3><p>Gravity, heat from radioactive decay, surface temperature, which gases freeze, pressure at the sea floor and where ice melts.</p></div>
     <div><h3>Modelled</h3><p>How fast the rock loses heat, how thick the ice grows and when volcanoes stop. The same model gives 19 mW/m² for Mars today, where published maps say 14 to 25. For Earth it gives 40 TW, where 46 is measured, although its plate rule was matched to Earth.</p></div>
-    <div><h3>Speculative</h3><p>The energy available to microbes. It is scaled from Earth's sea floor and could be ten times too high or too low. Nereid's is under a thousandth of a percent of what photosynthesis captures on Earth.</p></div>
+    <div><h3>Speculative</h3><p>Everything alive. The supplies are scaled from Earth's sea floor and could be ten times too high or too low. The energy a reaction gives follows real chemistry, but how often life starts, how cells pay for their parts and that cracks in the rock stay wet are assumptions.</p></div>
   </div>
-  <p><strong>There is no life in this version.</strong> The energy figure says what microbes could live on, not that any exist. Also left out: a magnetic field, a thick hydrogen atmosphere, moons, salts passing slowly through deep ice, and any planet with a sun.</p>
+  <p>No plant, animal or history here was written by hand. Cells are lists of parts, changes are random, and what survives is what can pay its energy bill. The kinds of parts are ours, though: life here cannot invent a part we did not think of. Left out: a magnetic field, a thick hydrogen atmosphere, moons, salts passing slowly through deep ice, life arriving from elsewhere, and any planet with a sun.</p>
   <p class="quiet">The globe's surface pattern and lighting are decoration. A real planet this far from any star would look black. The water and ice layers are drawn several times thicker than they are, or they would be a hairline. Colours inside follow the simulated temperatures and layers.</p>
 </section>
 </main>

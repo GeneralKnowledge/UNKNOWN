@@ -1,6 +1,6 @@
 # Planetary Evolution Engine: v1 specification
 
-One engine that takes a planet's starting conditions and works out what happens to it over billions of years. A new world is a new settings file, never new code. Phase 1, the dark planet, is built. Everything marked *planned* below is a design, open to change.
+One engine that takes a planet's starting conditions and works out what happens to it over billions of years. A new world is a new settings file, never new code. The dark planet is built, with its physics (phase 1) and its life (phase 3). Everything marked *planned* below is a design, open to change.
 
 ## Three rules
 
@@ -17,28 +17,33 @@ Modules never call each other. They read and write one shared world state, and e
 | Interior | Radioactive heat, mantle and core cooling, volcanism | Built |
 | Surface | Temperature without a sun, air freezing out | Built |
 | Water | Ice shell, ocean, dense deep ice, salt | Built |
-| Chemistry | Hydrogen from rock, energy available to microbes | Built, first version |
+| Chemistry | Places where life could be, and the chemicals that reach them | Built |
+| Biosphere | Origin of life, evolution, hunting, extinction | Built, first version |
+| Ocean | Mixes dissolved chemicals between places, applies what life takes and gives | Built |
 | Climate | Sunlight, greenhouse, ice cover, carbon cycle | *Planned, phase 2* |
 | Regions | Latitude bands, depth layers, land height | *Planned, phase 2* |
-| Biosphere | Origin of life, organisms, ecology | *Planned, phase 3* |
 
 A module is a class with four things: the fields it writes, `start`, `step`, and `limit`, the longest step it can safely take. To raise fidelity, swap one module for a better one that writes the same fields.
 
-**Time.** Each step is as long as the most impatient module allows: a thousand years while the first ice forms, ten million once the planet is quiet. Runs can be saved and resumed from checkpoints with an identical result.
+**Time.** Each step is as long as the most impatient module allows: a thousand years while the first ice forms, ten million once the planet is quiet, one million while anything is alive. Runs can be saved and resumed from checkpoints with an identical result.
 
-**Chance.** Five poorly known numbers, such as the stiffness of warm ice, are drawn from the seed. The same specification, seed and engine version give the same history. Conclusions come from many seeds, not one.
+**Chance.** Nine poorly known numbers, such as the stiffness of warm ice or how often life starts, are drawn from the seed. The same specification, seed and engine version give the same history. Conclusions come from many seeds, not one.
 
-## The border between planet and life (*planned*)
+## The border between planet and life
 
-Life sees only **habitats**: a place with a temperature, pressure, salinity, size, light, and a supply of each chemical. It never learns what kind of planet it is on. Life hands back only **exchanges**: how much of each chemical it took and released. The planet applies those like any other source, so oxygen or methane made by life changes the air through the same path as a volcano.
+Life sees only **habitats**: a place with a name, a temperature, a volume, an exchange with the ocean, and a supply of each chemical. It never learns what kind of planet it is on. Life hands back only **exchanges**: how much of each chemical it took and released. The planet applies those like any other source.
 
-## Organisms (*planned*)
+The dark planet has three: the open ocean, hot vents, and water in cracks of the rock, where natural radioactivity splits water into hydrogen. Pressure, salt and light come in when a planet needs them.
 
-- **A genome is a list of parts, not a list of upgrades.** Each part is a protein-like function with numbers attached: a reaction it speeds up, a molecule it carries, a structure it builds, a signal it senses. Mutation changes numbers, and copies, deletes, joins or moves parts.
-- **What a body can do is worked out from its parts.** Energy comes from the chemical reaction itself, using the habitat's concentrations. Every part costs energy and material to keep. Swimming speed, buoyancy and size limits follow from gravity, viscosity and density.
-- **There is no fitness score.** A lineage grows if it gathers more than it spends in its habitat, beside its competitors.
-- **Lineages, not individuals.** The engine follows populations of similar organisms, with births, deaths and mutations drawn at random. Rare events use detailed runs.
-- **Origin of life is a dial, not an answer.** Nobody knows how likely it is. The engine finds where and for how long conditions allow it, then runs many seeds across a wide range of odds and reports how the outcome depends on them.
+## Organisms
+
+- **A genome is a list of parts, not a list of upgrades.** Seven kinds: a reaction, an intake, a mouth, a swimmer, a sensor, armour, and glue that keeps cells together. Mutation changes their numbers, and copies, deletes, adds or rewires them.
+- **A reaction is any of four electron givers with any of three takers.** Whether it pays follows from the concentrations around the cell. Nothing is named methanogen or predator; those are what the parts turn out to do.
+- **Every part costs** energy and room in the cell. Size limits how fast food arrives, and swimming costs follow from drag.
+- **There is no fitness score.** A variant spreads if it gathers more than it spends beside the species already there. A new plan of parts counts as a new species.
+- **Species, not individuals.** The engine follows up to 32 species at once and solves how they share the food. A species below one mole of carbon on the whole planet is extinct.
+- **Matter balances.** Carbon and sulphur in what life takes and gives agree within 0.1%.
+- **Origin of life is a dial, not an answer.** Seeds spread the odds over a factor of a hundred and more, and results are reported with that dial next to them. No new life starts while old life is there to eat it.
 
 Known limit: evolution can only combine the kinds of parts the engine knows. New combinations are open-ended, new physics is not.
 
@@ -46,11 +51,13 @@ Known limit: evolution can only combine the kinds of parts the engine knows. New
 
 | | Question | Passes when | Status |
 | --- | --- | --- | --- |
-| A. The dark planet | Can life last billions of years on internal heat alone? | The energy supply agrees with published work, life in a habitat with no energy always dies, and results hold over hundreds of seeds | Physical half built |
+| A. The dark planet | Can life last billions of years on internal heat alone? | The energy supply agrees with published work, life in a habitat with no energy always dies, and results hold over hundreds of seeds | Built, first answer below |
 | B. The endless ocean | What lives without continents, and what does low gravity change? | Deep oceans seal off their floor where physics says so, and only gravity differs between paired runs | *Planned* |
 | C. The mountain planet | How far can flight evolve in low gravity? | Mountain height is limited by rock strength, thin air makes flight cost more, and reaching escape velocity is checked as energy per kilogram | *Planned* |
 
-**First answer to A.** For Nereid as specified, the ocean lasts about 3 billion years (1.6 to 4.0 in nine runs out of ten, 400 seeds) and loses contact with the rock at about 2. No run keeps an ocean for five. An Earth-mass planet with 20 km of water and Earth-like moving plates does keep one, in contact with rock, in the run with middle values.
+**First answer to A.** For Nereid as specified, the ocean lasts about 3 billion years (1.6 to 3.9 in nine runs out of ten, 400 seeds) and loses contact with the rock at about 2. No run keeps an ocean for five. Life started in 229 of the 400 runs, always at vents. In all 229 something is still alive after five billion years, but only in the cracks of the rock: the vents close and the ocean freezes above it. Hunters appeared in 141 of those runs, bodies of eight or more cells in 74. Nothing large evolved.
+
+How solid is that? Whether life starts is mostly our own dial. That it lasts leans on one assumption, that the cracks stay wet and warm. It does not lean on the size of the supply: with a tenth, a hundredth and a thousandth of the hydrogen, four of four runs still ended alive, with living matter shrinking in step.
 
 ## Checks so far
 
@@ -61,8 +68,10 @@ Known limit: evolution can only combine the kinds of parts the engine knows. New
 | The same with ten times the water | between 0.15 and 0.6 Earths | about 0.3 (same paper) |
 | Europa, stiff part of the ice shell | 23 km | 29 ± 10 km (Juno); heat flow taken from the same paper |
 | Earth, total heat flow today | 40 TW | 46 TW; the plate rule was matched to Earth, so this is a weak check |
+| Hydrogen left over by microbes that eat it with CO₂ | 1 to 100 nM | About the energy limit seen in nature; not matched on purpose |
+| No energy supply | Life always dies | It must |
 
-Known weak points: the ocean's lifetime depends most on how stiff warm ice is, which is poorly known. Dense ice is taken to seal the sea floor, though salts may pass through it slowly (Hernandez and others, 2022). Freezing of dense ice releases heat that is not counted. "Moderate" tectonics is a halfway blend, not a physical theory.
+Known weak points: the ocean's lifetime depends most on how stiff warm ice is, which is poorly known. Dense ice is taken to seal the sea floor, though salts may pass through it slowly (Hernandez and others, 2022). Supplies of hydrogen, CO₂ and sulphate are scaled from Earth and may be off by ten or more. Most cells live near the smallest size the engine allows, so that limit matters. Freezing of dense ice releases heat that is not counted. "Moderate" tectonics is a halfway blend, not a physical theory.
 
 ## The projects suggested in the brief
 
@@ -78,5 +87,4 @@ None of them is used so far. Copying GPL code in would put the whole engine unde
 
 ## Next
 
-1. **Phase 2:** a sun, a simple climate by latitude, the carbon cycle. Demonstration: a water world over a billion years.
-2. **Phase 3:** habitats, the genome above, the origin-of-life dial. Demonstration: the dark planet and the water world, each evolving on its own.
+1. **Phase 2:** a sun, a simple climate by latitude, the carbon cycle. Demonstration: a water world over a billion years, with the same life code.

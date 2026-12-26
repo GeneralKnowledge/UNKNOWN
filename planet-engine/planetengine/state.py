@@ -69,6 +69,8 @@ class WorldState:
     fossils: list = field(default_factory=list, metadata={
         "unit": "", "trust": "speculative", "text": "Species that died out after lasting a while"})
     next_species: int = q("", "speculative", "Number the next species will get", 1)
+    ancestry: list = field(default_factory=list, metadata={
+        "unit": "", "trust": "speculative", "text": "Parent of every species that ever began, in order; 0 is none"})
     failed_origins: int = q("", "speculative", "First cells that could not live", 0)
 
     # Modules replace lists and dicts, never change them in place, so copies may share them.

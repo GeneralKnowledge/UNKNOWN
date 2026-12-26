@@ -107,7 +107,7 @@ def save(run, path):
                  "draws": run.planet.draws, "notes": run.planet.notes, "steps": run.steps}
         db.executemany("INSERT INTO about VALUES (?, ?)", [(k, json.dumps(v)) for k, v in about.items()])
         db.executemany("INSERT INTO samples VALUES (?, ?)",
-                       [(s["time"] / YEAR, json.dumps({**s, "fossils": []})) for s in run.samples])
+                       [(s["time"] / YEAR, json.dumps({**s, "fossils": [], "ancestry": []})) for s in run.samples])
         db.executemany("INSERT INTO events VALUES (?, ?, ?)", run.events)
         db.executemany("INSERT INTO checkpoints VALUES (?, ?)",
                        [(c["state"]["time"] / YEAR, json.dumps(c)) for c in run.checkpoints])
