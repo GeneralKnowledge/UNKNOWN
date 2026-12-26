@@ -9,6 +9,7 @@ import { Mason } from './blocks.js';
 import { Meteors } from './storms.js';
 import { Frame, TOUCH } from './frame.js';
 import { light as roomLight } from './roomlight.js';
+import { Helper } from './helper.js';
 import * as SH from './glsl.js';
 
 export { TOUCH };
@@ -194,9 +195,8 @@ export class Stage extends Frame {
       if (id !== this.bakeId || !this.deep) return; const D = this.deepU, tex = d => { const t = new THREE.Data3DTexture(d, ...r.N); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
       this.baked = { ...r, lit: tex(r.lit), back: tex(r.back), from: [o.x + lo[0], o.y + lo[1], o.z + lo[2]], dispose() { this.lit.dispose(); this.back.dispose(); } }; D.tLit.value = this.baked.lit; D.tBack.value = this.baked.back; D.uBakeSize.value.fromArray(r.size); D.uBake.value.set(x, r.top, r.cell);
     };
-    const here = () => show(roomLight(room), 1); if (window.BASE_TEST) return here(); // tests want it at once
-    try { this.baker ??= new Worker(new URL('./roomlight.js', import.meta.url), { type: 'module' }); } catch { return here(); }
-    this.baker.onmessage = e => { if (e.data.id === id) show(e.data.r, 0.01); }; this.baker.onerror = () => { this.baker = { postMessage() { here(); } }; if (id === this.bakeId && !this.baked) here(); }; this.baker.postMessage({ id, room });
+    if (window.BASE_TEST) return show(roomLight(room), 1); // tests want it at once
+    this.bakeShow = show; this.baker ??= new Helper(new URL('./roomlight.js', import.meta.url), m => ({ id: m.id, r: roomLight(m.room) }), a => { if (a.id === this.bakeId) this.bakeShow(a.r, 0.01); }); this.baker.ask({ id, room });
   }
   #drawDeep() {
     const { eye: e, deep, scene, cam, renderer: r, deepU: D, U } = this, keep = new Set(deep.sky ? [...deep.objects, this.dome, this.stars] : deep.objects), hid = scene.children.filter(o => o.visible && !keep.has(o));
