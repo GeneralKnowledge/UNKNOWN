@@ -127,7 +127,9 @@ export async function showUniverse(box, load, open) {
       const edge = a.px / 2; a.x = Math.min(W - edge, Math.max(edge, a.x)); a.y = Math.min(H - 34 - edge, Math.max(edge, a.y));
     }
     for (const d of dots) { d.b.style.left = `${d.x - d.px / 2}px`; d.b.style.top = `${d.y - d.px / 2}px`; }
-    marks.replaceChildren(...[[shore / 2, 'No star'], ...[0.05, 0.25, 1, 2].filter((v) => Math.log(v) > low && Math.log(v) < high).map((v) => [at(Math.log(v)), v === 1 ? 'Light like Earth’s' : `${v * 100}%`])].map(([x, text]) => { const s = el('span', text); s.style.left = `${x}px`; return s; }));
+    marks.replaceChildren(...[[shore / 2, 'No star'], ...[1, 0.05, 0.25, 2].filter((v) => Math.log(v) > low && Math.log(v) < high)
+      // the mark for Earth is wide: on a narrow screen its neighbours give way
+      .filter((v) => v === 1 || Math.abs(at(Math.log(v)) - at(0)) > 80).map((v) => [at(Math.log(v)), v === 1 ? 'Light like Earth’s' : `${v * 100}%`])].map(([x, text]) => { const s = el('span', text); s.style.left = `${x}px`; return s; }));
     drawMap();
   }
   function drawMap() {

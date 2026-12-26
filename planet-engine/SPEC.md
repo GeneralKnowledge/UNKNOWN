@@ -69,28 +69,28 @@ Every find names its moment and rests on the record. Its sentence is filled in f
 
 What this cannot see: anything the engine does not record, and behaviour, which the engine does not have. Rank depends on company: a history that stands out among fifty worlds may be ordinary among a thousand. With ten signals and many histories, some will lead by luck alone, which is why the other histories of the same planet are shown beside each find.
 
-## The first universe
+## The second universe
 
-Fifty worlds were chosen from 200 candidates and run three times each, 150 histories of up to 4.5 billion years, with engine 0.7.0. It took about 70 minutes on four processor cores.
+Fifty worlds were chosen from 200 candidates and run three times each, 150 histories of up to 4.5 billion years, with engine 0.12.0 and all eighteen scenarios. The histories took 1.2 hours of processor time. It replaces a first universe, run with engine 0.7.0, which had no rocks from space, neighbours, hydrogen air or mountains.
 
 | | |
 | --- | --- |
-| Histories in which life started | 71 of 150 |
-| Worlds where it started every time, sometimes, never | 19, 9, 22 |
-| Life learned to feed on light | 59 histories |
-| Creatures large enough to see | 45 |
-| Creatures on land large enough to see | 5 |
-| Creatures of a metre or more | 3 |
-| All life died out at some point | 13. It started again from nothing in 1 |
+| Histories in which life started or arrived | 60 of 150 |
+| Worlds where it did every time, sometimes, never | 13, 15, 22 |
+| Life learned to feed on light | 42 histories |
+| Creatures large enough to see | 28. The largest was 24 cm |
+| Life on land, on high ground, in the clouds | 4, 3, 1 |
+| Creatures that fly, or are longer than a metre | None |
+| All life died out at some point | 11. It started again in 2 |
 
 What the laboratory pointed at:
 
-- **World 45 had three different fates.** A heavy, bright planet of a short-lived star, chosen only for being unlike the others. With the same planet and other luck, one history stayed microbial, one reached 3 cm, and one had creatures 2 m across on land, living on light. Its star boiled the oceans after 3.4 billion years each time.
-- **World 25** is a small moon under ice, kneaded by its giant. Life there took the step to a skin 39 separate times, and learned to breathe oxygen although ice covered all of it for over 1.5 billion years.
-- **World 05** is a dry world that was picked blindly. In one of its histories life died out and later began again from a new first cell. No other history did that.
-- **World 11** changed most: lines of descent moved between habitats 131 times.
+- **World 12, twin worlds.** Its sea was open for more than four billion years, yet life never began there by itself. In one history of three a stone from the planet next door brought living cells after 272 million years, and their descendants reached 3 cm.
+- **World 41 has no star.** It froze solid within two million years and thawed after 44 million. Under its hydrogen air the surface then became as warm as 35 °C before it slowly cooled and iced over again. All three histories had visible bodies, up to 2 cm.
+- **World 50, colliding life.** Cells from the other planet settled in all three histories, and in one the ruling tree of life changed. Then its star boiled the oceans and ended everything, all three times.
+- **World 29** had the most travel: lines of descent changed habitat 174 times.
 
-What to be careful about. Only 19 of the 50 worlds had life every time, and how readily life starts is a number nobody knows. Sixteen of the 50 are kneaded moons, because those differ most from each other; since then no scenario may take more than half again its equal share. "Large" follows from this engine's rules for bodies, which reward size where light is plentiful, and have not been checked against real ecology.
+What to be careful about. How readily life starts is a number nobody knows, and it decides the first two rows. Life on land was rarer than in the first universe (5 of 71 living histories had visible land creatures, now 1 of 60). The worlds were different ones, so this does not show that the new rules cause it. "Large" follows from this engine's rules for bodies and has not been checked against real ecology. A body can grow from a cell to centimetres within a million years here, which is too fast.
 
 ## Three rules
 
