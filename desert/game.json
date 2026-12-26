@@ -2,7 +2,7 @@
   "title": "Erg",
   "link": "https://claude.ai/artifact/3sSvJLpmLKfdgDngF27keJ",
   "slug": "173d705e-541f-4006-8afa-f26cbbf0247f",
-  "live": "d7e881d",
+  "live": "8fe3c26",
   "checks": [
     "node desert/tools/walk.mjs"
   ],
