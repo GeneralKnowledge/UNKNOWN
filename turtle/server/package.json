@@ -1,0 +1,8 @@
+{
+  "name": "turtle-day-server",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.15" },
+  "scripts": { "start": "node server.mjs" },
+  "dependencies": { "ws": "8.23.4" }
+}
