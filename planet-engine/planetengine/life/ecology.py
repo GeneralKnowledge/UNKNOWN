@@ -54,6 +54,10 @@ PIECES = 6                      # sizes of food that each species offers: the yo
 YOUNG = 30.0                    # times narrower than the grown body that the young of an animal set out. Assumed
 DRIFT = 5e-7                    # m/s, stirring of the water that brings cells together without swimming
 HIDDEN = 0.2                    # share of new growth out of reach of eaters, in cracks too narrow for them
+DIVIDES = 0.005                 # amount of roles at which half of the work in a body is divided. Assumed
+ROGUE = 0.3                     # share by which cells that turn against a large, divided body raise its deaths when nothing
+                                # finds them. Assumed; in people cancers cause about one death in six
+POLICED = 0.02                  # amount of guard that halves this
 CATCHING = 0.1                  # how sharply an infection takes hold, in new infections for each old one
 GONE = 1.0                      # mol of carbon on the whole planet; fewer counts as extinct
 # Populations are let change this many times slower than they could. They end in the same balance, without the boom and
@@ -99,7 +103,7 @@ STEADY = 6                      # feet that stand safely at every moment; fewer 
 BARE, FINNED = 0.5, 1.0         # share of muscle's work that pushes water without and with fins or an eel's shape. Assumed
 HOLDS = 2.0                     # arms let an eater take food this much larger, besides what its mouth allows. Assumed
 MUSCLE = 0.06                   # what limbs cost to keep, against gut and nerve (about 0.6 against 10 W/kg in people)
-WIDTH = 26                      # numbers kept for each species
+WIDTH = 27                      # numbers kept for each species
 GLUE = 0.003                    # share of the body that holds it together, for each doubling of cells: a seventh of a large animal. Assumed
 FILM = 2e-4                     # m; smaller bodies move in the water that clings to the ground
 HEAVIEST_BIRD = 15.0            # kg, about the most that still flies by beating its wings on Earth
@@ -138,7 +142,7 @@ def arrays(genomes):
                      b["speed"], b["sensor"], b["armour"], b["glue"],
                      amounts[i].sum() + lights[i, :, 2].sum(), b["folds"], b["frame"], b["skin"], b["long"],
                      b["cells"] ** -SLOWER, b["rest"], genome.get("make", 0.0), b["wings"],
-                     b["legs"], b["leg"] * b["body_radius"], b["feet"], b["blades"], b["grip"], b["arm"], b["limbs"], b["guard"])
+                     b["legs"], b["leg"] * b["body_radius"], b["feet"], b["blades"], b["grip"], b["arm"], b["limbs"], b["guard"], b["roles"])
     return pairs, amounts, traits, lights
 
 
@@ -206,6 +210,12 @@ def rust(stock, volume, room, air_scale, net):
 
 
 @njit(cache=True)
+def divided(traits, i):
+    """How far the cells of a body share out the work, from 0 for a single cell or a colony of equals to 1."""
+    return 1 / (1 + (DIVIDES / max(1e-9, traits[i, 26])) ** 2) if traits[i, 2] > traits[i, 0] else 0.0
+
+
+@njit(cache=True)
 def aloft(traits, i, weight, thick):
     """How well a body flies, from 0 to 1, and how fast it must go to stay up (m/s).
 
@@ -219,6 +229,7 @@ def aloft(traits, i, weight, thick):
     strain = (mass / HEAVIEST_BIRD) ** (1 / 3) * (weight / BIRD_GRAVITY) ** 1.5 * math.sqrt(BIRD_AIR / thick * SPAN / wings)
     pace = math.sqrt(2 * weight * mass ** (1 / 3) / (thick * 0.6 * 0.2 * wings / SPAN))
     able = 1 / (1 + strain**8) / (1 + (SMALLEST_FLIER / traits[i, 2]) ** 8) / (1 + (MUSCLE_AND_WING * (traits[i, 0] / traits[i, 2]) ** 3) ** 2)
+    able *= divided(traits, i)
     often = traits[i, 5] / pace
     return able * often / (often + PRACTICE), pace
 
@@ -246,7 +257,7 @@ def stride(traits, i, weight):
         return speed * top / (speed + top + 1e-30), creep
     # The more legs share a given amount of tissue, and the longer they are, the thinner they get and the easier they bend.
     bends = 100.0 * weight * math.sqrt(max(1.0, feet) / (4.189 * big**3)) * leg**2.5 / legs**1.5
-    able = legs / (legs + ENOUGH) / (1 + (bends / STRUT) ** 4) / (1 + ORGANS * (traits[i, 0] / big) ** 3)
+    able = legs / (legs + ENOUGH) / (1 + (bends / STRUT) ** 4) / (1 + ORGANS * (traits[i, 0] / big) ** 3) * divided(traits, i)
     able /= 1 + 0.25 * max(0.0, STEADY - feet) / (1 + traits[i, 6] / 0.01)
     walk = STRIDE[0] * (100 * leg) ** STRIDE[1] * weight / 9.82
     top += 2 * able * math.sqrt(weight * leg)           # twice the speed at which walking turns to running
@@ -256,8 +267,8 @@ def stride(traits, i, weight):
 @njit(cache=True)
 def upkeep(traits, i, thrift, weight, thick=0.0, falls=0.0):
     """kJ per mol of carbon per year to stay alive, and the share of the cell taken by extra machinery."""
-    r, _, big, intake, mouth, speed, sensor, armour, glue, engines, folds, frame, skin, long, slow, rest, _, wings, _, _, _, blades, _, _, limbs, guard = traits[i]
-    machinery = engines + intake + mouth + sensor + armour + GLUE * glue + folds + frame + skin + rest + wings + limbs + guard
+    r, _, big, intake, mouth, speed, sensor, armour, glue, engines, folds, frame, skin, long, slow, rest, _, wings, _, _, _, blades, _, _, limbs, guard, roles = traits[i]
+    machinery = engines + intake + mouth + sensor + armour + GLUE * glue + folds + frame + skin + rest + wings + limbs + guard + roles
     # The genome and its readers take the same room in any cell. Membrane and wall take room with the surface, which a long
     # shape has more of; in a body only the outer cells feel that shape.
     fixed = (1.0e-7 / r) ** 3 + 3 * WALL / r * (1 + (long ** (1 / 3) - 1) * r / big)
@@ -318,7 +329,7 @@ def stretch(long):
 @njit(cache=True)
 def exchange_of(traits, i):
     """m3 of water a year that each mol of carbon can empty: diffusion, helped by motion, shape and folds."""
-    r, big, intake, speed, folds, long = traits[i, 0], traits[i, 2], traits[i, 3], traits[i, 5], traits[i, 10], traits[i, 13]
+    r, big, intake, speed, folds, long = traits[i, 0], traits[i, 2], traits[i, 3], traits[i, 5], traits[i, 10] * divided(traits, i), traits[i, 13]
     branched = 0.9 * folds / (folds + THINNEST)         # between the whole body (0) and every cell on its own (1)
     scale = big ** (1 - branched) * r**branched
     swept = 0.4 * ((speed + SHEAR * big) * big / SPREAD_IN_WATER) ** (1 / 3)
@@ -377,6 +388,7 @@ def facts_of(pairs, traits, temperature, volume, death, dry, glare, weight, thri
         big, mouth, speed, sensor, slow = traits[i, 2], traits[i, 4], traits[i, 5], traits[i, 6], traits[i, 14]
         cost, taken = upkeep(traits, i, thrift, weight, thick, falls)
         lost = death * (traits[i, 0] / big) ** FEWER_DEATHS + harm(traits, i, dry, glare)
+        lost *= 1 + ROGUE * divided(traits, i) * traits[i, 8] / 57.0 / (1 + traits[i, 25] / POLICED)
         if weight <= 2.0:
             lost += CARRIED_OFF * death / (1 + speed / AGAINST)
         if falls > 0:
@@ -399,7 +411,8 @@ def facts_of(pairs, traits, temperature, volume, death, dry, glare, weight, thri
                 burns = True
         if mouth <= 0 or not burns:
             continue
-        grip = traits[i, 22] / (traits[i, 22] + ENOUGH) / (1 + ORGANS * (traits[i, 0] / big) ** 3)
+        shares = divided(traits, i)
+        grip = shares * traits[i, 22] / (traits[i, 22] + ENOUGH) / (1 + ORGANS * (traits[i, 0] / big) ** 3)
         sweep = 0.75 * ((speed + DRIFT) * SECONDS) / (big * CARBON_DENSITY) * (1 + 20 * sensor) * (1 + grip * traits[i, 23])
         for j in range(i):              # those that cannot swallow come first, then the smaller ones
             use = 1.0
@@ -407,7 +420,7 @@ def facts_of(pairs, traits, temperature, volume, death, dry, glare, weight, thri
                 use = OTHER_BLOCKS if int(traits[j, 16]) == int(traits[i, 16]) else OTHER_HAND
             use *= 1 - (1 - TAKES_OFF) * flight[j] * (1 - flight[i])
             slips = SLIPS * (1 + SIEVE * traits[i, 10] / (traits[i, 10] + THINNEST) * (weight <= 2.0))
-            gape = big * traits[i, 13] ** (-1 / 3) * (1 + HOLDS * grip)         # a mouth is as wide as its body
+            gape = (traits[i, 0] + shares * (big - traits[i, 0])) * traits[i, 13] ** (-1 / 3) * (1 + HOLDS * grip)         # a mouth is as wide as its body, but in a colony every cell eats for itself
             for k in range(PIECES):
                 bites[i, j, k] = use * _bite(traits, j, gape, _piece(traits, j, k), moves[j] / (speed + DRIFT), slips) * sweep / volume / PIECES
     return facts, bites
@@ -711,16 +724,16 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
     amounts as logarithms). Whatever the rates give off they took from somewhere, so no matter is lost.
     Returns growth, energy from each reaction, energy from prey, sinking dead matter (the mean over `dt`, since a bloom
     may last a thousand years and a step a million), the number of steps, how many years were followed, the mean stock
-    over those, and what is still to be handed to the open water (mol).
+    over those, what is still to be handed to the open water, and what each place handed to it besides the exchange (mol).
     """
     H, L = biomass.shape
     K = pairs.shape[1] + lights.shape[1]
     done, tau, steps = 0.0, dt, 0
     grown, fed_out, hunted_out = np.zeros((H, L)), np.zeros((H, L, K)), np.zeros((H, L))
-    owed = np.zeros(COUNT)
+    owed, handed = np.zeros(COUNT), np.zeros((H, COUNT))
     rain, rained, usual = np.zeros(H), np.zeros(H), np.zeros((H, COUNT))
     n = L + COUNT
-    mark, marked, fallen = stock.copy(), 0.0, np.zeros(H)
+    mark, marked, fallen, held_then, handed_then = stock.copy(), 0.0, np.zeros(H), np.zeros((H, COUNT)), np.zeros((H, COUNT))
     facts, bites = np.zeros((H, L, 10)), np.zeros((H * L, L, PIECES))       # every place in turn
     for h in range(H):
         facts[h], met = facts_of(pairs, traits, temperature[h], volume[h], death[h], dry[h], glare[h], weight[h], thrift, spells[h], _DONOR, thick[h], falls[h])
@@ -899,6 +912,7 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                 else:
                     stock[h, c] = amount
                     owed[c] += rest
+                    handed[h, c] += rest
         if H > 1:
             for c in range(COUNT):
                 if stock[OPEN, c] * room[OPEN, c] + owed[c] > 0:
@@ -907,9 +921,8 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
         done += tau
         rained += rain * tau
         if steps <= MOST_STEPS // 2:
-            mark, marked, fallen = stock.copy(), done, rained.copy()
+            mark, marked, fallen, held_then, handed_then = stock.copy(), done, rained.copy(), usual.copy(), handed.copy()
         tau *= 10.0 if rounds < 8 else 3.0
-    usual = usual / done if done > 0 else stock.copy()
     if marked < done < dt:
         # Life that keeps swinging never lets the steps grow long. Then the second half of what was followed, when the
         # first upheaval is over, stands for the rest: carry its drift on, as far as nothing changes by more than half.
@@ -936,7 +949,10 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                 stock[h, c] = max(0.5 * stock[h, c], stock[h, c] + reach * (stock[h, c] - mark[h, c]))
         done += reach * span
         rained += reach * (rained - fallen)
-    return grown, fed_out, hunted_out, rained / dt, steps, done, usual, owed
+        handed += reach * (handed - handed_then)
+        usual += reach * (usual - held_then)        # the same years stand for the flows as for the drift, or the two would not agree
+    usual = usual / done if done > 0 else stock.copy()
+    return grown, fed_out, hunted_out, rained / dt, steps, done, usual, owed, handed
 
 
 def _columns(genomes, biomass, habitats):
@@ -982,8 +998,9 @@ def settle(genomes, biomass, habitats, thrift, dt, ill=None):
         if part[0] == OPEN:                                         # nothing flowed in the years that were not followed
             habitats[OPEN].followed = float(found[5] / dt)
             for k, h in enumerate(part):
+                habitats[h].usual = [float(x) for x in found[6][k] * room[h]]
                 if exchange[h] > 0:
-                    habitats[h].sent = [float(x) for x in habitats[OPEN].followed * exchange[h] * (found[6][k] - found[6][0])]
+                    habitats[h].sent = [float(x) for x in habitats[OPEN].followed * exchange[h] * (found[6][k] - found[6][0]) + found[8][k] / dt]
         if part[0] != OPEN:
             given = swap * (found[6][0] - sea) + found[7] / dt      # what the sea gets, or gives if below zero
             inflow[OPEN] += np.maximum(given, 0.0)

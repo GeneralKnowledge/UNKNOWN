@@ -92,6 +92,8 @@ def genome(creature, temperature):
     parts += [{"kind": kind, "amount": float(creature[kind])} for kind in KINDS if kind in PLAIN and creature.get(kind)]
     if glue:
         parts.append({"kind": "glue", "amount": glue})
+    if glue > 9 and not creature.get("roles"):              # bodies as we know them; give a little of it to make a loose colony
+        parts.append({"kind": "roles", "amount": 0.03})
     for limb in creature.get("limbs") or []:
         parts.append({"kind": "limb", **{k: (int if k == "count" else float)(limb[k]) for k in ("count", "long", "flat", "stiff", "amount")}})
     luck = random.Random(f"lock of {creature.get('name', '')}")          # strangers to each other, as far as viruses go

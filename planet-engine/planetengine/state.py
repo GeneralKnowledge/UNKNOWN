@@ -126,6 +126,8 @@ class WorldState:
         "unit": "mol/yr", "trust": "speculative", "text": "Chemicals that rivers and life on land pass to the sea and air"})
     sent: dict = field(default_factory=dict, metadata={
         "unit": "mol/yr", "trust": "speculative", "text": "Chemicals that the cold sea gives to the deep, below zero for what it takes"})
+    usual: list = field(default_factory=list, metadata={
+        "unit": "mol", "trust": "speculative", "text": "What the lit water and the air above it held of each chemical through the last step, on average"})
     followed: float = field(default=1.0, metadata={
         "unit": "", "trust": "speculative", "text": "Share of the last step that life in the sea was followed through; nothing flowed in the rest"})
     rain: dict = field(default_factory=dict, metadata={

@@ -67,7 +67,7 @@ class Ocean:
         if years == 0:
             return
         # Life and water chemistry are worked out together, by the biosphere. This is for a world without life.
-        after, before = advance(state.stocks, state.habitats, years), state.stocks.get("sunlit water", [0.0] * COUNT)[OXYGEN]
+        after, before = advance(state.stocks, state.habitats, years), state.stocks.get("sunlit water", [0.0] * COUNT)
         for i, h in enumerate(state.habitats):
             if state.settled and h["volume"] > 0:
                 after[i] = state.settled[h["name"]]
@@ -125,10 +125,18 @@ class Ocean:
         self._shore(state, dry, years, before)
         have, size = state.stocks[lit["name"]], [lit["volume"] + x for x in lit["air"]]
         state.oxygen, state.methane = (have[c] / size[c] / DISSOLVES[c] for c in (OXYGEN, METHANE))
-        state.buried = sum(state.rain.get(h["name"], 0.0) * h.get("buried", 0.0) for h in [lit] + dry) + sum(
-            h["loss"][ORGANIC] * state.stocks[h["name"]][ORGANIC] for h in state.habitats if h not in dry)
+        # Where life swung so fast that only part of the step was followed, nothing else came or went in the rest of it: the rock must
+        # not be charged for years in which the air was not.
+        state.buried = sum(self._fell(state, h) * h.get("buried", 0.0) for h in [lit] + dry) + (
+            state.followed * sum(h["loss"][ORGANIC] * state.stocks[h["name"]][ORGANIC] for h in state.habitats if h not in dry))
         share = state.returned / state.old_carbon if state.old_carbon else COOKED
-        state.old_carbon = (state.old_carbon + state.buried * years) / (1 + share * years)
+        state.old_carbon = (state.old_carbon + state.buried * years) / (1 + share * state.followed * years)
+
+    @staticmethod
+    def _fell(state, place):
+        """Dead matter that reached the sea or the soil, mol/yr over the whole step. For the seas, which are worked out together, the
+        rain is already such a mean; from everywhere else it arrives only in the years that were followed."""
+        return state.rain.get(place["name"], 0.0) * (1.0 if place["name"] in ("sunlit water", "cold sea") else state.followed)
 
     @staticmethod
     def _shore(state, places, years, before):
@@ -141,7 +149,7 @@ class Ocean:
             state.runoff = []
             return
         gone = [sum(h["loss"][c] * state.stocks[h["name"]][c] for h in places) for c in range(COUNT)]
-        spare = 4 * sum(state.rain.get(h["name"], 0.0) for h in places)
+        spare = 4 * sum(Ocean._fell(state, h) for h in places)
         # The cold sea also trades with the deep, and gets from the air what oxygen it sends there.
         cold, sent = next((h for h in places if h["name"] == "cold sea"), None), state.sent.get("cold sea")
         if cold and not state.settled:                                 # no life: `advance` ends on this very flow
@@ -150,10 +158,10 @@ class Ocean:
                     for c in range(COUNT)] if deep["volume"] > 0 else None
         if sent:
             spare += sum(weight * sent[c] for c, weight in ELECTRONS.items()) - 4 * sent[OXYGEN]
-        given = came[OXYGEN]
-        if given < 0:                                                  # what was to be taken went as a share of what there was
-            given *= (before + air[OXYGEN]) / (2 * before) if before > 0 else 0.0
-        due = air[OXYGEN] - state.owed + years * (spare / 4 + state.followed * (sum(ELECTRONS[c] * came[c] for c in ELECTRONS) / 4 - given))
+        usual = state.usual or [(a + b) / 2 for a, b in zip(before, air)]
+        came = [x if x >= 0 else x * usual[c] / before[c] if before[c] > 0 else 0.0      # what was to be taken went as a share of what there was
+                for c, x in enumerate(came)]
+        due = air[OXYGEN] - state.owed + years * (spare / 4 + state.followed * (sum(ELECTRONS[c] * came[c] for c in ELECTRONS) / 4 - came[OXYGEN]))
         air[OXYGEN], state.owed = max(0.0, due), max(0.0, -due)
         gone[OXYGEN] = (spare + sum(ELECTRONS[c] * gone[c] for c in ELECTRONS)) / 4
         gone[CARBON_DIOXIDE] = 0.0                                     # the climate keeps count of CO2

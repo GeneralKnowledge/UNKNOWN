@@ -1,5 +1,7 @@
 """Warm and cold seas, warm and cold land, and a continent across the sea."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -9,7 +11,7 @@ from planetengine.life.chemicals import COUNT, OXYGEN
 from planetengine.life.habitat import Habitat
 from planetengine.modules import chemistry
 from planetengine.modules.biosphere import Biosphere
-from planetengine.modules.ocean import ELECTRONS
+from planetengine.modules.ocean import ELECTRONS, Ocean
 from test_founders import garden
 
 
@@ -89,3 +91,28 @@ def test_continents_meet_and_part():
             self.time = years * chemistry.YEAR
     joined = [here._joined(Then(x)) for x in np.linspace(0, chemistry.WANDERS, 200, endpoint=False)]
     assert np.mean(joined) == pytest.approx(chemistry.MEETS, abs=0.02)
+
+
+def test_years_that_were_not_followed_leave_the_air_alone():
+    """Life may swing too fast to follow for a whole step. What rots and what was given must then stop together."""
+    def oxygen_after(followed):
+        sea, land = {"name": "sunlit water", "volume": 1.0, "air": [0.0] * COUNT}, {"name": "land", "volume": 1.0, "loss": [0.0] * COUNT, "air": [0.0] * COUNT}
+        held = [0.0] * COUNT
+        held[OXYGEN] = 1e6
+        state = SimpleNamespace(runoff=[0.0] * COUNT, stocks={"sunlit water": list(held), "land": [0.0] * COUNT}, rain={"land": 10.0}, sent={},
+                                settled={"land": 1}, habitats=[sea, land], owed=0.0, followed=followed, usual=list(held))
+        Ocean._shore(state, [land], 1000.0, list(held))
+        return state.stocks["sunlit water"][OXYGEN] - 1e6
+    assert oxygen_after(0.0) == 0
+    assert oxygen_after(0.5) == pytest.approx(5000) and oxygen_after(1.0) == pytest.approx(10000)
+
+
+def test_what_is_taken_from_the_air_goes_by_what_it_really_held():
+    sea = {"name": "sunlit water", "volume": 1.0, "air": [0.0] * COUNT}
+    land = {**sea, "name": "land", "loss": [0.0] * COUNT}
+    before, after, usual, came = ([0.0] * COUNT for _ in range(4))
+    before[OXYGEN], after[OXYGEN], usual[OXYGEN], came[OXYGEN] = 1e6, 1e5, 2e5, -100.0
+    state = SimpleNamespace(runoff=came, stocks={"sunlit water": after, "land": [0.0] * COUNT}, rain={}, sent={}, settled={"land": 1},
+                            habitats=[sea, land], owed=0.0, followed=1.0, usual=usual)
+    Ocean._shore(state, [land], 1000.0, before)
+    assert after[OXYGEN] == pytest.approx(1e5 + 100.0 * 1000 * 0.2)       # the land did not breathe it, so it goes back

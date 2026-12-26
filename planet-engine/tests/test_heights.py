@@ -19,13 +19,13 @@ AIR = SimpleNamespace(pressure=1.013e5, co2=4e-4, air_weight=0.0)
 def beast(size, wings=0.0, speed=1e-3):
     parts = [{"kind": "reaction", "donor": ecology.FROM_THE_DEAD, "acceptor": next(i for i, a in enumerate(ACCEPTORS) if a[0] == OXYGEN), "amount": 0.1},
              {"kind": "intake", "amount": 0.03}, {"kind": "folds", "amount": 0.1}, {"kind": "skin", "amount": 0.02}, {"kind": "frame", "amount": 0.03},
-             {"kind": "mouth", "amount": 0.15}, {"kind": "sensor", "amount": 0.03}, {"kind": "swimmer", "amount": speed}, {"kind": "glue", "amount": 3 * math.log2(size / 5e-6)}]
+             {"kind": "mouth", "amount": 0.15}, {"kind": "sensor", "amount": 0.03}, {"kind": "swimmer", "amount": speed}, {"kind": "glue", "amount": 3 * math.log2(size / 5e-6)}, {"kind": "roles", "amount": 0.03}]
     return {"radius": 5e-6, "suits": 298.0, "long": 3.0, "parts": parts + [{"kind": "wings", "amount": wings}] * (wings > 0)}
 
 
 MOSS = {"radius": 5e-6, "suits": 298.0, "long": 1.0, "parts": [
     {"kind": "light", "donor": next(i for i, d in enumerate(DONORS) if d[0] < 0), "stages": 2, "amount": 0.1},
-    {"kind": "intake", "amount": 0.05}, {"kind": "skin", "amount": 0.02}, {"kind": "glue", "amount": 15}]}
+    {"kind": "intake", "amount": 0.05}, {"kind": "skin", "amount": 0.02}, {"kind": "glue", "amount": 15}, {"kind": "roles", "amount": 0.03}]}
 
 
 def growth(animal, **place):
@@ -56,7 +56,7 @@ def test_air_thins_and_cools_with_height():
 def flown(mass, gravity=9.82, thick=1.2, wings=0.02, speed=1.0, cells=1e9):
     traits = np.zeros((1, ecology.WIDTH))
     big = (mass / 4189.0) ** (1 / 3)
-    traits[0, [0, 2, 5, 14, 17]] = big * cells ** (-1 / 3), big, speed, cells**-ecology.SLOWER, wings
+    traits[0, [0, 2, 5, 14, 17, 26]] = big * cells ** (-1 / 3), big, speed, cells**-ecology.SLOWER, wings, 1.0
     return ecology.aloft(traits, 0, gravity, thick)
 
 

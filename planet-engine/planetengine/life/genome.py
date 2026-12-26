@@ -9,6 +9,8 @@ Parts:
   sensor    finds food and danger further away; amount
   armour    resists being swallowed; amount
   glue      keeps cells together after division; doublings of cell number
+  roles     cells of one body do different work: some feed it, some move it, some breed; amount. Without it cells that stay together are a
+            colony of equals: safer from small mouths and harder to wash away, but with no gut, no channels and no use for limbs
   folds     branching surfaces and the channels behind them, so that a body can feed all its cells; amount
   frame     stiff tissue that carries weight; amount
   skin      a seal against drying out and harsh light; amount
@@ -28,9 +30,9 @@ import math
 
 from .chemicals import ACCEPTORS, DONORS, NAMES, WATER
 
-KINDS = ("reaction", "intake", "mouth", "swimmer", "sensor", "armour", "glue", "light", "folds", "frame", "skin", "rest", "wings", "guard", "limb")
+KINDS = ("reaction", "intake", "mouth", "swimmer", "sensor", "armour", "glue", "light", "folds", "frame", "skin", "rest", "wings", "guard", "roles", "limb")
 START_AMOUNT = {"reaction": 0.05, "intake": 0.02, "mouth": 0.05, "swimmer": 3e-6,
-                "sensor": 0.02, "armour": 0.05, "glue": 1.0, "light": 0.05, "folds": 0.02, "frame": 0.02, "skin": 0.01, "rest": 0.01, "wings": 0.01, "guard": 0.01, "limb": 0.01}
+                "sensor": 0.02, "armour": 0.05, "glue": 1.0, "light": 0.05, "folds": 0.02, "frame": 0.02, "skin": 0.01, "rest": 0.01, "wings": 0.01, "guard": 0.01, "roles": 0.003, "limb": 0.01}
 MAX_REACTIONS = 3
 MAX_LIGHT = 2
 SMALLEST_CELL = 1.5e-7  # m, room for the machinery of life
@@ -169,7 +171,7 @@ def body(genome):
             "intake": total(genome, "intake"), "mouth": total(genome, "mouth"),
             "speed": 1 / (1 / max(1e-12, total(genome, "swimmer")) + 1 / (FASTEST * 2 * genome["radius"] * cells ** (1 / 3) * long)), "sensor": total(genome, "sensor"),
             "armour": total(genome, "armour"), "glue": total(genome, "glue"), "folds": total(genome, "folds"),
-            "frame": total(genome, "frame"), "skin": total(genome, "skin"), "rest": total(genome, "rest"), "wings": total(genome, "wings"), "guard": total(genome, "guard"), "long": long} | limbs(genome)
+            "frame": total(genome, "frame"), "skin": total(genome, "skin"), "rest": total(genome, "rest"), "wings": total(genome, "wings"), "guard": total(genome, "guard"), "roles": total(genome, "roles"), "long": long} | limbs(genome)
 
 
 def donor_name(donor):

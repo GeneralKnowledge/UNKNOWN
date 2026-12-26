@@ -13,11 +13,13 @@ from planetengine.history import COMMON, DRY, home_of
 from planetengine.life import chemicals
 from planetengine.life.genome import KINDS, MAX_REACTIONS, body, donor_name, plan
 
+from . import openness
+
 VISIBLE = 1e-3          # m
 FEEDING = [f"{d}>{a}" for d in range(len(chemicals.DONORS)) for a in range(len(chemicals.ACCEPTORS))]
 LIGHT = [f"light {d}" for d in range(len(chemicals.DONORS))]
 WAYS = FEEDING + LIGHT + ["hunting"]
-PLACES = 7
+PLACES = 10
 
 
 def way_text(way):
@@ -161,6 +163,7 @@ def digest(world, run):
         "species": {i: card(one) for i, one in common.items()}, "actors": {kind: one["id"] for kind, one in run.actors.items()},
         "plans": {str(plan(one["genome"])): i for i, one in common.items()},
         "gains": gains, "travels": travels, "count": end["next_species"] - 1,
+        "open": openness.measure(world, run),
         "split": split(common, end["ancestry"]),
     }
 
@@ -217,6 +220,7 @@ def facts(world, run, events, living):
             "hunters": has("hunters"), "large hunters": has("large hunters"), "visible": has("visible"), "ten centimetres": has("handful"), "a metre": has("metre"),
             "on land": has("settles land"), "bodies on land": has("land bodies"), "back to sea": has("back to sea"), "high up": has("settles high ground"), "in the clouds": has("settles clouds"), "flies": has("flight"), "never lands": has("never lands"),
             "in the rock": has("settles rock"), "died out": has("life ends"), "started again": has("life again"), "alive at the end": living[-1] > 0,
-            "few species": max(living) <= 4, "breathes oxygen": any(k.startswith("feeds ") and k.endswith("oxygen") for k in events),
+            "few species": max(living) <= 4, "given life": has("given"), "plague": has("plague", "plague fatal"), "defences": has("guard"), "divided work": has("roles"),
+            "lava floods": has("disaster eruption"), "recovered": has("recovered"), "cold sea": has("settles cold sea"), "far shore": has("settles far land"), "breathes oxygen": any(k.startswith("feeds ") and k.endswith("oxygen") for k in events),
         }
     return {k: bool(v) for k, v in out.items()}

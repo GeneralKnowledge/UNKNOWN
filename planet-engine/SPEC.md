@@ -50,7 +50,7 @@ Every history is saved about every 20 seconds, can be paused, and carries on exa
 
 ## Discovery
 
-There is no score for a world. Ten signals are measured apart, and each history gets its rank among all living histories in each.
+There is no score for a world. Eleven signals are measured apart, and each history gets its rank among all living histories in each.
 
 | Signal | Measured as |
 | --- | --- |
@@ -64,10 +64,28 @@ There is no score for a world. Ten signals are measured apart, and each history 
 | Resilience | The deepest collapse that life recovered from |
 | Rarity | Facts, and pairs of facts, that occur together in few histories. All pairs are counted, so nobody lists beforehand which to look for |
 | Emergence | Combinations of place, size and feeding that no other world has |
+| Invention | New designs that last, for each stretch of time in the last third of the history. See the next section |
 
 Every find names its moment and rests on the record. Its sentence is filled in from measured values, never made up.
 
-What this cannot see: anything the engine does not record, and behaviour, which the engine does not have. Rank depends on company: a history that stands out among fifty worlds may be ordinary among a thousand. With ten signals and many histories, some will lead by luck alone, which is why the other histories of the same planet are shown beside each find.
+What this cannot see: anything the engine does not record, and behaviour, which the engine does not have. Rank depends on company: a history that stands out among fifty worlds may be ordinary among a thousand. With eleven signals and many histories, some will lead by luck alone, which is why the other histories of the same planet are shown beside each find.
+
+## Does evolution keep inventing?
+
+Four measures in the spirit of MODES ([Dolson and others, 2019](https://par.nsf.gov/servlets/purl/10104628)), in `laboratory/openness.py`. A history is looked at up to 16 times, at least two million years apart.
+
+1. Only species with descendants still alive at the next look count. The rest is noise that chance alone would throw up.
+2. Of those, only the parts that matter count: each part is taken away in turn, and if its owner grows as well without it, it is baggage.
+3. What is left, with the power of ten of the size and the home, is a *design*.
+
+| Measure | Meaning |
+| --- | --- |
+| Change | Designs that were not there at the last look |
+| Novelty | Designs that were never there before |
+| Complexity | The most parts that matter in one body |
+| Ecology | Variety of designs side by side, in bits |
+
+In three gardens of 80 million years 73 to 80 designs appeared, and new ones still came at the end, 2 to 3 at each look. That says nothing about a billion years. The number of designs that can be told apart is finite, so novelty must fade in the end, and a measure like this cannot prove that evolution is open-ended.
 
 ## The second universe
 
@@ -112,7 +130,6 @@ Modules never call each other. They read and write one shared world state, and e
 | Biosphere | Origin of life, evolution, hunting, extinction | Built, first version |
 | Ocean | Mixes dissolved chemicals between places, applies what life takes and gives | Built |
 | Climate | Sunlight, temperature by latitude, ice cover, carbon dioxide, loss of water. Takes the place of Surface when there is a sun | Built, first version |
-| Regions | Separate seas and continents. Land has height, but not places | *Planned* |
 
 A module is a class with four things: the fields it writes, `start`, `step`, and `limit`, the longest step it can safely take. To raise fidelity, swap one module for a better one that writes the same fields.
 
@@ -230,9 +247,9 @@ A planet with a sun has a warm and a cold sea, warm and cold low land, high grou
 
 The far continent holds 0.3 of the warm low land. What swims, flies or is smaller than a millimetre crosses the sea; for anything else a crossing takes luck, 2% in a million years. Where plates move, the continents meet once in 400 million years and stay joined for a fifth of that. The shares and the odds are assumed; the rhythm is about that of Earth's supercontinents.
 
-**Faults this turned up.** Light used on dead matter destroyed its phosphorus. The open sea could lose oxygen at a rate set by how little it held at the start of a step. What land life left in the air was counted at the wrong length of step. All three are repaired, and `tests/test_regions.py` weighs the seas at every step. They touched every planet with a sun, so results recorded with engine 0.12 and earlier would come out differently now; mostly their oxygen was too low.
+**Faults this turned up.** Light used on dead matter destroyed its phosphorus. The open sea could lose oxygen at a rate set by how little it held at the start of a step. What land life left in the air was counted at the wrong length of step. When life swings too fast to be followed through a whole step, some flows were counted for all of it and others only for the part that was followed, so oxygen came from nowhere or vanished; one planet reached six times Earth's whole air. All are repaired, and `tests/test_regions.py` weighs the seas at every step. They touched every planet with a sun, so results recorded with engine 0.12 and earlier would come out differently now.
 
-**In eight gardens followed for 50 million years** animals lived on to the end in seven, and hunters or grazers over 20 cm in six. Oxygen stayed between 0.06 and 1.3 bar. That range is a weak point: Earth has probably kept within 0.15 to 0.35 for 400 million years, helped by fires, which here only limit peat. Large swimmers rarely find a living.
+**In eight gardens followed for 50 million years** animals over 40 cm lived on to the end in all eight, the largest 13 m. Oxygen stayed between 0.1 and 0.95 bar. Three planets that started from single cells alone ranged from 0.03 to 2.3 bar over 500 million years. That range is a weak point: Earth has probably kept within 0.15 to 0.35 for 400 million years, helped by fires, which here only limit peat. Large swimmers rarely find a living.
 
 ## Disasters and slow change
 
@@ -258,6 +275,12 @@ Harm is not set. More of it sends out more offspring for a shorter time, and the
 In four gardens followed for 30 million years strains appeared 208 times and leapt to another host 74 times. In each some species evolved a guard, unasked. In two of them a species died out right after a new strain took hold in it, one of 12 cm and one of 4 cm.
 
 **Assumed**: how often strains appear, everything about large bodies (contact, days ill, share that dies), how fast keys and locks drift. A parasite is a slower, milder strain that stays longer; its body, eggs and other hosts are not followed.
+
+## Colonies and divided work
+
+Staying together and sharing out the work are two separate steps. Cells with glue form a colony of equals: harder to swallow, but each cell still feeds and breathes for itself. Only with *roles*, genes that let cells of one body become different, do folds carry food inward, do mouths swallow more than one cell could, and do limbs and wings work. Roles cost room in every cell. In a large, divided body some cells turn against the rest and raise its deaths, unless a guard finds them.
+
+None of this is made to happen. Of two planets that started from single cells and ran for a billion years, both formed colonies often, one divided the work, and neither got large bodies from it. **Assumed**: how many genes it takes to divide the work and how much harm rogue cells do.
 
 ## Ice with holes, and moons that are kneaded
 
@@ -343,8 +366,8 @@ In this order. Each piece has to work alone and in every scenario before the nex
 4. **Regions.** Done, see "Regions". Closed lakes under ice are not in it.
 5. **Disasters and slow change.** Done, see the section of that name.
 6. **Viruses and parasites.** Done, see the section of that name.
-7. **Colonies.** Cells that stay together, share food and divide the work. Possible, never certain.
-8. **Measures of open-ended evolution** in the spirit of MODES, next to the ten the laboratory has.
+7. **Colonies.** Done, see "Colonies and divided work".
+8. **Measures of open-ended evolution.** Done, see "Does evolution keep inventing?".
 9. **Open release.** Its own repository, a licence, a guide for adding features.
 
 Still missing besides: what the engine lacks for Earth's freezes and oxygen.

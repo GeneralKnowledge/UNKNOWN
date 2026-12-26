@@ -1,6 +1,6 @@
 """The discovery engine: compares finished histories with each other and says what is unusual about each.
 
-There is no score for a world. Ten signals are measured apart, each history gets its rank in every one of them (its
+There is no score for a world. Eleven signals are measured apart, each history gets its rank in every one of them (its
 profile), and the most unusual few of each signal become finds. What counts as unusual follows from the other histories
 in the universe, never from Earth and never from how much life there is. Every find names the moment and the species in
 the record it rests on.
@@ -24,11 +24,12 @@ SIGNALS = {
     "resilience": "Life that comes back after a collapse",
     "rarity": "Things that happened in very few histories",
     "emergence": "Ways of living seen nowhere else",
+    "invention": "Evolution that is still making new designs at the end",
 }
 PER_SIGNAL = 3          # finds to report for each signal
 ALIKE = 8               # planets to compare a planet with
-PLACE = ["the open water", "the vents", "the cracks in the rock", "the sunlit water", "the land", "the high ground", "the clouds"]
-IN = ["in the open water", "at the vents", "in cracks of the rock", "in the sunlit water", "on land", "on high ground", "in the clouds"]
+PLACE = ["the open water", "the vents", "the cracks in the rock", "the sunlit water", "the land", "the high ground", "the clouds", "the cold sea", "the cold land", "the far land"]
+IN = ["in the open water", "at the vents", "in cracks of the rock", "in the sunlit water", "on land", "on high ground", "in the clouds", "in the cold sea", "on cold land", "on the far land"]
 
 # Facts in words: when true, when false. Those without a second text say nothing when they are absent.
 WORDS = {
@@ -52,6 +53,9 @@ WORDS = {
     "flies": ("bodies took to the air", None), "never lands": ("a creature lived in the air and never landed", None),
     "back to sea": ("land creatures went back to the water", None), "in the rock": (None, "nothing ever settled in the rock"),
     "died out": ("all life died out at some point", None), "started again": ("life started a second time from nothing", None), "alive at the end": ("something is alive at the end", None),
+    "plague": ("a new disease took hold and its host all but vanished", None), "defences": ("bodies grew defences against disease", None),
+    "divided work": ("cells of one body divided the work", None), "lava floods": ("lava flooded a country", None),
+    "recovered": ("life made up for a great disaster", None), "far shore": ("life reached a far continent", None),
     "few species": ("there were never more than four species at once", None), "breathes oxygen": ("life learned to breathe oxygen", None),
 }
 PLANET = {"no star", "low gravity", "high gravity", "no land", "mostly land", "towering mountains", "long ice", "many freezes", "boiled", "sea froze solid",
@@ -61,7 +65,7 @@ MOMENT = {"light": "light", "splits water": "light 5", "oxygen": "oxygen", "much
           "visible": "visible", "ten centimetres": "handful", "a metre": "metre", "on land": "settles land", "bodies on land": "land bodies",
           "high up": "settles high ground", "in the clouds": "settles clouds", "flies": "flight", "never lands": "never lands",
           "back to sea": "back to sea", "died out": "life ends", "started again": "life again", "windows in the ice": "openings", "emptied by a rock": "impact deadly", "lost its hydrogen": "hydrogen gone", "ate its air": "hydrogen eaten", "life from next door": "seeded", "strangers": "strangers",
-          "two trees": "strangers", "strangers took over": "takeover"}
+          "two trees": "strangers", "defences": "guard", "divided work": "roles", "lava floods": "disaster eruption", "recovered": "recovered", "far shore": "settles far land", "strangers took over": "takeover"}
 
 
 def age(years):
@@ -87,7 +91,7 @@ def profiles(digests):
     alive = [i for i, d in enumerate(digests) if d["facts"]["life"]]
     if not alive:
         return out
-    for signal in (_novelty, _persistence, _complexity, _change, _convergence, _divergence, _migration, _resilience, _rarity, _emergence):
+    for signal in (_novelty, _persistence, _complexity, _change, _convergence, _divergence, _migration, _resilience, _rarity, _emergence, _invention):
         name = signal.__name__[1:].replace("change", "ecological change")
         for i, found in signal(digests, alive).items():
             if found and found["value"] > 0:
@@ -295,6 +299,19 @@ def _emergence(digests, alive):
         if own:
             best = max(own.values(), key=lambda one: (len([s for s in one["ways"].values() if s > 0.2]), one["size"]))
             out[i] = _found(len(own), f"{len(own)} way{'s' if len(own) > 1 else ''} of living that no other world has, such as {describe(best)}", best["born"], best["id"])
+    return out
+
+
+def _invention(digests, alive):
+    """New designs that last, counted in the last third of the history. See openness.py."""
+    out = {}
+    for i in alive:
+        found = digests[i].get("open")
+        if found and found["late"]:
+            third = max(1, len(found["novelty"]) // 3)
+            new = sum(found["novelty"][-third:])
+            pace = {"slower": "slower than before", "faster": "faster than before", "steady": "about as fast as before"}[found["pace"]]
+            out[i] = _found(found["late"], f"In the last third of its history {new} lasting designs appeared that had never been there, {pace}; {found['designs']} in all", found["years"][-third])
     return out
 
 

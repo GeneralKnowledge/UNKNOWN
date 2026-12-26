@@ -61,6 +61,8 @@ SINKING = 0.15                   # share of what dies in the lit layer that sink
 TURNOVER = 12.0                  # times a year that life in the lit layer is replaced, by viruses, storms and age. Assumed
 WELL_AIRED = 0.03                # mol/m3 of oxygen in the deep at which half the protection of burial is gone. Assumed
 BURIED_IN_AIR = 0.15             # burial with oxygen compared with without (0.3% against 2%)
+EATEN_LONGER = 0.35              # mol/m3 of oxygen in the deep at which even more of what falls there is eaten first; today it holds 0.2. The more
+                                 # oxygen, the less is buried (Hartnett et al. 1998); how far that goes on is assumed
 PHOSPHATE_FROM_LAND = 1.0e11     # mol/yr that life can use (10 to 15e10, as compiled by Hao et al. 2020)
 PHOSPHATE_LOSS = 1.5e-5          # share taken up by minerals each year; gives today's stay of about 30,000 years
 SULPHATE_LOSS = 4e-8
@@ -212,7 +214,7 @@ class Chemistry:
                 inflow[c] += amount
             elif state.stocks.get("sunlit water", [0.0] * COUNT)[c] > 0:
                 loss[c] += -amount / state.stocks["sunlit water"][c]
-        buried = p.draws["burial"] * (BURIED_IN_AIR + (1 - BURIED_IN_AIR) / (1 + deep_oxygen / WELL_AIRED))
+        buried = p.draws["burial"] * (BURIED_IN_AIR * (1 + 0.2 / EATEN_LONGER) / (1 + deep_oxygen / EATEN_LONGER) + (1 - BURIED_IN_AIR) / (1 + deep_oxygen / WELL_AIRED))
         place = self._place("sunlit water", warm, volume, MIXING * opening * p.area if volume else 0.0, inflow)
         place.update(loss=loss, air=air, lit_area=opening * p.area, sinking=SINKING, death=TURNOVER, buried=buried,
                      air_scale=air_moles / DISSOLVES[OXYGEN] / 1e12 / size)

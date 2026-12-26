@@ -53,7 +53,7 @@ def fewest(genome):
 
 
 class Biosphere:
-    writes = ("settled", "rain", "sent", "followed", "lineages", "sleeping", "fossils", "next_species", "ancestry", "failed_origins", "arrivals", "landed", "struck_out", "toll", "strains", "next_strain", "outbreaks", "origins", "waiting", "turned_away")
+    writes = ("settled", "rain", "sent", "followed", "usual", "lineages", "sleeping", "fossils", "next_species", "ancestry", "failed_origins", "arrivals", "landed", "struck_out", "toll", "strains", "next_strain", "outbreaks", "origins", "waiting", "turned_away")
 
     def __init__(self, planet):
         self.planet = planet
@@ -88,7 +88,7 @@ class Biosphere:
         state.landed = self._land(state)
         if not state.lineages or self.planet.life["several"]:
             if not state.lineages:
-                state.settled, state.rain, state.sent, state.followed = {}, {}, {}, 1.0
+                state.settled, state.rain, state.sent, state.followed, state.usual = {}, {}, {}, 1.0, []
             if self.planet.life["origin"]:
                 chance = -np.expm1(-self.planet.draws["origin_rate"] * years)
                 if self._open(state, 1) and rng.random() < chance:
@@ -409,6 +409,7 @@ class Biosphere:
         state.rain = {h.name: float(rain[i]) for i, h in enumerate(habitats) if rain[i] > 0} if after else {}
         state.sent = {h.name: h.sent for h in habitats if h.name == "cold sea" and h.volume > 1 and h.sent} if after else {}
         state.followed = habitats[0].followed if after else 1.0
+        state.usual = next((h.usual for h in habitats if h.name == "sunlit water" and h.volume > 1), []) if after else []
 
     def limit(self, state):
         life = self.planet.life

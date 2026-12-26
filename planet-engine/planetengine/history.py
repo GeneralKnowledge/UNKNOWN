@@ -253,7 +253,7 @@ class Historian:
                 elif part["kind"] == "light":
                     self.seen |= {"light", f"light {part['donor']}"}
             self.seen |= {kind for size, kind, _ in SIZES if across >= size}
-            able = {"bodies": shape["cells"] >= 8, "hunters": shape["mouth"] > 0, "land bodies": dry and across >= VISIBLE,
+            able = {"bodies": shape["cells"] >= 8, "roles": shape["roles"] > 0, "hunters": shape["mouth"] > 0, "land bodies": dry and across >= VISIBLE,
                     "large hunters": shape["mouth"] > 0 and across >= VISIBLE, "legs": dry and shape["legs"] > ecology.ENOUGH,
                     "arms": shape["grip"] > ecology.ENOUGH, "flight": dry and shape["wings"] > 0}
             self.seen |= {kind for kind, true in able.items() if true}
@@ -328,6 +328,8 @@ class Historian:
         across = 2 * shape["body_radius"]
         if shape["cells"] >= 8:
             once("bodies", "Cells that stay together after dividing: the first bodies of eight or more", one)
+            if shape["roles"] > ecology.DIVIDES:
+                once("roles", "The first body whose cells divide the work among them", one)
         for size, kind, text in SIZES:
             if across >= size and shape["cells"] >= 1000:
                 once(kind, text, one)
