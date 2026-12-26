@@ -7,6 +7,7 @@ import { Frame, TOUCH } from './frame.js';
 import { DOOR } from './draft.js';
 import { M, LAYERS, SURFACE, ALBEDO, paintV, paintF, roomV, roomF, maskV, maskF } from './interior.js';
 import { pack, bake } from './bake.js';
+import { Helper } from './helper.js';
 
 const LAMPS = 8, u = value => ({ value }), HOME = new THREE.Matrix4();
 const attr = (g, name, data, n) => g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(data), n));
@@ -24,19 +25,11 @@ export function geometry(quads, W = 1) {
 // Lights rooms in the background, the one wanted most first.
 export class Bakery {
   constructor(n = Math.min(3, Math.max(1, (navigator.hardwareConcurrency ?? 4) - 2))) {
-    this.queue = []; this.done = new Map(); this.id = 0; this.free = []; this.n = n; this.tries = 0; this.#hire(new URL('./bake.js', import.meta.url));
+    this.queue = []; this.done = new Map(); this.id = 0;
+    this.free = Array.from({ length: n }, () => { const h = new Helper(new URL('./bake.js', import.meta.url), ({ id, job }) => ({ id, ...bake(job) }), r => { const f = this.done.get(r.id); this.done.delete(r.id); this.free.push(h); f(r); this.#next(); }); return h; });
   }
-  #hire(url) { const team = this.team = []; try { for (let i = 0; i < this.n; i++) { const w = new Worker(url, { type: 'module' }); w.onmessage = e => { const f = this.done.get(e.data.id); this.done.delete(e.data.id); this.free.push(w); f(e.data); this.#next(); }; w.onerror = e => { e.preventDefault?.(); if (this.team === team) this.#lost(); }; team.push(w); this.free.push(w); } } catch { this.#lost(); } }
-  // Some pages may not start a helper from a file: try again from a copy in memory. Failing that, do the sums on the spot, one room at a time.
-  #lost() {
-    for (const w of this.team) w.terminate(); this.team = null; this.free = []; for (const [id, f] of this.done) { this.done.delete(id); this.queue.push({ job: f.job, f, rank: () => 0 }); } const alone = () => { this.free = null; this.#next(); }; if (this.tries++) return alone();
-    fetch(new URL('./bake.js', import.meta.url)).then(r => r.text()).then(t => { this.#hire(URL.createObjectURL(new Blob([t], { type: 'text/javascript' }))); this.#next(); }).catch(alone);
-  }
-  light(job, rank, f) { f.job = job; this.queue.push({ job, rank, f }); this.#next(); }
-  #next() {
-    if (!this.queue.length || this.free && !this.free.length) return; this.queue.sort((a, b) => a.rank() - b.rank()); const { job, f } = this.queue.shift();
-    if (!this.free) { setTimeout(() => { f(bake(job)); this.#next(); }, 0); return; } const id = ++this.id; this.done.set(id, f); this.free.pop().postMessage({ id, job }); this.#next();
-  }
+  light(job, rank, f) { this.queue.push({ job, rank, f }); this.#next(); }
+  #next() { while (this.queue.length && this.free.length) { this.queue.sort((a, b) => a.rank() - b.rank()); const { job, f } = this.queue.shift(), id = ++this.id; this.done.set(id, f); this.free.pop().ask({ id, job }); } }
 }
 
 export class Indoors extends Frame {

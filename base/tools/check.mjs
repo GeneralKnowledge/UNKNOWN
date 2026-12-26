@@ -2,7 +2,7 @@
 // Each game, the starter and a newly made game are packed as they would be published and played in a browser:
 //   scenes    every scene of the speed test (or the opening view) is drawn; no errors, no broken shader, no blank picture
 //   phone     started by touch, walked with the left thumb, paused, and found again after the page is reloaded
-//   bad save  starts from a save that cannot be read
+//   bad save  starts from a save that cannot be read, on a page that allows no helpers
 // --full also runs the checks each game lists in its game.json. Slower, and done before publishing.
 import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawnSync, exec } from 'child_process';
 import { serve, browser } from './browser.mjs'; import { games, root } from './games.mjs'; import { pack } from './pack.mjs';
@@ -15,10 +15,10 @@ const WAIT = 120000, READY = () => !!window.game && document.getElementById('go'
 
 async function open(b, url, name, { test, ...ctx }, before) {
   const c = await b.newContext(ctx), p = await c.newPage(), errors = [];
-  p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load resource/.test(m.text())) errors.push(m.text().replace(/\s+/g, ' ').slice(0, 400)); });
+  p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load resource|Creating a worker from/.test(m.text())) errors.push(m.text().replace(/\s+/g, ' ').slice(0, 400)); });
   await c.route(u => u.hostname !== 'localhost' && /^http/.test(u.protocol), r => r.abort()); // fonts: a game has to start without them
   await p.addInitScript(test => { window.BASE_DETAIL = 128; if (test) window.BASE_TEST = true; }, test); if (before) await p.addInitScript(before);
-  await p.goto(url); await p.waitForFunction(READY, null, { timeout: WAIT }).catch(() => { throw Error(`never ready to play. ${errors[0] ?? ''}`); });
+  await p.goto(url); await Promise.race([p.waitForFunction(READY, null, { timeout: WAIT }), new Promise((_, no) => p.once('pageerror', () => setTimeout(no, 5000)))]).catch(() => { throw Error(`never ready to play. ${errors[0] ?? ''}`); });
   return { p, c, errors, tell: what => { for (const e of new Set(errors)) fault(name, `${what}: ${e}`); errors.length = 0; } };
 }
 
@@ -39,8 +39,17 @@ async function scenes(b, url, name) {
   await g.c.close(); return list.length;
 }
 
+// A helper gives its answer whichever way it had to be started.
+async function helpers(b, url) {
+  for (const [way, want] of [['', 'file'], ['blob/', 'copy'], ['alone/', 'here']]) {
+    const g = await open(b, url + way, 'starter', { viewport: { width: 200, height: 120 } });
+    const how = await g.p.evaluate(async () => { const { Helper } = await import('base/helper.js'), { light } = await import('base/roomlight.js'), room = { lo: [-3, 0, -3], hi: [3, 3, 3], things: [], lamps: [{ at: [0, 2, 0], c: [1, 1, 1], r: 9 }] }; return Promise.race([new Promise(done => { const h = new Helper(new URL('base/roomlight.js', document.baseURI), m => ({ id: m.id, r: light(m.room) }), a => done(a.r?.lit?.length ? h.how : 'empty')); h.ask({ id: 1, room }); }), new Promise(r => setTimeout(r, 20000, 'no answer'))]); });
+    if (how !== want) fault('starter', `helper, ${want}: ${how}`); g.tell(`helper, ${want}`); await g.c.close();
+  }
+}
+
 async function phone(b, url, name, keeps) {
-  const g = await open(b, url, name, { viewport: { width: 390, height: 300 }, hasTouch: true, isMobile: true }), { p } = g, spot = () => p.evaluate(() => { const s = game.st; return [s.x, s.z, s.yaw, s.room]; });
+  const g = await open(b, url + 'blob/', name, { viewport: { width: 390, height: 300 }, hasTouch: true, isMobile: true }), { p } = g, spot = () => p.evaluate(() => { const s = game.st; return [s.x, s.z, s.yaw, s.room]; });
   await p.tap('#go'); await p.waitForTimeout(500); if (!await p.evaluate(() => game.shell.playing)) fault(name, 'phone: tapping the first button does not start it');
   const from = await spot(), touch = await g.c.newCDPSession(p), send = (type, x, y) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
   // Forward; if a wall is in the way, the other three directions.
@@ -51,7 +60,7 @@ async function phone(b, url, name, keeps) {
   const kept = await p.evaluate(() => localStorage.getItem(game.shell.id)); if (!kept) fault(name, 'phone: nothing is saved'); g.tell('phone');
   await p.reload(); await p.waitForFunction(READY, null, { timeout: WAIT }); if (!await p.evaluate(() => !document.getElementById('again').hidden)) fault(name, 'phone: the save is not found again'); g.tell('phone, second visit');
   const id = await p.evaluate(() => game.shell.id); await g.c.close();
-  const bad = await open(b, url, name, { viewport: { width: 390, height: 300 } }, `localStorage.setItem(${JSON.stringify(id)}, '{"x":')`); bad.tell('bad save'); await bad.c.close();
+  const bad = await open(b, url + 'alone/', name, { viewport: { width: 390, height: 300 } }, `localStorage.setItem(${JSON.stringify(id)}, '{"x":')`); bad.tell('bad save'); await bad.c.close();
 }
 
 const jobs = [...all.map(g => ({ ...g, dir: g.name })), { name: 'starter', dir: 'base/starter' }].filter(g => wanted(g.name));
@@ -61,7 +70,7 @@ try {
   const one = async g => {
     const t = Date.now(), out = path.join(tmp, g.name), missing = []; pack(g.dir, out); const s = await serve(out, missing); let n = 0;
     const own = full ? (g.checks ?? []).map(c => () => new Promise(done => exec(c, { cwd: root, maxBuffer: 1e8 }, (e, o, r) => { if (e) fault(g.name, `${c}\n${(o + r).trim().split('\n').slice(-12).join('\n')}`); done(); }))) : [];
-    try { n = await scenes(b, s.url, g.name); await phone(b, s.url, g.name, g.keeps); } catch (e) { fault(g.name, e.message.split('\n')[0]); }
+    try { n = await scenes(b, s.url, g.name); await phone(b, s.url, g.name, g.keeps); if (g.name === 'starter') await helpers(b, s.url); } catch (e) { fault(g.name, e.message.split('\n')[0]); }
     for (const m of new Set(missing)) fault(g.name, `asks for ${m}, which is not in the pack`); s.close(); for (const f of own) await f();
     console.log(`${faults.includes(g.name) ? 'BROKEN' : 'fine  '} ${g.name.padEnd(12)} ${n} views${full ? `, ${own.length} checks of its own` : ''}, ${Math.round((Date.now() - t) / 1000)} s`);
   };
