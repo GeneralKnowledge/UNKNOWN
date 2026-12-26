@@ -4,6 +4,8 @@ import { Shell } from 'base/shell.js';
 import { Sound } from 'base/sound.js';
 import { Effects } from 'base/effects.js';
 import { Frame } from 'base/frame.js';
+import { Bench } from 'base/bench.js';
+import { Tour } from 'base/tour.js';
 import { LIST, START, barred, tick, mend, surprise, name, say } from './mix.js';
 import { Sim } from './sim.js';
 import { Bot } from './bot.js';
@@ -54,7 +56,7 @@ function tally() {
   const now = JSON.stringify(parts); if (now === shown) return; shown = now; score.replaceChildren(...parts.map(([i, t, low]) => { const s = el('span', { className: low ? 'low' : '' }); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[i]}</svg>`; s.append(String(t)); return s; }));
 }
 function card(how, of) {
-  if (of !== sim || !shell.playing || !sim.over) return; shell.playing = false; shell.hands.stop(); document.body.classList.remove('play'); $('hint').style.opacity = 0; const won = how === 'won', key = name(mix) + round, t = Math.round(sim.time * 10) / 10, better = won && (!best[key] || t < best[key]); if (better) { const had = Object.keys(best); if (had.length > 200) delete best[had[0]]; best[key] = t; }
+  if (bot || of !== sim || !shell.playing || !sim.over) return; shell.playing = false; shell.hands.stop(); document.body.classList.remove('play'); $('hint').style.opacity = 0; const won = how === 'won', key = name(mix) + round, t = Math.round(sim.time * 10) / 10, better = won && (!best[key] || t < best[key]); if (better) { const had = Object.keys(best); if (had.length > 200) delete best[had[0]]; best[key] = t; }
   const line = won ? `${clock(t)} on the clock${better ? '' : `, and your best here is ${clock(best[key])}`}.` : how === 'late' ? 'The clock ran out.' : 'That was your last heart.', b = (words, act, quiet) => { const q = el('button', { textContent: words, className: quiet ? 'quiet' : '' }); q.onclick = () => { over.hidden = true; act(); }; return q; };
   over.replaceChildren(el('div', {}, el('h2', { textContent: won ? 'You did it!' : how === 'late' ? 'Out of time' : 'Ouch' }), el('p', { textContent: line }), el('div', { className: 'row' }, b(won ? 'Play it again' : 'Try again', start), ...(mix.with === 'online' ? [] : [b('Same boxes, new place', async () => { round++; await build(); start(); }, true)]), b('Change the boxes', back, true)))); over.hidden = false; over.querySelector('button').focus(); shell.save();
 }
@@ -74,8 +76,9 @@ function start() {
 async function go() { const g = $('go'); if (g.dataset.busy) return; sound.vol = shell.prefs.vol; sound.start(); g.dataset.busy = 1; const wait = setTimeout(() => g.textContent = 'One moment', 120); let was; do { was = building; await was; } while (was !== building); clearTimeout(wait); g.textContent = 'Play'; delete g.dataset.busy; start(); }
 function back() { online.leave(); view.others([]); shell.title(); over.hidden = true; document.body.classList.add('listing'); sim.reset(); bot = new Bot(sim); view.fresh = true; if (view.follow) view.camera0 = true; sound.start(); return false; }
 
+let still = false; // the game in hand is left exactly as it is while a test gets ready
 function update(dt) {
-  if (!sim) return; const h = shell.hands, playing = shell.playing; let want; turned += dt; if (playing) h.poll(dt);
+  if (!sim || still) return; const h = shell.hands, playing = shell.playing; let want; turned += dt; if (playing) h.poll(dt);
   if (bot) { want = bot.want(Math.max(dt, 1e-4)); if (sim.over || sim.time > 150) { sim.reset(); bot = new Bot(sim); view.fresh = true; if (view.follow) view.camera0 = true; } }
   else if (playing) { const w = h.want(); want = { x: w.x, z: w.z, jump: h.held('Space', 'jump', 'pad0', ...(mix.view === 'side' ? ['KeyW', 'ArrowUp'] : [])), fire: h.held('KeyX', 'KeyJ', 'fire', 'pad2', 'pad7', ...(sim.looks ? ['mouse'] : [])) };
     // seen from behind, the camera comes round by itself when it is left alone
@@ -84,10 +87,10 @@ function update(dt) {
   const v = sim.p.speed / sim.B.v; sound.update({ gust: mix.world === 'moon' ? 0 : 0.16 + (mix.who === 'wings' ? 0.25 * v : 0), storm: 0, inside: 0, slide: 0, hum: 0, high: 0.4 }); engine(playing && mix.who === 'car' ? v : -1);
 }
 let motor = null; function engine(v) { const c = sound.ctx; if (!c || !motor && v < 0) return; if (!motor) { const o = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(); o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; g.gain.value = 0; for (const q of [o, o2]) { q.connect(f); q.start(); } f.connect(g); g.connect(sound.out); motor = { o, o2, f, g }; } const t = c.currentTime, n = Math.max(0, v); motor.o.frequency.setTargetAtTime(48 + 85 * n, t, 0.08); motor.o2.frequency.setTargetAtTime(24 + 42 * n, t, 0.08); motor.f.frequency.setTargetAtTime(220 + 700 * n, t, 0.1); motor.g.gain.setTargetAtTime(v < 0 ? 0 : 0.028 + 0.03 * n, t, 0.1); }
-function draw(full) { if (!view || !sim) return; const s = view.stage ?? view.flat; if (!s.fixed) s.size.scale = loop.size.scale; view.draw(full); }
+function draw(full) { if (!view || !sim) return; const s = view.stage ?? view.flat; if (!s.fixed) s.size.scale = loop.size.scale; stand.draw(full); loop.size.px = s.size.px; }
 
 // ---- title, menu, saving
-const shell = new Shell({ id: 'picker-1', title: 'What do you want to play?', line: '', touchHow: '', keysHow: '', rest: false, buttons: [['jump', 'Jump'], ['fire', 'Throw']], look: (dx, dy) => { if (!sim?.looks) return; turned = 0; if (mix.who !== 'car') sim.st.yaw -= dx; sim.st.pitch = Math.max(-1.3, Math.min(1.3, sim.st.pitch - dy)); }, onPlay: () => { sound.vol = shell.prefs.vol; sound.start(); if (sim && !document.body.classList.contains('listing')) document.body.classList.add('play'); }, onPause: () => { engine(-1); sound.mute(true); }, report: () => loop.report(),
+const shell = new Shell({ id: 'picker-1', title: 'What do you want to play?', line: '', touchHow: '', keysHow: '', rest: false, buttons: [['jump', 'Jump'], ['fire', 'Throw']], look: (dx, dy) => { if (!sim?.looks) return; turned = 0; if (mix.who !== 'car') sim.st.yaw -= dx; sim.st.pitch = Math.max(-1.3, Math.min(1.3, sim.st.pitch - dy)); }, onPlay: () => { sound.vol = shell.prefs.vol; sound.start(); if (sim && !document.body.classList.contains('listing')) document.body.classList.add('play'); }, onPause: () => { engine(-1); sound.mute(true); if (document.body.classList.contains('listing')) shell.title(); }, report: () => loop.report(), test: () => tester,
   extras: [{ label: 'Start again', buttons: [['From the beginning', () => { sim.reset(); shown = ''; view.fresh = true; if (view.follow) view.camera0 = true; }]] }] });
 { const t = $('title'), r = t.querySelector('.row'), dice = el('button', { id: 'dice', type: 'button', className: 'quiet', textContent: 'Surprise me' }); dice.onclick = () => { mix = surprise(); round = 0; fill(); later(); shell.save(); }; sheet.append(...t.childNodes); t.append(sheet); r.before(list); r.insertBefore(dice, $('again')); document.body.append(score, aim, over); }
 shell.onVolume = v => sound.setVolume(v); shell.state = () => ({ mix, round, best });
@@ -99,6 +102,19 @@ async function begin() {
 }
 // Views for the checks and the speed test: a few very different mixes, each played by the robot for a moment.
 const SCENES = [['A third-person platformer in the desert', {}], ['First person in green hills', { view: 'first', world: 'green', does: ['fight', 'collect'] }], ['A car on snow at sunset', { who: 'car', world: 'snow', time: 'sunset', does: ['race'] }], ['Flying over islands', { who: 'wings', world: 'islands', does: ['jump', 'collect'] }], ['The city from above at night', { view: 'above', world: 'city', time: 'night', does: ['fight', 'puzzle'] }], ['Side-on on the moon', { view: 'side', world: 'moon', does: ['jump', 'fight'] }], ['2D platformer', { look: '2d', view: 'side', world: 'green', does: ['jump', 'fight', 'collect'] }], ['2D from above, snow', { look: '2d', view: 'above', world: 'snow', does: ['fight', 'puzzle', 'collect'] }], ['2D car at sunset', { look: '2d', view: 'side', who: 'car', world: 'desert', time: 'sunset', does: ['collect'] }], ['2D city at night', { look: '2d', view: 'above', who: 'car', world: 'city', time: 'night', does: ['race'] }]];
-async function show(m, seconds = 2) { mix = mend({ ...START, ...m }); fill(); if (last !== name(mix)) { await build(true); last = name(mix); } sim.reset(); bot = new Bot(sim); for (let i = 0; i < seconds * 60; i++) sim.step(1 / 60, bot.want(1 / 60)); view.camera0 = view.fresh = true; update(1 / 60); draw(true); }
-window.game = { get st() { return sim?.st ?? {}; }, get sim() { return sim; }, get view() { return view; }, get stage() { return view?.stage ?? view?.flat; }, get mix() { return mix; }, shell, online, update, draw, show, go, back, list: LIST, canvas: () => $(mix.look === '2d' ? 'flat' : 'view'), scenes: () => SCENES.map(([n, m]) => ({ name: n, set: () => show(m) })) };
+async function show(m, seconds = 2) { mix = mend({ ...START, ...m }); fill(); if (last !== name(mix)) { await build(true); last = name(mix); } still = false; sim.reset(); bot = new Bot(sim); for (let i = 0; i < seconds * 60; i++) sim.step(1 / 60, bot.want(1 / 60)); view.camera0 = view.fresh = true; update(1 / 60); draw(true); }
+// ---- the automatic test: the robot plays each of those, then a few mixes nobody has thought of, and two are walked by thumb
+// There are two ways of drawing and one frame loop; the test sees them as one.
+const stand = new class { get now() { return view.stage ?? view.flat; } get renderer() { return this.now.renderer; } get marks() { return this.now.marks; } get casc() { return this.now.casc; } get size() { return loop.size; } set watch(f) { loop.watch = f; } set hold(f) { loop.hold = f; } draw(full) { view.draw(full); } }();
+const tester = new Tour({ game: 'picker', shell, bench: new Bench({ stage: stand, scenes: [], update, draw, keep }), at: () => [sim.st.x, sim.st.z], more: () => ({ mix: name(mix), boxes: sim.level.boxes.length }), wrong: () => !Number.isFinite(sim.st.y + sim.p.speed) && 'the height or speed has stopped being a number', stops });
+function stops() {
+  const play = (n, m) => ({ name: n, go: 'stay', seconds: 9, set: () => show(m, 0.5) }), walk = (n, m) => ({ name: n, go: 'jog', seconds: 10, async set() { await show({ does: [], ...m }, 0); bot = null; sim.reset(); } });
+  const odd = Array.from({ length: 5 }, (_, i) => play(`Surprise ${i + 1}`, surprise()));
+  return [...SCENES.map(([n, m]) => play(n, m)), walk('By thumb, from behind', { world: 'green' }), walk('By thumb, in first person', { view: 'first', world: 'city' }), walk('By thumb, a car', { who: 'car', world: 'snow' }), ...odd];
+}
+function keep() {
+  const was = { mix, round, sim, bot, view }, listed = document.body.classList.contains('listing'), others = mix.with === 'online' && !listed; online.leave(); still = true; document.body.classList.remove('listing');
+  return async () => { still = false; job++; ({ mix, round, sim, bot, view } = was); last = null; fill(); await view.show(sim, { now: true }); view.camera0 = view.fresh = true; document.body.classList.toggle('two', mix.look === '2d'); document.body.classList.toggle('listing', listed); shown = ''; if (others) online.join(name(mix), mix.who).catch(() => {}); view.update(0); draw(true); };
+}
+window.game = { tester, get st() { return sim?.st ?? {}; }, get sim() { return sim; }, get view() { return view; }, get stage() { return view?.stage ?? view?.flat; }, get mix() { return mix; }, shell, online, update, draw, show, go, back, list: LIST, canvas: () => $(mix.look === '2d' ? 'flat' : 'view'), scenes: () => SCENES.map(([n, m]) => ({ name: n, set: () => show(m) })) };
 begin();

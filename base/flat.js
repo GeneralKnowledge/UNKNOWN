@@ -5,7 +5,7 @@ import { Frame, TOUCH } from './frame.js';
 
 export class Flat extends Frame {
   // stars, ridges and tiles are kept as pictures and drawn again only when their colours change.
-  constructor(canvas) { super(); this.canvas = canvas; this.g = canvas.getContext('2d', { alpha: false }); this.cam = { x: 0, y: 0, s: 40 }; this.up = true; this.kept = new Map(); this.wide = 24; this.tall = 13; }
+  constructor(canvas) { super(); this.canvas = canvas; this.g = canvas.getContext('2d', { alpha: false }); this.cam = { x: 0, y: 0, s: 40 }; this.up = true; this.kept = new Map(); this.wide = 24; this.tall = 13; const kept = this.kept; this.renderer = { domElement: canvas, getContext: () => null, info: { memory: { geometries: 0, get textures() { return kept.size; } }, render: { calls: 0 } } }; } // renderer: what the tests ask of any stage
   // up: whether y goes up the screen (side-on). wide, tall: how many metres must fit across and down.
   begin(x, y, { up = true, wide = this.wide, tall = this.tall } = {}) {
     const f = this.fixed, w = f?.w ?? innerWidth, h = f?.h ?? innerHeight, px = f?.px ?? Math.min(devicePixelRatio || 1, 2) * this.size.scale, W = Math.max(1, Math.round(w * px)), H = Math.max(1, Math.round(h * px)); if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
