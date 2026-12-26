@@ -52,6 +52,12 @@ export class Sound {
     const v = 2.6 * (1 - 0.72 * k); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01 + 0.5 * k); for (let i = 1; i < 6; i++) g.gain.linearRampToValueAtTime(v * (1 - i / 6) * (0.35 + 0.8 * Math.random()), t + 0.05 + len * i / 6); g.gain.linearRampToValueAtTime(0, t + len);
     s.connect(f); f.connect(g); g.connect(this.out); const w = c.createGain(); w.gain.value = 0.5; g.connect(w); w.connect(this.verb); s.start(t, Math.random() * 3, len + 0.1);
   }
+  // Stone dragged over stone, for so many seconds, and what it does when it stops.
+  grind(len = 5, v = 1) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime + 0.02, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), n = Math.ceil(len * 11), w = c.createGain(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.5; f.type = 'bandpass'; f.frequency.value = 210; f.Q.value = 0.8; g.gain.setValueAtTime(0, t);
+    for (let i = 1; i < n; i++) { const k = i / n; g.gain.linearRampToValueAtTime(v * 1.5 * Math.min(1, k * 8) * (0.45 + 0.55 * Math.random() ** 2), t + k * len); f.frequency.linearRampToValueAtTime(150 + 160 * Math.random(), t + k * len); } g.gain.linearRampToValueAtTime(0, t + len + 0.1); s.connect(f); f.connect(g); g.connect(this.out); w.gain.value = 0.5; g.connect(w); w.connect(this.verb); s.start(t, Math.random() * 3); s.stop(t + len + 0.2);
+  }
+  thud(v = 1) { const c = this.ctx; if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(78, t); o.frequency.exponentialRampToValueAtTime(31, t + 0.5); g.gain.setValueAtTime(0.9 * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.1); o.connect(g); g.connect(this.out); g.connect(this.verb); o.start(t); o.stop(t + 1.2); }
   // kind: sand, gravel or stone. loud: 1 is an ordinary step.
   step(kind, loud, how) { this.steps?.play(kind, loud, how); }
   pluck(freq, when, v, pan = 0) { // one string

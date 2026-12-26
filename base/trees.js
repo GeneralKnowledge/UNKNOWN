@@ -18,6 +18,7 @@ export function grow(k, seed = 0.3) {
   const limb = (p, d, len, r, order, sw) => {
     const n = order ? 3 : 7; let a = p.clone(), dir = d.clone(); const pts = [a.clone()];
     for (let i = 0; i < n; i++) { dir.add(V(R() - 0.5, (R() - 0.5) * 0.5 + (order ? 0.10 - k.droop * 3 : 0.35), R() - 0.5).multiplyScalar(order ? 0.34 : 0.13)).normalize(); const b = a.clone().addScaledVector(dir, len / n), t0 = i / n, t1 = (i + 1) / n, f = t => r * (1 - 0.82 * t); wood.push([a.clone(), b.clone(), f(t0) * (order || i ? 1 : 1.5), f(t1), order, sw + t0 * 0.12 * (order + 1), sw + t1 * 0.12 * (order + 1)]); a = b; pts.push(a.clone()); }
+    const own = wood.slice(-n), way = own.map(w => w[1].clone().sub(w[0]).normalize()); own.forEach((w, i) => w.push(way[i].clone().add(way[Math.max(0, i - 1)]).normalize(), way[i].clone().add(way[Math.min(n - 1, i + 1)]).normalize())); // which way it runs at each joint, so that two pieces meet without a crack
     return pts;
   };
   const trunk = limb(top, V(0.06 * (R() - 0.5), 1, 0.06 * (R() - 0.5)), H * 0.90, k.trunk, 0, 0), at = t => { const x = Math.min(6.999, t * 7), i = Math.floor(x); return trunk[i].clone().lerp(trunk[i + 1], x - i); };
@@ -35,9 +36,9 @@ export function grow(k, seed = 0.3) {
 export function flesh({ k, wood, leaves }, fine = 1, seed = 0.5) {
   const P = [], N = [], F = [], T = [], I = [], R = rng(seed), push = (p, n, f, t) => { P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z); F.push(...f); T.push(...t); return P.length / 3 - 1; };
   let lo = 1e9, hi = 0, wide = 0; for (const [c] of leaves) { lo = Math.min(lo, c.y); hi = Math.max(hi, c.y); wide = Math.max(wide, Math.hypot(c.x, c.z)); } const mid = V(0, lerp(lo, hi, 0.42), 0), half = (hi - lo) / 2 + 1; wide += 1;
-  for (const [a, b, r0, r1, order, s0, s1] of wood) {
-    if (fine < 1 && (order > 1 || k.cone && order)) continue; const sides = fine < 1 ? 4 : order ? order > 1 ? 3 : 4 : 8, d = b.clone().sub(a).normalize(), x = V(d.z, 0, -d.x); if (x.lengthSq() < 1e-3) x.set(1, 0, 0); x.normalize(); const z = d.clone().cross(x), row = [];
-    for (const [p, r, s] of [[a, r0, s0], [b, r1, s1]]) for (let i = 0; i <= sides; i++) { const e = i / sides * 6.2832, n = x.clone().multiplyScalar(Math.cos(e)).addScaledVector(z, Math.sin(e)), flare = order === 0 && p.y < 0.1 ? 1 + 0.35 * Math.max(0, Math.cos(e * 5)) : 1; row.push(push(p.clone().addScaledVector(n, r * flare).add(V(0, order === 0 && p.y < 0.1 ? -0.8 : 0, 0)), n, [i / sides, 0, -1, s], [order ? 0.55 : 0.9, 0])); }
+  for (const [a, b, r0, r1, order, s0, s1, d0, d1] of wood) {
+    if (fine < 1 && (order > 1 || k.cone && order)) continue; const sides = fine < 1 ? 4 : order ? order > 1 ? 3 : 4 : 8, row = [];
+    for (const [p, r, s, d] of [[a, r0, s0, d0], [b, r1, s1, d1]]) for (let i = 0, x = order ? V(d.z, 0, -d.x) : V(1, 0, 0).addScaledVector(d, -d.x), z = (x.lengthSq() < 1e-3 ? x.set(1, 0, 0) : x).normalize() && d.clone().cross(x); i <= sides; i++) { const e = i / sides * 6.2832, n = x.clone().multiplyScalar(Math.cos(e)).addScaledVector(z, Math.sin(e)), flare = order === 0 && p.y < 0.1 ? 1 + 0.35 * Math.max(0, Math.cos(e * 5)) : 1; row.push(push(p.clone().addScaledVector(n, r * flare).add(V(0, order === 0 && p.y < 0.1 ? -0.8 : 0, 0)), n, [i / sides, 0, -1, s], [order ? 0.55 : 0.9, 0])); }
     for (let i = 0; i < sides; i++) I.push(row[i], row[i + sides + 1], row[i + 1], row[i + 1], row[i + sides + 1], row[i + sides + 2]);
   }
   const every = Math.round(1 / fine), big = fine < 1 ? Math.sqrt(every) * 0.74 : 1;
