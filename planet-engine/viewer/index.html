@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The dark planet</title>
+<meta name="claude:search" content="An interactive viewer for a planetary evolution simulator. It shows Nereid, a frozen planet without a sun, cut open to its core, with a five-billion-year timeline of its ice, ocean and heat. Drag through time, read its history, compare 400 runs, or change the planet's mass, water, radioactivity and tectonics. Dark plum page with a 3D planet.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+<header class="band">
+  <h1 id="name">Nereid, a planet without a sun</h1>
+  <p id="lede">Calculating what this planet did.</p>
+</header>
+
+<main>
+<section class="stage" aria-label="The planet now">
+  <div id="globe" role="img" aria-label="The planet cut open, showing core, mantle, ocean and ice"></div>
+  <div class="now">
+    <p id="age" aria-live="off"></p>
+    <dl id="facts"></dl>
+  </div>
+</section>
+
+<section class="band time" aria-label="Timeline">
+  <div class="head"><h2>Its water through time</h2><div id="legend" class="legend"></div></div>
+  <div id="column" tabindex="0" role="slider" aria-label="Time" aria-valuemin="0" aria-valuemax="5000"><svg></svg><div id="tip" hidden></div></div>
+  <div class="jumps">
+    <button id="play">Play</button>
+    <span id="jumps"></span>
+  </div>
+</section>
+
+<section class="band split">
+  <div>
+    <h2>Planetary history</h2>
+    <p class="quiet">Written by the simulation from what happened in this run. Choose a line to go there.</p>
+    <ol id="history"></ol>
+  </div>
+  <div>
+    <h2>Change the planet</h2>
+    <p class="quiet">Each setting is a separate simulation of the same engine, run in advance.</p>
+    <div id="controls"></div>
+    <button id="reset">Back to Nereid</button>
+    <p id="verdict"></p>
+  </div>
+</section>
+
+<section class="band luck">
+  <h2 id="luckTitle"></h2>
+  <div class="split">
+    <div><div class="legend" id="aliveLegend"></div><div id="alive"><svg role="img"></svg><div class="tip" hidden></div></div></div>
+    <div>
+      <h3>What decides how long the ocean lasts</h3>
+      <div id="pull"></div>
+      <p class="quiet">Each seed draws its own value for five numbers that science does not pin down. A longer bar means that number moves the ocean's end more. Rank correlation, 0 to 1.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band trust">
+  <h2>How far to trust this</h2>
+  <div class="three">
+    <div><h3>Calculated</h3><p>Gravity, heat from radioactive decay, surface temperature, which gases freeze, pressure at the sea floor and where ice melts.</p></div>
+    <div><h3>Modelled</h3><p>How fast the rock loses heat, how thick the ice grows and when volcanoes stop. The same model gives 19 mW/m² for Mars today, where published maps say 14 to 25. For Earth it gives 40 TW, where 46 is measured, although its plate rule was matched to Earth.</p></div>
+    <div><h3>Speculative</h3><p>The energy available to microbes. It is scaled from Earth's sea floor and could be ten times too high or too low. Nereid's is under a thousandth of a percent of what photosynthesis captures on Earth.</p></div>
+  </div>
+  <p><strong>There is no life in this version.</strong> The energy figure says what microbes could live on, not that any exist. Also left out: a magnetic field, a thick hydrogen atmosphere, moons, salts passing slowly through deep ice, and any planet with a sun.</p>
+  <p class="quiet">The globe's surface pattern and lighting are decoration. A real planet this far from any star would look black. The water and ice layers are drawn several times thicker than they are, or they would be a hairline. Colours inside follow the simulated temperatures and layers.</p>
+</section>
+</main>
+<script type="module" src="viewer.js"></script>
+</body>
+</html>

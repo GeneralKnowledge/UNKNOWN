@@ -1,0 +1,179 @@
+"""Planet specification: reads a YAML file, checks it is physically possible, derives the rest."""
+
+import math
+import random
+from dataclasses import dataclass, field
+
+import yaml
+
+from .constants import (CORE_DENSITY_RATIO, CORE_MASS_FRACTION, G, M_EARTH, R_EARTH)
+
+KNOWN = {
+    "name": None,
+    "description": None,
+    "physical": {"mass_earth", "radius_earth", "surface_gravity", "magnetic_field"},
+    "orbit": {"type", "stellar_distance", "orbital_period", "surface_temperature"},
+    "interior": {"composition", "primordial_heat", "initial_mantle_temperature", "radiogenic_heat",
+                 "core_state", "tectonic_activity", "tidal_flux", "constant_heat_flux"},
+    "atmosphere": {"pressure_bar", "nitrogen", "carbon_dioxide", "methane", "other"},
+    "hydrosphere": {"surface_water", "subsurface_ocean", "ice_coverage", "ocean_depth_km", "salinity"},
+    "biology": {"abiogenesis_enabled", "initial_life", "evolution_enabled", "intelligence_enabled"},
+    "simulation": {"duration_years", "random_seed"},
+}
+
+# Accepted so that specifications stay valid as the engine grows, but nothing reads them yet.
+NOT_MODELLED = {
+    "physical": ["magnetic_field"],
+    "orbit": ["stellar_distance", "orbital_period"],
+    "interior": ["core_state"],
+    "biology": ["abiogenesis_enabled", "initial_life", "evolution_enabled", "intelligence_enabled"],
+}
+
+# How much of the plate-tectonics heat flow a planet gets; the rest behaves as one unbroken shell.
+TECTONICS = {"none": 0.0, "low": 0.0, "moderate": 0.5, "high": 1.0}
+
+# Numbers nobody knows well. Each seed draws one value of each, so many seeds show how much the
+# answer depends on them. (middle, spread, kind)
+UNCERTAIN = {
+    "mantle_viscosity": (1e20, 0.35, "log10"),      # Pa s at 1600 K
+    "initial_temperature_shift": (0.0, 75.0, "add"),  # K
+    "radiogenic_factor": (1.0, 0.15, "add"),
+    "ice_viscosity": (1e13, 0.5, "log10"),          # Pa s at the melting point
+    "vent_efficiency": (0.3, 0.4, "log10"),         # share of new crust that seawater reaches
+}
+
+
+class PlanetError(ValueError):
+    """The specification contradicts itself or physics."""
+
+
+@dataclass
+class Planet:
+    name: str
+    mass: float
+    radius: float
+    orbit: str
+    fixed_surface_temperature: float | None
+    mantle_temperature: float
+    radiogenic: float
+    plates: float
+    tidal_flux: float
+    constant_heat_flux: float | None
+    gases: dict
+    water: float
+    salinity: float
+    duration_years: float
+    seed: int
+    draws: dict
+    notes: list = field(default_factory=list)
+    spec: dict = field(default_factory=dict)
+
+    def __post_init__(self):
+        self.gravity = G * self.mass / self.radius**2
+        self.area = 4 * math.pi * self.radius**2
+        self.density = self.mass / (4 / 3 * math.pi * self.radius**3)
+        self.core_mass = CORE_MASS_FRACTION * self.mass
+        self.mantle_mass = self.mass - self.core_mass
+        self.core_radius = self.radius * (CORE_MASS_FRACTION / CORE_DENSITY_RATIO) ** (1 / 3)
+        self.mantle_depth = self.radius - self.core_radius
+        self.mantle_density = self.mantle_mass / (
+            4 / 3 * math.pi * (self.radius**3 - self.core_radius**3))
+        self.core_area = 4 * math.pi * self.core_radius**2
+        self.escape_velocity = math.sqrt(2 * G * self.mass / self.radius)
+
+
+def draw(seed):
+    """One value for each uncertain number. Seed None gives the middle of every range."""
+    rng = random.Random(seed)
+    out = {}
+    for name, (middle, spread, kind) in UNCERTAIN.items():
+        z = 0.0 if seed is None else max(-2.0, min(2.0, rng.gauss(0, 1)))
+        out[name] = middle * 10 ** (z * spread) if kind == "log10" else middle + z * spread
+    return out
+
+
+def load(path, seed="from file"):
+    with open(path, encoding="utf-8") as handle:
+        return build(yaml.safe_load(handle), seed)
+
+
+def build(spec, seed="from file"):
+    """Turn a specification into a Planet, or raise PlanetError saying what is wrong with it."""
+    spec = spec.get("planet", spec)
+    notes = []
+    for section, values in spec.items():
+        if section not in KNOWN:
+            raise PlanetError(f"unknown section '{section}'")
+        if KNOWN[section]:
+            for key in values:
+                if key not in KNOWN[section]:
+                    raise PlanetError(f"unknown setting '{section}.{key}'")
+    for section, keys in NOT_MODELLED.items():
+        for key in keys:
+            if spec.get(section, {}).get(key) is not None:
+                notes.append(f"{section}.{key} is accepted but not modelled yet")
+
+    physical, interior = spec["physical"], spec.get("interior", {})
+    mass = float(physical["mass_earth"])
+    # Rock and iron squeeze under their own weight: R ~ M^0.27 (Valencia et al. 2006).
+    expected = max(mass, 0.0) ** 0.27
+    radius = float(physical.get("radius_earth") or expected)
+    if mass <= 0 or radius <= 0:
+        raise PlanetError("mass and radius must be positive")
+    gravity = mass / radius**2
+    claimed = physical.get("surface_gravity")
+    if claimed is not None and abs(claimed / gravity - 1) > 0.05:
+        raise PlanetError(f"surface_gravity {claimed} does not fit: mass {mass} and radius {radius} "
+                          f"give {gravity:.2f} times Earth's")
+    if not 0.85 < radius / expected < 1.15:
+        raise PlanetError(f"a rock-and-iron planet of {mass} Earth masses has a radius near "
+                          f"{expected:.2f} Earth radii, not {radius}")
+    if interior.get("composition", "rocky_iron") != "rocky_iron":
+        raise PlanetError("only composition 'rocky_iron' is supported so far")
+
+    orbit = spec.get("orbit", {})
+    kind = orbit.get("type", "rogue")
+    if kind not in ("rogue", "prescribed"):
+        raise PlanetError(f"orbit type '{kind}' needs the climate module of phase 2; "
+                          "use 'rogue', or 'prescribed' with a surface_temperature")
+    if kind == "prescribed" and not orbit.get("surface_temperature"):
+        raise PlanetError("orbit type 'prescribed' needs a surface_temperature in K")
+
+    tectonics = interior.get("tectonic_activity", "low")
+    if tectonics not in TECTONICS:
+        raise PlanetError(f"tectonic_activity must be one of {', '.join(TECTONICS)}")
+    if tectonics == "moderate":
+        notes.append("tectonic_activity 'moderate' is a blend halfway between moving plates and one "
+                     "unbroken shell")
+
+    hydro = spec.get("hydrosphere", {})
+    simulation = spec.get("simulation", {})
+    chosen = simulation.get("random_seed") if seed == "from file" else seed
+    draws = draw(chosen)
+
+    air = dict(spec.get("atmosphere", {}))
+    total = float(air.pop("pressure_bar", 0.0)) * 1e5
+    if air and total and abs(sum(air.values()) - 1) > 0.02:
+        raise PlanetError(f"atmosphere fractions add up to {sum(air.values()):.2f}, not 1")
+    if air.get("other"):
+        notes.append("atmosphere.other is treated as nitrogen")
+        air["nitrogen"] = air.get("nitrogen", 0) + air.pop("other")
+    # Shares are by pressure, so each gas's column is its share times pressure over gravity.
+    g = G * mass * M_EARTH / (radius * R_EARTH) ** 2
+    gases = {name: share * total / g for name, share in air.items() if share > 0}
+
+    start = interior.get("initial_mantle_temperature")
+    if start is None:
+        start = 1600 + 400 * float(interior.get("primordial_heat", 0.75))
+    constant = interior.get("constant_heat_flux")
+    return Planet(
+        name=spec["name"], mass=mass * M_EARTH, radius=radius * R_EARTH,
+        orbit=kind, fixed_surface_temperature=orbit.get("surface_temperature"),
+        mantle_temperature=start + draws["initial_temperature_shift"],
+        radiogenic=float(interior.get("radiogenic_heat", 1.0)) * draws["radiogenic_factor"],
+        plates=TECTONICS[tectonics], tidal_flux=float(interior.get("tidal_flux", 0.0)),
+        constant_heat_flux=constant, gases=gases,
+        water=float(hydro.get("ocean_depth_km", 0.0)) * 1e3 * 1000.0,
+        salinity=float(hydro.get("salinity", 35.0)),
+        duration_years=float(simulation.get("duration_years", 4.5e9)),
+        seed=chosen, draws=draws, notes=notes, spec=spec)

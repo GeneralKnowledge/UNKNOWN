@@ -1,0 +1,37 @@
+# The dark planet from the project brief: thrown out of its solar system, no sun at all.
+planet:
+  name: "Nereid"
+  physical:
+    mass_earth: 0.35
+    radius_earth: 0.72
+    surface_gravity: 0.67
+    magnetic_field: 0.4
+  orbit:
+    type: rogue
+    stellar_distance: null
+    orbital_period: null
+  interior:
+    composition: rocky_iron
+    primordial_heat: 0.9
+    radiogenic_heat: 0.7
+    core_state: partially_liquid
+    tectonic_activity: moderate
+  atmosphere:
+    pressure_bar: 0.8
+    nitrogen: 0.65
+    carbon_dioxide: 0.15
+    methane: 0.05
+    other: 0.15
+  hydrosphere:
+    surface_water: 0.0
+    subsurface_ocean: true
+    ice_coverage: 1.0
+    ocean_depth_km: 80
+  biology:
+    abiogenesis_enabled: true
+    initial_life: false
+    evolution_enabled: true
+    intelligence_enabled: true
+  simulation:
+    duration_years: 5000000000
+    random_seed: 12345

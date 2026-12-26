@@ -1,0 +1,7 @@
+# A check: Mars's rock under a fixed surface temperature, one unbroken shell.
+planet:
+  name: "Mars's interior"
+  physical: {mass_earth: 0.107, radius_earth: 0.532}
+  orbit: {type: prescribed, surface_temperature: 215}
+  interior: {tectonic_activity: none, radiogenic_heat: 1.0, primordial_heat: 0.6}
+  simulation: {duration_years: 4560000000}

@@ -1,0 +1,8 @@
+# A check, not a climate: Earth's rock under a fixed surface temperature.
+planet:
+  name: "Earth's interior"
+  physical: {mass_earth: 1.0, radius_earth: 1.0}
+  orbit: {type: prescribed, surface_temperature: 288}
+  interior: {tectonic_activity: high, radiogenic_heat: 1.0, primordial_heat: 0.75}
+  hydrosphere: {ocean_depth_km: 2.7}
+  simulation: {duration_years: 4560000000}

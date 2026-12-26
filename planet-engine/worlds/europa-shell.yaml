@@ -1,0 +1,8 @@
+# A check: a small icy moon under a fixed surface temperature, with a fixed heat flow from below.
+planet:
+  name: "Europa's ice"
+  physical: {mass_earth: 0.00804, radius_earth: 0.245}
+  orbit: {type: prescribed, surface_temperature: 100}
+  interior: {constant_heat_flux: 0.025}
+  hydrosphere: {ocean_depth_km: 100}
+  simulation: {duration_years: 1000000000}

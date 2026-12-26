@@ -1,0 +1,14 @@
+[project]
+name = "planetengine"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["pyyaml"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["planetengine", "planetengine.modules"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
