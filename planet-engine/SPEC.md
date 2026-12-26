@@ -84,7 +84,7 @@ Left out of the climate: seasons, planets that keep one face to their star, the 
 
 How solid is that? Whether life starts is mostly our own dial. That it lasts leans on one assumption, that the cracks stay wet and warm. It does not lean on the size of the supply: with a tenth, a hundredth and a thousandth of the hydrogen, four of four runs still ended alive, with living matter shrinking in step (tested before larger bodies were added).
 
-**First look at B.** Thalassa has half Earth's mass, 12 km of water and no land, slightly nearer to a sun like ours. Its oceans boil in every run so far, mostly between 3.4 and 4.7 billion years. More carbon from volcanoes means an earlier end: a warmer start leaves less room for a brightening sun. In 13 full histories life started in 8, learned to use light in all 8, and grew bodies large enough to see in 4. The air never kept 1% of Earth's oxygen. The gravity comparison is still to do.
+**First look at B.** Thalassa has half Earth's mass, 12 km of water and no land, slightly nearer to a sun like ours. Its oceans boil in all 60 runs, at almost exactly 4.52 billion years. The brightening of its sun alone decides the moment; what the seeds change does not matter for it. Life started in 36 runs, learned to use light in all 36, grew bodies large enough to see in 22, and died with the oceans. In 12 the air held more than 1% of Earth's oxygen for a time. The gravity comparison is still to do.
 
 **The other worlds, 13 full histories each** (the seed in the file and seeds 1 to 12, not chosen by result):
 
