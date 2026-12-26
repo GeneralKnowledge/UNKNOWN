@@ -12,13 +12,15 @@ export function tour(g) {
   const sky = ([name, kind, ahead, T]) => ({ name, seconds: 6.5, flash: kind === 'thunder' || kind === 'tornado', set() { open(T, 0.6, kind === 'aurora' ? 0.3 : 0.06); const { x, z } = st; weather.start(kind, true); for (let i = 0; i < ahead * 10; i++) { update(0.1); st.x = x; st.z = z; } settle(); }, end: () => weather.clear() });
   const far = (name, who) => ({ name, go: 'stay', set() { open(0.2); who.start(st, who === riser ? 3000 : 2400); for (let i = 0; i < 160; i++) update(0.1); }, end: () => who.stop() });
   return [
-    ...places.filter(p => !p[0].startsWith('Secret')).map(place),
+    place(places[0]),
+    // Early, while the phone is cool: these two were the slowest on an iPhone when they came last.
+    { name: "Through the traveller's eyes", set() { open(0.3); view(true); }, end: () => view(false) },
+    { name: 'A long run over the dunes', go: 'jog', seconds: 18, set: () => open(0.15, 2.4) },
+    ...places.slice(1).filter(p => !p[0].startsWith('Secret')).map(place),
     { name: 'Inside a village house', set: inside('The village'), seconds: 11 }, { name: 'Inside the vault', set: inside('The vault', 0, 0, -5) }, { name: 'Inside the needle', set: inside('The needle') }, { name: 'Inside the mountain', set: inside('The mountain', 0, 3) },
     ...places.filter(p => p[0].startsWith('Secret')).map(place),
     { name: 'Under the middle of the three', cover: true, set: inside('Secret: the middle of the three', 0, 0, -3), seconds: 8 }, { name: 'The room it leads to', cover: true, set() { inside('Secret: the middle of the three', 0, 0, -3)(); goOn(); face(Math.PI); }, seconds: 7 },
     { name: 'Sunset', set: () => open(0.618, 1.35) }, { name: 'A clear night', set: () => open(0.80, -1.35, 0.3) }, ...RAIN.map(sky), far('Something far off', strider), far('Something that sits up', riser),
     { name: 'Resting while a day goes by', go: 'stay', seconds: 9, set() { open(0.45); hands().resting = true; }, end() { hands().resting = false; } },
-    { name: "Through the traveller's eyes", set() { open(0.3); view(true); }, end: () => view(false) },
-    { name: 'A long run over the dunes', go: 'jog', seconds: 18, set: () => open(0.15, 2.4) },
   ];
 }
