@@ -45,6 +45,9 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `roomlight.js` | Light in rooms made of blocks, worked out once as the room opens: soft shadows, dark corners, colour off the walls |
 | `blocks.js` | `Mason` builds things from six-sided blocks; the walker bumps into them |
 | `storms.js` | Blown sand, plumes, twisters, lightning |
+| `plants.js`, `trees.js`, `climbers.js`, `glsl-green.js` | Undergrowth, trees, ivy and roots, and how living ground is drawn |
+| `water.js`, `air.js`, `birds.js` | Rivers and falls; shafts of sun, pollen, rain; flocks |
+| `quality.js` | Gives up plants, shadows and clouds bit by bit when a phone falls behind |
 | `prints.js`, `scatter.js` | Footprints; stones and tufts around the walker |
 | `walker.js`, `hands.js` | Walking; keys, mouse and thumbs |
 | `shell.js`, `shell.css` | Title, pause menu, hints, saving |

@@ -26,6 +26,8 @@ export class Clip {
     this.job = null; this.next = 0;
     this.bH = new Float32Array(N * N); this.bR = new Float32Array(N * N * 2); this.bA = new Uint16Array(N * N * 4);
   }
+  // The height kept nearest to a place, for things that only need it roughly: far quicker than sample().
+  h(x, z) { let l = 1; while (l < LEVELS - 1 && Math.max(Math.abs(x / this.lv[l].s - this.lv[l].cx), Math.abs(z / this.lv[l].s - this.lv[l].cz)) > 124) l++; const s = this.lv[l].s; return this.H[l * N * N + (Math.round(z / s) & M) * N + (Math.round(x / s) & M)]; }
   touch(l) { for (const t of [this.tH, this.tA]) { t.addLayerUpdate(l); t.needsUpdate = true; } }
   row(l, iz, x0, x1, T, H, R, o) {
     const { sample, out } = this, s = this.lv[l].s, z = iz * s, r = (iz & M) * N;
