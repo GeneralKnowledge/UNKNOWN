@@ -60,7 +60,7 @@ export class Stage extends Frame {
       uO: u(Array.from({ length: LEVELS }, () => new THREE.Vector2())), uCamMod: u(new THREE.Vector2()), uCam: u(new THREE.Vector3()),
       uSun: u(sky.sun), uLight: u(sky.light), uLightCol: u(sky.lightCol), uAmbUp: u(sky.ambUp), uAmbSide: u(sky.ambSide), uSunDisc: u(sky.sunDisc),
       uDustCol: col(), uExp: u(1), uHaze: u(1 / 9000), uStorm: u(0), uTime: u(0), uNight: u(0), uFrost: u(0), uHeat: u(0), uGust: u(0.3), uWind: u(new THREE.Vector2(...wind)), uHorizon: u(0),
-      uWall: u(new THREE.Vector4(0, 1, 1, 0)), uFlash: u(new THREE.Vector4(0, 1, 0, 0)), uFlashCol: col(0.7, 0.82, 1.25), uDim: u(new THREE.Vector3(1, 1, 1)), uMan: u(new THREE.Vector4()), uCover: u(new THREE.Vector4(0, 1400, 0, 0)), uMist: u(new THREE.Vector4(0, 0, 20, 0.2)), uCloud: u(0), uStormy: u(0), uDusk: u(0),
+      uWall: u(new THREE.Vector4(0, 1, 1, 0)), uFlash: u(new THREE.Vector4(0, 1, 0, 0)), uFlashCol: col(0.7, 0.82, 1.25), uDim: u(new THREE.Vector3(1, 1, 1)), uMan: u(new THREE.Vector4()), uUnder: u(new THREE.Vector4(0, 0, 26, 1)), uCover: u(new THREE.Vector4(0, 1400, 0, 0)), uMist: u(new THREE.Vector4(0, 0, 20, 0.2)), uCloud: u(0), uStormy: u(0), uDusk: u(0),
     };
     Object.assign(this.U, uniforms); this.before = []; // called once a frame when the eye is set and before anything is drawn
     this.#ground(); this.#heavens();

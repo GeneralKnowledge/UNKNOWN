@@ -7,7 +7,7 @@ export class Sound {
     if (this.ctx) { this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     const c = this.ctx = new C(), out = this.out = c.createGain(); out.gain.value = this.vol;
-    const lim = c.createDynamicsCompressor(); lim.threshold.value = -10; out.connect(lim); lim.connect(c.destination);
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -10; out.connect(lim); lim.connect(c.destination); this.lim = lim;
     const n = c.sampleRate * 7, nb = this.noise = c.createBuffer(2, n, c.sampleRate);
     for (let k = 0; k < 2; k++) { const d = nb.getChannelData(k); let b = 0; for (let i = 0; i < n; i++) { b = b * 0.97 + (Math.random() * 2 - 1) * 0.12; d[i] = b; } for (let i = 0; i < 4000; i++) { const t = i / 4000; d[i] = d[i] * t + d[n - 4000 + i] * (1 - t); } }
     const loop = (type, f, q) => { const s = c.createBufferSource(); s.buffer = nb; s.loop = true; s.loopEnd = 7 - 4000 / c.sampleRate; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b); b.connect(g); g.connect(out); s.start(0, Math.random() * 5); return { f: b.frequency, g: g.gain }; };
@@ -23,6 +23,11 @@ export class Sound {
   }
   setVolume(v) { this.vol = v; if (this.out) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   mute(m) { if (this.ctx) m ? this.ctx.suspend() : this.ctx.resume(); }
+  // Everything heard as if through water or ringing ears: 0 is clear, 1 is only the low rumble left. s: how many seconds it takes.
+  muffle(k, s = 0.12) {
+    const c = this.ctx; if (!c || !this.veil && k <= 0) return; if (!this.veil) { const f = this.veil = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.5; f.frequency.value = 18000; this.out.disconnect(); this.out.connect(f); f.connect(this.lim); }
+    this.veil.frequency.setTargetAtTime(18000 * (420 / 18000) ** Math.min(1, k), c.currentTime, s);
+  }
   update(s) { // gust 0..1, storm 0..1, inside 0..1, slide 0..1, height above the hollows 0..1
     if (!this.ctx) return;
     const t = this.ctx.currentTime, set = (p, v, k = 0.4) => p.setTargetAtTime(v, t, k), o = 1 - 0.8 * s.inside;
