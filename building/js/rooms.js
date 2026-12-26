@@ -33,7 +33,7 @@ const paint = c => S(M.PLASTER, c), metal = c => S(M.METAL, c), cloth = c => S(M
 function panel(d, L, x, y, z, w, l, k = 1) { const c = L.light, off = d.r() < 0.1; d.box(x - w / 2 - 0.05, x + w / 2 + 0.05, y - 0.05, y, z - l / 2 - 0.05, z + l / 2 + 0.05, metal(0xd8d8d0), { solid: false, shade: false, skip: 'Yy' }); d.box(x - w / 2, x + w / 2, y - 0.045, y, z - l / 2, z + l / 2, G(c, off ? 0.12 : 1), { solid: false, skip: 'YxXzZ' }); if (!off) d.light(x, y - 0.06, z, [w / 2, 0, l / 2], [0, -1, 0], c.map(v => v * 15 * k)); }
 function pendant(d, L, x, top, y, z, k = 1, shade = 0x2f3b38) { d.box(x - 0.012, x + 0.012, y + 0.2, top, z - 0.012, z + 0.012, metal(0x22), { solid: false, shade: false, skip: 'yY' }); d.tube('y', x, y + 0.02, z, 0.2, 0.24, metal(shade), { n: 12 }); d.box(x - 0.13, x + 0.13, y - 0.03, y + 0.015, z - 0.13, z + 0.13, G(L.light), { solid: false, skip: 'Y' }); d.light(x, y - 0.08, z, [0.12, 0, 0.12], [0, -1, 0], L.light.map(v => v * 95 * k)); }
 function sconce(d, L, k = 1) { d.box(-0.05, 0.05, 1.72, 1.95, 0, 0.09, metal(0x8a6a35), { solid: false, shade: false }); d.box(-0.1, 0.1, 1.9, 2.12, 0.06, 0.24, G(L.light, 0.9), { solid: false }); d.light(0, 2.0, 0.34, [0.06, 0.08, 0.02], null, L.light.map(v => v * 1.7 * k)); }
-function floorLamp(d, L, x, z, k = 1) { d.tube('y', x, 0, z, 0.03, 0.16, metal(0x3b3024)); d.box(x - 0.015, x + 0.015, 0, 1.4, z - 0.015, z + 0.015, metal(0x3b3024), { solid: false, shade: false }); d.box(x - 0.17, x + 0.17, 1.38, 1.68, z - 0.17, z + 0.17, G([1, 0.72, 0.42], 0.8), { solid: false }); d.light(x, 1.52, z, [0.1, 0.1, 0.1], null, [1, 0.68, 0.36].map(v => v * 2.6 * k)); d.solids.push(...post(d, x, z)); }
+function floorLamp(d, L, x, z, k = 1) { d.item('lamp', () => { d.tube('y', x, 0, z, 0.03, 0.16, metal(0x3b3024)); d.box(x - 0.015, x + 0.015, 0, 1.4, z - 0.015, z + 0.015, metal(0x3b3024), { solid: false, shade: false }); d.box(x - 0.17, x + 0.17, 1.38, 1.68, z - 0.17, z + 0.17, G([1, 0.72, 0.42], 0.8), { solid: false }); d.light(x, 1.52, z, [0.1, 0.1, 0.1], null, [1, 0.68, 0.36].map(v => v * 2.6 * k)); d.solids.push(...post(d, x, z)); }); }
 const post = (d, x, z) => { const a = d.point(x, 0, z), lo = [a[0] - 0.1, a[1], a[2] - 0.1], hi = [a[0] + 0.1, a[1] + 1.7, a[2] + 0.1]; return [{ lo, hi, planes: [[1, 0, 0, hi[0]], [-1, 0, 0, -lo[0]], [0, 1, 0, hi[1]], [0, -1, 0, -lo[1]], [0, 0, 1, hi[2]], [0, 0, -1, -lo[2]]] }]; };
 const ceilingGrid = (d, L, e, gap = 3, w = 1.2, l = 0.6, k = 1) => { const nx = Math.max(1, Math.round((e.x1 - e.x0) / gap)), nz = Math.max(1, Math.round((e.z1 - e.z0) / gap)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) panel(d, L, e.x0 + (i + 0.5) * (e.x1 - e.x0) / nx, e.y1, e.z0 + (j + 0.5) * (e.z1 - e.z0) / nz, w, l, k); };
 
@@ -60,6 +60,8 @@ const F = {
     for (let i = 0; i < 5; i++) { const w = 1.05 - i * 0.21, y = i * 0.31; for (const k of [-1, 1]) { const a = d.point(k * w - 0.05, y, 0.03), b = d.point(k * w + 0.05, y + 0.27, 2.27), lo = a.map((v, j) => Math.min(v, b[j])), hi = a.map((v, j) => Math.max(v, b[j])); d.blocks.push(...lo, ...hi); if (i < 3) d.wallOff(lo, hi); } }
     for (const z of [0.02, 2.24]) d.box(-0.02, 0.02, 0, 1.7, z, z + 0.04, wood(0x6b4526), { solid: false, shade: false }); d.box(-0.42, 0.42, 0, 0.1, 0.2, 2.1, cloth(0x6b5a3f), { solid: false }); d.box(-0.3, 0.3, 0.1, 0.2, 1.65, 2.0, cloth(0xd9d3c3), { solid: false }); d.box(-0.44, 0.44, 0.06, 0.15, 0.2, 1.4, cloth(0x4b5f6b), { solid: false }); },
 };
+
+for (const [k, f] of Object.entries(F)) F[k] = (d, ...a) => d.item(k, () => f(d, ...a)); // each is one thing, which can be taken apart
 
 // ---------------------------------------------------------------- the rooms
 const mid = (d, L, x0, x1, z0, z1, h, o) => { d.zone(x0, x1, z0, z1, 0, h, { floor: L.floor, ceil: L.ceil, wall: bands(L), ...o }); return d.zones[d.zones.length - 1]; };
@@ -115,7 +117,7 @@ const DRAW = {
   waiting(d, L, n) {
     const r = d.r, W = 7 + r() * 4, l = 6.5 + r() * 4, h = L.h + 0.1, e = rect(d, L, W, l, h); d.choose(n, [], d.around(e.x0, e.x1, e.z0, e.z1)); ceilingGrid(d, L, e, 3.2);
     d.against(e, 2.6, 0.9, () => { d.box(-1.3, 1.3, 0, 1.02, 0.45, 0.85, L.wood); d.box(-1.3, 1.3, 1.02, 1.07, 0.38, 0.92, L.low, { solid: false }); d.box(-1.3, 1.3, 1.07, 2.1, 0.5, 0.52, S(M.PLASTER, 0x24302d), { shade: false }); });
-    const m = 3 + r.int(0, 2); for (const s of [-1, 1]) if (d.fits(-m * 0.29, m * 0.29, s < 0 ? -1.0 : 0.02, s < 0 ? -0.02 : 1.0, 0)) for (let i = 0; i < m; i++) d.at((i - (m - 1) / 2) * 0.56, 0, s * 0.04, s < 0 ? 2 : 0, () => { F.chair(d, L.dado, metal(IRON)); const p = d.point(0, 0, 0.25); d.solids.push(...post({ point: () => p }, 0, 0)); });
+    const m = 3 + r.int(0, 2); for (const s of [-1, 1]) if (d.fits(-m * 0.29, m * 0.29, s < 0 ? -1.0 : 0.02, s < 0 ? -0.02 : 1.0, 0)) for (let i = 0; i < m; i++) d.at((i - (m - 1) / 2) * 0.56, 0, s * 0.04, s < 0 ? 2 : 0, () => d.item('chair', () => { F.chair(d, L.dado, metal(IRON)); const p = d.point(0, 0, 0.25); d.solids.push(...post({ point: () => p }, 0, 0)); }));
     if (d.fits(-0.6, 0.6, 1.9, 2.5, 0.3)) d.at(0, 0, 1.9, 0, () => F.table(d, 1.1, 0.55, 0.42, L.wood));
     d.against(e, 0.6, 0.55, () => F.fern(d)); d.against(e, 0.6, 0.1, () => F.clock(d)); wallThings(d, L, e, 3);
   },
@@ -128,11 +130,11 @@ const DRAW = {
   sitting(d, L, n) {
     const r = d.r, W = 5.6 + r() * 2.4, l = 5.2 + r() * 2.2, h = L.h + 0.1, e = rect(d, L, W, l, h, { floor: r() < 0.5 ? S(M.PARQUET, 0xa8743f) : L.floor }); d.choose(n, [], d.around(e.x0, e.x1, e.z0, e.z1, 0, 1.8)); const c = r.of([0x7a3b2e, 0x4f6048, 0x8f7434, 0x3f5470, 0x6e4760]);
     d.box(-1.2, 1.2, 0, 0.014, -0.9, 0.9, S(M.PAPER, r.of([0x8a3a30, 0x37506a, 0x7a6a3a]), 0.7), { solid: false, shade: false }); d.against(e, 2.05, 0.9, () => F.sofa(d, c), 0.05, 30); for (let i = 0; i < 2; i++) d.against(e, 0.9, 0.85, () => F.armchair(d, c), 0.05); if (d.fits(-0.55, 0.55, -0.3, 0.3)) d.at(0, 0, -0.27, 0, () => F.table(d, 1, 0.55, 0.4, L.wood));
-    d.against(e, 0.5, 0.5, () => floorLamp(d, L, 0, 0.25, L.dead ? 0 : 1.5)); d.against(e, 0.5, 0.5, () => floorLamp(d, L, 0, 0.25, L.dead ? 0 : 1.2)); d.against(e, 1.3, 0.36, () => F.shelf(d, 1.2, 1.9, 0.7, L.wood)); d.against(e, 1, 0.6, () => { F.table(d, 0.8, 0.45, 0.5, L.wood); d.box(-0.32, 0.32, 0.5, 1, 0.03, 0.42, wood(0x5b3820)); d.box(-0.26, 0.14, 0.56, 0.94, 0.42, 0.43, paint(0x1a2422), { solid: false, shade: false }); }); for (let i = 0; i < 3; i++) d.against(e, 0.9, 0.06, () => F.picture(d, 0.75, 0.55)); pendant(d, L, 0, h, h - 0.7, 0, 0.5, 0x7a5a34);
+    d.against(e, 0.5, 0.5, () => floorLamp(d, L, 0, 0.25, L.dead ? 0 : 1.5)); d.against(e, 0.5, 0.5, () => floorLamp(d, L, 0, 0.25, L.dead ? 0 : 1.2)); d.against(e, 1.3, 0.36, () => F.shelf(d, 1.2, 1.9, 0.7, L.wood)); d.against(e, 1, 0.6, () => d.item('television', () => { F.table(d, 0.8, 0.45, 0.5, L.wood); d.box(-0.32, 0.32, 0.5, 1, 0.03, 0.42, wood(0x5b3820)); d.box(-0.26, 0.14, 0.56, 0.94, 0.42, 0.43, paint(0x1a2422), { solid: false, shade: false }); })); for (let i = 0; i < 3; i++) d.against(e, 0.9, 0.06, () => F.picture(d, 0.75, 0.55)); pendant(d, L, 0, h, h - 0.7, 0, 0.5, 0x7a5a34);
   },
   bedroom(d, L, n) {
     const r = d.r, W = 4.4 + r() * 1.6, l = 4.6 + r() * 1.4, h = L.h, e = rect(d, L, W, l, h); d.choose(n, [], d.around(e.x0, e.x1, e.z0, e.z1, 0, 1)); const c = r.of([0x7a3b2e, 0x4f6048, 0x37506a, 0x8f7434]);
-    d.against(e, 1.1, 2.05, () => F.bed(d, c, L.wood), 0.05, 30); d.against(e, 1.25, 0.65, () => F.wardrobe(d, L.wood)); d.against(e, 0.5, 0.45, () => { d.box(-0.2, 0.2, 0, 0.5, 0.02, 0.4, L.wood); d.box(-0.08, 0.08, 0.62, 0.8, 0.12, 0.28, G([1, 0.7, 0.4], L.dead ? 0.05 : 0.8), { solid: false }); d.box(-0.02, 0.02, 0.5, 0.62, 0.18, 0.22, metal(0x6a5030), { solid: false }); d.light(0, 0.72, 0.36, [0.05, 0.05, 0.05], null, [1, 0.68, 0.36].map(v => v * 2)); }); d.against(e, 0.5, 0.5, () => F.chair(d, c, L.wood)); d.against(e, 0.9, 0.06, () => F.picture(d, 0.7, 0.5)); pendant(d, L, 0, h, h - 0.5, 0, 0.35, 0x7a5a34);
+    d.against(e, 1.1, 2.05, () => F.bed(d, c, L.wood), 0.05, 30); d.against(e, 1.25, 0.65, () => F.wardrobe(d, L.wood)); d.against(e, 0.5, 0.45, () => d.item('nightstand', () => { d.box(-0.2, 0.2, 0, 0.5, 0.02, 0.4, L.wood); d.box(-0.08, 0.08, 0.62, 0.8, 0.12, 0.28, G([1, 0.7, 0.4], L.dead ? 0.05 : 0.8), { solid: false }); d.box(-0.02, 0.02, 0.5, 0.62, 0.18, 0.22, metal(0x6a5030), { solid: false }); d.light(0, 0.72, 0.36, [0.05, 0.05, 0.05], null, [1, 0.68, 0.36].map(v => v * 2)); })); d.against(e, 0.5, 0.5, () => F.chair(d, c, L.wood)); d.against(e, 0.9, 0.06, () => F.picture(d, 0.7, 0.5)); pendant(d, L, 0, h, h - 0.5, 0, 0.35, 0x7a5a34);
   },
   washroom(d, L, n) {
     const r = d.r, W = 4.6 + r() * 2, l = 5 + r() * 2, h = 2.85, white = S(M.TILE, 0xdfe2da), e = rect(d, L, W, l, h, { floor: S(M.TILE, 0x8f9a94, 1), wall: [{ to: 1.5, ...S(M.TILE, L.dado) }, { to: 99, ...white }] }); d.choose(n, [], d.around(e.x0, e.x1, e.z0, e.z1, 0, 1.2)); const por = S(M.TERRAZZO, 0xf2f2ec);
@@ -144,26 +146,26 @@ const DRAW = {
     for (let x = e.x0 + 3; x < e.x1 - 2.4; x += 2.3 + PASS) for (let z = e.z0 + 2.9; z < e.z1 - 2.6; z += 2.4 + PASS) { const k = r(); if (k < 0.35 && d.fits(x - 1.05, x + 1.05, z - 1.05, z + 1.05)) { d.tube('y', x, 0, z, 2.7, 1, metal(rust), { n: 16, solid: true }); d.tube('y', x, 0.5, z, 0.08, 1.04, metal(IRON), { n: 16, caps: false }); d.tube('y', x, 2.0, z, 0.08, 1.04, metal(IRON), { n: 16, caps: false }); d.tube('y', x, 2.7, z, h - 2.7, 0.18, metal(0x9a9a90)); }
       else if (k < 0.75 && d.fits(x - 0.8, x + 0.8, z - 1.2, z + 1.2)) { d.box(x - 0.8, x + 0.8, 0, 0.2, z - 1.2, z + 1.2, L.floor); d.tube('z', x, 0.95, z - 1, 2, 0.6, metal(L.dado), { n: 14, solid: true, caps: false }); d.box(x - 0.42, x + 0.42, 0.53, 1.37, z - 1.02, z + 1.02, metal(L.dado), { solid: false, skip: 'xXyY' }); d.tube('y', x, 1.5, z + 0.4, h - 1.5, 0.12, metal(rust)); d.box(x - 0.2, x + 0.2, 1.5, 1.8, z - 0.5, z - 0.2, metal(IRON), { solid: false }); } }
     for (let i = 0; i < 5; i++) { const y = h - 0.4 - i * 0.24, a = 0.06 + r() * 0.13; if (i % 2) d.tube('x', e.x0, y, e.z0 + 0.4 + r() * (l - 0.8), W, a, metal(r.of([rust, 0x7b868a, 0x9a8a5a])), { n: 8, caps: false }); else d.tube('z', e.x0 + 0.4 + r() * (W - 0.8), y, e.z0, l, a, metal(r.of([rust, 0x7b868a, L.dado])), { n: 8, caps: false }); }
-    const nx = Math.round(W / 4.5), nz = Math.round(l / 4.5); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) pendant(d, L, e.x0 + (i + 0.5) * W / nx, h, h - 1.1, e.z0 + (j + 0.5) * l / nz, 1.7); d.against(e, 1.3, 0.4, () => { d.box(-0.6, 0.6, 0.5, 2, 0, 0.3, metal(0x5f6a62)); for (let i = 0; i < 6; i++) d.box(-0.5 + i * 0.17, -0.4 + i * 0.17, 1.6, 1.7, 0.3, 0.32, G(i % 3 ? [0.1, 0.5, 0.2] : [0.9, 0.15, 0.05], L.dead ? 0.02 : 1), { solid: false }); }); d.against(e, 1, 0.5, () => F.locker(d, L.dado));
+    const nx = Math.round(W / 4.5), nz = Math.round(l / 4.5); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) pendant(d, L, e.x0 + (i + 0.5) * W / nx, h, h - 1.1, e.z0 + (j + 0.5) * l / nz, 1.7); d.against(e, 1.3, 0.4, () => d.item('switchboard', () => { d.box(-0.6, 0.6, 0.5, 2, 0, 0.3, metal(0x5f6a62)); for (let i = 0; i < 6; i++) d.box(-0.5 + i * 0.17, -0.4 + i * 0.17, 1.6, 1.7, 0.3, 0.32, G(i % 3 ? [0.1, 0.5, 0.2] : [0.9, 0.15, 0.05], L.dead ? 0.02 : 1), { solid: false }); })); d.against(e, 1, 0.5, () => F.locker(d, L.dado));
   },
   store(d, L, n) {
     const r = d.r, W = 9 + r() * 7, l = 9 + r() * 7, h = 4 + r() * 1.5, e = rect(d, L, W, l, h); d.choose(n, [], d.around(e.x0, e.x1, e.z0, e.z1)); const orange = metal(r.of([0xb5532a, 0x3a5f86, 0x5f6a62])), beam = metal(0xc08a2e), box = () => paint(r.of([0xa9825a, 0xb8936a, 0x97744e, 0x8d8f86]));
     for (let x = e.x0 + 2.2; x < e.x1 - 2; x += 1.1 + PASS + 0.35) for (let z = e.z0 + 2; z < e.z1 - 2.5; z += 2.42) if (d.fits(x, x + 1.1, z, z + 2.4, 0)) {
-      for (const [a, b] of [[0, 0], [1.02, 0], [0, 2.32], [1.02, 2.32]]) d.box(x + a, x + a + 0.08, 0, 3.1, z + b, z + b + 0.08, orange, { skip: 'yY' }); for (const y of [0.12, 1.25, 2.4]) { d.box(x, x + 1.1, y, y + 0.09, z, z + 2.4, beam); for (let k = 0; k < 3; k++) if (r() < 0.72) { const w = 0.45 + r() * 0.3, q = 0.35 + r() * 0.6; d.box(x + 0.14, x + 0.96, y + 0.09, y + 0.09 + q, z + 0.12 + k * 0.76, z + 0.12 + k * 0.76 + w, box(), { solid: y < 1, skip: 'y' }); } } }
-    ceilingGrid(d, L, e, 3.8, 0.25, 1.5, 3); for (let i = 0; i < 4; i++) d.against(e, 1, 1, () => { F.crate(d, 0.9, 0x9b7a4e); if (r() < 0.6) d.box(-0.3, 0.3, 0.765, 1.3, 0.15, 0.7, box()); });
+      for (const [a, b] of [[0, 0], [1.02, 0], [0, 2.32], [1.02, 2.32]]) d.box(x + a, x + a + 0.08, 0, 3.1, z + b, z + b + 0.08, orange, { skip: 'yY' }); for (const y of [0.12, 1.25, 2.4]) { d.box(x, x + 1.1, y, y + 0.09, z, z + 2.4, beam); for (let k = 0; k < 3; k++) if (r() < 0.72) { const w = 0.45 + r() * 0.3, q = 0.35 + r() * 0.6; d.item('carton', () => d.box(x + 0.14, x + 0.96, y + 0.09, y + 0.09 + q, z + 0.12 + k * 0.76, z + 0.12 + k * 0.76 + w, box(), { solid: y < 1, skip: 'y' })); } } }
+    ceilingGrid(d, L, e, 3.8, 0.25, 1.5, 3); for (let i = 0; i < 4; i++) d.against(e, 1, 1, () => d.item('crate', () => { F.crate(d, 0.9, 0x9b7a4e); if (r() < 0.6) d.box(-0.3, 0.3, 0.765, 1.3, 0.15, 0.7, box()); }));
   },
   baths(d, L, n) {
     const r = d.r, W = 10 + r() * 6, l = 10 + r() * 8, h = 4 + r() * 2.2, e = rect(d, L, W, l, h, { wall: [{ to: 0.12, ...L.low }, { to: 2.1, ...L.up }, { to: 2.3, ...L.low }, { to: 99, ...S(M.PLASTER, 0xdfe3da) }] }); d.choose(n, [], d.around(e.x0, e.x1, e.z0, e.z1)); const deep = { ceil: L.ceil, wall: plain(L.up), riser: plain(L.low), floor: S(M.TILE, 0xb5d6cf) };
     for (let i = 0; i < 3; i++) d.zone(e.x0 + 2.3 + i * 0.4, e.x1 - 2.3 - i * 0.4, e.z0 + 2.3 + i * 0.4, e.z1 - 2.3 - i * 0.4, -(i + 1) * 0.38, h, deep); d.keep(0, 0, W - 4.6, l - 4.6);
     d.box(e.x0 + 2.3, e.x1 - 2.3, -0.3, -0.24, e.z0 + 2.3, e.z1 - 2.3, { m: M.WATER, c: [0.12, 0.42, 0.42], s: 1 }, { solid: false, shade: false, skip: 'xXyzZ' }); d.water = [-0.24, e.x0 + 2.3, e.x1 - 2.3, e.z0 + 2.3, e.z1 - 2.3];
     for (let z = e.z0 + 2.05; z < e.z1; z += (l - 4.1) / 3) for (const x of [e.x0 + 2.05, e.x1 - 2.05]) if (h > 4.6) { if (d.fits(x - 0.2, x + 0.2, z - 0.2, z + 0.2)) d.box(x - 0.2, x + 0.2, 0, h, z - 0.2, z + 0.2, L.low, { skip: 'yY' }); }
-    const nz = Math.round(l / 4); for (let j = 0; j < nz; j++) panel(d, L, 0, h, e.z0 + (j + 0.5) * l / nz, W * 0.45, 0.8, 1.1); for (let i = 0; i < 3; i++) d.against(e, 1.6, 0.45, () => { d.box(-0.8, 0.8, 0.4, 0.46, 0.03, 0.42, L.wood); for (const x of [-0.7, 0.6]) d.box(x, x + 0.1, 0, 0.4, 0.05, 0.4, L.low); });
+    const nz = Math.round(l / 4); for (let j = 0; j < nz; j++) panel(d, L, 0, h, e.z0 + (j + 0.5) * l / nz, W * 0.45, 0.8, 1.1); for (let i = 0; i < 3; i++) d.against(e, 1.6, 0.45, () => d.item('bench', () => { d.box(-0.8, 0.8, 0.4, 0.46, 0.03, 0.42, L.wood); for (const x of [-0.7, 0.6]) d.box(x, x + 0.1, 0, 0.4, 0.05, 0.4, L.low); }));
   },
   hall(d, L, n) {
     const r = d.r, W = 13 + r() * 8, l = 15 + r() * 11, h = 6.5 + r() * 2.5, st = L.theme === 'works' ? L.floor : S(M.TERRAZZO, 0xa99f8c), e = rect(d, L, W, l, h, { floor: st, wall: [{ to: 0.25, ...L.skirt }, { to: 1.6, ...L.low }, { to: 3.4, ...L.up }, { to: 3.6, ...L.low }, { to: 99, ...L.up }] }); d.choose(n, [], d.around(e.x0, e.x1, e.z0, e.z1, 0, 3));
     const cx = W / 2 - 2.8, m = Math.round(l / 4.4); for (let j = 0; j < m; j++) for (const s of [-1, 1]) { const z = e.z0 + (j + 0.5) * l / m; if (d.fits(s * cx - 0.4, s * cx + 0.4, z - 0.4, z + 0.4)) { d.box(s * cx - 0.4, s * cx + 0.4, 0, 0.5, z - 0.4, z + 0.4, L.low); d.tube('y', s * cx, 0.5, z, h - 0.5, 0.3, L.up, { n: 14, solid: true, caps: false }); d.box(s * cx - 0.4, s * cx + 0.4, h - 0.4, h, z - 0.4, z + 0.4, L.low, { solid: false }); } }
     for (let j = 0; j < m; j++) { const z = e.z0 + (j + 0.5) * l / m; panel(d, L, 0, h, z, W * 0.32, 1.1, 1.5); if (j) d.box(e.x0, e.x1, h - 0.45, h, z - l / m / 2 - 0.15, z - l / m / 2 + 0.15, L.up, { solid: false, skip: 'xXY' }); }
-    if (r() < 0.6) { if (d.fits(-1.6, 1.6, -1.6, 1.6)) { d.box(-1.6, 1.6, 0, 0.42, -1.6, 1.6, st); d.box(-1.2, 1.2, 0.42, 0.75, -1.2, 1.2, L.low); d.tube('y', 0, 0.75, 0, 1.8, 0.35, L.up, { solid: true }); d.box(-0.5, 0.5, 2.55, 2.75, -0.5, 0.5, L.low); } } for (let i = 0; i < 6; i++) d.against(e, 1.9, 0.5, () => { d.box(-0.9, 0.9, 0.38, 0.46, 0.04, 0.46, L.wood); for (const x of [-0.8, 0.7]) d.box(x, x + 0.1, 0, 0.38, 0.06, 0.44, L.wood); });
+    if (r() < 0.6) { if (d.fits(-1.6, 1.6, -1.6, 1.6)) { d.box(-1.6, 1.6, 0, 0.42, -1.6, 1.6, st); d.box(-1.2, 1.2, 0.42, 0.75, -1.2, 1.2, L.low); d.tube('y', 0, 0.75, 0, 1.8, 0.35, L.up, { solid: true }); d.box(-0.5, 0.5, 2.55, 2.75, -0.5, 0.5, L.low); } } for (let i = 0; i < 6; i++) d.against(e, 1.9, 0.5, () => d.item('bench', () => { d.box(-0.9, 0.9, 0.38, 0.46, 0.04, 0.46, L.wood); for (const x of [-0.8, 0.7]) d.box(x, x + 0.1, 0, 0.38, 0.06, 0.44, L.wood); }));
   },
   // Where everyone starts: the one place people have made their own.
   landing(d, L) {
@@ -179,16 +181,42 @@ const DRAW = {
   },
 };
 
+// ---------------------------------------------------------------- what people build. All of it shares one cloth and one timber, so that it is
+// known at a glance from what was here before. Each stands with its back at z 0 and faces +z.
+const CANVAS = cloth(0xb0562f), TIMBER = wood(0x9b7446), STRAP = metal(0x3f474a);
+export const THINGS = {
+  lamp(d, L) { floorLamp(d, L, 0, 0.2, 1.9); },
+  sign(d) { d.box(-0.46, 0.46, -0.19, 0.19, 0, 0.03, TIMBER, { solid: false, shade: false, skip: 'z' }); },
+  crate(d) { d.box(-0.4, 0.4, 0.04, 0.66, 0, 0.8, TIMBER); d.box(-0.42, 0.42, 0.66, 0.7, -0.02, 0.82, TIMBER, { solid: false }); for (const x of [-0.3, 0.22]) d.box(x, x + 0.08, 0, 0.71, -0.03, 0.83, STRAP, { solid: false, shade: false }); },
+  bed(d) { F.bed(d, 0xb0562f, TIMBER); },
+  screen(d) { for (const x of [-0.65, -0.03, 0.59]) d.box(x, x + 0.06, 0, 2, 0.17, 0.23, TIMBER, { solid: false, shade: false }); for (const x of [-0.65, 0.59]) d.box(x, x + 0.06, 0, 0.06, 0, 0.4, TIMBER, { solid: false, shade: false }); d.box(-0.63, 0.63, 0.12, 1.94, 0.185, 0.215, CANVAS); d.box(-0.65, 0.65, 1.94, 2, 0.17, 0.23, TIMBER, { solid: false, shade: false }); },
+  table(d) { F.table(d, 1.2, 0.7, 0.75, TIMBER); },
+  chair(d) { F.chair(d, 0xb0562f, TIMBER); },
+};
+// One of them on its own, to carry about; and the face of a sign, where its words go.
+export const piece = k => { const d = new Draft(dice(3)); THINGS[k](d, { light: [1, 0.8, 0.6] }); return d.quads; };
+export const words = () => [{ o: [-0.43, -0.16, 0.034], u: [0.86, 0, 0], v: [0, 0.32, 0], n: [0, 0, 1], m: M.SIGN, c: [1, 1, 1], s: 1, uv: [0, 0, 1, 1] }];
+// What is fitted to a doorway, seen from inside the room: z grows outward, and the wall is at -DOOR.deep.
+function fittings(d, f, braced) {
+  const w = DOOR.w / 2, z = -DOOR.deep - 0.035, flat = { solid: false, shade: false };
+  if (f.bar) { for (const [y, a, b] of [[0.32, 0.22, 0.14], [0.86, 0.12, 0.24], [1.42, 0.24, 0.12], [1.96, 0.15, 0.2]]) d.box(-w - a, w + b, y, y + 0.19, z - 0.045, z, TIMBER, { solid: false }); for (const x of [-0.42, 0.3]) d.box(x, x + 0.12, 0.05, 2.25, z - 0.085, z - 0.045, TIMBER, { solid: false }); }
+  if (f.lock) { d.box(w - 0.02, w + 0.13, 0.98, 1.2, z - 0.05, z, STRAP, flat); if (f.lock === 1) d.box(w - 0.42, w + 0.05, 1.06, 1.12, z - 0.075, z - 0.03, metal(0xb59a5a), flat); }
+  if (f.wedge) d.box(-w + 0.04, -w + 0.16, 0, 0.09, z - 0.3, z - 0.06, CANVAS, flat);
+  if (braced) { for (const s of [-1, 1]) { d.box(s < 0 ? -w - 0.16 : w, s < 0 ? -w : w + 0.16, 0, DOOR.h + 0.02, z - 0.05, z, STRAP, flat); for (const y of [0.3, 1.2, 2.05]) d.box(s < 0 ? -w - 0.12 : w + 0.04, s < 0 ? -w - 0.04 : w + 0.12, y, y + 0.08, z - 0.075, z - 0.05, metal(0xb59a5a), flat); } d.box(-w - 0.16, w + 0.16, DOOR.h - 0.02, DOOR.h + 0.09, z - 0.05, z, STRAP, flat); }
+}
+
 // The whole room, ready to be lit, drawn and walked in. beyond(i): the record of the room behind door i, asked only for open archways.
-export function build(rec, beyond) {
+// change: what people did here, { gone: [[place, kind]], put: [{ k, x, y, z, q }], doors: { i: fittings } }.
+export function build(rec, beyond, change) {
   const L = look(rec), r = dice(rec.seed), d = new Draft(r); d.look = L; DRAW[rec.kind](d, L, rec.doors.length, rec);
   if (L.dead) { for (const l of d.lights) l.rgb = l.rgb.map(v => v * 0.03); for (const q of d.quads) if (q.e) q.c = q.c.map(v => v * 0.03); }
+  if (change) { d.own = d.items.length; d.without(change.gone.filter(([i, k]) => d.items[i]?.k === k).map(([i]) => i)); for (const t of change.put) d.at(t.x, t.y, t.z, t.q, () => d.item(t.k, () => THINGS[t.k](d, { light: [1, 0.8, 0.6] }), { own: t })); }
   rec.doors.forEach((to, i) => { // plates by each door, and the light that comes through an archway
-    const p = d.doors[i]; d.at(p.x, p.y, p.z, p.q, () => { const y = DOOR.h + 0.11, z = -DOOR.deep - 0.03, w = 0.3, h = 0.135, ox = i % 2 * 0.5, oy = 1 - ((i >> 1) + 1) * 0.15; d.box(-w, w, y, y + 2 * h, z, -DOOR.deep, L.frame, { solid: false, shade: false, skip: 'zZ' }); sign(d, [w, y, z - 0.004], [-2 * w, 0, 0], [0, 2 * h, 0], [ox, oy, 0.5, 0.15], 0, i + 1); sign(d, [-DOOR.w / 2 - 0.2, 1.1, z + 0.015], [-0.62, 0, 0], [0, 0.62, 0], [i % 4 * 0.25, 0.2 - (i >> 2) * 0.2, 0.25, 0.2], 1, 0); if (to.open && beyond) d.light(0, 1.15, -DOOR.deep - 0.02, [DOOR.w / 2, 1, 0], p.q === 0 ? [0, 0, -1] : p.q === 1 ? [-1, 0, 0] : p.q === 2 ? [0, 0, 1] : [1, 0, 0], glow(beyond(i)).map(v => v * 0.6)); });
+    const p = d.doors[i]; d.at(p.x, p.y, p.z, p.q, () => { if (change?.doors[i] || to.braced) fittings(d, change?.doors[i] ?? {}, to.braced); const y = DOOR.h + 0.11, z = -DOOR.deep - 0.03, w = 0.3, h = 0.135, ox = i % 2 * 0.5, oy = 1 - ((i >> 1) + 1) * 0.15; d.box(-w, w, y, y + 2 * h, z, -DOOR.deep, L.frame, { solid: false, shade: false, skip: 'zZ' }); sign(d, [w, y, z - 0.004], [-2 * w, 0, 0], [0, 2 * h, 0], [ox, oy, 0.5, 0.15], 0, i + 1); sign(d, [-DOOR.w / 2 - 0.2, 1.1, z + 0.015], [-0.62, 0, 0], [0, 0.62, 0], [i % 4 * 0.25, 0.2 - (i >> 2) * 0.2, 0.25, 0.2], 1, 0); if (to.open && beyond) d.light(0, 1.15, -DOOR.deep - 0.02, [DOOR.w / 2, 1, 0], p.q === 0 ? [0, 0, -1] : p.q === 1 ? [-1, 0, 0] : p.q === 2 ? [0, 0, 1] : [1, 0, 0], glow(beyond(i)).map(v => v * 0.6)); });
   });
   d.finish({ frame: L.frame, sill: S(M.METAL, 0x6d6a60) });
   const x = d.zones, size = [Math.min(...x.map(z => z.x0)), Math.max(...x.map(z => z.x1)), Math.min(...x.map(z => z.z0)), Math.max(...x.map(z => z.z1))], tall = Math.max(...x.map(z => z.y1)) - Math.min(...x.map(z => z.y0));
-  return { quads: d.quads, solids: d.solids, blocks: d.blocks, lights: d.lights, doors: d.doors, zones: d.zones, edges: d.edges, size, tall, look: L, water: d.water, soft: L.floor.m === M.CARPET };
+  return { items: d.items, keep: d.doors.map(o => [o.x - Math.sin(o.yaw) * 1.1, o.z - Math.cos(o.yaw) * 1.1, o.y]), shell: d.shell, quads: d.quads, solids: d.solids, blocks: d.blocks, lights: d.lights, doors: d.doors, zones: d.zones, edges: d.edges, size, tall, look: L, water: d.water, soft: L.floor.m === M.CARPET };
 }
 function sign(d, o, u, v, uv, chalk, way) { const a = d.point(...o), p = d.point(o[0] + u[0], o[1], o[2]), U = p.map((k, i) => k - a[i]), n = d.point(o[0], o[1], o[2] - 1).map((k, i) => k - a[i]); d.quads.push({ o: a, u: U, v, n, m: M.SIGN, c: [1, 1, 1], s: 1, uv, chalk, way }); }
 // One door leaf, hung at its left edge and standing inside the room. mine and theirs: how it is painted on each side.
