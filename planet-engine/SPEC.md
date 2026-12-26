@@ -50,7 +50,7 @@ Known limit: evolution can only combine the kinds of parts the engine knows. New
 | B. The endless ocean | What lives without continents, and what does low gravity change? | Deep oceans seal off their floor where physics says so, and only gravity differs between paired runs | *Planned* |
 | C. The mountain planet | How far can flight evolve in low gravity? | Mountain height is limited by rock strength, thin air makes flight cost more, and reaching escape velocity is checked as energy per kilogram | *Planned* |
 
-**First answer to A.** For Nereid as specified, the ocean lasts about 3 billion years (1.7 to 4.0 in nine runs out of ten, 400 seeds) and loses contact with the rock at about 2. No run keeps an ocean for five. An Earth-mass planet with 20 km of water and Earth-like moving plates does keep one, in contact with rock, in the run with middle values.
+**First answer to A.** For Nereid as specified, the ocean lasts about 3 billion years (1.6 to 4.0 in nine runs out of ten, 400 seeds) and loses contact with the rock at about 2. No run keeps an ocean for five. An Earth-mass planet with 20 km of water and Earth-like moving plates does keep one, in contact with rock, in the run with middle values.
 
 ## Checks so far
 
@@ -59,7 +59,7 @@ Known limit: evolution can only combine the kinds of parts the engine knows. New
 | Mars, heat flow today | 19 mW/m² | 14 to 25 (Parro and others, 2017) |
 | Mass needed for an ocean without a sun, Earth's share of water | between 2.5 and 4.5 Earths | about 3.5 (Abbot and Switzer, 2011) |
 | The same with ten times the water | between 0.15 and 0.6 Earths | about 0.3 (same paper) |
-| Europa, stiff part of the ice shell | 24 km | 29 ± 10 km (Juno); heat flow taken from the same paper |
+| Europa, stiff part of the ice shell | 23 km | 29 ± 10 km (Juno); heat flow taken from the same paper |
 | Earth, total heat flow today | 40 TW | 46 TW; the plate rule was matched to Earth, so this is a weak check |
 
 Known weak points: the ocean's lifetime depends most on how stiff warm ice is, which is poorly known. Dense ice is taken to seal the sea floor, though salts may pass through it slowly (Hernandez and others, 2022). Freezing of dense ice releases heat that is not counted. "Moderate" tectonics is a halfway blend, not a physical theory.
