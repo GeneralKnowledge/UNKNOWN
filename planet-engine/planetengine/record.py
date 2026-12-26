@@ -119,7 +119,13 @@ def life(run):
         return len(seen) - 1
 
     moments = []
+    caught = {}
     for sample in run.samples:
+        ill = {}
+        for strain in sample["strains"]:
+            ill.setdefault(strain["host"], [0, 0])[strain["kind"] == "parasite"] += 1
+        for i, (viruses, parasites) in ill.items():
+            caught[i] = [max(a, b) for a, b in zip(caught.get(i, (0, 0)), (viruses, parasites))]
         totals = [sum(one["biomass"][h] for one in sample["lineages"]) or 1.0 for h in range(len(sample["habitats"]))]
         for one in sample["lineages"]:
             known.setdefault(one["id"], one)
@@ -156,7 +162,7 @@ def life(run):
         turns[kind] = [one["id"], shape(one), HABITATS.index(place) if place in HABITATS else home_of(one)]
     listed = chosen | {one["id"] for one in run.actors.values()} | {i for moment in moments for place in moment for i, *_ in place[2]}
     return {"count": end["next_species"] - 1, "tree": [[i, parent[i]] for i in sorted(chosen)], "moments": moments,
-            "turns": turns, "species": {i: {**species(known[i]), "forms": forms.get(i) or [form(known[i], end)]} for i in sorted(listed)}}
+            "turns": turns, "species": {i: {**species(known[i]), **({"caught": caught[i]} if i in caught else {}), "forms": forms.get(i) or [form(known[i], end)]} for i in sorted(listed)}}
 
 
 def about(world):

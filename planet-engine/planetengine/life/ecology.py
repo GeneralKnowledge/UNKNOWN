@@ -64,6 +64,8 @@ GONE = 1.0                      # mol of carbon on the whole planet; fewer count
 # bust on the way that no step of a million years could follow.
 PATIENCE = 0.003
 MOST_STEPS = 40                 # within one call of `solve`
+TRACE = 1e-7                     # of all matter that life turns over in a step: a chemical with less than this going through it may be a little off.
+                                 # Without this a few mol of sulphur, back and forth, could hold up a whole sea
 DOOMED = -6.0                   # logarithm of an amount that counts as nothing
 ELECTRONS = np.array([2.0, 0.0, 8.0, 0.0, 8.0, 4.0, -4.0, 0.0, 1.0])     # each chemical can give (or, below zero, take)
 NOTHING = -46.0                 # the same for mol/m3 of a chemical
@@ -714,6 +716,38 @@ def _back(a, order, x):
 
 
 @njit(cache=True)
+def _miss(here, old, f, m, tau, P, A, G, F, E, temperature, volume, room, light, lit_area, sinking, air_scale, dry, inflow, loss,
+          leaves, growth, net, fed, hunted, _DONOR, _ACCEPTOR, grip, kill):
+    """How far one place is from being the end of a step of `tau` years that began at `old`, written to `f`. All amounts are logarithms;
+    `leaves` is the m3 of water a year that it trades away. Returns the dead matter that sinks."""
+    b, s = np.exp(here[:m]), np.exp(here[m:])
+    fall = rates(b, s, P, A, G, F, E, temperature, volume, room, light, lit_area, sinking, air_scale, dry, growth, net, fed, hunted, _DONOR, _ACCEPTOR, grip, kill)
+    for q in range(m):
+        f[q] = here[q] - old[q] - tau * PATIENCE * growth[q]
+    for c in range(COUNT):
+        f[m + c] = room[c] * (s[c] - math.exp(old[m + c])) - tau * (inflow[c] + net[c] - loss[c] * room[c] * s[c]) + tau * leaves * s[c]
+        if c == ORGANIC:
+            f[m + c] += tau * fall
+        if c == PHOSPHATE and light > 0:       # in the lit layer living things hold much of it
+            f[m + c] += (b.sum() - np.exp(old[:m]).sum()) / CARBON_PER_PHOSPHORUS
+    return fall
+
+
+@njit(cache=True)
+def _of_place(mine, first, bites, grips):
+    """Who eats whom, and who catches what, among those that live in one place. Rows of `bites` run through every place in turn."""
+    m = len(mine)
+    E, grip = np.zeros((m, m, PIECES)), np.zeros((m, grips.shape[1]))
+    for q in range(m):
+        for v in range(m):
+            for k in range(PIECES):
+                E[q, v, k] = bites[first + mine[q], mine[v], k]
+        for strain in range(grips.shape[1]):
+            grip[q, strain] = grips[mine[q], strain]
+    return E, grip
+
+
+@njit(cache=True)
 def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, room, exchange, inflow, loss, light, lit_area,
           sinking, buried, death, air_scale, dry, glare, weight, spells, thick, falls, thrift, dt, grips, kills, _DONOR, _ACCEPTOR):
     """Carry life and water chemistry through `dt` years together. Changes biomass (habitat by species) and stock
@@ -734,6 +768,8 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
     rain, rained, usual = np.zeros(H), np.zeros(H), np.zeros((H, COUNT))
     n = L + COUNT
     mark, marked, fallen, held_then, handed_then = stock.copy(), 0.0, np.zeros(H), np.zeros((H, COUNT)), np.zeros((H, COUNT))
+    leaves = exchange.copy()
+    leaves[OPEN] = exchange.sum() - exchange[OPEN]
     facts, bites = np.zeros((H, L, 10)), np.zeros((H * L, L, PIECES))       # every place in turn
     for h in range(H):
         facts[h], met = facts_of(pairs, traits, temperature[h], volume[h], death[h], dry[h], glare[h], weight[h], thrift, spells[h], _DONOR, thick[h], falls[h])
@@ -764,62 +800,29 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                 if stock[h, c] < min(1e-13, 1e-6 * fresh):
                     now[h, count[h] + c] = math.log(0.01 * fresh)
         good, rounds, leash, last = False, 0, 3.0, 1e300
-        sizes = np.ones((H, COUNT))
-        for rounds in range(24):
-            wrong, slope = np.zeros((H, n)), np.zeros((H, n, n))
-            rain_slope = np.zeros((H, n))
+        sizes, steep, slope, rain_slope, level = np.ones((H, COUNT)), np.zeros((H, COUNT)), np.zeros((H, n, n)), np.zeros((H, n)), np.zeros((H, n))
+        stale, passes = False, np.zeros(H)
+        for turn in range(60):
+            # How far off this guess is. The slopes cost thirty times as much to find, so they are kept while they still lead there fast.
+            wrong = np.zeros((H, n))
             for h in range(H):
                 m = count[h]
                 mine = who[h, :m]
-                P, A, G, F = pairs[mine], amounts[mine], lights[mine], facts[h][mine]
-                E = np.zeros((m, m, PIECES))
-                for q in range(m):
-                    for v in range(m):
-                        for k in range(PIECES):
-                            E[q, v, k] = bites[h * L + mine[q], mine[v], k]
-                grip, kill = np.zeros((m, kills.shape[1])), np.zeros((m, kills.shape[1]))
-                for q in range(m):
-                    for strain in range(kills.shape[1]):
-                        grip[q, strain] = grips[h, mine[q], strain]
-                        kill[q, strain] = kills[mine[q], strain]
+                P, A, G, F, kill = pairs[mine], amounts[mine], lights[mine], facts[h][mine], kills[mine]
+                E, grip = _of_place(mine, h * L, bites, grips[h])
                 growth, net, fed, hunted = np.zeros(m), np.zeros(COUNT), np.zeros((m, K)), np.zeros(m)
-                first, first_rain = np.zeros(m + COUNT), 0.0
-                for v in range(-1, m + COUNT):
-                    here = now[h, :m + COUNT].copy()
-                    if v >= 0:
-                        here[v] += 1e-5
-                    b, s = np.exp(here[:m]), np.exp(here[m:])
-                    fall = rates(b, s, P, A, G, F, E, temperature[h], volume[h], room[h], light[h], lit_area[h], sinking[h],
-                                 air_scale[h], dry[h], growth, net, fed, hunted, _DONOR, _ACCEPTOR, grip, kill)
-                    f = np.zeros(m + COUNT)
-                    for q in range(m):
-                        f[q] = here[q] - old[h, q] - tau * PATIENCE * growth[q]
-                    for c in range(COUNT):
-                        f[m + c] = room[h, c] * (s[c] - math.exp(old[h, m + c])) - tau * (
-                            inflow[h, c] + net[c] - loss[h, c] * room[h, c] * s[c])
-                        if h != OPEN:
-                            f[m + c] += tau * exchange[h] * s[c]
-                        if c == ORGANIC:
-                            f[m + c] += tau * fall
-                        if c == PHOSPHATE and light[h] > 0:       # in the lit layer living things hold much of it
-                            f[m + c] += (b.sum() - np.exp(old[h, :m]).sum()) / CARBON_PER_PHOSPHORUS
-                    if h == OPEN:
-                        for k in range(H):
-                            if k != OPEN:
-                                for c in range(COUNT):
-                                    f[m + c] += tau * exchange[k] * s[c]
-                    if v < 0:
-                        first, first_rain = f, fall
-                        rain[h] = fall
-                        for q in range(m):
-                            grown[h, mine[q]] = growth[q]
-                            fed_out[h, mine[q]] = fed[q]
-                            hunted_out[h, mine[q]] = hunted[q]
-                    else:
-                        for q in range(m + COUNT):
-                            slope[h, q, v] = (f[q] - first[q]) / 1e-5
-                        rain_slope[h, v] = (fall - first_rain) / 1e-5
-                wrong[h, :m + COUNT] = first
+                f = np.zeros(m + COUNT)
+                rain[h] = _miss(now[h, :m + COUNT], old[h, :m + COUNT], f, m, tau, P, A, G, F, E, temperature[h], volume[h], room[h], light[h], lit_area[h], sinking[h],
+                                air_scale[h], dry[h], inflow[h], loss[h], leaves[h], growth, net, fed, hunted, _DONOR, _ACCEPTOR, grip, kill)
+                wrong[h, :m + COUNT] = f
+                level[h, :m + COUNT] = f
+                passes[h] = 0.0
+                for c in range(COUNT):
+                    passes[h] += tau * abs(net[c])
+                for q in range(m):
+                    grown[h, mine[q]] = growth[q]
+                    fed_out[h, mine[q]] = fed[q]
+                    hunted_out[h, mine[q]] = hunted[q]
             # What each place sends to the open water.
             mo = count[OPEN]
             for h in range(H):
@@ -829,29 +832,58 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                     wrong[OPEN, mo + c] -= tau * exchange[h] * math.exp(now[h, count[h] + c])
                     wrong[h, count[h] + c] -= tau * exchange[h] * math.exp(now[OPEN, mo + c])
                 wrong[OPEN, mo + ORGANIC] -= tau * rain[h] * (1 - buried[h])
-            # How far off, compared with what is there and what passes through.
-            off = 0.0
-            for h in range(H):
-                m = count[h]
-                for q in range(m):
-                    if now[h, q] <= DOOMED and wrong[h, q] > 0:      # dying out, and as good as gone
-                        wrong[h, q] = 0.0
-                    off = max(off, 1e-3 * abs(wrong[h, q]) / (1 + tau * PATIENCE * death[h]))   # numbers may be a little off, matter not
-                for c in range(COUNT):
-                    if now[h, m + c] <= NOTHING and wrong[h, m + c] > 0:
-                        wrong[h, m + c] = 0.0
-                    amount = room[h, c] * math.exp(now[h, m + c])
-                    size = max(amount, abs(slope[h, m + c, m + c]), 1e-8 * room[h, c])
-                    off = max(off, abs(wrong[h, m + c]) / size)
-                    for v in range(m + COUNT):             # one scale for all rows keeps the elimination steady
-                        slope[h, m + c, v] /= size
-                    wrong[h, m + c] /= size
-                    sizes[h, c] = size
-            if rounds > 7 and off > 0.3 or rounds > 10 and off > 0.01:          # hopeless, a shorter step will do better
+            # First with the slopes of the round before, if there are any; new ones only if those did not bring it much closer.
+            for again in range(2):
+                if again == 1 or turn == 0:
+                    stale = False
+                    rounds += 1
+                    for h in range(H):
+                        m = count[h]
+                        mine = who[h, :m]
+                        P, A, G, F, kill = pairs[mine], amounts[mine], lights[mine], facts[h][mine], kills[mine]
+                        E, grip = _of_place(mine, h * L, bites, grips[h])
+                        growth, net, fed, hunted = np.zeros(m), np.zeros(COUNT), np.zeros((m, K)), np.zeros(m)
+                        for v in range(m + COUNT):
+                            f, here = np.zeros(m + COUNT), now[h, :m + COUNT].copy()
+                            here[v] += 1e-5
+                            fall = _miss(here, old[h, :m + COUNT], f, m, tau, P, A, G, F, E, temperature[h], volume[h], room[h], light[h], lit_area[h], sinking[h],
+                                         air_scale[h], dry[h], inflow[h], loss[h], leaves[h], growth, net, fed, hunted, _DONOR, _ACCEPTOR, grip, kill)
+                            for q in range(m + COUNT):
+                                slope[h, q, v] = (f[q] - level[h, q]) / 1e-5
+                            rain_slope[h, v] = (fall - rain[h]) / 1e-5
+                        for c in range(COUNT):
+                            steep[h, c] = abs(slope[h, m + c, m + c])
+                # How far off, compared with what is there and what passes through.
+                off = 0.0
+                for h in range(H):
+                    m = count[h]
+                    for q in range(m):
+                        if now[h, q] <= DOOMED and wrong[h, q] > 0:      # dying out, and as good as gone
+                            wrong[h, q] = 0.0
+                        off = max(off, 1e-3 * abs(wrong[h, q]) / (1 + tau * PATIENCE * death[h]))   # numbers may be a little off, matter not
+                    for c in range(COUNT):
+                        if now[h, m + c] <= NOTHING and wrong[h, m + c] > 0:
+                            wrong[h, m + c] = 0.0
+                        size = max(room[h, c] * math.exp(now[h, m + c]), steep[h, c], 1e-8 * room[h, c], TRACE * passes[h])
+                        off = max(off, abs(wrong[h, m + c]) / size)
+                if off < 1e-5 or turn == 0 or again == 1 or stale and off < 0.1 * last or not stale and off < 0.03 * last:
+                    break
+            if rounds > 8 and off > 0.3 or rounds > 11 and off > 0.01:          # hopeless, a shorter step will do better
                 break
-            if off < 1e-5 or rounds >= 12 and off < 1e-4:
+            if off < 1e-5 or rounds >= 13 and off < 1e-4:
                 good = True
                 break
+            if rounds >= 24:
+                break
+            for h in range(H):
+                m = count[h]
+                for c in range(COUNT):
+                    if not stale:                          # one scale for all rows keeps the elimination steady
+                        sizes[h, c] = max(room[h, c] * math.exp(now[h, m + c]), steep[h, c], 1e-8 * room[h, c], TRACE * passes[h])
+                        for v in range(m + COUNT):
+                            slope[h, m + c, v] /= sizes[h, c]
+                    wrong[h, m + c] /= sizes[h, c]
+            stale = True
             leash = min(3.0, 2.0 * leash) if off < 2 * last else max(0.05, 0.3 * leash)
             last = off
             # One Newton step. Places touch only the open water, so solve each on its own, then the open water.
@@ -906,7 +938,7 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                 usual[h, c] += amount * tau
                 # What the flows really leave behind differs a little. A place that is flushed in days holds so little that
                 # this remainder would drown it, so there it goes to the open water, which is where the flush went.
-                rest = -wrong[h, m + c] * sizes[h, c]
+                rest = -wrong[h, m + c]
                 if abs(rest) < 0.01 * amount * room[h, c]:
                     stock[h, c] = amount + rest / room[h, c]
                 else:
@@ -922,7 +954,7 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
         rained += rain * tau
         if steps <= MOST_STEPS // 2:
             mark, marked, fallen, held_then, handed_then = stock.copy(), done, rained.copy(), usual.copy(), handed.copy()
-        tau *= 10.0 if rounds < 8 else 3.0
+        tau *= 10.0 if rounds < 9 else 3.0
     if marked < done < dt:
         # Life that keeps swinging never lets the steps grow long. Then the second half of what was followed, when the
         # first upheaval is over, stands for the rest: carry its drift on, as far as nothing changes by more than half.

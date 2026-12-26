@@ -164,14 +164,19 @@ def total(genome, kind):
     return sum(part["amount"] for part in genome["parts"] if part["kind"] == kind)
 
 
+MEASURED = ("intake", "mouth", "swimmer", "sensor", "armour", "glue", "folds", "frame", "skin", "rest", "wings", "guard", "roles")
+
+
 def body(genome):
     """Measurements that follow from the parts."""
-    cells, long = 2 ** min(MOST_DOUBLINGS, total(genome, "glue")), genome.get("long", 1.0)
-    return {"cells": cells, "body_radius": genome["radius"] * cells ** (1 / 3),
-            "intake": total(genome, "intake"), "mouth": total(genome, "mouth"),
-            "speed": 1 / (1 / max(1e-12, total(genome, "swimmer")) + 1 / (FASTEST * 2 * genome["radius"] * cells ** (1 / 3) * long)), "sensor": total(genome, "sensor"),
-            "armour": total(genome, "armour"), "glue": total(genome, "glue"), "folds": total(genome, "folds"),
-            "frame": total(genome, "frame"), "skin": total(genome, "skin"), "rest": total(genome, "rest"), "wings": total(genome, "wings"), "guard": total(genome, "guard"), "roles": total(genome, "roles"), "long": long} | limbs(genome)
+    sums = dict.fromkeys(MEASURED, 0)
+    for part in genome["parts"]:
+        if part["kind"] in sums:
+            sums[part["kind"]] += part["amount"]
+    cells, long = 2 ** min(MOST_DOUBLINGS, sums["glue"]), genome.get("long", 1.0)
+    big = genome["radius"] * cells ** (1 / 3)
+    speed = 1 / (1 / max(1e-12, sums.pop("swimmer")) + 1 / (FASTEST * 2 * big * long))
+    return {"cells": cells, "body_radius": big, "speed": speed, "long": long, **sums, **limbs(genome)}
 
 
 def donor_name(donor):

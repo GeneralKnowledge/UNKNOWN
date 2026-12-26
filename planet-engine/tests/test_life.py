@@ -132,26 +132,40 @@ PHOSPHORUS = {PHOSPHATE: 1, ORGANIC: 1 / CARBON_PER_PHOSPHORUS}
 ELECTRONS = {HYDROGEN: 2, METHANE: 8, SULPHIDE: 8, ORGANIC: 4, OXYGEN: -4, IRON: 1}      # against CO2, sulphate, water
 
 
-def balance(spots, group):
-    """What comes in less what goes out, as a share of what comes and goes, for settled spots."""
+def ledger(group, spans, monkeypatch):
+    """What came in, less what went out, less what is kept, as a share of all three, for every call of the solver."""
+    weight = np.array([group.get(c, 0) for c in range(COUNT)])
+    solver, errors = ecology.solve, []
+
+    def solve(*given):
+        before, stock, room, inflow, loss, buried, dt = given[1].copy(), given[1], given[8], given[10], given[11], given[15], given[25]
+        found = solver(*given)
+        rain, done, usual, owed = found[3], found[5], found[6], found[7]
+        lost = buried if len(stock) > 1 else np.ones(1)         # from a place on its own all that sinks is handed on
+        came = (weight * inflow).sum() * done
+        went = (weight * loss * usual * room).sum() * done + group.get(ORGANIC, 0) * (rain * lost).sum() * dt
+        kept = (weight * room * (stock - before)).sum() + (weight * owed).sum()
+        size = (abs(weight) * (inflow + loss * usual * room)).sum() * done + (abs(weight) * room * abs(stock - before)).sum()
+        errors.append(abs(came - went - kept) / size)
+        return found
+
+    monkeypatch.setattr(ecology, "solve", solve)
+    spots = sunlit()
     biomass = np.full((len(spots), len(CROWD)), 1e6)
-    calm = 0
-    while calm < 12:                                    # until nothing piles up or runs down any more
-        biomass, stock, _, _, _, rain, _, followed = ecology.settle(CROWD, biomass, spots, 40.0, 1e8)
-        calm = calm + 1 if followed == 1 else 0
+    for years in spans:
+        biomass, stock, *_ = ecology.settle(CROWD, biomass, spots, 40.0, years)
         for h, now in zip(spots, stock):
             h.stock = list(now)
-    flows = [weight * h.inflow[c] for h in spots for c, weight in group.items()]
-    flows += [-weight * h.loss[c] * now[c] * (h.volume + h.air[c]) for h, now in zip(spots, stock) for c, weight in group.items()]
-    flows += [-group.get(ORGANIC, 0) * r * h.buried for h, r in zip(spots, rain)]
-    return sum(flows) / sum(abs(x) for x in flows), biomass
+    return errors, biomass
 
 
 @pytest.mark.parametrize("group", [CARBON, SULPHUR, PHOSPHORUS, ELECTRONS], ids=["carbon", "sulphur", "phosphorus", "electrons"])
-def test_life_neither_makes_nor_loses_matter(group):
-    """Once a sunlit sea has settled, as much of each element leaves as arrives, and as many electrons."""
-    left, biomass = balance(sunlit(), group)
-    assert biomass[3].sum() > 1e12 and abs(left) < 0.002
+def test_life_neither_makes_nor_loses_matter(group, monkeypatch):
+    """What arrives either leaves or is still there, for each element and for electrons, in an upheaval as in a calm sea.
+    The first years are held to less: bodies hold phosphorus too, and the ledger counts only the water."""
+    errors, biomass = ledger(group, [1e3, 1e5, 1e6] + [1e8] * 12, monkeypatch)
+    assert biomass[3].sum() > 1e12
+    assert max(errors) < 0.005 and max(errors[-18:]) < 1e-6
 
 
 def test_oxygen_comes_only_from_splitting_water_with_light():

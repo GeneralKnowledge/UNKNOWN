@@ -20,12 +20,12 @@ from planetengine.record import short  # noqa: E402
 
 SHOWN = range(1, 13)      # full runs to look into, besides the seed in the world file; not chosen by result
 LIFE_EVENTS = ("life", "settles rock", "settles open water", "settles land", "light", "light 5", "oxygen", "hunters", "bodies", "visible",
-               "handful", "land bodies", "large hunters", "back to sea", "snowball")
+               "handful", "land bodies", "large hunters", "back to sea", "snowball", "settles high ground", "settles clouds", "flight", "roles", "plague")
 
 
 # For each world: how many seeds to count over, and the event that ends its good years.
 WORLDS = {"nereid": (200, "ocean_ends"), "thalassa": (60, "steam"), "skerra": (60, "steam"), "isfell": (60, "ocean_ends"),
-          "ondra": (60, "steam"), "earth": (60, "steam")}
+          "ondra": (60, "steam"), "earth": (60, "steam"), "garden": (60, "steam")}
 
 
 def quantile(values, share):
