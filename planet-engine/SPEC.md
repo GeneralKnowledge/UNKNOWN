@@ -24,7 +24,7 @@ Each layer knows only the ones below it. The engine cannot tell that it is part 
 
 ## Scenarios
 
-A scenario is a file of circumstances with room to vary: "a planet without a star, 0.2 to 5 Earth masses, water 3 to 100 km deep". It never asks for a kind of life. Fifteen run today. One more, the mountain world, is written down with the physics it waits for. One of them, "Anything goes", draws as widely as the engine allows.
+A scenario is a file of circumstances with room to vary: "a planet without a star, 0.2 to 5 Earth masses, water 3 to 100 km deep". It never asks for a kind of life. Seventeen run today. One more, the mountain world, is written down with the physics it waits for. One of them, "Anything goes", draws as widely as the engine allows.
 
 Every planet passes the engine's own physics check. A refused draw is kept with its reason and rolled again. A request in plain words works too (`python -m laboratory ask "..."`): fixed phrases stand for settings, and the answer lists what was assumed and what the engine cannot do yet.
 
@@ -184,6 +184,18 @@ Volcanoes add carbon dioxide and weathering takes it out, faster when it is warm
 
 **Several trees of life.** Each origin of life fixes the handedness of its molecules and its building blocks by chance, and its descendants keep them. An eater can use only 60% of a body with other blocks and 20% of one with mirrored molecules (both assumed). Newcomers get no other help or handicap: they settle only if they can grow on what the residents leave. In trial pairs that both started with life, the strangers sometimes died out, sometimes lived on beside the residents and sometimes became the larger part of life. How often each happens has not been counted yet.
 
+## Air rich in hydrogen
+
+**Heat.** Hydrogen molecules that collide absorb heat at every wavelength, so thick hydrogen lets a planet cool only from high up, where it is very cold. The engine uses one formula for this, matched to one case of [Pierrehumbert and Gaidos, 2011](https://arxiv.org/abs/1105.0021): 10 bar keeps a planet at 0 to 10 °C four to six times as far from its sun as Earth. Their cases with 40 and 100 bar then come out within a half. Without any star, about 1,000 bar keeps an Earth-sized planet above freezing with the little heat it has of its own, as [Stevenson, 1999](https://doi.org/10.1038/21811) said. Mixed with CO₂, one part in a hundred already counts ([Ramirez and Kaltenegger, 2017](https://arxiv.org/abs/1702.08618)).
+
+**Loss.** A star's hardest light drives hydrogen off, fastest when the star is young. Near a sun the air is gone within some hundred million years; beyond about five times Earth's distance it can last. Without a star it stays. Red dwarfs strip a planet faster than the engine thinks.
+
+**Life and the air.** Where such air touches open water, life can feed on the air itself. Nothing is made from nothing: four hydrogens and one CO₂ give one methane, and the carbon has to come from volcanoes, from a planet's limited store (120 parts per million of its rock). Over a few billion years life can turn most of the hydrogen into methane. Methane is taken to hold in less heat, so the planet cools. In the trials some biospheres froze their own sea this way. How much heat methane holds in under such pressure is an assumption that this result hangs on.
+
+**Oxygen** that life sets free burns with the hydrogen within a year.
+
+Two scenarios use this: a planet warm without a star, and one that is thrown out with its air and its life. Left out: hydrogen dissolved in magma, helium, and light absorbed by methane.
+
 ## Ice with holes, and moons that are kneaded
 
 **Holes in the ice.** On a planet frozen from pole to pole, light normally reaches no water. Volcanoes change that. Holding ice to a metre thick takes as much heat as a metre of ice conducts, so the open share follows from the magma that comes up. The deeper the water, the more of that heat spreads out before it reaches the ice (an assumption: a third is left after 3 km at Earth's gravity). Ice that flows in from the sides is not counted, so the holes are more likely too large than too small. Isfell keeps about one part in 6,000 of its surface open, and life learned to use the light there in 5 of 13 runs.
@@ -258,6 +270,6 @@ The page can run the engine itself, for a planet that a visitor sets up. `browse
 
 New physics, in this order. Each step makes waiting scenarios run.
 
-1. **Richer air and ground:** hydrogen that holds heat in, land with height, and air as a place to live.
+1. **Land with height**, air as a place to live, and flight.
 
 Alongside: what the engine lacks for Earth's freezes and oxygen.

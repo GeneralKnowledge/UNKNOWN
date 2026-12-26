@@ -224,7 +224,7 @@ def pond(richness, seed, steps=500):
                              life={"origin": True, "present": True, "evolves": True, "several": False})
     spots = [{"name": h.name, "temperature": h.temperature, "volume": h.volume, "exchange": h.exchange,
               "inflow": h.inflow, "loss": h.loss, "air": h.air} for h in places(6e11 * richness)]
-    state = SimpleNamespace(time=0.0, origins=0, strikes=[], arrivals=[], landed=[], struck_out=0, habitats=spots, settled={}, rain={}, lineages=[],
+    state = SimpleNamespace(time=0.0, hydrogen_moles=-1.0, overhead=[], touched="", air_weight=0.0, origins=0, strikes=[], arrivals=[], landed=[], struck_out=0, habitats=spots, settled={}, rain={}, lineages=[],
                             sleeping=[], fossils=[], next_species=1, ancestry=[], failed_origins=0, stocks={h.name: [x * h.volume for x in h.stock] for h in places(6e11)})
     life, water = Biosphere(planet), Ocean(planet)
     life.start(state)

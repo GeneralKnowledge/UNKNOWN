@@ -85,8 +85,8 @@ def test_a_rare_pair_of_facts_is_found_without_asking_for_it():
 
 def test_a_request_in_words_becomes_a_planet_and_says_what_it_assumed():
     answer = request.understand("Give me a planet where life has to survive without sunlight, with a thick insulating atmosphere and substantial geothermal activity.")
-    assert answer["spec"]["orbit"] == {"type": "rogue"} and answer["spec"]["atmosphere"]["pressure_bar"] == 15 and answer["refused"] is None
-    assert any("hydrogen" in line for line in answer["not_yet"]) and len(answer["assumed"]) >= 3
+    assert answer["spec"]["orbit"] == {"type": "rogue"} and answer["spec"]["atmosphere"]["pressure_bar"] == 500 and answer["refused"] is None
+    assert answer["spec"]["atmosphere"]["hydrogen"] == 0.95 and not answer["not_yet"] and len(answer["assumed"]) >= 3
     assert request.understand("something purple")["spec"] is None
     assert any("mountain" in line.lower() for line in request.understand("a mountain planet")["not_yet"])
     twins = request.understand("two planets side by side with asteroid impacts")

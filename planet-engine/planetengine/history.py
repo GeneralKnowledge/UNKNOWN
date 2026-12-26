@@ -76,7 +76,8 @@ class Historian:
             if new.surface_temperature > 647:
                 once("steam", "It is so hot that all the water is steam")
         if old is not None and old.sunlight > 0 and new.sunlight == 0:
-            once("star leaves", "The star is gone. No light falls on the planet any more, and its air begins to fall as snow")
+            once("star leaves", "The star is gone. No light falls on the planet any more, " + (
+                "but its thick hydrogen keeps heat in" if new.hydrogen and new.ice_mass == 0 else "and its air begins to fall as snow"))
         frozen = [gas for gas, column in new.frosts.items()
                   if column > 0.5 * (column + new.gases[gas]) and f"frost {gas}" not in self.seen]
         if frozen:
@@ -87,11 +88,15 @@ class Historian:
                                        f"and {_percent(left)} of the air is left"))
         if old is None:
             return out
-        if new.ice_thickness > 0 and new.ocean_depth > 0 and not new.band_temperatures:
+        if new.ice_thickness > 0 and new.ocean_depth > 0 and (not new.band_temperatures or new.hydrogen and new.sunlight == 0):
             once("ice", f"Ice has closed over the ocean; the surface is at {new.surface_temperature - 273.15:.0f} °C")
         for km in (1, 10, 50):
             if old.ice_thickness < km * 1000 <= new.ice_thickness:
                 once(f"ice {km}", f"The ice shell is {km} km thick")
+        if old.hydrogen > 0 and new.hydrogen == 0:
+            once("hydrogen gone", f"The last thick hydrogen has been lost to space; it is {new.surface_temperature - 273.15:.0f} °C on average")
+        if new.methane > new.hydrogen > 0 and new.lineages:
+            once("hydrogen eaten", "Life has turned most of the hydrogen in the air into methane, which holds less heat in")
         if new.ice_convecting and not old.ice_convecting:
             once("churn", "The ice shell starts to churn slowly, warm ice rising under a stiff lid")
         if old.deep_ice == 0 < new.deep_ice and new.ocean_depth > 0:
@@ -102,7 +107,7 @@ class Historian:
         if old.ocean_depth > 0 and new.ocean_depth == 0 and new.ice_thickness > 0:
             once("frozen", "The last of the ocean freezes")
         if old.ocean_depth == 0 < new.ocean_depth:
-            once("thawed", "Liquid water returns under the ice")
+            once("thawed", "Liquid water returns under the ice" if new.ice_mass else "Water rains out of the air again and fills a sea")
         self._climate(old, new, once, out)
         self._air(old, new, once)
         self._rocks(old, new, once, out)

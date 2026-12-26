@@ -43,7 +43,11 @@ MEANS = [
 NOT_YET = [
     (r"mountain|flying|flight", "mountain-world"),
 ]
-BLANKET = r"hydrogen.?(rich)?|insulating"
+# Air that keeps heat in by itself: without a star it takes hundreds of bar of hydrogen, with one far less.
+BLANKET = r"hydrogen|insulating"
+IN_THE_DARK = ({"atmosphere": {"pressure_bar": 500.0, "hydrogen": 0.95, "carbon_dioxide": 0.01}}, "Air that holds heat in without a star is read as 500 bar, nearly all hydrogen")
+UNDER_A_SUN = ({"orbit": {"stellar_distance": 4.0}, "atmosphere": {"pressure_bar": 10.0, "hydrogen": 0.9, "carbon_dioxide": 0.05}},
+               "Air that holds much heat in is read as 10 bar, most of it hydrogen, four times as far from the sun as Earth")
 PLAIN = {"physical": {"mass_earth": 1.0}, "orbit": {"type": "star", "star_mass": 1.0, "stellar_distance": 1.0},
          "interior": {"tectonic_activity": "moderate", "radiogenic_heat": 1.0}, "atmosphere": {"pressure_bar": 1.5, "carbon_dioxide": 0.2}, "hydrosphere": {"ocean_depth_km": 3.0}}
 
@@ -58,7 +62,9 @@ def understand(words):
     if spec["orbit"]["type"] == "rogue":
         spec["orbit"] = {"type": "rogue"}
     if re.search(BLANKET, said):
-        not_yet.append("Air that holds heat in without a star needs hydrogen, which the engine does not have as part of the air yet")
+        settings, note = IN_THE_DARK if spec["orbit"]["type"] == "rogue" else UNDER_A_SUN
+        spec = scenarios.merged(spec, settings)
+        assumed = [line for line in assumed if not line.startswith("Thick air")] + [note]
     known = scenarios.load_all()
     not_yet += [f"{known[name]['name']}: needs {known[name]['waits_for'][0].lower()}{known[name]['waits_for'][1:]}" for pattern, name in NOT_YET if re.search(pattern, said)]
     if not assumed:

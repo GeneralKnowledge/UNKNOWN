@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 import yaml
 
 from .constants import AU, CORE_DENSITY_RATIO, CORE_MASS_FRACTION, G, M_EARTH, M_JUPITER, M_SUN, R_EARTH
+from .air import RICH as air_rich, columns as air_columns
 from .sky import Impossible, Sky
 
 KNOWN = {
@@ -18,7 +19,7 @@ KNOWN = {
               "one_face", "impacts"},
     "interior": {"composition", "primordial_heat", "initial_mantle_temperature", "radiogenic_heat",
                  "core_state", "tectonic_activity", "tidal_flux", "constant_heat_flux"},
-    "atmosphere": {"pressure_bar", "nitrogen", "carbon_dioxide", "methane", "other"},
+    "atmosphere": {"pressure_bar", "nitrogen", "hydrogen", "carbon_dioxide", "methane", "other"},
     "hydrosphere": {"surface_water", "subsurface_ocean", "ice_coverage", "ocean_depth_km", "salinity"},
     "biology": {"abiogenesis_enabled", "initial_life", "evolution_enabled", "intelligence_enabled", "several_origins"},
     "neighbour": None,
@@ -258,6 +259,10 @@ def build(spec, seed="from file"):
     # Shares are by pressure, so each gas's column is its share times pressure over gravity.
     g = G * mass * M_EARTH / (radius * R_EARTH) ** 2
     gases = {name: share * total / g for name, share in air.items() if share > 0}
+    if air.get("hydrogen", 0) * total >= air_rich * 1e5:          # so light a gas makes a mol of air much lighter
+        gases = air_columns({name: share for name, share in air.items() if share > 0}, total, g)
+    elif gases.pop("hydrogen", None):
+        notes.append("less than 0.01 bar of hydrogen has no effect of its own")
 
     impacts = float(orbit.get("impacts", 0.0))
     if not 0 <= impacts <= 1000:

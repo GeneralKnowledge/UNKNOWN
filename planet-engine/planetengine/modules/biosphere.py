@@ -89,7 +89,7 @@ class Biosphere:
             volume = h["volume"]
             if volume > 0:
                 stock = [max(1e-15, x / (volume + air)) for x, air in zip(state.stocks[h["name"]], h["air"])]
-                out.append(Habitat(**{**h, "stock": stock}))
+                out.append(Habitat(**{**{k: v for k, v in h.items() if k not in ("given", "closing")}, "stock": stock}))
             else:
                 out.append(Habitat(h["name"], 273.0, 1.0, 0.0, [1e-15] * COUNT, [0.0] * COUNT, h["loss"]))
         if state.habitats[0]["volume"] <= 0:

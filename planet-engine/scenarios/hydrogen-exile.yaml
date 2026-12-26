@@ -1,0 +1,13 @@
+name: Thrown out with its air
+question: A far, dim planet under thick hydrogen loses its star. Does the life it grew carry on in the dark?
+planet:
+  physical: {mass_earth: {from: 1, to: 5, log: true}}
+  orbit:
+    impacts: {from: 0.3, to: 10, log: true}
+    type: star
+    star_mass: {from: 0.7, to: 1.1}
+    stellar_distance: {from: 10, to: 40, log: true}
+    star_leaves_after_years: {from: 1.0e+9, to: 3.5e+9}
+  interior: {tectonic_activity: {one_of: [moderate, high]}, radiogenic_heat: {from: 0.8, to: 2.5}}
+  atmosphere: {pressure_bar: {from: 40, to: 800, log: true}, hydrogen: {from: 0.85, to: 0.98}, carbon_dioxide: {from: 0.0005, to: 0.02, log: true}}
+  hydrosphere: {ocean_depth_km: {from: 1, to: 25, log: true}}

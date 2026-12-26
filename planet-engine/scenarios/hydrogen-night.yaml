@@ -1,0 +1,8 @@
+name: Warm without a star
+question: Thick hydrogen can hold in the little heat a planet has of its own. What lives in an open sea that has never seen light?
+planet:
+  physical: {mass_earth: {from: 0.7, to: 5, log: true}}
+  orbit: {type: rogue, impacts: {from: 0.3, to: 10, log: true}}
+  interior: {tectonic_activity: {one_of: [none, moderate, high]}, radiogenic_heat: {from: 0.4, to: 3, log: true}, primordial_heat: {from: 0.5, to: 1}}
+  atmosphere: {pressure_bar: {from: 80, to: 2000, log: true}, hydrogen: {from: 0.85, to: 0.98}, carbon_dioxide: {from: 0.0005, to: 0.02, log: true}}
+  hydrosphere: {ocean_depth_km: {from: 1, to: 60, log: true}}

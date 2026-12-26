@@ -65,6 +65,10 @@ class WorldState:
     band_highs: list = field(default_factory=list, metadata={
         "unit": "K", "trust": "modelled", "text": "Highest temperature in each band as the light slowly comes and goes"})
     ice_cover: float = q("", "modelled", "Share of the surface under ice")
+    hydrogen: float = q("bar", "modelled", "Hydrogen in air that is rich in it; 0 in ordinary air")
+    hydrogen_moles: float = q("mol/m2", "modelled", "The same as an amount, counted only on planets that began with such air", -1.0)
+    methane_moles: float = q("mol/m2", "modelled", "Methane in the air on such planets")
+    air_weight: float = q("kg/mol", "modelled", "Mean weight of a mol of air rich in hydrogen; 0 in ordinary air")
     co2: float = q("bar", "modelled", "Carbon dioxide in the air, with any that lies frozen")
     outgassing: float = q("mol/yr", "modelled", "Carbon dioxide from volcanoes")
     land: float = q("", "modelled", "Share of the surface above water")
@@ -81,6 +85,10 @@ class WorldState:
     # Chemistry
     habitats: list = field(default_factory=list, metadata={
         "unit": "", "trust": "speculative", "text": "Places where life could be, and what reaches them"})
+    overhead: list = field(default_factory=list, metadata={
+        "unit": "mol", "trust": "modelled", "text": "Hydrogen and methane in air that no open water touches"})
+    touched: str = q("", "modelled", "Which water touched the air in the last step, on planets with air rich in hydrogen", "")
+    methane_carbon: float = q("mol", "speculative", "Carbon that went from CO2 to methane in such air in the last step")
     stocks: dict = field(default_factory=dict, metadata={
         "unit": "mol", "trust": "speculative", "text": "Dissolved chemicals in each habitat"})
     hydrogen_vents: float = q("mol/yr", "speculative", "Hydrogen from water reacting with fresh rock")

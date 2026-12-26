@@ -117,11 +117,13 @@ async function start(place, mine = null, from = null) {
     const ice = v('ice_thickness'), ocean = v('ocean_depth'), deep = v('deep_ice');
     $('age').textContent = age(now);
     const lost = SUN && now >= (world.sky?.leaves ?? Infinity);
+    const airy = (v) => (F.hydrogen == null ? [] : [['Hydrogen', v('hydrogen') ? gas(v('hydrogen')) : 'too little to matter'], ['Methane', gas(v('methane'))]]);
     const facts = SUN ? [
       ['Average surface', celsius(v('surface_temperature'))],
       [world.sky?.facing ? 'Deep night side and midday point' : 'Coldest and warmest belt', v('coldest') > 360 ? 'no difference' : `${Math.round(v('coldest') - 273.15)} and ${celsius(v('warmest'))}`],
       ['Under ice', `${Math.round(v('ice_cover') * 100)}%`],
       [v('ice_cover') > 0.99 && v('co2') > 1 ? 'Carbon dioxide, much of it frozen' : 'Carbon dioxide', gas(v('co2'))],
+      ...airy(v),
       ['Oxygen', gas(v('oxygen'))],
       [world.sky?.stars.length > 1 ? 'Light of all its stars, Earth now = 100' : 'Sunlight, Earth now = 100', lost ? 'none, the star is gone' : `${Math.round(v('sunlight') / 13.61)}`],
       ['Ocean', ocean < 1 ? (v('surface_temperature') > 360 ? 'boiled away' : 'none') : `${km(ocean)} deep`],
@@ -130,7 +132,8 @@ async function start(place, mine = null, from = null) {
       ...world.giant ? [['Unevenness of its orbit', `${(v('eccentricity') * 100).toFixed(1)}%`], ['Heat from being kneaded', `${trim(v('tidal_flux') * 1000, 0)} mW/m²`]] : [],
     ] : [
       ['Surface', `${Math.round(v('surface_temperature') - 273.15)} °C`],
-      ['Ice shell', km(ice)],
+      ...F.hydrogen == null ? [] : [...airy(v), ['Carbon dioxide', gas(v('co2'))]],
+      ['Ice shell', ice < 1 ? 'none, the sea is open' : km(ice)],
       ['Liquid ocean', km(ocean)],
       ['Dense ice on the sea floor', km(deep)],
       ['Heat from below', `${trim(v('heat_flux') * 1000, 0)} mW/m²`],
@@ -146,7 +149,7 @@ async function start(place, mine = null, from = null) {
     if (chart) { const x = chart.x(now); chart.cursor.setAttribute('x1', x); chart.cursor.setAttribute('x2', x); }
     life.now(now);
     if (globe) {
-      const total = ice + ocean + deep || 1, steam = SUN && v('surface_temperature') > 360 ? 1 : 0;
+      const total = ice + ocean + deep || 1, steam = SUN && v('surface_temperature') > 360 && (F.hydrogen == null || ocean < 1) ? 1 : 0;
       // Water is a thin skin on a real planet, so its layers are drawn thicker than they are; the page says so.
       const skin = Math.min(0.2, Math.max(0.05, 0.05 + 0.13 * Math.sqrt((world.spec.hydrosphere?.ocean_depth_km ?? 0) / 80)));
       const rock = steam ? 0.995 : 1 - skin, radius = world.radius_km * 1000;
@@ -155,7 +158,7 @@ async function start(place, mine = null, from = null) {
         sea: 1 - skin * ice / total, lid: rock * v('lithosphere') / radius,
         heat: Math.min(1, Math.max(0.15, (v('mantle_temperature') - 1350) / 600)),
         melt: Math.min(1, Math.log10(1 + v('melt_rate') * 0.3)), frost: SUN && !lost ? 0 : 1,
-        steam, oneFace: world.sky?.facing ? 1 : 0, cover: SUN ? v('ice_cover') : 1, land: SUN ? Math.max(0, 1 - (1 - (world.land ?? 0)) * (ocean + ice + deep) / (F0 || 1)) : 0,
+        steam, oneFace: world.sky?.facing ? 1 : 0, cover: SUN ? v('ice_cover') : F.hydrogen != null && ice < 1 && ocean > 1 ? 0 : 1, land: SUN ? Math.max(0, 1 - (1 - (world.land ?? 0)) * (ocean + ice + deep) / (F0 || 1)) : 0,
         holes: SUN && v('ice_cover') > 0.99 && v('openings') > 0 ? Math.min(1, Math.max(0.15, (Math.log10(v('openings')) + 5) / 3)) : 0, giant: world.giant ? 1 : 0,
         size: 0.72 + 0.28 * Math.min(1, world.radius_km / 8900),
       });
@@ -210,7 +213,7 @@ async function start(place, mine = null, from = null) {
   const suns = (sky) => sky?.stars.map((star, i) => ({ mass: star.mass, near: !!star.near, wide: 0.533 * star.mass ** 0.8 / (i === 0 || star.near ? sky.distance : star.separation) }));
   const airAt = (t) => {
     const v = at(t), temperature = v('surface_temperature');
-    return SUN && v('sunlight') > 0 ? { sun: true, suns: suns(world.sky), co2: v('co2'), oxygen: v('oxygen'), methane: v('methane'), temperature, cold: v('ice_cover') > 0.9, giant: world.giant?.wide, sun_size: world.sun_size } : { sun: false, co2: 0, oxygen: 0, methane: 0, temperature, cold: true };
+    return SUN && v('sunlight') > 0 ? { sun: true, suns: suns(world.sky), co2: v('co2'), oxygen: v('oxygen'), methane: v('methane'), temperature, cold: v('ice_cover') > 0.9, giant: world.giant?.wide, sun_size: world.sun_size } : { sun: false, co2: 0, oxygen: 0, methane: 0, temperature, cold: v('ice_thickness') > 1 };
   };
   const life = createLife(data, (t) => { stop(true); now = t; drawNow(); }, airAt);
   function drawColumn() {
@@ -245,12 +248,21 @@ async function start(place, mine = null, from = null) {
 
   const beginning = (t) => (world.spec?.biology?.initial_life ? 'Life is put at its hot vents at the start' : `Life starts at its hot vents after ${age(t)}`);
   function lede() {
+    if (F.hydrogen != null) return hydrogenLede();
     if (SUN) return sunlitLede();
     const when = (kind) => world.events.find((e) => e[1] === kind)?.[0], end = `${trim(END / 1e9, 1)} billion years`;
     const frozen = when('frozen'), began = when('life'), last = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
     const water = at(0)('ocean_depth') + at(0)('ice_thickness') < 1 ? 'It has no water, and no sun.' : frozen == null ? `Its ocean stays liquid under the ice for all ${end}, without any sun.` : frozen === 0 ? 'Its water is frozen solid from the start.' : `Its ocean freezes solid after ${age(frozen)}.`;
     if (began == null) return `${water} In this run life never starts.`;
     return `${beginning(began)}. ${water} ${last ? `Something is still alive below at the end.` : `After ${end} nothing is left alive.`}`;
+  }
+
+  function hydrogenLede() {
+    const when = (kind) => world.events.find((e) => e[1] === kind)?.[0], v = at(END), gone = when('star leaves'), began = when('life'), left = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
+    const star = gone != null ? `It loses its star after ${age(gone)}. ` : SUN ? '' : 'It has no star. ';
+    const air = v('hydrogen') > 0 ? `${v('methane') > v('hydrogen') ? 'Most of its hydrogen has been turned into methane' : `Thick air with ${gas(v('hydrogen'))} of hydrogen holds its heat in`}` : `Its hydrogen is lost to space after ${age(when('hydrogen gone') ?? END)}`;
+    const sea = v('ocean_depth') < 1 ? (v('ice_thickness') > 1 ? 'the sea is frozen to the bottom' : 'no sea is left') : v('ice_thickness') > 1 || SUN && v('ice_cover') > 0.99 ? `an ocean ${km(v('ocean_depth'))} deep lies under ice` : `an ocean ${km(v('ocean_depth'))} deep lies open`;
+    return `${star}${air}. At the end it is ${celsius(v('surface_temperature'))} on average and ${sea}.${began == null ? ' In this run life never starts.' : ` ${beginning(began)}, and ${left ? `${left === 1 ? 'one species is' : `${left} species are`} alive at the end` : 'nothing is alive at the end'}.`}`;
   }
 
   function sunlitLede() {

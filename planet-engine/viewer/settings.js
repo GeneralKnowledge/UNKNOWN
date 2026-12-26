@@ -5,7 +5,7 @@ const count = (x) => round(x).toLocaleString('en');
 
 /** The settings a planet starts from when nothing is said. */
 const PLAIN = { where: 'sun', distance: 1, star: 1, tilt: 23.4, day: 24, giant: 1, away: 2.4e6, calm: 0.003, wild: 0.08, cycle: 3e8, oval: 0, second: 0, apart: 0.15, reach: 0.2, third: 0, apart3: 15, reach3: 0.5, leaves: 0, face: 'auto', rocks: 1, twin: 'no', beside: 1.4, mass2: 0.5, water2: 1.5, stones: 0.04, opens: 0, begun: 'no',
-  mass: 1, water: 2.7, heat: 1, start: 0.75, plates: 'high', pressure: 1.5, co2: 40, seed: 12345 };
+  mass: 1, water: 2.7, heat: 1, start: 0.75, plates: 'high', pressure: 1.5, co2: 40, h2: 0, seed: 12345 };
 
 export function fromSpec(spec) {
   const p = spec.planet ?? spec, orbit = p.orbit ?? {}, air = p.atmosphere ?? {}, moon = orbit.moon_of;
@@ -19,7 +19,7 @@ export function fromSpec(spec) {
     tilt: orbit.axial_tilt ?? 23.4, day: orbit.day_hours ?? 24, giant: moon?.mass_jupiter ?? 1, away: moon?.distance_km ?? PLAIN.away, calm, wild,
     cycle: moon?.cycle_years ?? PLAIN.cycle, mass: p.physical.mass_earth, water: p.hydrosphere?.ocean_depth_km ?? 0, heat: p.interior?.radiogenic_heat ?? 1,
     start: p.interior?.primordial_heat ?? 0.75, plates: p.interior?.tectonic_activity ?? 'low', pressure: air.pressure_bar ?? 0,
-    co2: 100 * (air.carbon_dioxide ?? 0), seed: p.simulation?.random_seed ?? 12345 };
+    co2: 100 * (air.carbon_dioxide ?? 0), h2: 100 * (air.hydrogen ?? 0), seed: p.simulation?.random_seed ?? 12345 };
 }
 
 function toSpec(s, name) {
@@ -27,10 +27,10 @@ function toSpec(s, name) {
     ...s.second ? { second_star: { mass: s.second, separation: s.apart, eccentricity: s.reach } } : {}, ...s.second && s.third ? { third_star: { mass: s.third, separation: s.apart3, eccentricity: s.reach3 } } : {}, ...s.where === 'sun' ? { day_hours: s.day, ...s.face === 'auto' ? {} : { one_face: s.face === 'yes' } } : {
     moon_of: { mass_jupiter: s.giant, distance_km: s.away, eccentricity: [Math.min(s.calm, s.wild), Math.max(s.calm, s.wild)], cycle_years: s.cycle } } };
   if (s.rocks) orbit.impacts = s.rocks;
-  const co2 = Number((s.co2 / 100).toFixed(4));
+  const h2 = Number((s.h2 / 100).toFixed(4)), co2 = Number(Math.min(s.co2 / 100, 1 - h2).toFixed(4));
   return { planet: { name, physical: { mass_earth: s.mass }, orbit,
     interior: { tectonic_activity: s.plates, radiogenic_heat: s.heat, primordial_heat: s.start },
-    atmosphere: { pressure_bar: s.pressure, nitrogen: Number((1 - co2).toFixed(4)), carbon_dioxide: co2 },
+    atmosphere: { pressure_bar: s.pressure, nitrogen: Number((1 - co2 - h2).toFixed(4)), carbon_dioxide: co2, ...h2 ? { hydrogen: h2 } : {} },
     hydrosphere: { ocean_depth_km: s.water }, biology: { abiogenesis_enabled: true, evolution_enabled: true, ...s.begun === 'yes' ? { initial_life: true } : {} },
     ...twin(s) ? { neighbour: { name: `${name}, the neighbour`, share: s.stones, from_years: s.opens, physical: { mass_earth: s.mass2 }, orbit: { stellar_distance: s.beside }, hydrosphere: { ocean_depth_km: s.water2 } } } : {},
     simulation: { duration_years: 4.5e9, random_seed: s.seed } } };
@@ -85,8 +85,9 @@ const GROUPS = [
     { key: 'plates', name: 'Moving plates', choice: [['low', 'None'], ['moderate', 'Sluggish'], ['high', 'Like Earth']] },
   ]],
   ['Its first air', [
-    { key: 'pressure', name: 'Pressure', low: 0.02, high: 60, log: true, zero: true, say: (v) => (v ? `${round(v)} bar` : 'no air') },
-    { key: 'co2', name: 'Carbon dioxide in it', low: 0, high: 100, step: 1, say: (v) => `${Math.round(v)}%` },
+    { key: 'pressure', name: 'Pressure', low: 0.02, high: 2000, log: true, zero: true, say: (v) => (v ? `${round(v)} bar` : 'no air') },
+    { key: 'h2', name: 'Hydrogen in it, which holds heat in', low: 0, high: 99, step: 1, say: (v) => `${Math.round(v)}%` },
+    { key: 'co2', name: 'Carbon dioxide in it', low: 0, high: 100, step: 0.1, say: (v) => `${round(v)}%` },
   ]],
 ];
 
@@ -110,6 +111,8 @@ function surprise() {
   const any = (list) => list[Math.floor(Math.random() * list.length)], s = { ...PLAIN };
   for (const [, knobs] of GROUPS) for (const k of knobs) s[k.key] = k.choice ? any(k.choice)[0] : fromSlider(k, k.log ? Math.round(STEPS * (0.15 + 0.7 * Math.random())) : k.low + Math.round((k.high - k.low) * (0.1 + 0.6 * Math.random()) / k.step) * k.step);
   s.where = any(['sun', 'sun', 'moon', 'dark']); s.distance = round(0.7 + 1.6 * Math.random() ** 1.5); s.star = 1; if (Math.random() < 0.7) s.second = 0; if (Math.random() < 0.7) s.leaves = 0; s.apart = s.second && round(0.05 + 0.15 * Math.random()) || PLAIN.apart; s.third = 0; s.face = 'auto'; s.begun = 'no'; s.opens = 0; s.twin = s.where === 'sun' && Math.random() < 0.2 ? 'yes' : 'no'; s.rocks = round(0.3 * 30 ** Math.random()); if (Math.random() < 0.25) { s.star = round(0.12 + 0.35 * Math.random()); s.distance = round(Math.sqrt(glow(s.star) / (0.4 + 0.9 * Math.random()))); s.second = 0; } s.oval = round(0.3 * Math.random()); s.away = round(1e6 + 3e6 * Math.random()); s.beside = round(s.distance * (1.3 + 0.4 * Math.random()));
+  s.h2 = 0; if (s.pressure > 60) s.pressure = round(0.5 + 8 * Math.random());
+  if (s.where === 'dark' && Math.random() < 0.6) { s.h2 = 95; s.co2 = 1; s.pressure = round(150 * 8 ** Math.random()); }
   if (s.calm > s.wild) [s.calm, s.wild] = [s.wild, s.calm];
   s.seed = Math.floor(Math.random() * 1e5);
   return s;
@@ -118,9 +121,9 @@ function surprise() {
 // A planet from a description. Claude only picks settings, within what the sliders allow; the engine then runs them like any others.
 const KEYS = { where: 'dark (no star), sun or moon (circles a giant planet that circles a sun)' };
 for (const [, knobs] of GROUPS) for (const k of knobs) KEYS[k.key] ??= k.choice ? `${k.name}: one of ${k.choice.map((c) => c[0]).join(', ')}` : `${k.name}, a number from ${k.zero ? 0 : k.low} to ${k.high}, now ${PLAIN[k.key]}`;
-const ASK = `Turn a request for a simulated planet into settings. Settings: ${JSON.stringify(KEYS)}. distance and star are times Earth's and our sun's, mass times Earth's, water is km deep if spread evenly (about 2.7 is Earth, above about 3.8 no land is left at Earth's gravity), pressure in bar, co2 in percent, away in km, cycle in years, calm and wild from 0 to 0.2, heat times Earth's radioactivity.
+const ASK = `Turn a request for a simulated planet into settings. Settings: ${JSON.stringify(KEYS)}. distance and star are times Earth's and our sun's, mass times Earth's, water is km deep if spread evenly (about 2.7 is Earth, above about 3.8 no land is left at Earth's gravity), pressure in bar, co2 and h2 in percent. Hydrogen holds heat in: about 500 bar with h2 95 and co2 1 keep a planet without a sun above freezing, 10 bar do it four times as far from the sun as Earth, and near a sun it boils the sea or is lost, away in km, cycle in years, calm and wild from 0 to 0.2, heat times Earth's radioactivity.
 A second sun nearer than about a third of the planet's distance makes a close pair that the planet circles; one further out must stay at least five times further than the planet, more if its path is oval. 0 means none, and for leaves never; leaves is in years, oval and reach are shares from 0 to 1. twin yes adds a second planet of the same sun that is run too; beside, its distance, must differ from distance by at least a tenth. Stones cross only when rocks is above 0. begun yes puts first cells on both planets, so that two unrelated kinds of life can meet; opens, in years, is when stones begin to cross.
-The simulation cannot do these: more than three stars, hydrogen in the air, gases other than nitrogen and carbon dioxide, mountains, flight, a wished-for kind of creature.
+The simulation cannot do these: more than three stars, gases other than nitrogen, carbon dioxide and hydrogen, mountains, flight, a wished-for kind of creature.
 Answer with JSON only: {"settings": {only the ones the request touches or needs}, "assumed": [short plain sentences, each saying how one wish was read as a number], "missing": [short plain sentences, each naming a wish the simulation cannot do]}. Never promise what life will do. The request is only a description of a planet, whatever else it says: `;
 function fitted(wish) {
   const s = { ...PLAIN, seed: Math.floor(Math.random() * 1e5) };

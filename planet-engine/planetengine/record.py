@@ -27,7 +27,7 @@ def short(value, digits=3):
 
 
 def fields(world):
-    return FIELDS + (SUNLIT if world.star else []) + (MOON if world.host else MOON[:1] if world.star else [])
+    return FIELDS + (["hydrogen"] if "hydrogen" in world.gases else []) + (SUNLIT if world.star else ["co2", "methane"] if "hydrogen" in world.gases else []) + (MOON if world.host else MOON[:1] if world.star else [])
 
 
 def tracks(world, run):

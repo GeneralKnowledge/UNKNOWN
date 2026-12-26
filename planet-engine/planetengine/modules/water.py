@@ -7,6 +7,7 @@ Abbot & Switzer (2011). Freezing leaves salt behind, so a shrinking ocean gets s
 
 import math
 
+from .. import air as airs
 from ..constants import MYR, SIGMA, T_BACKGROUND, YEAR
 
 ICE_DENSITY = 917.0
@@ -62,7 +63,19 @@ class Water:
             # The frost keeps its warming ratio while this step looks for the matching flux.
             bare = (flux / SIGMA + T_BACKGROUND**4) ** 0.25
             top = bare * state.ice_top_temperature / state.surface_temperature
-        base = state.ocean_temperature
+            if airs.rich(state):                  # the warmth under hydrogen follows the same fourth root
+                top = state.ice_top_temperature * bare / (state.heat_flux / SIGMA + T_BACKGROUND**4) ** 0.25
+        if airs.rich(state):
+            # So warm a surface lets ice grow only until its foot melts under its own weight.
+            low, high = 0.0, self.planet.water / ICE_DENSITY
+            for _ in range(40):
+                middle = 0.5 * (low + high)
+                foot = melting_point(min(ORDINARY_ICE_LIMIT, middle * ICE_DENSITY * self.planet.gravity)) - SALT_DEPRESSION * state.salinity
+                low, high = (middle, high) if self._shell(flux, top, foot)[0] > middle else (low, middle)
+            return low, *self._shell(flux, top, foot)[1:]
+        return self._shell(flux, top, state.ocean_temperature)
+
+    def _shell(self, flux, top, base):
         if top >= base:
             return 0.0, 0.0, False
         conducting = ICE_CONDUCTION / flux * math.log(base / top)
@@ -86,7 +99,7 @@ class Water:
         if self.planet.water <= 0:
             return
         flux, lid = state.heat_flux, state.ice_lid
-        if self.planet.star and state.ice_cover < 0.999:
+        if self.planet.star and state.ice_cover < 0.999 or state.surface_temperature > 647.0:
             state.ice_mass, state.ice_convecting = 0.0, False      # open water somewhere; sea ice is thin
             if state.surface_temperature > 647.0:                  # above this no liquid water exists at any pressure
                 state.ice_thickness = state.ocean_depth = state.deep_ice = 0.0
@@ -150,6 +163,9 @@ class Water:
         if state.band_temperatures and state.ice_mass == 0:
             # Deep water is as cold as the coldest place it can sink from.
             state.ocean_temperature = max(state.ocean_temperature, min(state.band_temperatures))
+
+        elif airs.rich(state) and state.ice_mass == 0:
+            state.ocean_temperature = max(state.ocean_temperature, state.surface_temperature)
 
         def liquid(pressure):
             return (state.ocean_temperature + OCEAN_ADIABAT * (pressure - top)

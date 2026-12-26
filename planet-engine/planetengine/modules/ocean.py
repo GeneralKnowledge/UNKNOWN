@@ -5,6 +5,7 @@ Where there is life, the amounts left at the end of a step come from the biosphe
 
 import numpy as np
 
+from .. import air as airs
 from ..constants import YEAR
 from ..life.chemicals import CARBON_DIOXIDE, COUNT, HYDROGEN, IRON, METHANE, ORGANIC, OXYGEN, PHOSPHATE, SULPHATE, SULPHIDE
 from .chemistry import COOKED, DISSOLVES, HABITATS
@@ -41,7 +42,7 @@ def advance(stocks, places, years):
 
 
 class Ocean:
-    writes = ("stocks", "oxygen", "methane", "buried", "old_carbon", "runoff")
+    writes = ("stocks", "oxygen", "methane", "buried", "old_carbon", "runoff", "overhead", "touched", "hydrogen_moles", "methane_moles", "methane_carbon")
 
     def __init__(self, planet):
         self.planet = planet
@@ -49,6 +50,10 @@ class Ocean:
     def start(self, state):
         first = [FIRST_OCEAN.get(c, 0.0) for c in range(COUNT)]
         state.stocks = {h["name"]: [x * h["volume"] for x in first] for h in state.habitats}
+        if airs.rich(state):
+            state.hydrogen_moles = self.planet.gases["hydrogen"] / airs.WEIGHT["hydrogen"]
+            state.methane_moles = self.planet.gases.get("methane", 0.0) / airs.WEIGHT["methane"]
+            state.overhead = [state.hydrogen_moles * self.planet.area, state.methane_moles * self.planet.area]
 
     def step(self, state, dt):
         years = dt / YEAR
@@ -59,6 +64,7 @@ class Ocean:
         for i, h in enumerate(state.habitats):
             if state.settled and h["volume"] > 0:
                 after[i] = state.settled[h["name"]]
+        above = self._overhead(state, after) if state.hydrogen_moles > 0 else None
         # A habitat that has closed gives what it held to the open water.
         for i, h in enumerate(state.habitats):
             if i and h["volume"] <= 0:
@@ -69,6 +75,38 @@ class Ocean:
         state.stocks = {h["name"]: [float(x) for x in after[i]] for i, h in enumerate(state.habitats)}
         if self.planet.star:
             self._air(state, years)
+        if above:
+            self._count(state, above)
+
+    @staticmethod
+    def _overhead(state, after):
+        """Splits hydrogen and methane into what lies over water and what is in it. Air that lost its open water keeps its own."""
+        above = list(state.overhead) or [0.0, 0.0]
+        for i, h in enumerate(state.habitats):
+            if h.get("given"):
+                above = [0.0, 0.0]
+            shut = h["volume"] <= 0 and h["name"] in ("sunlit water", state.touched)
+            for k, c in enumerate((HYDROGEN, METHANE)):
+                if shut or h.get("closing"):
+                    share = 1.0 if shut else h["air"][c] / (h["air"][c] + h["volume"])
+                    above[k] += share * after[i][c]
+                    after[i][c] *= 1 - share
+        return above
+
+    def _count(self, state, above):
+        """How much hydrogen and methane the air holds now."""
+        place = next((h for h in state.habitats if any(h["air"]) and h["volume"] > 0 and not h.get("closing")), None)
+        state.touched = place["name"] if place else ""
+        state.overhead = above if any(above) else []
+        held = list(above)
+        if place:
+            for k, c in enumerate((HYDROGEN, METHANE)):
+                held[k] += state.stocks[place["name"]][c] * place["air"][c] / (place["air"][c] + place["volume"])
+        state.hydrogen_moles = max(1e-9, held[0] / self.planet.area)
+        state.methane_carbon = held[1] - state.methane_moles * self.planet.area if airs.rich(state) else 0.0
+        state.methane_moles = held[1] / self.planet.area
+        if airs.rich(state):
+            state.methane = state.methane_moles * self.planet.gravity * state.air_weight / 1e5
 
     def _air(self, state, years):
         """What reaches the air, and the dead matter that ends in rock. Rock keeps it until it is burned or cooked."""

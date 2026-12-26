@@ -203,11 +203,14 @@ def facts(world, run, events, living):
         "sea froze solid": has("frozen"), "sea cut off from rock": has("sealed"), "kneaded": has("kneaded"), "windows in the ice": has("openings"),
         "life": alive, "struck by a giant": has("impact deadly", "impact", "impact early") and any(s >= 300 for s in giants),
     }
+    out["warm without a star"] = sum(b - a for a, b, s in zip(years, years[1:], run.samples) if s["sunlight"] == 0 and s["hydrogen"] and s["ocean_depth"] and not s["ice_mass"]) > 1e8
+    out["lost its hydrogen"] = has("hydrogen gone")
     together = sum(b - a for a, b, s in zip(years, years[1:], run.samples) if len({one["tree"] for one in s["lineages"]}) > 1)
     if alive:
         out |= {
             "emptied by a rock": any(kind == "impact deadly" and "Everything" in text for _, kind, text in run.events),
             "life from next door": has("seeded") and events["seeded"][0] <= events.get("life", [math.inf])[0], "strangers": has("strangers"),
+            "ate its air": has("hydrogen eaten"), "open sea in the dark": any(s["sunlight"] == 0 and not s["ice_mass"] and s["ocean_depth"] and s["lineages"] for s in run.samples),
             "two trees": together > 1e8, "strangers took over": has("strangers") and has("takeover"),
             "light": has("light"), "splits water": has("light 5"), "oxygen": has("oxygen"), "much oxygen": has("oxygen half"),
             "hunters": has("hunters"), "large hunters": has("large hunters"), "visible": has("visible"), "ten centimetres": has("handful"), "a metre": has("metre"),

@@ -18,11 +18,12 @@ import math
 
 import numpy as np
 
+from .. import air as airs
 from ..constants import EARTH_AGE, MYR, R_EARTH, YEAR
 from ..life.chemicals import (CARBON_DIOXIDE, COUNT, HYDROGEN, IRON, METHANE, ORGANIC, OXYGEN, PHOSPHATE, SULPHATE,
                               SULPHIDE)
 from ..sky import dark_spells, light_by_place
-from .climate import CO2_EARTH, EARTH_LAND, VOLCANIC_CO2, X, clouds_by_place, frozen_share
+from .climate import CO2_EARTH, EARTH_AIR, EARTH_LAND, EARTH_MELTING, VOLCANIC_CO2, X, clouds_by_place, frozen_share
 from .interior import radiogenic_per_kg
 
 EARTH_CRUST = 20e9               # m3/yr of new sea floor
@@ -77,6 +78,9 @@ DISSOLVES = {HYDROGEN: 0.78, METHANE: 1.4, OXYGEN: 1.3}     # mol/m3 of water pe
 SOIL = 0.3                       # m of water held by each m2 of ground
 DRY = 0.5                        # share of the time that the ground has no water to spare. Assumed, the same everywhere
 RUNOFF = 1.0                     # share of what the soil water holds that rivers carry off each year
+MAGMA_REACHES = 0.03             # share of hydrogen in gas that is in balance with ordinary magma at 1200 C
+VENTS_REACH = 100.0              # bar of hydrogen at which water stops making more in hot sea floor. Order of magnitude
+BURNS = 1.0                      # share of the oxygen that hydrogen-rich air uses up each year. Assumed
 AIRED = 1e4                      # times a year that the gases in the soil are renewed
 ADRIFT = 0.01                    # share of what dies on land that ends in rivers or peat, about 1% today
 PEAT = 0.1                       # share of that buried on land; the two together give today's few 1e12 mol/yr
@@ -127,6 +131,8 @@ class Chemistry:
                 self._place(name, 273.0, 0.0, 0.0, [0.0] * COUNT) for name in HABITATS[3:]]
         for place in places[:4]:
             place["weight"] = BUOYED * p.gravity
+        if state.hydrogen_moles > 0 and state.air_weight > 0:
+            self._under_hydrogen(state, places, dt / YEAR)
         state.habitats = places
 
     def _sunlit(self, state, deep):
@@ -188,7 +194,51 @@ class Chemistry:
         for one in (place, ground):
             one["spells"] = [[float(a), float(b)] for a, b in zip(shares, lengths)]
             one["light"] = state.sunlight / 4 * VISIBLE * visible * float((clear * self.share * (1 - clouds)).sum() / clear.sum())
+            if airs.rich(state):                     # so much air that it dims the light
+                one["light"] /= 1 + 0.07 * airs.scattering(p, state) / EARTH_AIR
         return [place, ground]
+
+    def _under_hydrogen(self, state, places, years):
+        """Air rich in hydrogen shares its gases with the water it touches: the lit sea, or on a warm planet without a sun
+        the whole sea. Life there can use up the air itself, so what it may take of CO2 is limited to what there is."""
+        p, deep = self.planet, places[0]
+        lit = places[3] if len(places) > 3 and places[3]["volume"] > 0 else None
+        bare = deep["volume"] > 0 and state.ice_mass == 0 and not lit
+        place = lit or (deep if bare or state.touched == "open water" and deep["volume"] > 0 else None)
+        for each in places[:4]:                          # nothing is lost on the way that would not come back from such air
+            each["loss"] = [0.0 if c in (HYDROGEN, METHANE) else x for c, x in enumerate(each["loss"])]
+        # Rock gives off hydrogen only until water and hydrogen are in balance with it.
+        places[1]["inflow"][HYDROGEN] *= max(0.0, 1 - state.hydrogen / VENTS_REACH)
+        if not place:
+            return
+        if lit:
+            lit["inflow"][HYDROGEN] *= max(0.0, 1 - state.hydrogen * 1e5 / max(1e3, state.pressure) / MAGMA_REACHES)
+        air_moles = p.area * 1e5 / p.gravity / state.air_weight
+        place["air"] = [air_moles / DISSOLVES[c] if c in DISSOLVES and (lit or c != OXYGEN) else 0.0 for c in range(COUNT)]
+        place["closing"] = not lit and not bare          # ice has just formed: the air is shut off at the end of this step
+        inflow, loss = list(place["inflow"]), list(place["loss"])
+        carbon = 2.0 * math.sqrt(max(state.co2, 1e-9) / CO2_EARTH) + 40.0 * state.co2
+        volcanoes = VOLCANIC_CO2 * p.draws["volcanic_carbon"] * state.mantle_melting * YEAR / EARTH_MELTING * airs.left_in_rock(p, state)
+        there = state.co2 * air_moles + carbon * deep["volume"]
+        held = min(HELD, (there / max(years, 1e6) + volcanoes) / max(1.0, carbon * (deep["volume"] + (lit["volume"] if lit else 0.0))))
+        inflow[CARBON_DIOXIDE], loss[CARBON_DIOXIDE] = held * carbon * place["volume"], held
+        if lit:
+            deep["inflow"][CARBON_DIOXIDE] = held * carbon * deep["volume"]
+            deep["loss"] = deep["loss"][:CARBON_DIOXIDE] + [held] + deep["loss"][CARBON_DIOXIDE + 1:]
+        # Light drives hydrogen off. Oxygen that life sets free burns with it.
+        most = ESCAPE * p.area / (4 * math.pi * R_EARTH**2) * min(1.0, (state.hydrogen + state.methane) * 1e5 / max(state.pressure, 1e3))
+        gone = min(most, airs.lifted(p, state, state.time / YEAR) * p.area)
+        oxygen = state.stocks.get("sunlit water", [0.0] * COUNT)[OXYGEN]
+        light = max(1.0, state.hydrogen_moles + state.methane_moles) * p.area
+        loss[HYDROGEN] = gone / light + min(1.0, 2 * BURNS * oxygen / (max(1.0, state.hydrogen_moles) * p.area))
+        loss[METHANE] = gone / light
+        if lit:
+            loss[OXYGEN] = max(loss[OXYGEN], BURNS)
+        if years and state.overhead and not place["closing"]:        # the air meets open water again
+            inflow[HYDROGEN] += state.overhead[0] / years
+            inflow[METHANE] += state.overhead[1] / years
+            place["given"] = True
+        place.update(inflow=inflow, loss=loss)
 
     def _ground(self, state, bands, clear, sulphur):
         """The land as a home for life. The air above it is that of the last step; what life there changes, the ocean
