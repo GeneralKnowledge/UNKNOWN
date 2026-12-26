@@ -14,7 +14,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sum = (l, f) => l.reduce
 export class World {
   // setting: { folks: { id: { name, chooses, wants: { rule, wood, free }, ... } }, places: { id: { name, at, folk, people, soil, woods, herbs, ... } },
   //   roads: [{ id, a, b, way: [[x, z], ...], crossing, weak }], ruins: { id: { at, iron } }, mouth: id of the place the rest of the world is reached by, names: [first parts, last parts] }
-  constructor(setting, seed = 1, state = null) { this.set = setting; this.ways = new Map(); for (const r of setting.roads) { let l = 0; const d = [0]; for (let i = 1; i < r.way.length; i++) d.push(l += Math.hypot(r.way[i][0] - r.way[i - 1][0], r.way[i][1] - r.way[i - 1][1])); this.ways.set(r.id, { ...r, d, long: l }); } if (state) this.s = state; else this.#begin(seed); }
+  constructor(setting, seed = 1, state = null, from = 0) { // from: the day it all begins
+     this.set = setting; this.ways = new Map(); for (const r of setting.roads) { let l = 0; const d = [0]; for (let i = 1; i < r.way.length; i++) d.push(l += Math.hypot(r.way[i][0] - r.way[i - 1][0], r.way[i][1] - r.way[i - 1][1])); this.ways.set(r.id, { ...r, d, long: l }); } if (state) this.s = state; else this.#begin(seed, from); }
   save() { return JSON.stringify(this.s); }
   def(f) { return this.set.folks[f] ?? this.s.made[f]; } // what a people is like: as the setting says, or as it came to be since
   kin(p) { return this.def(p.folk)?.kin ?? 'human'; } // 'machine': eats nothing, mends itself with iron, is made and not born. 'old': few, strong, and in no hurry to die
@@ -25,12 +26,12 @@ export class World {
   #one(l) { return l[Math.floor(this.#r() * l.length)]; }
 
   // ---------------------------------------------------------------- the start
-  #begin(seed) {
-    const { set } = this, s = this.s = { seed, rnd: Math.imul(seed + 1, 2654435761) | 0, hour: 0, next: 1, people: {}, places: {}, roads: {}, folks: {}, ruins: {}, made: {}, you: {}, parties: [], log: [], marks: [], sky: { rain: 1, cold: 1, why: null } };
+  #begin(seed, from) {
+    const { set } = this, s = this.s = { seed, rnd: Math.imul(seed + 1, 2654435761) | 0, hour: from * HOURS, next: 1, people: {}, places: {}, roads: {}, folks: {}, ruins: {}, made: {}, you: {}, parties: [], log: [], marks: [], sky: { rain: 1, cold: 1, why: null } };
     for (const [id, f] of Object.entries(set.folks)) { s.folks[id] = { leader: null, regard: {}, shut: {}, truce: {}, why: {}, weary: 0 }; for (const o in set.folks) if (o !== id) s.folks[id].regard[o] = f.regard?.[o] ?? 0; }
     for (const r of set.roads) s.roads[r.id] = { whole: 1, holder: null, toll: 0, post: [], why: null }; for (const [id, r] of Object.entries(set.ruins ?? {})) s.ruins[id] = { iron: r.iron, dug: 0 };
     for (const [id, p] of Object.entries(set.places)) {
-      const q = s.places[id] = { folk: p.people ? p.folk : null, stock: { grain: 0, timber: 0, tools: 0, cures: 0 }, coin: 0, houses: 0, burnt: 0, wall: 0, woods: 1, graves: 0, hunger: 0, unrest: 0, sick: 0, why: {}, heard: {}, know: {}, since: p.people ? -YEAR * 20 : null, left: null }; if (!p.people) continue;
+      const q = s.places[id] = { folk: p.people ? p.folk : null, stock: { grain: 0, timber: 0, tools: 0, cures: 0 }, coin: 0, houses: 0, burnt: 0, wall: 0, woods: 1, graves: 0, hunger: 0, unrest: 0, sick: 0, why: {}, heard: {}, know: {}, since: p.people ? from - YEAR * 20 : null, left: null }; if (!p.people) continue;
       const adults = Math.round(p.people * 0.68); let couple = null; for (let i = 0; i < p.people; i++) { const n = this.#person(id, p.folk, i < adults ? 18 + this.#r() ** 1.4 * 44 : this.#r() * 15); if (i < adults) { if (couple && Math.abs(couple.born - n.born) < 16 * YEAR && this.#r() < 0.8) { couple.partner = n.id; n.partner = couple.id; couple = null; } else couple = n; } }
       const pairs = this.at(id).filter(n => n.partner && n.id < n.partner); for (const c of this.at(id)) if (this.age(c) < 16 && pairs.length) { const a = this.#one(pairs); c.parents = [a.id, a.partner]; }
       q.houses = Math.ceil(p.people / 4) + 1; q.coin = 60; const use = this.uses(id); for (const g of WORTH) q.stock[g] = use[g] * KEEP[g] * 0.8; q.stock.tools += adults * 0.8;

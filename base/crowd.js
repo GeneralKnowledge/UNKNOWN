@@ -25,9 +25,9 @@ function shape() {
 export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4 }, WEAR = { helmet: 16, plates: 32 };
 export class Crowd {
   // uFolk: { value: [colour of each people] }; uFire: { value: Vector4 }, the nearest fire and how strong it is.
-  constructor(stage, { max = 64, uFolk, uFire }) {
+  constructor(stage, { max = 64, uFolk, uFire, uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) } }) {
     this.stage = stage; this.max = max; this.g = shape(); this.from = { value: new THREE.Vector3() }; this.known = new Map(); this.n = 0; this.tick = 0; const at = this.at = {}; for (const k of ['aAt', 'aHow', 'aDo', 'aWho']) { at[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage); this.g.setAttribute(k, at[k]); } this.g.instanceCount = 0;
-    const u = { uFrom: this.from, uFolk, uFire }, defines = { FOLKS: uFolk.value.length }; this.mesh = new THREE.Mesh(this.g, stage.mat(G.crowdV, G.crowdF, u, { side: THREE.DoubleSide, defines })); this.shadow = new THREE.Mesh(this.g, stage.mat(G.crowdShadeV, 'void main(){gl_FragColor=vec4(1.);}', u, { side: THREE.DoubleSide })); for (const m of [this.mesh, this.shadow]) m.frustumCulled = false; this.mesh.renderOrder = 1; stage.scene.add(this.mesh); stage.shade.add(this.shadow); this.base = { x: 0, y: 0, z: 0 };
+    const u = { uFrom: this.from, uFolk, uFire, uBounce }, defines = { FOLKS: uFolk.value.length }; this.mesh = new THREE.Mesh(this.g, stage.mat(G.crowdV, G.crowdF, u, { side: THREE.DoubleSide, defines })); this.shadow = new THREE.Mesh(this.g, stage.mat(G.crowdShadeV, 'void main(){gl_FragColor=vec4(1.);}', u, { side: THREE.DoubleSide })); for (const m of [this.mesh, this.shadow]) m.frustumCulled = false; this.mesh.renderOrder = 1; stage.scene.add(this.mesh); stage.shade.add(this.shadow); this.base = { x: 0, y: 0, z: 0 };
     stage.before.push(() => this.from.value.set(this.base.x - stage.eye.x, this.base.y - stage.eye.y, this.base.z - stage.eye.z));
   }
   // list: [{ id, x, y, z, yaw, tall, folk, tone, hood, stoop, work, sit, gear, look }]. dt in seconds. Returns nothing; what each is doing now is in `known`.

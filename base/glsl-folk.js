@@ -4,9 +4,10 @@ import { COMMON, FRAG, SIGNS } from './glsl.js';
 // Lit by sun and sky, and after dark by the nearest fire.
 const LIT = /* glsl */`
 uniform vec4 uFire; // where the nearest fire is, and how strong
+uniform vec3 uBounce; // the colour and strength of sunlight coming back up off the ground
 vec3 lit(vec3 alb,vec3 n,vec3 face,vec3 p,float soft){
   float sh=softSand(p.xz,p.y+uCam.y);if(sh>0.)sh*=builtShadow(p,face);float nl=dot(n,uLight);
-  vec3 c=alb*uLightCol*sh*(sat(nl)*.33+soft*sat(-nl)*.05);c+=alb*mix(uAmbSide,uAmbUp,sat(n.y*.5+.5))*.40+alb*flash(n)+alb*uLightCol*max(uLight.y,0.)*.035;
+  vec3 c=alb*uLightCol*sh*(sat(nl)*.33+soft*sat(-nl)*.05);c+=alb*mix(uAmbSide,uAmbUp,sat(n.y*.5+.5))*.40+alb*flash(n)+alb*uLightCol*max(uLight.y,0.)*uBounce*(1.-.45*n.y);
   vec3 q=uFire.xyz-p;float r2=dot(q,q);c+=alb*vec3(1.,.42,.12)*uFire.w*(.25+.75*sat(dot(n,q/sqrt(r2+.01))))/(1.+r2*.16);return c;
 }`;
 // Things built by hand from Mason blocks. The stuff: 0 field stone, 1 daub, 2 timber, 3 thatch, 4 burnt wood, 5 a lit window or a fire, 6 straw, 7 iron, 8 earth, 9 stone dressed by the old builders, 10 and up cloth in the colours of a people.
@@ -14,22 +15,26 @@ export const homeV = /* glsl */`
 ${COMMON}
 uniform float uHorizon;attribute vec4 aFace,aMat;varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
 void main(){
-  vec3 lp=position;vL=lp;
+  vec3 lp=position,ln=normal;vL=lp;
+  #ifdef USE_INSTANCING
+  lp=(instanceMatrix*vec4(position,1.)).xyz;ln=normalize(mat3(instanceMatrix)*normal);vL=position;
+  #endif
   #ifdef FLAG
   float k=max(0.,-lp.y);lp.z+=k*k*.10*(uGust*1.4+.5*sin(uTime*1.7+k*1.4+aMat.z*9.)*(.3+uGust))+.05*k*sin(uTime*4.1-k*3.);lp.x+=k*.05*sin(uTime*1.1+aMat.z*20.);
   #endif
-  vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vN=mat3(modelMatrix)*normal;vF=aFace;vM=aMat;vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
+  vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vN=mat3(modelMatrix)*ln;vF=aFace;vM=aMat;vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
 }`;
 export const homeF = /* glsl */`
 ${FRAG}
 ${LIT}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FOLKS];uniform float uHome;
+uniform float uBare; // how much mud has come off the walls
 uniform vec3 uOld,uDaub; // the colour of the old stone here, and of the mud people build with
 ${SIGNS}
 float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,v=b-a;return length(q-v*sat(dot(q,v)/dot(v,v)));}
 // What somebody with a nail, a coal or a wet hand has left on a wall. One in three squares has something. x: how much, y: which colour.
 vec2 scrawl(vec2 uv,float sd){
-  vec2 q=uv/.95+sd*vec2(17.,3.),i=floor(q),p=fract(q)-.5;float h=hash12(i+sd*71.),k=fract(h*37.7);if(h>.36)return vec2(0.);
+  vec2 q=uv/1.15+sd*vec2(17.,3.);q.x+=.37*mod(floor(q.y),2.);vec2 i=floor(q),p=fract(q)-.5;float h=hash12(i+sd*71.),k=fract(h*37.7);if(h>.27)return vec2(0.);p-=(vec2(fract(h*211.),fract(h*173.))-.5)*.36;p*=1.15;
   float a=(fract(h*91.)-.5)*.7,c=cos(a),s=sin(a);p=mat2(c,-s,s,c)*p*(1.1+.9*fract(h*53.));float d=9.,w=.012;
   if(k<.24){float n=floor(fract(h*311.)*6.)+3.,x=p.x/.075+n*.5,j=clamp(floor(x),0.,n-1.);d=abs(x-j-.5)*.075+max(0.,abs(p.y)-.13)*2.;if(n>4.)d=min(d,seg(p,vec2(-.22,-.12),vec2(.18,.12)));} // somebody was counting
   else if(k<.44){d=min(abs(length(p-vec2(0.,.21))-.055),seg(p,vec2(0.,.15),vec2(0.,-.06)));d=min(d,min(seg(p,vec2(0.,-.06),vec2(-.08,-.25)),seg(p,vec2(0.,-.06),vec2(.08,-.25))));d=min(d,seg(p,vec2(0.,.09),vec2(.13,.09+.14*sign(fract(h*7.)-.5))));d=min(d,seg(p,vec2(0.,.09),vec2(-.12,.0)));if(fract(h*19.)>.6)d=min(d,seg(p,vec2(.13,-.1),vec2(.13,.3)));}
@@ -53,16 +58,17 @@ float signOf(vec2 p,float k){ // what each people paints on its cloth
 void main(){
   float d=length(vP),id=vM.x;vec3 V=-vP/d,g=normalize(vN),n=g;if(dot(n,V)<0.&&id>9.5)n=g=-n;vec2 uv=vF.xy;float sd=vM.z,near=1.-smoothstep(12.,60.,d);
   vec3 t=normalize(abs(g.y)>.9?vec3(1.,0.,0.):cross(vec3(0.,1.,0.),g)),b=cross(g,t);
-  vec4 n1=texture2D(tN,uv/9.+sd*7.),n2=texture2D(tN,uv/1.7+sd*3.),n3=texture2D(tN,uv*2.3+sd);vec3 alb;vec2 bump=vec2(0.);float soft=0.,foot=exp(-max(vL.y,0.)*1.6);
+  vec4 n1=texture2D(tN,uv/9.+sd*7.),n2=texture2D(tN,uv/1.7+sd*3.),n3=texture2D(tN,uv*2.3+sd);vec3 alb;vec2 bump=vec2(0.);float glint=0.,soft=0.,foot=exp(-max(vL.y,0.)*1.6);
   if(id<.5){ // whatever stones the field gave up, laid dry
     float r=floor(uv.y/.27+n2.x*.35);vec2 q=vec2(uv.x/.46+hash11(r+sd*31.)*7.+n2.y*.25,uv.y/.27+n2.x*.35);vec2 i=floor(q),f=fract(q);float h=hash12(i+sd*57.),e=min(min(f.x,1.-f.x)*1.7,min(f.y,1.-f.y));
     alb=mix(vec3(.13,.12,.10),vec3(.33,.30,.25),h)*(.7+.6*n3.x);alb*=.35+.65*smoothstep(.0,.13,e);bump=(f-.5)*smoothstep(.22,.0,e)*1.1*near+(n3.zw-.5)*.5*near;alb=mix(alb,vec3(.075,.10,.035),smoothstep(.45,.75,n1.x+foot*.35)*.7);
-  }else if(id<1.5){alb=uDaub*mix(.84,1.2,n1.x)*(.82+.3*n2.x);alb*=1.-.45*foot*smoothstep(.3,.7,n2.y+.2);alb*=1.-.3*smoothstep(.62,.66,n2.x)*near;bump=(n2.zw-.5)*.35+(n3.zw-.5)*.2*near;}
+  }else if(id<1.5){vec4 m1=texture2D(tN,mat2(.8,.6,-.6,.8)*uv/5.3+sd*11.);float gone1=uBare*smoothstep(.60,.63,m1.x*.62+n1.y*.38+.10*foot+(n2.x-.5)*.10);alb=uDaub*mix(.80,1.2,n1.x)*(.86+.22*n2.x)*mix(.86,1.1,m1.y);alb*=1.-.45*foot*smoothstep(.3,.7,n2.y+.2);alb*=1.-.16*smoothstep(.5,.75,texture2D(tN,vec2(uv.x/1.3+sd,uv.y/11.)).x);bump=(n2.zw-.5)*.35+(n3.zw-.5)*.2*near;
+    if(gone1>0.){vec2 q=vec2(uv.x/.42+.5*mod(floor(uv.y/.15),2.),uv.y/.15),f=fract(q);float h=hash12(floor(q)+sd*9.),e=min(min(f.x,1.-f.x)*2.6,min(f.y,1.-f.y));alb=mix(alb,uDaub*mix(.55,.95,h)*(.5+.5*smoothstep(.0,.16,e)),gone1*mix(.55,1.,near));bump=mix(bump,(f-.5)*smoothstep(.2,.0,e)*.9*near,gone1);alb*=1.-.35*gone1*(1.-gone1)*4.*near;}} // the bricks under it
   else if(id<2.5||id>3.5&&id<4.5){bool along=vF.w>vF.z*2.;vec2 q=along?uv.yx:uv;float gr=texture2D(tN,vec2(q.x*.12+sd*5.,q.y*2.4+sd*9.)).x,p=fract(q.y/.21+sd);alb=mix(vec3(.10,.070,.042),vec3(.25,.185,.115),gr*.7+n1.x*.4);alb*=.55+.45*smoothstep(.0,.10,min(p,1.-p));alb=mix(alb,vec3(dot(alb,vec3(.33)))*1.15,.45);bump=vec2(0.,gr-.5)*.7*near;if(id>3.)alb=vec3(.018,.016,.015)*(.6+1.2*gr);}
   else if(id<3.5){float s=texture2D(tN,vec2(uv.x*1.9+sd*3.,uv.y*.16+sd)).x,l=fract(uv.y/.62+n2.x*.22);alb=mix(vec3(.15,.115,.060),vec3(.40,.315,.165),s*.75+n1.x*.3);alb*=.62+.38*smoothstep(.0,.30,l);alb=mix(alb,vec3(.09,.115,.035),smoothstep(.55,.85,n1.y+.15*n2.x)*.75);bump=vec2(s-.5,.25*(l-.5))*.9*near;soft=.3;}
   else if(id<5.5){vec3 c=vec3(1.,.46,.13)*(.55+.45*n2.x)*uHome*(.9+.1*sin(uTime*7.+sd*40.))*.55+lit(vec3(.03),n,g,vP,0.);gl_FragColor=vec4(film(air(c,vP)),1.);return;}
   else if(id<6.5){alb=mix(vec3(.24,.18,.08),vec3(.46,.36,.17),n2.x*.6+n3.x*.4);bump=(n3.zw-.5)*.9*near;soft=.3;}
-  else if(id<7.5){alb=mix(vec3(.10,.10,.105),vec3(.19,.10,.055),smoothstep(.4,.7,n2.x));}
+  else if(id<7.5){float ru=smoothstep(.42,.66,n1.x*.6+n2.x*.4+.25*foot),big=step(1.2,vF.z+vF.w*.3);vec2 q=uv/vec2(1.3,1.05),f=fract(q);float e=min(min(f.x,1.-f.x)*1.3,min(f.y,1.-f.y)*1.05),rv=1.-smoothstep(.018,.03,length(vec2(fract(uv.x/.26)-.5,min(f.y,1.-f.y)*4.-.32)*.26));alb=mix(vec3(.20,.195,.19)*mix(.8,1.15,hash12(floor(q)+sd)*big+.5*(1.-big)),mix(vec3(.24,.115,.055),vec3(.13,.06,.035),n3.x),ru);alb*=1.-big*near*(.55*(1.-smoothstep(.0,.022,e))+.3*rv);alb*=1.-.3*smoothstep(.45,.8,texture2D(tN,vec2(uv.x*1.1+sd,uv.y/9.)).x);bump=(n2.zw-.5)*(.15+.5*ru)*near;glint=.7*(1.-ru);}
   else if(id>8.5&&id<9.5){ // squared, laid without mortar, and handled for a thousand years since
     float H=max(vM.y,.2),L=H*1.9,r=floor(uv.y/H),w=0.;vec2 i=vec2(0.),f=vec2(.5);if(vM.y>0.){float x=uv.x/L+.5*mod(r,2.)+.31*hash11(r+sd*13.);i=vec2(floor(x),r);f=vec2(fract(x),fract(uv.y/H));w=min(min(f.x,1.-f.x)*L,min(f.y,1.-f.y)*H);}else w=min(vF.z-abs(uv.x),min(uv.y,vF.w-uv.y));
     float h=hash12(i+sd*29.),lost=smoothstep(.60,.78,n1.y*.55+n2.y*.45);alb=uOld*mix(.72,1.15,h*.5+n1.x*.5)*(.80+.4*n3.x);alb*=.40+.60*smoothstep(.0,.035+.05*n2.x,w);alb*=mix(1.,.80,lost);bump=(n2.zw-.5)*(.5+.7*lost)*near+(n3.zw-.5)*.35*near;
@@ -72,9 +78,9 @@ void main(){
     #ifdef FLAG
     q=vec2(vL.x/.5,(vL.y+1.15)/.5);
     #endif
-    float s=signOf(q,kf);alb=mix(alb,dot(alb,vec3(.33))<.085&&kf>.5&&kf<1.5?vec3(.40,.17,.06):dot(alb,vec3(.33))>.3?vec3(.10,.07,.06):vec3(.55,.50,.36),1.-smoothstep(-.02,.02,s));alb*=.75+.5*n1.x;alb*=.94+.10*sin(uv.x*300.)*sin(uv.y*300.)*near;soft=1.;}
-  if(vM.w>0.&&id<9.5&&d<60.){vec2 k=scrawl(uv,sd);vec3 ink=k.y<1.?vec3(.025,.022,.02):k.y<2.?vec3(.30,.085,.035):vec3(.55,.53,.47);alb=mix(alb,ink,k.x*.8*(1.-smoothstep(30.,60.,d)));}
-  n=normalize(n+t*bump.x+b*bump.y);gl_FragColor=vec4(film(air(lit(alb,n,g,vP,soft)*(1.-.35*foot*step(id,4.)),vP)),1.);
+    float s=vM.w>0.?signOf(q,kf):1.;alb=mix(alb,dot(alb,vec3(.33))<.085&&kf>.5&&kf<1.5?vec3(.40,.17,.06):dot(alb,vec3(.33))>.3?vec3(.10,.07,.06):vec3(.55,.50,.36),1.-smoothstep(-.02,.02,s));alb*=.75+.5*n1.x;alb*=.94+.10*sin(uv.x*300.)*sin(uv.y*300.)*near;soft=1.;}
+  if(vM.w>0.&&id<9.5&&d<60.&&abs(g.y)<.6&&vL.y<2.6){vec2 k=scrawl(uv,sd);vec3 ink=k.y<1.?vec3(.025,.022,.02):k.y<2.?vec3(.30,.085,.035):vec3(.55,.53,.47);alb=mix(alb,ink,k.x*.8*(1.-smoothstep(30.,60.,d)));}
+  n=normalize(n+t*bump.x+b*bump.y);vec3 c=lit(alb,n,g,vP,soft)*(1.-.35*foot*step(id,4.));if(glint>0.){c+=uLightCol*pow(sat(dot(n,normalize(uLight+V))),22.)*glint*.10*softSand(vP.xz,vP.y+uCam.y)+skyAt(reflect(-V,n))*glint*.05;}gl_FragColor=vec4(film(air(c,vP)),1.);
 }`;
 
 // Many people at once, each posed by the graphics card. Bones: 0 body, 1 2 thighs, 3 4 shins, 5 6 upper arms, 7 8 forearms, 9 head,
