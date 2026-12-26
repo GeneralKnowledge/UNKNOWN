@@ -60,7 +60,7 @@ export class Room {
     this.round++; this.phase = 'hatch'; this.left = this.hatch; this.order = 0; this.home = 0; this.out = 0; this.hatched = 0; this.crawling.clear(); this.late.length = 0; this.first = null; this.fire = 7;
     this.gulls = []; this.eggs = []; for (let i = 0; i < 60; i++) this.#plant(true);
     this.beasts = []; let id = 1; for (let i = 0; i < 13; i++) { for (let k = 0; k < 40; k++) { const x = R(-215, -28), z = R(-160, 160); if (covered(x, z) || this.beasts.some(b => hyp(b.x - x, b.z - z) < 28)) continue; this.beasts.push(new Crab(this, id++, x, z)); break; } }
-    for (const [x, z] of [[66, -28], [72, 62], [78, -112], [108, 14], [116, 116], [138, -62], [146, 48]]) this.beasts.push(new Seal(this, id++, x, z)); this.holes = this.beasts.filter(b => !b.seal).map(b => [+b.x.toFixed(1), +b.z.toFixed(1)]);
+    for (const [x, z] of [[76, -28], [80, 62], [84, -112], [108, 14], [116, 116], [138, -62], [146, 48]]) this.beasts.push(new Seal(this, id++, x, z)); this.holes = this.beasts.filter(b => !b.seal).map(b => [+b.x.toFixed(1), +b.z.toFixed(1)]);
     for (const p of this.players.values()) if (p.ready && !p.ghost) this.#lay(p); this.news({ t: 'round', ...this.#stage(), holes: this.holes });
   }
   #lay(p) {
@@ -81,7 +81,7 @@ export class Room {
   die(p, how) { p.state = DEAD; p.by = null; p.watch = 0; this.crawling.delete(p); this.out++; this.breakfast ??= { id: p.id, name: p.name, how }; this.news({ t: 'dead', id: p.id, how, left: this.crawling.size, x: +p.x.toFixed(1), z: +p.z.toFixed(1) }); }
   around(x, z, r) { const L = [], a = Math.floor((x - r) / CELL), b = Math.floor((x + r) / CELL), c = Math.floor((z - r) / CELL), d = Math.floor((z + r) / CELL); for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const q = this.cells.get(i * 1000 + j); if (q) for (const t of q) if ((t.x - x) ** 2 + (t.z - z) ** 2 < r * r) L.push(t); } return L; }
   #boom(e) {
-    const near = this.around(e.x, e.z, 11.5); for (const t of near) { if (t.state === HELD || t.state === AIR && t.y > ground(t.x, t.z) + 4) continue; const dx = t.x - e.x, dz = t.z - e.z, d = hyp(dx, dz) || 0.1, k = (1 - d / 12.5) * (t.dig > 0.7 ? 0.35 : 1) * R(0.85, 1.25), a = R(-0.5, 0.5), ux = (dx * Math.cos(a) - dz * Math.sin(a)) / d, uz = (dx * Math.sin(a) + dz * Math.cos(a)) / d; launch(t, ux * (4 + 11 * k), 5 + 13 * k, uz * (4 + 11 * k), 0.6 + 1.1 * k); t.blownAt = this.now; t.upAt = { x: t.x, z: t.z }; this.stat(t, 'blown'); }
+    const near = this.around(e.x, e.z, 11.5); for (const t of near) { if (t.state === HELD || t.state === SWIM && t.under > 0.7 || t.state === AIR && t.y > ground(t.x, t.z) + 4) continue; const dx = t.x - e.x, dz = t.z - e.z, d = hyp(dx, dz) || 0.1, k = (1 - d / 12.5) * (t.dig > 0.7 ? 0.35 : 1) * R(0.85, 1.25), a = R(-0.5, 0.5), ux = (dx * Math.cos(a) - dz * Math.sin(a)) / d, uz = (dx * Math.sin(a) + dz * Math.cos(a)) / d; launch(t, ux * (4 + 11 * k), 5 + 13 * k, uz * (4 + 11 * k), 0.6 + 1.1 * k); t.blownAt = this.now; t.upAt = { x: t.x, z: t.z }; this.stat(t, 'blown'); }
     for (const g of this.gulls) if (hyp(g.x - e.x, g.z - e.z) < 13 && g.y < ground(e.x, e.z) + 13) { if (g.prey) this.free(g.prey, 'egg'); g.mark = null; g.set(6, 2); g.vy = 16; } this.news({ t: 'boom', x: +e.x.toFixed(1), z: +e.z.toFixed(1), n: near.length });
   }
   #bite(p) { // help whoever is caught near by, or put someone back on their feet
