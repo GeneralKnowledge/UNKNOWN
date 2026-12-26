@@ -102,7 +102,7 @@ vec3 air(vec3 col,vec3 p){
 }
 vec3 flash(vec3 n){return uFlashCol*uFlash.w*(.22+.9*sat(dot(n,uFlash.xyz)));}
 `;
-const FRAG = COMMON + /* glsl */`
+export const FRAG = COMMON + /* glsl */`
 float gBlue=.86;                          // how far night takes colour away: the sky keeps more of its own
 vec3 film(vec3 c){
   c=max(c*uExp,0.);
@@ -114,7 +114,7 @@ vec3 film(vec3 c){
   return c+(hash12(gl_FragCoord.xy+fract(uTime)*61.)-.5)/200.;
 }
 `;
-const heat = `gl_Position.x+=gl_Position.w*uHeat*.0011*smoothstep(250.,1800.,-mv.z)*sin(gl_Position.y/gl_Position.w*260.+uTime*5.)*smoothstep(.12,.0,abs(gl_Position.y/gl_Position.w-uHorizon));`;
+export const heat = `gl_Position.x+=gl_Position.w*uHeat*.0011*smoothstep(250.,1800.,-mv.z)*sin(gl_Position.y/gl_Position.w*260.+uTime*5.)*smoothstep(.12,.0,abs(gl_Position.y/gl_Position.w-uHorizon));`;
 
 export const sandV = /* glsl */`
 ${COMMON}
@@ -288,6 +288,9 @@ void main(){
   float stain=texture2D(tN,vec2((vL.x-vL.z)/19.,vL.y/130.)).x,layer=texture2D(tN,vec2(vL.y/23.+vM.z*.2,.13)).x;
   vec3 pale=mix(vec3(.47,.335,.215),vec3(.58,.44,.30),n1.x),dark=mix(vec3(.105,.098,.10),vec3(.17,.155,.15),n1.x),green=mix(vec3(.16,.33,.28),vec3(.30,.42,.33),n1.x);
   vec3 alb=id<.5?pale:id<1.5?dark:id<3.5?green:mix(vec3(.44,.29,.19),vec3(.56,.40,.27),n1.x)*(.65+.6*layer);
+  #ifdef MOSS
+  if(id<.5)pale=alb=mix(vec3(.165,.155,.130),vec3(.330,.310,.262),n1.x);else if(id>3.5&&id<4.5)alb*=vec3(.62,.70,.72);
+  #endif
   vec2 bump=(n1.zw-.5)*.35*(1.-smoothstep(300.,900.,d))+(n2.zw-.5)*.42*(1.-smoothstep(50.,170.,d))+(n3.zw-.5)*.25*(1.-smoothstep(8.,30.,d));
   // the stone itself: pits, beds, cracks
   vec2 su=uv/3.+vM.z*vec2(3.1,5.3);
@@ -296,7 +299,11 @@ void main(){
   if(id<3.5){float k=(id>.5&&id<1.5?.7:1.)*(1.-smoothstep(45.,190.,d));bump+=(s1.zw-.5)*1.25*k+(s2.zw-.5)*.38*(1.-smoothstep(250.,900.,d));alb*=mix(1.,(.52+.85*s1.y)*(.72+.42*s1.x),k)*(.84+.3*s2.y);}
   else if(id<4.5){vec3 bl=pow(abs(g),vec3(3.));bl/=bl.x+bl.y+bl.z;
     vec4 X=texture(tM,vec3(vL.zy/7.,2.)),Z=texture(tM,vec3(vL.xy/7.,2.)),Y=texture(tM,vec3(vL.xz/7.,3.)),q=X*bl.x+Z*bl.z+Y*bl.y;
-    alb=mix(vec3(.27,.18,.125),vec3(.60,.43,.30),q.y)*(.5+.8*q.x);rn=1.5*(vec3(0.,X.w-.5,X.z-.5)*bl.x+vec3(Z.z-.5,Z.w-.5,0.)*bl.z+vec3(Y.z-.5,0.,Y.w-.5)*bl.y)*(1.-smoothstep(100.,400.,d));bump*=.4;}
+    alb=mix(vec3(.27,.18,.125),vec3(.60,.43,.30),q.y)*(.5+.8*q.x);
+    #ifdef MOSS
+    alb=mix(vec3(.115,.108,.092),vec3(.34,.32,.275),q.y)*(.5+.8*q.x);
+    #endif
+    rn=1.5*(vec3(0.,X.w-.5,X.z-.5)*bl.x+vec3(Z.z-.5,Z.w-.5,0.)*bl.z+vec3(Y.z-.5,0.,Y.w-.5)*bl.y)*(1.-smoothstep(100.,400.,d));bump*=.4;}
   #ifdef DEEP
   else if(id>5.5){alb=mix(vec3(.60,.40,.22),vec3(.70,.50,.30),n2.x);bump=(n3.zw-.5)*.10;}
   #endif
@@ -353,14 +360,28 @@ void main(){
   float inA=0.,amb=1.;
   for(int i=0;i<2;i++){vec3 q=abs(vL-uRoomA[i].xyz)-uRoomB[i].xyz;float in1=1.-smoothstep(-.02,.25,max(q.x,max(q.y,q.z)));
     if(uRoomA[i].w>0.&&in1>0.){float dd=length(vL-uDoor[i].xyz);amb=mix(amb,.09+.8/(1.+dd*dd/uDoor[i].w),in1);inA=max(inA,in1);}}
+  #ifdef MOSS
+  { // moss on whatever faces up or away from the sun, damp and darker near the ground, black streaks under every edge
+    float wetf=exp(-max(gy,0.)*.16),shy=.5-.5*dot(g.xz,normalize(vec2(.35,.93))),grow1=n1.x*.42+n2.x*.33+n3.y*.25;
+    float ms=smoothstep(.50,.68,grow1*.62+.30*smoothstep(.2,.95,g.y)+.26*wetf*(1.-.6*sat(g.y))+.15*shy-.06*smoothstep(20.,60.,gy)+.10*(s1.x<.4?1.:0.));
+    alb*=1.-.40*wetf*(.5+.5*n1.y);alb*=mix(1.,.50+.70*stain,step(abs(g.y),.6)*.7);
+    vec3 moss=mix(vec3(.036,.066,.012),vec3(.110,.150,.030),n3.x*.6+n2.y*.4);alb=mix(alb,moss,ms*(1.-inA*.75));n=normalize(mix(n,normalize(g+vec3(n3.z-.5,.2,n3.w-.5)*.9),ms*.6));
+    alb=mix(alb,vec3(.42,.43,.33),smoothstep(.70,.80,n2.y*.7+n3.y*.35)*.30*(1.-ms)*(1.-wetf)); // pale rounds of lichen
+  }
+  #else
   alb=mix(alb,vec3(.63,.46,.29),sd*.85*(1.-inA*.6));if(sd>.5)n=normalize(mix(n,g,.6));
+  #endif
   vec3 L=uLight;float nl=sat(dot(n,L)),sh=0.;
   if(nl>0.&&dot(g,L)>-.05){sh=softSand(vP.xz,y);if(sh>0.)sh*=builtShadow(vP,g);}
   vec3 c=alb*uLightCol*nl*sh*.34;
   vec3 am=mix(uAmbSide*vec3(1.05,.97,.88),uAmbUp,sat(n.y*.5+.5)*sat(n.y+.6));
   float occ=(.55+.45*smoothstep(0.,5.,gy))*under(vP);
   c+=alb*am*.36*amb*occ;c+=alb*flash(n)*amb;
+  #ifdef MOSS
+  c+=alb*vec3(.20,.26,.10)*uLightCol*max(uLight.y,0.)*.16*sat(.62-.5*n.y)*mix(1.,amb*.5,inA);
+  #else
   c+=alb*vec3(.63,.46,.30)*uLightCol*max(uLight.y,0.)*.11*sat(.62-.5*n.y)*mix(1.,amb*.5,inA);
+  #endif
   if(id>.5&&id<1.5){vec3 h=normalize(L+V);c+=uLightCol*sh*pow(sat(dot(n,h)),40.)*.10;c+=skyAt(reflect(-V,n))*pow(1.-sat(dot(n,V)),4.)*.16*amb;}
   gl_FragColor=vec4(film(air(c,vP)),1.);
 }`;
@@ -447,6 +468,14 @@ void main(){
     cl=mix(cl,vec3(dot(cl,vec3(.3,.55,.15)))*vec3(.96,.90,.83)*(.26+.42*smoothstep(.72,.34,m)+.25*(1.-smoothstep(0.,.16,v.y))),uStormy);
     float near1=pow(sat(dot(normalize(vec3(uFlash.x,.18,uFlash.z)),v)),7.);cl+=uFlashCol*uFlash.w*(near1*.40+.02)*(.4+m);
     c=mix(c,cl,den);}
+  // heaped clouds, lit from the side the sun is on, in the same places as the shadows they throw
+  if(uCover.x>0.&&v.y>.012){
+    float H=uCover.y-uCam.y;vec2 w=uCam.xz+v.xz/v.y*H;float den=cloudAt(w),edge=smoothstep(.012,.11,v.y);
+    if(den*edge>.003){vec2 l=normalize(uLight.xz+1e-4);float up=cloudAt(w+l*260.)*.6+cloudAt(w+l*620.)*.4,fine=textureLod(tN,w/900.+uCover.zw*3.,0.).x;
+      float lit=sat(1.05-.80*up+.35*(fine-.5)),thin=1.-smoothstep(.25,.95,den),to=pow(sat(cs*.5+.5),8.);
+      vec3 cl=vec3(.90,.92,.96)*(uAmbUp*.50+uAmbSide*.20+uLightCol*(.050+.155*lit+to*(.06+.42*thin)));float far=v.y>.0?H/v.y:0.;cl=mix(cl,skyAt(normalize(vec3(v.x,.015,v.z))),1.-exp(-far/26000.));
+      c=mix(c,cl,sat(den*1.25+.10*(fine-.5)*den)*edge);}
+  }
   float g=1.-exp(-uStorm*(v.y>0.?240./(v.y*3.+.10):2400.));
   c=mix(c,uDustCol,g);c=wallOf(c,v,3e4);
   gl_FragColor=vec4(film(c),1.);

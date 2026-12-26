@@ -12,6 +12,7 @@ export class Sound {
     for (let k = 0; k < 2; k++) { const d = nb.getChannelData(k); let b = 0; for (let i = 0; i < n; i++) { b = b * 0.97 + (Math.random() * 2 - 1) * 0.12; d[i] = b; } for (let i = 0; i < 4000; i++) { const t = i / 4000; d[i] = d[i] * t + d[n - 4000 + i] * (1 - t); } }
     const loop = (type, f, q) => { const s = c.createBufferSource(); s.buffer = nb; s.loop = true; s.loopEnd = 7 - 4000 / c.sampleRate; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b); b.connect(g); g.connect(out); s.start(0, Math.random() * 5); return { f: b.frequency, g: g.gain }; };
     this.low = loop('lowpass', 190, 0.3); this.mid = loop('bandpass', 480, 0.7); this.hiss = loop('highpass', 3200, 0.3); this.slip = loop('bandpass', 1500, 0.5);
+    this.wash = loop('bandpass', 620, 0.35); this.spray = loop('highpass', 1900, 0.2); this.leaves = loop('bandpass', 2600, 0.5); this.drops = loop('highpass', 2600, 0.1);
     // the hum a dune makes when its face slides: real sand does this
     this.humG = c.createGain(); this.humG.gain.value = 0; const hf = c.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 420; hf.connect(this.humG); this.humG.connect(out);
     this.hum = [73.4, 74.1, 146.9, 220.6].map((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = i < 2 ? 'sawtooth' : 'sine'; o.frequency.value = f; g.gain.value = [0.3, 0.3, 0.35, 0.12][i]; o.connect(g); g.connect(hf); o.start(); return o; });
@@ -29,6 +30,16 @@ export class Sound {
     set(this.mid.g, (0.02 + 0.22 * s.gust * s.gust * (0.4 + 0.6 * s.high) + 0.5 * s.storm) * o); set(this.mid.f, 330 + 420 * s.gust);
     set(this.hiss.g, (0.05 * s.gust * s.gust + 0.5 * s.storm) * o); set(this.slip.g, 0.8 * s.slide, 0.12);
     set(this.humG.gain, 0.10 * s.hum, 0.9);
+  }
+  // Water and weather, each 0..1: a river near by, a fall, leaves in the wind, rain.
+  outdoors({ river = 0, fall = 0, leaves = 0, rain = 0 }) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, set = (p, v) => p.setTargetAtTime(v, t, 0.5); set(this.wash.g, 0.16 * river + 1.1 * fall); set(this.wash.f, 700 - 330 * fall); set(this.spray.g, 0.018 * river + 0.13 * fall); set(this.leaves.g, 0.11 * leaves); set(this.drops.g, 0.16 * rain);
+  }
+  // A bird, from its size and a number that stays its own: a few notes that slide. kind: song or alarm. near 0..1.
+  bird(kind, size, own, near, pan = 0) {
+    const c = this.ctx; if (!c || near < 0.02) return; const t = c.currentTime + 0.02, out = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (p.pan) p.pan.value = pan; out.gain.value = near * 0.05; out.connect(p); p.connect(this.out); const w = c.createGain(); w.gain.value = 0.5; p.connect(w); w.connect(this.verb);
+    const base = (size > 0.8 ? 620 : 2100 + 1700 * own) * (size > 0.45 && size <= 0.8 ? 0.6 : 1), n = kind === 'alarm' ? 3 + Math.floor(own * 4) : 2 + Math.floor(own * 5), gap = kind === 'alarm' ? 0.09 : 0.13 + 0.10 * ((own * 7) % 1); let at = t;
+    for (let i = 0; i < n; i++) { const o = c.createOscillator(), g = c.createGain(), k = (own * (i + 3) * 17.3) % 1, f = base * (kind === 'alarm' ? 1.15 : 0.85 + 0.5 * k), len = gap * (0.45 + 0.5 * k) * (size > 0.8 ? 3 : 1); o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * (k > 0.5 ? 1.28 : 0.78), at + len); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + len * 0.2); g.gain.linearRampToValueAtTime(0, at + len); o.connect(g); g.connect(out); o.start(at); o.stop(at + len + 0.02); at += gap * (size > 0.8 ? 2.6 : 1) * (0.9 + 0.3 * k); }
   }
   thunder(d) { // near ones crack, far ones roll
     const c = this.ctx; if (!c) return; const t = c.currentTime, k = Math.min(1, d / 1800), s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), len = 2.4 + 5 * k;
