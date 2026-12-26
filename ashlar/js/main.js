@@ -30,7 +30,8 @@ const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853), DAY = 2100, FIRST =
 const st = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0.02, T: 0.07, walked: 0, played: 0, era: 0, seed: 1, first: false, back: 6.5, high: 0, hp: 1, sword: 0, wear: 0, taken: {} };
 const stage = new Stage(document.getElementById('view'), { sample, out, wind: WIND, land: trodden(), uniforms: Ways.uniforms() }), { eye, U, sky } = stage, sound = new Sound(), body = new Walker(st), prints = new Prints(stage), scatter = new Scatter(stage, sample, out), ways = new Ways(stage, waysNear);
 const one = new Traveller(stage), camera = new Follow(eye); stage.body = one.mesh; stage.put(one.mesh, st);
-const towns = new Towns(stage), things = new Things(stage, towns.mat, st.taken), up = (x, z) => stage.clip.h(x, z), people = new People(stage, towns, { up }, { day: DAY, max: 80 }), date = () => st.era + st.T;
+const towns = new Towns(stage); towns.U.uFire.value = U.uFire.value; // the same fire lights the ground
+const things = new Things(stage, towns.mat, st.taken), up = (x, z) => stage.clip.h(x, z), people = new People(stage, towns, { up }, { day: DAY, max: 80 }), date = () => st.era + st.T;
 const ruined = new Map(), weather = new Weather(stage, sound, body, { wind: WIND, tall: (x, z) => [...ruined.values()].map(e => e.d).find(d => Math.hypot(d.x - x, d.z - z) < 500) });
 people.onSay = (line, s) => shell.hint(`“${line}”`, s);
 
