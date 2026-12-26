@@ -8,9 +8,9 @@ const nth = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd
 const label = (w) => `World ${String(w.id).padStart(2, '0')}`;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const TURNS = { life: 'Life starts', light: 'Feeds on light', 'light 5': 'Splits water', oxygen: 'Oxygen in the air', hunters: 'Hunters', visible: 'Large enough to see', metre: 'A metre across',
-  'settles land': 'Life on land', 'land bodies': 'Creatures on land', 'settles high ground': 'Life in the mountains', 'settles clouds': 'Life in the clouds', flight: 'First flight', legs: 'Up on legs', arms: 'Arms that hold prey', 'never lands': 'A creature that never lands', 'back to sea': 'Back to the water', 'life ends': 'Life dies out', 'life again': 'Life starts again', snowball: 'Freezes over',
+  'settles land': 'Life on land', 'land bodies': 'Creatures on land', 'settles high ground': 'Life in the mountains', 'settles clouds': 'Life in the clouds', 'settles cold sea': 'Life in the cold sea', 'settles far land': 'Life on the far land', roles: 'Cells share out the work', plague: 'A plague', 'plague fatal': 'A plague ends a species', 'disaster eruption': 'A flood of lava', recovered: 'As many species as before', flight: 'First flight', legs: 'Up on legs', arms: 'Arms that hold prey', 'never lands': 'A creature that never lands', 'back to sea': 'Back to the water', 'life ends': 'Life dies out', 'life again': 'Life starts again', snowball: 'Freezes over',
   'snowball ends': 'Thaws', openings: 'Windows in the ice', sealed: 'Sea floor sealed by ice', frozen: 'Sea frozen solid', steam: 'Seas boil', 'impact deadly': 'A rock ends many species', strangers: 'Strangers from another world', seeded: 'Life from another world', takeover: 'Another tree of life leads' };
-const OF_LIFE = new Set(['life', 'light', 'light 5', 'oxygen', 'hunters', 'visible', 'metre', 'settles land', 'land bodies', 'flight', 'legs', 'arms', 'settles clouds', 'back to sea', 'life again', 'strangers', 'seeded', 'takeover']);
+const OF_LIFE = new Set(['life', 'light', 'light 5', 'oxygen', 'hunters', 'visible', 'metre', 'settles land', 'land bodies', 'flight', 'legs', 'arms', 'settles clouds', 'back to sea', 'settles cold sea', 'settles far land', 'roles', 'recovered', 'life again', 'strangers', 'seeded', 'takeover']);
 
 // A planet as seen from afar at one moment.
 function paint(canvas, world, t, px) {
@@ -60,7 +60,7 @@ function strip(h, end) {
   box.setAttribute('role', 'img');
   const told = [];
   for (const [kind, times] of Object.entries(h.events ?? {})) for (const t of times) {
-    const i = el('i', null, OF_LIFE.has(kind) ? 'alive' : kind === 'life ends' ? 'end' : ''); i.style.left = `${t / end * 100}%`; i.title = `${TURNS[kind]}, ${age(t)}`; box.append(i); told.push([t, i.title]);
+    const i = el('i', null, OF_LIFE.has(kind) ? 'alive' : kind === 'life ends' ? 'end' : ''); i.style.left = `${t / end * 100}%`; i.title = `${TURNS[kind] ?? cap(kind)}, ${age(t)}`; box.append(i); told.push([t, i.title]);
   }
   const spans = [];                      // the bar runs while something is alive
   const starts = [...(h.events?.life ?? []), ...(h.events?.['life again'] ?? [])].sort((a, b) => a - b), stops = h.events?.['life ends'] ?? [];
@@ -94,7 +94,7 @@ export async function showUniverse(box, load, open) {
     }));
   };
   chips.append(...[[null, 'The first of each'], ...Object.keys(u.signals).map((k) => [k, cap(k)])].map(([k, text]) => { const b = button(text, () => { filter = k; drawFinds(); }); if (k) { b.dataset.k = k; b.title = u.signals[k]; } return b; }));
-  finds.append(el('h2', 'What nobody asked for'), el('p', 'Each history was compared with all the others in ten ways. There is no overall score: a world with three odd species can stand out more than one full of life.', 'quiet'), chips, list);
+  finds.append(el('h2', 'What nobody asked for'), el('p', `Each history was compared with all the others in ${['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][Object.keys(u.signals).length] ?? Object.keys(u.signals).length} ways. There is no overall score: a world with three odd species can stand out more than one full of life.`, 'quiet'), chips, list);
 
   // The map
   const map = el('section', null, 'band map'), field = el('div', null, 'field-of-worlds'), when = el('p', null, 'when'), slide = el('input'), play = button('Play all worlds', () => { playing ? halt() : run(); }, 'main');

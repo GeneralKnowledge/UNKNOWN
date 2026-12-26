@@ -83,3 +83,18 @@ def test_food_of_two_sizes_feeds_two_eaters():
     large, small = meets(shapes["great walker"], stem), meets(shapes["six-legged grazer"], stem)
     assert large[-2] > 1e6 * small[-2]                                         # stems are for the large
     assert small[0] / small.sum() > 0.5 > large[0] / large.sum()
+
+
+def test_a_recording_never_calls_a_vanished_species_alive():
+    """The run drops old fossils, and the record must still know that those species are gone."""
+    from planetengine import planet, record
+    from planetengine.engine import Simulation
+    base = {"planet": {"name": "Test", "physical": {"mass_earth": 1.0}, "orbit": {"type": "star", "stellar_distance": 1.0}, "interior": {"tectonic_activity": "high"},
+                       "atmosphere": {"pressure_bar": 1.0, "nitrogen": 0.7895, "oxygen": 0.21, "carbon_dioxide": 0.0005}, "hydrosphere": {"ocean_depth_km": 2.7},
+                       "biology": {"founders": True, "evolution_enabled": True}, "simulation": {"duration_years": 6e7, "random_seed": 7}}}
+    run = Simulation(planet.build(base, 7)).run()
+    run.samples[-1]["fossils"] = []
+    told, alive = record.life(run)["species"], {one["id"] for one in run.samples[-1]["lineages"]}
+    assert any(i not in alive for i in told)
+    for i, one in told.items():
+        assert (one["died"] is None) == (i in alive) and (one["died"] is None or one["died"] >= one["born"])

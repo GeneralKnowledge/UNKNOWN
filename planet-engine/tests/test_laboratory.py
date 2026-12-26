@@ -101,3 +101,17 @@ def test_no_scenario_crowds_out_the_others():
     chosen = universe.choose(many, 10, random.Random(2))
     assert len(chosen) == 10 and sum(c["scenario"] == "tame" for c, _ in chosen) >= 2
     assert sum(how == "blindly" for _, how in chosen) == 3
+
+
+def test_a_living_planet_and_disasters_can_be_asked_for():
+    asked = request.understand("a planet full of life with mass extinctions and viruses")
+    assert asked["refused"] is None and asked["spec"]["biology"]["founders"] and asked["spec"]["disasters"]["eruptions"] > 1
+    assert asked["spec"]["simulation"]["duration_years"] == 2e8
+    dark = request.understand("a dark planet with extreme weather")
+    assert dark["refused"] is None and "disasters" not in dark["spec"] and dark["not_yet"]
+
+
+def test_a_scenario_can_start_full_of_life():
+    living = scenarios.load_all()["living-planet"]
+    spec = scenarios.candidate(1, 0, [living])["spec"]
+    assert planet.build({"name": "Test", **spec}).life["founders"] and spec["simulation"]["duration_years"] == 2e8

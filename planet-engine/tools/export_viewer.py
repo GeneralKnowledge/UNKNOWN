@@ -1,4 +1,4 @@
-"""Runs the simulations that the viewer shows and writes them to viewer/data. Takes about an hour.
+"""Runs the simulations that the viewer shows and writes them to viewer/data. Takes about two hours on four cores.
 
   python tools/export_viewer.py                everything
   python tools/export_viewer.py runs           only the full runs, for every world
@@ -18,14 +18,14 @@ import yaml  # noqa: E402
 from planetengine import ensemble, planet, record  # noqa: E402
 from planetengine.record import short  # noqa: E402
 
-SHOWN = range(1, 13)      # full runs to look into, besides the seed in the world file; not chosen by result
+SHOWN = range(1, 9)       # full runs to look into, besides the seed in the world file; not chosen by result
 LIFE_EVENTS = ("life", "settles rock", "settles open water", "settles land", "light", "light 5", "oxygen", "hunters", "bodies", "visible",
                "handful", "land bodies", "large hunters", "back to sea", "snowball", "settles high ground", "settles clouds", "flight", "roles", "plague")
 
 
 # For each world: how many seeds to count over, and the event that ends its good years.
-WORLDS = {"nereid": (200, "ocean_ends"), "thalassa": (60, "steam"), "skerra": (60, "steam"), "isfell": (60, "ocean_ends"),
-          "ondra": (60, "steam"), "earth": (60, "steam"), "garden": (60, "steam")}
+WORLDS = {"garden": (24, "steam"), "nereid": (100, "ocean_ends"), "thalassa": (24, "steam"), "skerra": (24, "steam"), "isfell": (24, "ocean_ends"),
+          "ondra": (24, "steam"), "earth": (24, "steam")}
 
 
 def quantile(values, share):
@@ -52,7 +52,7 @@ def full_runs(name, base, data):
     dump(data / "own.json", runs[0])
     lines = ",\n".join(json.dumps(run, separators=(",", ":")) for run in runs[1:])
     (data / "others.json").write_text(f"[\n{lines}\n]\n")
-    dump(data / "runs.json", [{"seed": run["seed"], "life": next((e[0] for e in run["events"] if e[1] == "life"), None),
+    dump(data / "runs.json", [{"seed": run["seed"], "life": next((e[0] for e in run["events"] if e[1] in ("life", "given")), None),
                                "species": run.get("life", {}).get("count", 0)} for run in runs])
 
 

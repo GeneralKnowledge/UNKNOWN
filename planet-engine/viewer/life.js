@@ -1,6 +1,7 @@
 // Shows recorded life: the story, the place you look at, the species you follow, and the family tree.
 import { portrait } from './creature.js';
-import { createScene, length, PLACES } from './scene.js';
+import { createScene, dry, length, PLACES } from './scene.js';
+import { span, ticks } from './time.js';
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
 const node = (tag, attrs, text) => {
@@ -10,7 +11,7 @@ const node = (tag, attrs, text) => {
   return e;
 };
 const el = (tag, text, className) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (className) e.className = className; return e; };
-const HYDROGEN = 0, SULPHATE = 3, ORGANIC = 5, LAND = 4;
+const HYDROGEN = 0, SULPHATE = 3, ORGANIC = 5;
 
 export const feeding = [
   { text: 'Hydrogen and CO₂', colour: '#338ced' }, { text: 'Hydrogen and sulphate', colour: '#e76624' },
@@ -20,12 +21,13 @@ export const feeding = [
 // Turning points worth a chapter, with a short name. Those that never happened in a run are left out.
 const CHAPTERS = {
   life: 'First life', light: 'Feeding on light', 'light 5': 'Splitting water with light', 'settles rock': 'Into the rock', 'settles land': 'Onto the land', hunters: 'The first hunter',
-  bodies: 'Cells stay together', visible: 'Big enough to see', 'land bodies': 'A creature on land', 'large hunters': 'A large hunter', 'back to sea': 'Back to the water', 'settles high ground': 'Up into the mountains', 'settles clouds': 'Into the clouds', flight: 'The first to fly', legs: 'Up on legs', arms: 'Arms that hold', 'never lands': 'It never lands',
+  bodies: 'Cells stay together', visible: 'Big enough to see', 'land bodies': 'A creature on land', 'large hunters': 'A large hunter', 'back to sea': 'Back to the water', 'settles high ground': 'Up into the mountains', 'settles clouds': 'Into the clouds', 'settles cold sea': 'Into the cold sea', 'settles cold land': 'Into the cold lands', 'settles far land': 'Over to the far land',
+  roles: 'Cells share out the work', 'first virus': 'The first virus', 'first parasite': 'The first parasite', plague: 'A plague', guard: 'Defences against disease', flight: 'The first to fly', legs: 'Up on legs', arms: 'Arms that hold', 'never lands': 'It never lands',
   strangers: 'Strangers from another world', seeded: 'Life from another world', takeover: 'Another tree of life leads',
   centimetre: 'A centimetre across', handful: 'Ten centimetres', metre: 'A metre across' };
 const BREATHED = { 'carbon dioxide': 'Breathing carbon dioxide', sulphate: 'Breathing sulphate', oxygen: 'Breathing oxygen' };
 
-const years = (y) => (y >= 1e9 ? `${(y / 1e9).toFixed(2)} billion` : `${Math.round(y / 1e6)} million`);
+const years = (y) => (y >= 1e9 ? `${(y / 1e9).toFixed(2)} billion` : y >= 1e7 ? `${Math.round(y / 1e6)} million` : y >= 1e6 ? `${(y / 1e6).toFixed(1)} million` : Math.round(y).toLocaleString('en'));
 // Living matter is counted in mol of carbon, 12 g each.
 const mass = (mol) => {
   const kg = mol * 0.012;
@@ -38,9 +40,9 @@ const reach = (f) => f.size * f.long ** (2 / 3);        // from end to end
 export function createLife(about, goTo, airAt) {
   const donor = (r) => about.donors[r[0]], acceptor = (r) => about.acceptors[r[1]];
   const colourOf = (r) => (donor(r) === HYDROGEN ? (acceptor(r) === SULPHATE ? 1 : 0) : donor(r) === ORGANIC ? 2 : 3);
-  let life = null, run = null, moment = -1, chosen = null, form = null, place = 1, pinned = false, axis = null, scene = null, chapters = [], chapter = -1, story = 0, changed = 0, time = 0;
+  let life = null, run = null, moment = -1, chosen = null, form = null, place = 1, pinned = false, axis = null, scene = null, chapters = [], chapter = -1, real = [], story = 0, changed = 0, time = 0;
 
-  const began = () => run.events.find((e) => e[1] === 'life')?.[0] ?? Math.min(...Object.values(life.species).map((x) => x.born));
+  const began = () => run.events.find((e) => e[1] === 'life' || e[1] === 'given')?.[0] ?? Math.min(...Object.values(life.species).map((x) => x.born));
   const last = (id) => life.species[id].forms.at(-1);
   const kind = (f) => {
     if (f.hunting > 0.5) return 4;
@@ -52,10 +54,14 @@ export function createLife(about, goTo, airAt) {
 
   // Which chapters this run has. Firsts that the same species reached at the same moment become one chapter.
   function plot() {
-    const out = [], breaths = new Set(), told = new Set();
+    const out = [], breaths = new Set(), told = new Set(), end = run.years.at(-1), given = run.events.find((e) => e[1] === 'given');
+    if (given) {                              // a planet that starts full of life opens with the largest creature it was given
+      const [id, one] = Object.entries(life.species).filter(([, x]) => x.given).sort((a, b) => reach(b[1].forms[0]) - reach(a[1].forms[0]))[0] ?? [];
+      if (one) out.push({ t: given[0], key: 'given', title: 'Full of life already', text: given[2], id: Number(id), form: 0, place: one.home });
+    }
     for (const [t, key, text] of run.events) {
       const turn = life.turns[key];
-      if (!turn || told.has(key)) continue;
+      if (!turn || told.has(key) || given && t < 0.01 * end && key.startsWith('settles ')) continue;      // the given ones only spread out
       told.add(key);
       let title = CHAPTERS[key];
       const breath = key.startsWith('feeds ') && Object.keys(BREATHED).find((b) => key.endsWith(` with ${b}`));
@@ -63,7 +69,7 @@ export function createLife(about, goTo, airAt) {
       if (breath && !breaths.has(breath)) { breaths.add(breath); title = BREATHED[breath]; }
       if (!title) continue;
       const before = out.at(-1);
-      if (before && before.key !== 'life' && before.id === turn[0] && t - before.t < 2e7) { before.title = title; if (!before.text.includes(text)) before.text += `. ${text}`; continue; }
+      if (before && before.key !== 'life' && before.id === turn[0] && t - before.t < 0.0045 * end && before.key !== 'given') { before.title = title; if (!before.text.includes(text)) before.text += `. ${text}`; continue; }
       out.push({ t, key, title, text, id: turn[0], form: turn[1], place: turn[2] });
     }
     return out;
@@ -91,20 +97,21 @@ export function createLife(about, goTo, airAt) {
     const words = [air.temperature > 360 ? 'far too hot' : `${Math.round(air.temperature - 273.15)} °C at the surface`];
     if (air.sun) { words.push(air.oxygen < 2e-6 ? 'no oxygen in the air' : air.oxygen < 1e-3 ? `${Math.round(air.oxygen * 1e6)} ppm of oxygen in the air` : `${Number(air.oxygen.toPrecision(2))} bar of oxygen in the air`); if (air.cold) words.push('ice everywhere'); } else words.push('no light');
     $('sceneText').replaceChildren(el('strong', `${PLACES[place]}, ${years(time)} years`), el('span', words.join(', ')));
-    $('sceneNote').textContent = lead ? `${(now[1] || list.length) === 1 ? 'One species lives' : `${now[1] || list.length} species live`} here${list.length > 1 ? '. All are drawn at their true size beside each other' : ''}.` : now[3] == null && place >= LAND && place < 6 ? 'There is no bare ground at this moment.' : now[3] == null && place ? 'This place does not exist at this moment.' : 'Nothing lives here at this moment.';
+    $('sceneNote').textContent = lead ? `${(now[1] || list.length) === 1 ? 'One species lives' : `${now[1] || list.length} species live`} here${list.length > 1 ? '. All are drawn at their true size beside each other' : ''}.` : now[3] == null && dry(place) && place !== 6 ? 'There is no bare ground at this moment.' : now[3] == null && place ? 'This place does not exist at this moment.' : 'Nothing lives here at this moment.';
     $('spots').replaceChildren(...life.moments[moment].map((h, i) => {
+      if (!real[i]) return null;
       const b = el('button', PLACES[i]);
       b.append(el('i', h[1] ? `${h[1]} species` : 'empty'));
       b.setAttribute('aria-pressed', i === place);
       b.onclick = () => { place = i; pinned = false; chosen = null; chapter = -1; stop(); stage(); card(); mark(); };
       return b;
-    }));
+    }).filter(Boolean));
     $('others').replaceChildren(...list.map(({ id, form: f }) => {
       const b = el('button'), c = el('canvas');
       b.append(c, el('span', length(reach(f))));
       b.setAttribute('aria-pressed', id === chosen); b.setAttribute('aria-label', `Species ${id}, ${length(reach(f))}`);
       b.onclick = () => { stop(); choose(id); };
-      requestAnimationFrame(() => portrait(c, f, id, place >= LAND));
+      requestAnimationFrame(() => portrait(c, f, id, dry(place)));
       return b;
     }));
   }
@@ -120,8 +127,10 @@ export function createLife(about, goTo, airAt) {
     if (f.cells > 1.5) rows.push(['Each cell', `${length(f.radius * 2)} across`]);
     if (f.speed > 1e-6) rows.push(['Average speed', `${length(f.speed)} a second`]);
     if (s.tree && new Set(Object.values(life.species).map((x) => x.tree)).size > 1) rows.push(['Tree of life', s.tree]);
+    if (s.caught) rows.push(['Caught at once, at most', s.caught.map((n, i) => n && `${n} ${['virus', 'parasite'][i]}${n > 1 ? ['es', 's'][i] : ''}`).filter(Boolean).join(' and ')]);
+    if (s.given) rows.push(['Given at the start as', s.given]);
     rows.push(['Works best at', `${f.suits} °C`], ['Lived', `${years(s.born)} to ${s.died == null ? 'the end' : years(s.died)}`], ['Most alive at once', mass(s.peak)]);
-    const words = { mouth: 'a mouth', sensor: 'senses', armour: 'armour', folds: s.home >= LAND || place >= LAND ? 'folds to breathe with' : 'gills', frame: 'a stiff frame', skin: 'a tight skin', rest: 'a way to sleep through the dark', swimmer: 'something to move with', intake: 'pores that take food in', wings: f.flies > 0.5 ? 'wings that carry it' : 'flaps that do not lift it' };
+    const words = { mouth: 'a mouth', sensor: 'senses', armour: 'armour', folds: dry(s.home) || dry(place) ? 'folds to breathe with' : 'gills', frame: 'a stiff frame', skin: 'a tight skin', guard: 'defences against disease', roles: 'cells that share out the work', rest: 'a way to sleep through the dark', swimmer: 'something to move with', intake: 'pores that take food in', wings: f.flies > 0.5 ? 'wings that carry it' : 'flaps that do not lift it' };
     const has = Object.keys(words).filter((k) => f.parts[k]).map((k) => words[k]);
     for (const [n, , flat, stiff] of f.limbs || []) {
       const what = flat > 0.5 ? 'flat fin' : stiff * (1 - flat) > 0.35 ? 'stiff leg' : 'soft arm';
@@ -173,12 +182,13 @@ export function createLife(about, goTo, airAt) {
       if (!life) return;
       scene ??= createScene($('scene'));
       $('treeTitle').textContent = `Family tree: ${life.tree.length} of ${life.count.toLocaleString('en')} species`;
+      real = life.moments[0].map((_, i) => life.moments.some((m) => m[i][1] || m[i][3] != null));      // places this planet has at some time
       chapters = plot();
       $('chapters').replaceChildren(...chapters.map((c, i) => {
         const b = el('button'), picture = el('canvas');
         b.append(picture, el('strong', c.title), el('span', `${years(c.t)} years`));
         b.onclick = () => { stop(); open(i); };
-        requestAnimationFrame(() => portrait(picture, life.species[c.id].forms[c.form], c.id, c.place >= LAND));
+        requestAnimationFrame(() => portrait(picture, life.species[c.id].forms[c.form], c.id, dry(c.place)));
         return b;
       }));
       $('tell').onclick = () => (story ? stop() : tell(chapter < 0 || chapter === chapters.length - 1 ? 0 : chapter));
@@ -254,8 +264,8 @@ export function createLife(about, goTo, airAt) {
         svg.append(line);
       }
       $('treeNote').textContent = begins.size > 1 ? 'Each dot is a separate beginning: life that started here, or cells that came inside a stone from another planet.' : '';
-      const step = end - start > 2.5e9 ? 1e9 : 5e8;
-      for (let t = Math.ceil(start / step) * step; t <= end; t += step) if (t >= end * 0.999 || x(t) < w - 110) svg.append(node('text', { x: x(t), y: h - 6, 'text-anchor': t >= end ? 'end' : x(t) < 12 ? 'start' : 'middle' }, t >= end * 0.999 ? `${t / 1e9} ${w < 500 ? 'bn' : 'billion years'}` : t / 1e9));
+      for (const [t, text] of ticks(start, end)) if (x(t) < w - 110) svg.append(node('text', { x: x(t), y: h - 6, 'text-anchor': x(t) < 12 ? 'start' : 'middle' }, text));
+      svg.append(node('text', { x: x(end), y: h - 6, 'text-anchor': 'end' }, span(end, w < 500)));
       const cursor = node('line', { y1: 0, y2: h - bottom, stroke: 'var(--hot)', 'stroke-width': 2 });
       svg.append(cursor);
       svg.setAttribute('aria-label', `Family tree of ${life.tree.length} species. The list of places above has the same species as buttons.`);

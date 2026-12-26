@@ -21,7 +21,7 @@ def _one(job):
         "seed": seed, "draws": planet.draws,
         "ocean_ends": when(run, "frozen"), "contact_ends": min(ends, default=None),
         "volcanoes_end": when(run, "volcanoes end"), "steam": when(run, "steam"),
-        "life_begins": when(run, "life"), "alive_at_end": bool(run.samples[-1]["lineages"]),
+        "life_begins": when(run, "life") if when(run, "given") is None else when(run, "given"), "alive_at_end": bool(run.samples[-1]["lineages"]),
         "events": {kind: years for years, kind, _ in run.events},
         "track": [[s["time"] / YEAR, s["ice_thickness"], s["ocean_depth"], s["deep_ice"],
                    s["heat_flux"], s["chemical_power"], len(s["lineages"]),

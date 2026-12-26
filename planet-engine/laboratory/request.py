@@ -39,6 +39,14 @@ MEANS = [
     (r"twin|second planet|neighbou?r|two planets|next door", {"orbit": {"impacts": 3.0}, "neighbour": {"orbit": {"stellar_distance": 1.3}, "share": 0.04}},
      "A twin is read as a second planet at 1.3 times Earth's distance from the sun, with 4% of the stones thrown off either one landing on the other"),
     (r"asteroid|impact|bombard|collision|foreign life|meteor", {"orbit": {"impacts": 5.0}}, "Impacts are read as five times as many rocks from space as Earth gets"),
+    (r"full of life|already (alive|living|has life)|living planet|complex life|animals|creatures from the start|dinosaurs?",
+     {"biology": {"founders": True, "viruses": True}, "atmosphere": {"pressure_bar": 1.0, "oxygen": 0.21, "carbon_dioxide": 0.0005}, "simulation": {"duration_years": 2e8}},
+     "A planet full of life starts with about twenty kinds of creatures, from germs to animals of over a metre, in air like ours, and is followed for 200 million years"),
+    (r"virus|disease|plague|germs|parasite", {"biology": {"viruses": True}}, "Viruses and parasites can arise"),
+    (r"extinction|disaster|catastroph|eruption|supervolcano", {"disasters": {"eruptions": 5.0, "weather": 5.0}}, "Disasters are read as five times as many floods of lava and years of extreme weather as assumed for Earth"),
+    (r"extreme weather|storm|hurricane|drought", {"disasters": {"weather": 20.0}}, "Extreme weather is read as twenty times the usual number of catastrophes"),
+    (r"climate (change|swing)|slow(ly)? (warm|cool|chang)|ice ages?", {"disasters": {"swing": {"watts": 10.0, "period_years": 2e7}}},
+     "A changing climate is read as a slow swing of 10 W/m2 up and down every 20 million years"),
     (r"loses? (its|the) (star|sun)|ejected|(star|sun) (is|gets) lost", {"orbit": {"star_leaves_after_years": 2.5e9}}, "The star is taken to be lost after 2.5 billion years"),
 ]
 # What is asked for now and then, and what it needs first.
@@ -60,6 +68,9 @@ def understand(words):
             assumed.append(note)
     if spec["orbit"]["type"] == "rogue":
         spec["orbit"] = {"type": "rogue"}
+        if spec.pop("disasters", None):
+            assumed = [line for line in assumed if not re.match("Disasters|Extreme weather|A changing climate", line)]
+            not_yet.append("disasters on a planet without a star: they work through sunlight, weather and air")
     if re.search(BLANKET, said):
         settings, note = IN_THE_DARK if spec["orbit"]["type"] == "rogue" else UNDER_A_SUN
         spec = scenarios.merged(spec, settings)

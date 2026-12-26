@@ -2,8 +2,12 @@
 import { build, dice, paint } from './creature.js';
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const mix = (a, b, f) => a.map((x, i) => Math.round(x + (b[i] - x) * f)), rgb = (c, a = 1) => `rgb(${c.join(' ')} / ${a})`;
-export const PLACES = ['Open water', 'Vents', 'Cracks in the rock', 'Sunlit water', 'Land', 'High ground', 'Clouds'];
-const LAND = 4, HIGH = 5, CLOUDS = 6;
+export const PLACES = ['Open water', 'Vents', 'Cracks in the rock', 'Sunlit water', 'Land', 'High ground', 'Clouds', 'Cold sea', 'Cold land', 'Far land'];
+const LAND = 4, HIGH = 5, CLOUDS = 6, COLD_SEA = 7, COLD_LAND = 8, FAR_LAND = 9;
+/** Whether a place is out of the water. */
+export const dry = (place) => place >= LAND && place !== COLD_SEA;
+// Places that share a landscape with another; each still has its own hills.
+const LIKE = { [COLD_SEA]: 3, [COLD_LAND]: LAND, [FAR_LAND]: LAND };
 
 /** Round lengths for the scale bar. */
 export const length = (m) => (m < 1e-6 ? `${(m * 1e9).toPrecision(2) * 1} nm` : m < 1e-3 ? `${(m * 1e6).toPrecision(2) * 1} µm` : m < 1e-2 ? `${(m * 1e3).toPrecision(2) * 1} mm`
@@ -17,12 +21,13 @@ function sky(air) {
 }
 
 function backdrop(c, w, h, s) {
-  const { place, air, wide } = s, close = wide < 2e-3, random = dice(place * 31 + 7), ground = h * 0.84;
+  const { air, wide } = s, place = LIKE[s.place] ?? s.place, close = wide < 2e-3, random = dice(s.place * 31 + 7), ground = h * 0.84;
+  const chilly = s.place === COLD_SEA || s.place === COLD_LAND, frosty = air.cold || s.place === COLD_LAND && air.coldest < 270;
   const fill = (stops, y0 = 0, y1 = h) => { const g = c.createLinearGradient(0, y0, 0, y1); stops.forEach(([at, colour]) => g.addColorStop(at, colour)); c.fillStyle = g; c.fillRect(0, y0, w, y1 - y0); };
   const day = air.sun ? sky(air) : [10, 9, 16];
   if (close) {
     // Under the microscope: no landscape at this size, only the light and the grains of the place.
-    const tint = [[12, 32, 52], [46, 20, 16], [38, 28, 26], mix([18, 74, 92], day, 0.25), mix([70, 52, 40], day, 0.25), mix([84, 80, 84], day, 0.25), mix([132, 150, 168], day, 0.35)][place], g = c.createRadialGradient(w * 0.5, h * 0.4, 0, w * 0.5, h * 0.5, w * 0.75);
+    const tint = [[12, 32, 52], [46, 20, 16], [38, 28, 26], mix([18, 74, 92], day, 0.25), mix([70, 52, 40], day, 0.25), mix([84, 80, 84], day, 0.25), mix([132, 150, 168], day, 0.35)][place].map((x, i) => (chilly ? Math.round(x * 0.7 + [58, 70, 80][i] * 0.5) : x)), g = c.createRadialGradient(w * 0.5, h * 0.4, 0, w * 0.5, h * 0.5, w * 0.75);
     g.addColorStop(0, rgb(mix(tint, [255, 255, 255], air.sun && place > 2 ? 0.2 : 0.06))); g.addColorStop(1, rgb(mix(tint, [6, 4, 10], 0.65)));
     c.fillStyle = g; c.fillRect(0, 0, w, h);
     for (let i = 0; i < 26; i++) { const r = w * (0.01 + 0.05 * random()); c.beginPath(); c.arc(random() * w, random() * h, r, 0, TAU); c.fillStyle = rgb(mix(tint, [255, 230, 200], 0.4), 0.05 + 0.05 * random()); c.fill(); }
@@ -35,7 +40,7 @@ function backdrop(c, w, h, s) {
     return ground;
   }
   const hills = (base, tall, colour, bumps) => { c.beginPath(); c.moveTo(0, h); const o = random() * 9; for (let i = 0; i <= 60; i++) { const u = i / 60; c.lineTo(u * w, base - tall * (0.5 + 0.3 * Math.sin(u * bumps + o) + 0.2 * Math.sin(u * bumps * 2.7 + o * 2))); } c.lineTo(w, h); c.closePath(); c.fillStyle = colour; c.fill(); };
-  if (place >= LAND) {
+  if (dry(place)) {
     fill([[0, rgb(mix(day, [20, 24, 60], place === HIGH ? 0.6 : 0.35))], [0.75, rgb(mix(day, [255, 236, 210], 0.45))], [1, rgb(day)]]);
     if (air.giant) {                          // as much wider than the sun as it really stands in this sky
       const r = Math.min(h * 0.42, h * 0.045 * air.giant / 0.533), x = w * 0.3, y = h * 0.34, g = c.createLinearGradient(0, y - r, 0, y + r);
@@ -49,7 +54,7 @@ function backdrop(c, w, h, s) {
       c.beginPath(); c.arc(w * (i === 0 ? 0.78 : side ? 0.78 - 0.02 : 0.52), h * (i === 0 ? 0.2 : side ? 0.2 : 0.13) + (side ? h * 0.045 * clamp(air.suns[0].wide / 0.533, 0.12, 4) + r + h * 0.02 : 0), r, 0, TAU);
       c.fillStyle = rgb(colour); c.shadowColor = rgb(colour); c.shadowBlur = h * (star.wide < 0.06 ? 0.05 : 0.1); c.fill(); c.shadowBlur = 0;
     }
-    const rock = air.cold ? [206, 220, 228] : mix([124, 84, 64], [146, 104, 72], clamp(Math.log10(air.oxygen + 1e-9) / 6 + 1, 0, 1));
+    const rock = frosty ? [206, 220, 228] : mix([124, 84, 64], [146, 104, 72], clamp(Math.log10(air.oxygen + 1e-9) / 6 + 1, 0, 1));
     if (place === CLOUDS) {
       for (let i = 0; i < 46; i++) { const far = i / 46, r = h * (0.05 + 0.13 * far) * (0.7 + 0.6 * random()), x = random() * w, y = h * (0.62 + 0.38 * far) + r * 0.3 * random(), g = c.createRadialGradient(x - r * 0.3, y - r * 0.5, 0, x, y, r); g.addColorStop(0, rgb(mix([255, 252, 246], day, 0.1), 0.95)); g.addColorStop(0.7, rgb(mix([226, 226, 232], day, 0.3), 0.75)); g.addColorStop(1, rgb(day, 0)); c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = g; c.fill(); }
       return ground;
@@ -65,13 +70,17 @@ function backdrop(c, w, h, s) {
     c.beginPath(); c.moveTo(0, 0); for (let i = 0; i <= 24; i++) c.lineTo(i / 24 * w, h * (0.1 + 0.09 * random())); c.lineTo(w, 0); c.fillStyle = '#120c12'; c.fill();
     hills(ground, h * 0.07, '#150e13', 9);
   } else {
-    const deep = place !== 3 || !air.sun, top = deep ? [10, 22, 40] : mix([44, 132, 158], day, 0.3), low = deep ? [5, 8, 18] : [10, 46, 74];
+    const deep = place !== 3 || !air.sun, top = deep ? [10, 22, 40] : mix(chilly ? [74, 122, 142] : [44, 132, 158], day, 0.3), low = deep ? [5, 8, 18] : chilly ? [12, 38, 62] : [10, 46, 74];
     fill([[0, rgb(air.cold && !deep ? mix(top, [190, 220, 232], 0.4) : top)], [1, rgb(low)]]);
     if (!deep) { c.save(); c.globalCompositeOperation = 'screen'; for (let i = 0; i < 6; i++) { const x = w * (i + 0.3 * random()) / 6, lean = w * 0.12; const g = c.createLinearGradient(0, 0, 0, h * 0.9); g.addColorStop(0, 'rgb(200 240 240 / .2)'); g.addColorStop(1, 'rgb(200 240 240 / 0)'); c.fillStyle = g; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + w * 0.05, 0); c.lineTo(x + lean + w * 0.12, h); c.lineTo(x + lean, h); c.fill(); } c.restore(); }
     if (!deep && air.cold) {                  // a hole in the ice, seen from below
       const edge = (y, gap) => { for (const side of [-1, 1]) { c.beginPath(); c.moveTo(w * 0.5 + side * w * 0.7, -5); for (let i = 0; i <= 14; i++) { const u = i / 14; c.lineTo(w * 0.5 + side * w * (0.62 - u * (0.62 - gap)), y * (1 - 0.75 * u ** 3) + h * 0.03 * random()); } c.lineTo(w * 0.5 + side * w * gap * 1.1, -5); c.closePath(); const g = c.createLinearGradient(0, 0, 0, y); g.addColorStop(0, 'rgb(214 236 242 / .95)'); g.addColorStop(1, 'rgb(74 128 150 / .9)'); c.fillStyle = g; c.fill(); } };
       const glow = c.createRadialGradient(w * 0.5, 0, 0, w * 0.5, 0, h * 0.8); glow.addColorStop(0, 'rgb(240 252 250 / .75)'); glow.addColorStop(1, 'rgb(240 252 250 / 0)'); c.fillStyle = glow; c.fillRect(0, 0, w, h);
       edge(h * 0.3, 0.2); edge(h * 0.2, 0.15);
+    }
+    if (!deep && !air.cold && chilly && air.coldest < 271) for (let i = 0; i < 7; i++) {      // floes at the surface, seen from below
+      const x = w * (i + random()) / 7, half = w * (0.05 + 0.08 * random()), down = h * (0.02 + 0.05 * random()); c.beginPath(); c.moveTo(x - half, -4);
+      for (let k = 0; k <= 8; k++) c.lineTo(x - half + half * k / 4, down * (0.5 + 0.5 * random()) * Math.sin(Math.PI * (k + 1) / 10)); c.lineTo(x + half, -4); c.closePath(); c.fillStyle = 'rgb(206 230 238 / .82)'; c.fill();
     }
     if (place !== 0) hills(ground, h * 0.09, place === 1 ? '#150b10' : '#0b2836', 8);
     if (place === 1) for (let i = 0; i < 3; i++) {
@@ -92,7 +101,7 @@ export function createScene(canvas) {
     folk = [];
     const most = Math.max(...state.list.map((x) => x.share), 1e-30);
     for (const one of state.list) {
-      const b = build(one.form, state.place >= LAND), px = b.length / wide * w, focus = one.id === state.focus;
+      const b = build(one.form, dry(state.place)), px = b.length / wide * w, focus = one.id === state.focus;
       if (px > w * 0.75 && !focus) continue;                              // too big to fit beside the others
       const drawn = px >= 5, random = dice(one.id * 13 + state.place), share = clamp(0.35 + 0.65 * (1 + Math.log10(one.share / most + 1e-6) / 4), 0.3, 1);
       const n = Math.round(clamp(drawn ? 0.9 * share * (w * h) / (px * px * 1.6 + 5000) : 90 * share, focus ? (px > w * 0.24 ? 2 : 3) : 1, drawn ? 14 : 120));
@@ -112,7 +121,7 @@ export function createScene(canvas) {
     canvas.width = w * scale; canvas.height = h * scale;
     back = document.createElement('canvas'); back.width = canvas.width; back.height = canvas.height;
     const lead = state.list.find((x) => x.id === state.focus);
-    const size = lead ? build(lead.form, state.place >= LAND) : null;
+    const size = lead ? build(lead.form, dry(state.place)) : null;
     wide = size ? size.length * (size.kind === 'cell' ? 7 : size.kind === 'rooted' ? 4.2 : 3.4) * (w < 600 ? 0.72 : 1) : 10;
     const b = back.getContext('2d'); b.scale(scale, scale);
     ground = backdrop(b, w, h, { ...state, wide });
@@ -132,7 +141,7 @@ export function createScene(canvas) {
   function draw() {
     if (!back) return;
     c.drawImage(back, 0, 0, w, h);
-    const t = clock, micro = wide < 2e-3, land = state.place >= LAND;
+    const t = clock, micro = wide < 2e-3, land = dry(state.place);
     if (state.place === 1 && !micro) for (let i = 0; i < 42; i++) { const u = (i * 0.137 + t * 0.06) % 1, k = i % 3, x = w * (0.17 + 0.33 * k + 0.05 * Math.sin(u * 6 + k)) + u * w * 0.03; c.beginPath(); c.arc(x, ground - h * 0.3 - u * h * 0.55, h * (0.012 + 0.05 * u), 0, TAU); c.fillStyle = `rgb(80 62 66 / ${0.28 * (1 - u)})`; c.fill(); }
     for (const f of folk) {
       const { b, px } = f, grounded = !micro && state.place !== CLOUDS && !b.flies && (b.kind === 'rooted' || land);

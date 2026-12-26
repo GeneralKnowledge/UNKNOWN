@@ -119,8 +119,12 @@ def life(run):
         return len(seen) - 1
 
     moments = []
-    caught = {}
+    caught, gone = {}, {}                      # gone: when each species was first missing from the record
     for sample in run.samples:
+        for one in sample["lineages"]:
+            gone[one["id"]] = None
+        for i in set(gone) - {one["id"] for one in sample["lineages"]}:
+            gone[i] = gone[i] or sample["time"]
         ill = {}
         for strain in sample["strains"]:
             ill.setdefault(strain["host"], [0, 0])[strain["kind"] == "parasite"] += 1
@@ -160,6 +164,11 @@ def life(run):
         known.setdefault(one["id"], one)
         place = kind.removeprefix("settles ")
         turns[kind] = [one["id"], shape(one), HABITATS.index(place) if place in HABITATS else home_of(one)]
+    # The run keeps only so many fossils. A species whose fossil was dropped died before the look that first missed it.
+    alive = {one["id"] for one in end["lineages"]}
+    for i, one in known.items():
+        if i not in alive and "died" not in one:
+            known[i] = {**one, "died": gone.get(i) or one["born"]}
     listed = chosen | {one["id"] for one in run.actors.values()} | {i for moment in moments for place in moment for i, *_ in place[2]}
     return {"count": end["next_species"] - 1, "tree": [[i, parent[i]] for i in sorted(chosen)], "moments": moments,
             "turns": turns, "species": {i: {**species(known[i]), **({"caught": caught[i]} if i in caught else {}), "forms": forms.get(i) or [form(known[i], end)]} for i in sorted(listed)}}

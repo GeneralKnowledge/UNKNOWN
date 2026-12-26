@@ -2,9 +2,10 @@
 const $ = (id) => document.getElementById(id);
 import { createLife, feeding } from './life.js';
 import { fromSpec, settings } from './settings.js';
+import { span, ticks } from './time.js';
 import { showUniverse } from './universe.js';
 const COLOURS = { ice: 'var(--ice)', ocean: 'var(--ocean)', deep: 'var(--deepice)' };
-const JUMPS = [['Start', 0], ['1 million', 1e6], ['100 million', 1e8], ['500 million', 5e8], ['1 billion', 1e9], ['4 billion', 4e9]];
+const JUMPS = [['Start', 0], ['1 million', 1e6], ['10 million', 1e7], ['50 million', 5e7], ['100 million', 1e8], ['200 million', 2e8], ['500 million', 5e8], ['1 billion', 1e9], ['4 billion', 4e9]];
 const PULLS = { burial: 'How much dead matter gets buried', iron_trap: 'Phosphate caught by iron', cooked_gas: 'Gas from buried old life', sea_floor_phosphate: 'Phosphate from the sea floor',
   ice_viscosity: 'Stiffness of warm ice', radiogenic_factor: 'Radioactive rock',
   initial_temperature_shift: 'Heat at the start', mantle_viscosity: 'Stiffness of the mantle',
@@ -29,6 +30,7 @@ const node = (tag, attrs, text) => {
 const load = async (name) => { const r = await fetch(`data/${name}.json`); if (!r.ok) throw new Error(name); return r.json(); };
 const PLACES = {
   universe: { tab: 'Universe', what: 'Many worlds at once', title: 'Worlds', start: 4.5e9 },
+  garden: { tab: 'Garden', what: 'Full of life at once', title: 'Garden, full of life from the start', start: 2e8 },
   nereid: { tab: 'Nereid', what: 'No sun at all', title: 'Nereid, a planet without a sun', start: 1.2e9 },
   thalassa: { tab: 'Thalassa', what: 'Endless ocean', title: 'Thalassa, an endless ocean', start: 3.6e9 },
   skerra: { tab: 'Skerra', what: 'Only islands', title: 'Skerra, a world of islands', start: 2.5e9 },
@@ -99,7 +101,7 @@ async function start(place, mine = null, from = null) {
   let world = own, shown = own, years = own.years, now = 0, playing = 0, globe = null, others = null;
   leave = () => stop();
   document.body.classList.toggle('sunlit', SUN);
-  const endText = (w) => `${trim(END / 1e9, 1)} ${w < 500 ? 'bn' : 'billion years'}`;
+  const endText = (w) => span(END, w < 500);
   const HOT = 1000;   // the engine stops working out temperatures once the oceans have boiled
   const celsius = (k) => k > HOT ? 'too hot to calculate' : `${Math.round(k - 273.15)} °C`;
   const gas = (bar) => (bar < 2e-6 ? 'almost none' : bar < 1e-3 ? `${Math.round(bar * 1e6)} ppm` : `${Number(bar.toPrecision(2))} bar`);
@@ -144,7 +146,7 @@ async function start(place, mine = null, from = null) {
     $('facts').replaceChildren(...facts.map(([k, x]) => { const d = el('div'); d.append(el('dt', k), el('dd', x)); return d; }));
     for (const b of $('history').querySelectorAll('button')) b.classList.toggle('past', Number(b.dataset.t) <= now);
     const c = $('column');
-    c.setAttribute('aria-valuenow', Math.round(now / 1e6));
+    c.setAttribute('aria-valuemax', Math.round(END / 1e6)); c.setAttribute('aria-valuenow', Math.round(now / 1e6));
     for (const one of climate) { const x = one.x(now); one.cursor.setAttribute('x1', x); one.cursor.setAttribute('x2', x); }
     c.setAttribute('aria-valuetext', `${age(now)}, ice ${km(ice)}, ocean ${km(ocean)}`);
     if (chart) { const x = chart.x(now); chart.cursor.setAttribute('x1', x); chart.cursor.setAttribute('x2', x); }
@@ -168,9 +170,9 @@ async function start(place, mine = null, from = null) {
 
   let chart = null, climate = [];
   const axis = (svg, x, w, h) => {
-    // Whole billions, and the end; a number that would run into the end's label is left out.
+    // Round numbers, and the end; one that would run into the end's label is left out.
     const room = x(END) - endText(w).length * 7 - 8;
-    for (let b = 0; b === 0 || x(b * 1e9) < room; b++) svg.append(node('text', { x: x(b * 1e9), y: h - 6, 'text-anchor': b ? 'middle' : 'start' }, b));
+    for (const [t, text] of ticks(0, END)) if (!t || x(t) < room) svg.append(node('text', { x: x(t), y: h - 6, 'text-anchor': t ? 'middle' : 'start' }, text));
     svg.append(node('text', { x: x(END), y: h - 6, 'text-anchor': 'end' }, endText(w)));
   };
 
@@ -234,7 +236,7 @@ async function start(place, mine = null, from = null) {
     axis(svg, x, w, h);
     const step = [1, 2, 5, 10, 20, 50].find((s) => most / 1000 / s <= 5) || 100;
     for (let d = 0; d * 1000 <= most; d += step) svg.append(node('text', { x: left - 8, y: y(d * 1000) + 4, 'text-anchor': 'end' }, d ? `${d} km` : '0'));
-    for (const [t, kind, text] of world.events) if (['sealed', 'frozen', 'churn', 'volcanoes end', 'thawed', 'snowball', 'snowball ends', 'steam', 'dry', 'openings', 'openings close', 'kneaded', 'star leaves'].includes(kind) && t > 0) {
+    for (const [t, kind, text] of world.events) if (t > 0 && (['sealed', 'frozen', 'churn', 'volcanoes end', 'thawed', 'snowball', 'snowball ends', 'steam', 'dry', 'openings', 'openings close', 'kneaded', 'star leaves', 'impact deadly', 'plague fatal'].includes(kind) || kind.startsWith('disaster '))) {
       const mark = node('path', { d: `M${x(t) - 5},${top - 12}h10l-5,8z`, fill: 'var(--hot)' });
       mark.append(node('title', {}, text));
       svg.append(mark);
@@ -247,32 +249,40 @@ async function start(place, mine = null, from = null) {
     drawNow();
   }
 
-  const beginning = (t) => (world.spec?.biology?.initial_life ? 'Life is put at its hot vents at the start' : `Life starts at its hot vents after ${age(t)}`);
+  const full = () => !!world.spec?.biology?.founders;           // full of life from the start: nothing began here
+  const beginning = (t) => (full() ? 'It is full of life from the start' : world.spec?.biology?.initial_life ? 'Life is put at its hot vents at the start' : `Life starts at its hot vents after ${age(t)}`);
   function lede() {
     if (F.hydrogen != null) return hydrogenLede();
     if (SUN) return sunlitLede();
-    const when = (kind) => world.events.find((e) => e[1] === kind)?.[0], end = `${trim(END / 1e9, 1)} billion years`;
-    const frozen = when('frozen'), began = when('life'), last = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
+    const when = (kind) => world.events.find((e) => e[1] === kind)?.[0], end = span(END);
+    const frozen = when('frozen'), began = when('life') ?? when('given'), last = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
     const water = at(0)('ocean_depth') + at(0)('ice_thickness') < 1 ? 'It has no water, and no sun.' : frozen == null ? `Its ocean stays liquid under the ice for all ${end}, without any sun.` : frozen === 0 ? 'Its water is frozen solid from the start.' : `Its ocean freezes solid after ${age(frozen)}.`;
     if (began == null) return `${water} In this run life never starts.`;
     return `${beginning(began)}. ${water} ${last ? `Something is still alive below at the end.` : `After ${end} nothing is left alive.`}`;
   }
 
   function hydrogenLede() {
-    const when = (kind) => world.events.find((e) => e[1] === kind)?.[0], v = at(END), gone = when('star leaves'), began = when('life'), left = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
+    const when = (kind) => world.events.find((e) => e[1] === kind)?.[0], v = at(END), gone = when('star leaves'), began = when('life') ?? when('given'), left = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
     const star = gone != null ? `It loses its star after ${age(gone)}. ` : SUN ? '' : 'It has no star. ';
     const air = v('hydrogen') > 0 ? `${v('methane') > v('hydrogen') ? 'Most of its hydrogen has been turned into methane' : `Thick air with ${gas(v('hydrogen'))} of hydrogen holds its heat in`}` : `Its hydrogen is lost to space after ${age(when('hydrogen gone') ?? END)}`;
     const sea = v('ocean_depth') < 1 ? (v('ice_thickness') > 1 ? 'the sea is frozen to the bottom' : 'no sea is left') : v('ice_thickness') > 1 || SUN && v('ice_cover') > 0.99 ? `an ocean ${km(v('ocean_depth'))} deep lies under ice` : `an ocean ${km(v('ocean_depth'))} deep lies open`;
     return `${star}${air}. At the end it is ${celsius(v('surface_temperature'))} on average and ${sea}.${began == null ? ' In this run life never starts.' : ` ${beginning(began)}, and ${left ? `${left === 1 ? 'one species is' : `${left} species are`} alive at the end` : 'nothing is alive at the end'}.`}`;
   }
 
+  // What became of a planet that was given its life.
+  function ledger() {
+    const left = world.life?.moments.at(-1).flatMap((h) => h[2].map((x) => x[0])) ?? [], given = Object.entries(world.life?.species ?? {}).filter(([, s]) => s.given), still = given.filter(([, s]) => s.died == null).length;
+    const blows = world.events.filter((e) => e[1].startsWith('disaster ') || e[1] === 'impact deadly').length;
+    return `${blows ? ` It is struck ${blows === 1 ? 'once' : `${blows} times`}.` : ''} After ${span(END)} ${!left.length ? 'nothing is alive' : still ? `${still === 1 ? 'one' : still} of the kinds it was given still ${still === 1 ? 'lives' : 'live'}` : 'none of the kinds it was given is left, only their descendants'}.`;
+  }
+
   function sunlitLede() {
     const when = (kind) => world.events.find((e) => e[1] === kind)?.[0];
-    const gone = when('star leaves'), v = at(END), steam = when('steam'), dry = when('dry'), end = trim(END / 1e9, 1), began = when('life');
-    const living = began == null ? ' In this run life never starts.' : ` ${beginning(began)}${when('life ends') >= steam ? ' and dies when the oceans boil' : ''}.`;
+    const gone = when('star leaves'), v = at(END), steam = when('steam'), dry = when('dry'), end = span(END), began = when('life') ?? when('given');
+    const living = began == null ? ' In this run life never starts.' : ` ${beginning(began)}${when('life ends') >= steam ? ' and dies when the oceans boil' : ''}.${full() ? ledger() : ''}`;
     if (gone != null) {
       const left = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
-      return `It loses its star after ${age(gone)}. The air falls as snow and the surface cools to ${celsius(v('surface_temperature'))}. ${v('ocean_depth') > 1 ? `An ocean ${km(v('ocean_depth'))} deep stays liquid under the ice.` : 'The sea freezes to the bottom.'}${began == null ? ' In this run life never starts.' : ` Life started after ${age(began)}, and ${left ? `${left === 1 ? 'one species is' : `${left} species are`} still alive at the end.` : 'nothing is alive at the end.'}`}`;
+      return `It loses its star after ${age(gone)}. The air falls as snow and the surface cools to ${celsius(v('surface_temperature'))}. ${v('ocean_depth') > 1 ? `An ocean ${km(v('ocean_depth'))} deep stays liquid under the ice.` : 'The sea freezes to the bottom.'}${began == null ? ' In this run life never starts.' : ` ${full() ? 'It was full of life from the start' : `Life started after ${age(began)}`}, and ${left ? `${left === 1 ? 'one species is' : `${left} species are`} still alive at the end.` : 'nothing is alive at the end.'}`}`;
     }
     if (steam != null || dry != null || v('surface_temperature') > 360) return `${steam == null || steam < 1e7 ? 'It is too close to its sun from the start' : `Its brightening ${world.sky?.stars.length > 1 ? "suns boil" : "sun boils"} the oceans after ${age(steam)}`}, and the steam ${dry == null ? 'slowly escapes to space' : `is ${dry < 1e7 ? 'soon gone' : `gone after ${age(dry)}`}`}.${living}`;
     const sides = world.sky?.facing ? 'One side always has day, the other always night. ' : '';
@@ -282,7 +292,8 @@ async function start(place, mine = null, from = null) {
     const thaw = world.tracks[F.ice_cover][3] > 0.99 && when('snowball ends');
     if (thaw) return `${sides}It starts frozen all over and thaws after ${age(thaw)}, when its sun is brighter and the air is thick with volcanic gas.${when('openings') != null ? ' Until then volcanoes keep holes in the ice open to the light.' : ''} It ends at ${celsius(v('surface_temperature'))} on average.${living}`;
     if (sides) return `${sides}The midday point ends at ${celsius(v('warmest'))}, the deep night side at ${celsius(v('coldest'))}, and ice covers ${Math.round(v('ice_cover') * 100)}% of it.${living}`;
-    return `Volcanoes and weathering keep it liveable for all ${end} billion years, although its sun grows ${Math.round((v('sunlight') / world.tracks[F.sunlight][0] - 1) * 100)}% brighter. It ends at ${celsius(v('surface_temperature'))} on average${frozen ? `, after freezing over ${frozen === 1 ? 'once' : `${frozen} times`}` : ''}.${living}`;
+    const brighter = Math.round((v('sunlight') / world.tracks[F.sunlight][0] - 1) * 100);
+    return `Volcanoes and weathering keep it liveable for all ${end}${brighter > 4 ? `, although its sun grows ${brighter}% brighter` : ''}. It ends at ${celsius(v('surface_temperature'))} on average${frozen ? `, after freezing over ${frozen === 1 ? 'once' : `${frozen} times`}` : ''}.${living}`;
   }
 
   function show(next, times) {
@@ -317,7 +328,7 @@ async function start(place, mine = null, from = null) {
     };
     playing = requestAnimationFrame(tick);
   };
-  $('jumps').append(...JUMPS.map(([text, t]) => { const b = el('button', text); b.onclick = () => { stop(); now = t; drawNow(); }; return b; }));
+  $('jumps').append(...(END < 1e9 ? JUMPS.filter(([, t]) => t <= END) : JUMPS.filter(([, t]) => t < END && ![1e7, 5e7, 2e8].includes(t))).map(([text, t]) => { const b = el('button', text); b.onclick = () => { stop(); now = t; drawNow(); }; return b; }));
 
   {
     const c = $('column'), tip = $('tip');
@@ -335,7 +346,7 @@ async function start(place, mine = null, from = null) {
     for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, () => { down = false; });
     c.addEventListener('pointerleave', () => { tip.hidden = true; });
     c.addEventListener('keydown', (e) => {
-      const by = { ArrowRight: 5e7, ArrowUp: 5e7, ArrowLeft: -5e7, ArrowDown: -5e7, PageUp: 5e8, PageDown: -5e8, Home: -END, End: END }[e.key];
+      const by = { ArrowRight: END / 90, ArrowUp: END / 90, ArrowLeft: -END / 90, ArrowDown: -END / 90, PageUp: END / 9, PageDown: -END / 9, Home: -END, End: END }[e.key];
       if (by) { e.preventDefault(); stop(); now = Math.min(END, Math.max(0, now + by)); drawNow(); }
     });
   }
@@ -384,11 +395,12 @@ async function start(place, mine = null, from = null) {
   }
   function lifeInSeeds(s, bars) {
     const e = s.life_events, share = (n) => `${n} (${Math.round(n / s.began * 100)}%)`;
-    $('lifeTitle').textContent = `Life started in ${s.began} of the ${s.count} runs, and in ${s.alive_at_end === s.began ? 'all' : s.alive_at_end || 'none'} of them something is still alive at the end.`.replace('in none of them something is still', 'in none of them is anything');
-    const rows = [...SUN ? [['It learned to feed on light', e.light], ['It split water, which makes oxygen', e['light 5']], ['Oxygen passed 1% of ours', e.oxygen], ['It settled on land', e['settles land']]]
+    $('lifePull').parentElement.hidden = full();
+    $('lifeTitle').textContent = full() ? `Full of life from the start in all ${s.count} runs. What came of it afterwards, in how many of them:` : `Life started in ${s.began} of the ${s.count} runs, and in ${s.alive_at_end === s.began ? 'all' : s.alive_at_end || 'none'} of them something is still alive at the end.`.replace('in none of them something is still', 'in none of them is anything');
+    const rows = full() ? [['Something was still alive at the end', s.alive_at_end], ['Cells shared out the work in a new way', e.roles], ['A plague nearly ended a species', e.plague], ['Large hunters arose', e['large hunters']], ['Something took to the air', e.flight], ['Land creatures returned to the water', e['back to sea']], ['It froze over', e.snowball]] : [...SUN ? [['It learned to feed on light', e.light], ['It split water, which makes oxygen', e['light 5']], ['Oxygen passed 1% of ours', e.oxygen], ['It settled on land', e['settles land']]]
       : [['It spread into the rock', e['settles rock']], ['It lived in the open ocean', e['settles open water']]],
     ['Hunters appeared', e.hunters], ['Bodies of eight cells or more', e.bodies], ['Creatures large enough to see', e.visible], ['Large hunters', e['large hunters']],
-    ...SUN ? [['Creatures on land', e['land bodies']], ['Life settled the mountains', e['settles high ground']], ['Life settled the clouds', e['settles clouds']], ['The first to fly', e.flight], ['Land creatures returned to the water', e['back to sea']]] : []];
+    ...SUN ? [['Creatures on land', e['land bodies']], ['Life settled the mountains', e['settles high ground']], ['Cells that share out the work', e.roles], ['Life settled the clouds', e['settles clouds']], ['The first to fly', e.flight], ['Land creatures returned to the water', e['back to sea']]] : []];
     $('lifeCounts').replaceChildren(...rows.map(([k, n]) => { const d = el('div'); d.append(el('dt', k), el('dd', share(n || 0))); return d; }));
     $('lifePull').append(...bars(Object.entries(s.life_influence).filter(([, v]) => Math.abs(v) > 2.6 / Math.sqrt(s.count)).map(([k, v]) => [PULLS[k], Math.abs(v)]).sort((a, b) => b[1] - a[1]).slice(0, 3)));
   }
@@ -400,10 +412,10 @@ async function start(place, mine = null, from = null) {
   if (seeds) {
     const s = seeds, [low, , high] = s.ends.map((t) => (t / 1e9).toFixed(1));
     const kept = s.count - s.ended, [cool, , hot] = s.last_temperature.map((k) => Math.round(k - 273.15));
-    const whole = trim(END / 1e9, 1), froze = s.froze ? ` ${s.froze === 1 ? 'One' : s.froze} froze over at least once.` : ' None froze over.';
+    const whole = span(END), froze = s.froze ? ` ${s.froze === 1 ? 'One' : s.froze} froze over at least once.` : ' None froze over.';
     $('luckTitle').textContent = SUN ? (s.ended === 0 ? `In ${s.count} runs with different seeds, none boiled its oceans. Nine in ten end between ${cool} and ${hot} °C on average.${froze}`
-      : `In ${s.count} runs with different seeds, ${s.ended === s.count ? 'all' : s.ended} boiled their oceans within ${whole} billion years${s.ended < s.count ? '' : low === high ? `, all at about ${low} billion: its sun alone decides the moment` : `, nine in ten of them between ${low} and ${high} billion`}.${froze}`)
-      : `In ${s.count} runs with different seeds, ${kept ? `${kept} kept` : 'none kept'} an ocean for five billion years. Nine in ten froze solid between ${low} and ${high} billion.`;
+      : `In ${s.count} runs with different seeds, ${s.ended === s.count ? 'all' : s.ended} boiled their oceans within ${whole}${s.ended < s.count ? '' : low === high ? `, all at about ${low} billion: its sun alone decides the moment` : `, nine in ten of them between ${low} and ${high} billion`}.${froze}`)
+      : `In ${s.count} runs with different seeds, ${kept ? `${kept} kept` : 'none kept'} an ocean for ${whole}. Nine in ten froze solid between ${low} and ${high} billion.`;
     const chance = 2.6 / Math.sqrt(s.count);   // a weaker link than this can be luck
     const pulls = SUN && low === high ? [] : Object.entries(s.influence).filter(([, v]) => Math.abs(v) > chance).map(([k, v]) => [PULLS[k], Math.abs(v)]).sort((a, b) => b[1] - a[1]);
     const bars = (rows) => rows.map(([name, v]) => { const d = el('div'), track = el('span'), b = el('b'); b.style.cssText = `display:block;width:${v * 100}%`; track.append(b); d.append(el('span', name), track, el('em', v.toFixed(2))); return d; });

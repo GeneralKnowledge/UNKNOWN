@@ -1,0 +1,10 @@
+name: The troubled world
+question: Floods of lava, wild weather and a climate that never stays put. Does trouble hold life back, or drive it on?
+planet:
+  physical: {mass_earth: {from: 0.4, to: 2.5, log: true}}
+  orbit: {type: star, star_mass: {from: 0.7, to: 1.1}, light: {from: 0.75, to: 1.15}, axial_tilt: {from: 0, to: 60}, impacts: {from: 1, to: 20, log: true}}
+  interior: {tectonic_activity: high, radiogenic_heat: {from: 1, to: 3, log: true}}
+  atmosphere: {pressure_bar: {from: 0.7, to: 5, log: true}, carbon_dioxide: {from: 0.001, to: 0.3, log: true}}
+  hydrosphere: {ocean_depth_km: {from: 1.5, to: 6, log: true}}
+  biology: {viruses: true}
+  disasters: {eruptions: {from: 1, to: 10, log: true}, weather: {from: 1, to: 20, log: true}, swing: {watts: {from: 3, to: 20}, period_years: {from: 1.0e+7, to: 3.0e+8, log: true}}}
