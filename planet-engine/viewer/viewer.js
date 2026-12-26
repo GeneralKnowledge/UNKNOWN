@@ -4,7 +4,7 @@ import { createLife, feeding } from './life.js';
 import { fromSpec, settings } from './settings.js';
 const COLOURS = { ice: 'var(--ice)', ocean: 'var(--ocean)', deep: 'var(--deepice)' };
 const JUMPS = [['Start', 0], ['1 million', 1e6], ['100 million', 1e8], ['500 million', 5e8], ['1 billion', 1e9], ['4 billion', 4e9]];
-const PULLS = {
+const PULLS = { burial: 'How much dead matter gets buried', iron_trap: 'Phosphate caught by iron', cooked_gas: 'Gas from buried old life', sea_floor_phosphate: 'Phosphate from the sea floor',
   ice_viscosity: 'Stiffness of warm ice', radiogenic_factor: 'Radioactive rock',
   initial_temperature_shift: 'Heat at the start', mantle_viscosity: 'Stiffness of the mantle',
   vent_efficiency: 'Water reaching new crust', origin_rate: 'How often life can start',
@@ -339,7 +339,7 @@ async function start(place, mine = null, from = null) {
     ['Hunters appeared', e.hunters], ['Bodies of eight cells or more', e.bodies], ['Creatures large enough to see', e.visible], ['Large hunters', e['large hunters']],
     ...SUN ? [['Creatures on land', e['land bodies']], ['Land creatures returned to the water', e['back to sea']]] : []];
     $('lifeCounts').replaceChildren(...rows.map(([k, n]) => { const d = el('div'); d.append(el('dt', k), el('dd', share(n || 0))); return d; }));
-    $('lifePull').append(...bars(Object.entries(s.life_influence).map(([k, v]) => [PULLS[k], Math.abs(v)]).sort((a, b) => b[1] - a[1]).slice(0, 3)));
+    $('lifePull').append(...bars(Object.entries(s.life_influence).filter(([, v]) => Math.abs(v) > 2.6 / Math.sqrt(s.count)).map(([k, v]) => [PULLS[k], Math.abs(v)]).sort((a, b) => b[1] - a[1]).slice(0, 3)));
   }
   const key = (items) => items.map(([text, colour]) => { const s = el('span', text), i = el('i'); i.style.background = colour; s.prepend(i); return s; });
   $('legend').append(...key([['Ice shell', COLOURS.ice], ['Liquid ocean', COLOURS.ocean], ['Dense ice', COLOURS.deep], ['Rock', 'var(--rock)'], ['Turning point', 'var(--hot)']]));
@@ -351,9 +351,10 @@ async function start(place, mine = null, from = null) {
     const kept = s.count - s.ended, [cool, , hot] = s.last_temperature.map((k) => Math.round(k - 273.15));
     const whole = trim(END / 1e9, 1), froze = s.froze ? ` ${s.froze === 1 ? 'One' : s.froze} froze over at least once.` : ' None froze over.';
     $('luckTitle').textContent = SUN ? (s.ended === 0 ? `In ${s.count} runs with different seeds, none boiled its oceans. Nine in ten end between ${cool} and ${hot} °C on average.${froze}`
-      : `In ${s.count} runs with different seeds, ${s.ended === s.count ? 'all' : s.ended} boiled their oceans within ${whole} billion years${s.ended === s.count ? `, nine in ten of them between ${low} and ${high} billion` : ''}.${froze}`)
+      : `In ${s.count} runs with different seeds, ${s.ended === s.count ? 'all' : s.ended} boiled their oceans within ${whole} billion years${s.ended < s.count ? '' : low === high ? `, all at about ${low} billion: its sun alone decides the moment` : `, nine in ten of them between ${low} and ${high} billion`}.${froze}`)
       : `In ${s.count} runs with different seeds, ${kept ? `${kept} kept` : 'none kept'} an ocean for five billion years. Nine in ten froze solid between ${low} and ${high} billion.`;
-    const pulls = Object.entries(s.influence).filter(([, v]) => Math.abs(v) > 0.1).map(([k, v]) => [PULLS[k], Math.abs(v)]).sort((a, b) => b[1] - a[1]);
+    const chance = 2.6 / Math.sqrt(s.count);   // a weaker link than this can be luck
+    const pulls = SUN && low === high ? [] : Object.entries(s.influence).filter(([, v]) => Math.abs(v) > chance).map(([k, v]) => [PULLS[k], Math.abs(v)]).sort((a, b) => b[1] - a[1]);
     const bars = (rows) => rows.map(([name, v]) => { const d = el('div'), track = el('span'), b = el('b'); b.style.cssText = `display:block;width:${v * 100}%`; track.append(b); d.append(el('span', name), track, el('em', v.toFixed(2))); return d; });
     $('pull').append(...bars(pulls));
     $('pullTitle').textContent = SUN ? 'What decides when the oceans boil' : 'What decides how long the ocean lasts';
