@@ -265,3 +265,13 @@ def test_mutation_never_edits_the_parent():
     for _ in range(500):
         genome.mutate(EATER, rng)
     assert repr(EATER) == before
+
+
+def test_no_answer_holds_more_than_there_was():
+    """A vent on a young Earth, where the solver once ran away to 1e26 mol/m3 of oxygen and found that close enough."""
+    with np.load(Path(__file__).parent / "data" / "vent.npz") as kept:
+        given = [kept[name] if kept[name].ndim else kept[name].item() for name in sorted(kept.files)]
+    before = given[1].copy()
+    found = ecology.solve(*given)
+    assert given[1].max() < 10 * before.max()
+    assert found[5] == given[25]                      # and it follows the whole step

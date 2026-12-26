@@ -100,7 +100,7 @@ def test_years_that_were_not_followed_leave_the_air_alone():
         held = [0.0] * COUNT
         held[OXYGEN] = 1e6
         state = SimpleNamespace(runoff=[0.0] * COUNT, stocks={"sunlit water": list(held), "land": [0.0] * COUNT}, rain={"land": 10.0}, sent={},
-                                settled={"land": 1}, habitats=[sea, land], owed=0.0, followed=followed, usual=list(held))
+                                settled={"land": 1}, habitats=[sea, land], owed=0.0, unburied=0.0, followed=followed, usual=list(held))
         Ocean._shore(state, [land], 1000.0, list(held))
         return state.stocks["sunlit water"][OXYGEN] - 1e6
     assert oxygen_after(0.0) == 0
@@ -113,6 +113,19 @@ def test_what_is_taken_from_the_air_goes_by_what_it_really_held():
     before, after, usual, came = ([0.0] * COUNT for _ in range(4))
     before[OXYGEN], after[OXYGEN], usual[OXYGEN], came[OXYGEN] = 1e6, 1e5, 2e5, -100.0
     state = SimpleNamespace(runoff=came, stocks={"sunlit water": after, "land": [0.0] * COUNT}, rain={}, sent={}, settled={"land": 1},
-                            habitats=[sea, land], owed=0.0, followed=1.0, usual=usual)
+                            habitats=[sea, land], owed=0.0, unburied=0.0, followed=1.0, usual=usual)
     Ocean._shore(state, [land], 1000.0, before)
     assert after[OXYGEN] == pytest.approx(1e5 + 100.0 * 1000 * 0.2)       # the land did not breathe it, so it goes back
+
+
+def test_carbon_that_was_not_buried_takes_its_oxygen_back():
+    sea = {"name": "sunlit water", "volume": 1.0, "air": [0.0] * COUNT}
+    held = [0.0] * COUNT
+    held[OXYGEN] = 1e6
+    state = SimpleNamespace(runoff=[0.0] * COUNT, stocks={"sunlit water": held}, rain={}, sent={}, settled={}, habitats=[sea], owed=0.0,
+                            unburied=4e5, followed=1.0, usual=list(held))
+    Ocean._shore(state, [], 1000.0, list(held))
+    assert held[OXYGEN] == 6e5 and state.owed == 0
+    state.unburied = 8e5                                            # more than there is: the rest stays owed
+    Ocean._shore(state, [], 1000.0, list(held))
+    assert held[OXYGEN] == 0 and state.owed == pytest.approx(2e5)

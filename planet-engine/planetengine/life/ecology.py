@@ -799,6 +799,13 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                 fresh = tau * inflow[h, c] / (1 + tau * (loss[h, c] + exchange[h] / room[h, c])) / room[h, c]
                 if stock[h, c] < min(1e-13, 1e-6 * fresh):
                     now[h, count[h] + c] = math.log(0.01 * fresh)
+        # Nothing can hold more than there was and what came. (One electron carrier can become up to eight others.)
+        plenty = 0.0
+        for h in range(H):
+            for m in range(count[h]):
+                plenty += biomass[h, who[h, m]]
+            for c in range(COUNT):
+                plenty += room[h, c] * stock[h, c] + tau * inflow[h, c]
         good, rounds, leash, last = False, 0, 3.0, 1e300
         sizes, steep, slope, rain_slope, level = np.ones((H, COUNT)), np.zeros((H, COUNT)), np.zeros((H, n, n)), np.zeros((H, n)), np.zeros((H, n))
         stale, passes = False, np.zeros(H)
@@ -871,7 +878,11 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
             if rounds > 8 and off > 0.3 or rounds > 11 and off > 0.01:          # hopeless, a shorter step will do better
                 break
             if off < 1e-5 or rounds >= 13 and off < 1e-4:
-                good = True
+                good = True                 # unless the numbers ran away together, and are close only next to their own size
+                for h in range(H):
+                    for c in range(COUNT):
+                        if room[h, c] * math.exp(now[h, count[h] + c]) > 10 * plenty:
+                            good = False
                 break
             if rounds >= 24:
                 break
@@ -954,7 +965,7 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
         rained += rain * tau
         if steps <= MOST_STEPS // 2:
             mark, marked, fallen, held_then, handed_then = stock.copy(), done, rained.copy(), usual.copy(), handed.copy()
-        tau *= 10.0 if rounds < 9 else 3.0
+        tau *= 10.0 if rounds < 5 else 3.0
     if marked < done < dt:
         # Life that keeps swinging never lets the steps grow long. Then the second half of what was followed, when the
         # first upheaval is over, stands for the rest: carry its drift on, as far as nothing changes by more than half.

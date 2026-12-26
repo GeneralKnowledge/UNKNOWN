@@ -80,6 +80,7 @@ class WorldState:
     methane: float = q("bar", "speculative", "Methane in the air")
     buried: float = q("mol/yr", "speculative", "Carbon of dead matter buried in the sea floor")
     old_carbon: float = q("mol", "speculative", "Carbon of dead matter held in rock")
+    unburied: float = q("mol", "modelled", "Carbon counted as buried that ran out of carbon dioxide before the step was over")
     returned: float = q("mol/yr", "speculative", "Old carbon that heat and oxygen turn back to carbon dioxide")
     water_lost: float = q("kg/m2", "speculative", "Water lost to space")
     freezes: int = q("", "modelled", "Times the planet has frozen over", 0)

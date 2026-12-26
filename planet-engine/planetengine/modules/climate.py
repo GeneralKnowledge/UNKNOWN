@@ -23,6 +23,7 @@ import math
 import numpy as np
 from numba import njit
 
+from ..life.chemicals import COUNT, OXYGEN
 from .. import air as airs, heights
 from ..constants import GAS, MYR, YEAR
 from ..sky import light_by_place
@@ -199,7 +200,7 @@ def clouds_by_place(star, share):
 
 class Climate:
     writes = ("surface_temperature", "ice_top_temperature", "pressure", "gases", "frosts", "sunlight",
-              "band_temperatures", "ice_cover", "co2", "outgassing", "weathering", "floor_weathering", "land", "water_lost", "freezes",
+              "band_temperatures", "ice_cover", "co2", "unburied", "outgassing", "weathering", "floor_weathering", "land", "water_lost", "freezes",
               "band_lows", "band_highs", "hydrogen", "air_weight")
 
     def __init__(self, planet):
@@ -315,6 +316,12 @@ class Climate:
         sea = max(0.0, state.ocean_depth) * p.area * (2.0 * math.sqrt(co2 / CO2_EARTH) + 40.0 * co2)
         return air + sea
 
+    @staticmethod
+    def _greening(co2):
+        """How fast plants grow for lack of CO2, between 0 and 1: half speed at the level before industry, as Berner's GEOCARB has it
+        (from memory, without its further exponent)."""
+        return co2 / (co2 + CO2_EARTH)
+
     def _dark(self, state, dt):
         """The star is gone: only heat from inside is left, and the air falls as snow."""
         columns = {gas: state.gases.get(gas, 0.0) + state.frosts.get(gas, 0.0) for gas in {**state.gases, **state.frosts}}
@@ -333,12 +340,14 @@ class Climate:
         state.outgassing, state.weathering, state.floor_weathering = self.outgassing(state), 0.0, 0.0
 
     def step(self, state, dt):
+        state.unburied = 0.0
         if self._sunlight(state) == 0:
             self._dark(state, dt)
             return
         airs.remix(self.planet, state)
         self.weight, self.debt = state.air_weight, state.methane_carbon * YEAR / dt if dt else 0.0
         left = dt
+        self.seen, self.spare = state.co2, (state.stocks.get("sunlit water") or [0.0] * COUNT)[OXYGEN]
         if dt == 0:
             self._update(state, 0.0, self._settle(state, state.co2))
         while left > 0:
@@ -349,7 +358,7 @@ class Climate:
     def _substep(self, state, dt):
         years = dt / YEAR
         # Burying dead matter takes carbon out of air and sea; burning or cooking old dead matter brings it back.
-        source = self.outgassing(state) + state.erupting + state.returned - state.buried - self.debt
+        source = self.outgassing(state) + state.erupting + state.returned - self.debt
         if state.surface_temperature >= STEAM and airs.rich(state):
             # Under hydrogen the first heat of the rock can boil the sea. It rains out again when that heat has faded.
             state.band_temperatures = [HOTTEST] * BANDS
@@ -358,14 +367,20 @@ class Climate:
                 state.band_temperatures, state.surface_temperature = [float(t) for t in cooler], float(cooler.mean())
         if state.surface_temperature >= STEAM:
             # A steam atmosphere holds its heat even if the sun were to dim a little, so there is no way back.
-            state.co2 += source * years * (self.weight or CO2_MOLAR) * self.planet.gravity / self.planet.area / 1e5
+            state.co2 += (source - state.buried) * years * (self.weight or CO2_MOLAR) * self.planet.gravity / self.planet.area / 1e5
             self._update(state, dt, np.full(BANDS, STEAM))
             return
         have = self._carbon(state, state.co2)
 
+        def buried(co2):
+            """Life was worked out with the CO2 there was before. As it runs low plants grow less, so less is buried than they said.
+            Every mol that stays unburied takes back the oxygen it had left over, so there must be that much of it."""
+            eased = min(1.0, self._greening(co2) / self._greening(self.seen))
+            return max(state.buried * eased, state.buried - max(0.0, self.spare - state.unburied) / years)
+
         def surplus(co2):
             temperatures = self._settle(state, co2)
-            return have + years * (source - self.weathering(state, temperatures, co2)[0]) - self._carbon(state, co2)
+            return have + years * (source - buried(co2) - self.weathering(state, temperatures, co2)[0]) - self._carbon(state, co2)
 
         low, high = math.log(1e-7), math.log(100.0)
         # Search near the present value first; most steps change little.
@@ -380,7 +395,9 @@ class Climate:
                 low = middle
             else:
                 high = middle
-        state.co2 = min(math.exp(0.5 * (low + high)), self._holds(state) + FROST_LIMIT)
+        reached = math.exp(0.5 * (low + high))
+        state.unburied += years * (state.buried - buried(reached))
+        state.co2 = min(reached, self._holds(state) + FROST_LIMIT)
         self._update(state, dt, self._settle(state, state.co2))
 
     def _update(self, state, dt, temperatures):

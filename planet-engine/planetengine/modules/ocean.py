@@ -130,7 +130,7 @@ class Ocean:
         state.buried = sum(self._fell(state, h) * h.get("buried", 0.0) for h in [lit] + dry) + (
             state.followed * sum(h["loss"][ORGANIC] * state.stocks[h["name"]][ORGANIC] for h in state.habitats if h not in dry))
         share = state.returned / state.old_carbon if state.old_carbon else COOKED
-        state.old_carbon = (state.old_carbon + state.buried * years) / (1 + share * state.followed * years)
+        state.old_carbon = max(0.0, (state.old_carbon - state.unburied + state.buried * years) / (1 + share * state.followed * years))
 
     @staticmethod
     def _fell(state, place):
@@ -145,7 +145,9 @@ class Ocean:
         really came, since the two steps can differ a hundredfold in length."""
         came, air = state.runoff or [0.0] * COUNT, state.stocks["sunlit water"]
         places = [h for h in places if h["volume"] > 0]
+        state.owed += state.unburied                                   # what the climate found was not buried after all is oxidised again
         if not places:
+            air[OXYGEN], state.owed = max(0.0, air[OXYGEN] - state.owed), max(0.0, state.owed - air[OXYGEN])
             state.runoff = []
             return
         gone = [sum(h["loss"][c] * state.stocks[h["name"]][c] for h in places) for c in range(COUNT)]
