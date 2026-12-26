@@ -262,8 +262,15 @@ def choose(candidates, count, rng):
     blind = order[:round(LUCKY_SHARE * count)]
     points = digest.scaled([c["look"]["place"] for c in candidates])
     taken, how = list(blind), {i: "blindly" for i in blind}
+    kinds = {c["scenario"] for c in candidates}
+    most = max(1, -(-3 * count // (2 * len(kinds))))      # no scenario may take more than half again its equal share
+    full = False
     while len(taken) < min(count, len(candidates)):
-        far = {i: min((sum((a - b) ** 2 for a, b in zip(points[i], points[j])) for j in taken), default=0.0) for i in order if i not in how}
+        far = {i: min((sum((a - b) ** 2 for a, b in zip(points[i], points[j])) for j in taken), default=0.0) for i in order
+               if i not in how and (sum(candidates[j]["scenario"] == candidates[i]["scenario"] for j in taken) < most or full)}
+        if not far:
+            full = True
+            continue
         best = max(far, key=far.get)
         taken.append(best)
         how[best] = "because it differed most from the others"

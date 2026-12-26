@@ -1,5 +1,5 @@
 name: Anything goes
-question: None. These worlds are drawn as widely as the engine allows, to find what nobody thought to ask.
+question: What turns up when worlds are drawn as widely as the engine allows, and nobody asked for anything?
 planet:
   physical: {mass_earth: {from: 0.1, to: 5, log: true}}
   orbit:

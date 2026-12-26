@@ -1,6 +1,7 @@
 """The layer above the engine: chance kept apart, runs that can stop anywhere, and finds that rest on the record."""
 
 import json
+import random
 
 from laboratory import discovery, request, scenarios, universe
 from laboratory.universe import Universe
@@ -88,3 +89,10 @@ def test_a_request_in_words_becomes_a_planet_and_says_what_it_assumed():
     assert any("hydrogen" in line for line in answer["not_yet"]) and len(answer["assumed"]) >= 3
     assert request.understand("something purple")["spec"] is None
     assert any("Three suns" in line for line in request.understand("a cold planet with three suns")["not_yet"])
+
+
+def test_no_scenario_crowds_out_the_others():
+    many = [{"scenario": "wild" if n < 20 else "tame", "look": {"place": [float(n * 100 if n < 20 else n / 100)]}} for n in range(40)]
+    chosen = universe.choose(many, 10, random.Random(2))
+    assert len(chosen) == 10 and sum(c["scenario"] == "tame" for c, _ in chosen) >= 2
+    assert sum(how == "blindly" for _, how in chosen) == 3

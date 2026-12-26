@@ -3,7 +3,7 @@
 const el = (tag, text, className) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (className) e.className = className; return e; };
 const button = (text, act, className) => { const b = el('button', text, className); b.type = 'button'; b.onclick = act; return b; };
 const age = (y) => (y >= 1e9 ? `${(y / 1e9).toFixed(2)} billion years` : y >= 1e6 ? `${Math.round(y / 1e6)} million years` : 'the start');
-const size = (m) => (m >= 1 ? `${+m.toPrecision(2)} m` : m >= 0.01 ? `${+(m * 100).toPrecision(2)} cm` : m >= 0.001 ? `${+(m * 1000).toPrecision(2)} mm` : `${+(m * 1e6).toPrecision(2)} thousandths of a mm`);
+const size = (m) => (m >= 1 ? `${+m.toPrecision(2)} m` : m >= 0.01 ? `${+(m * 100).toPrecision(2)} cm` : m >= 0.0001 ? `${+(m * 1000).toPrecision(2)} mm` : `${+(m * 1e6).toPrecision(2)} thousandths of a mm`);
 const nth = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 const label = (w) => `World ${String(w.id).padStart(2, '0')}`;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);

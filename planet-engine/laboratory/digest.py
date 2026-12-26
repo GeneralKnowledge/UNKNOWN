@@ -100,7 +100,7 @@ def _has(kind):
     return lambda one, home: any(p["kind"] == kind for p in one["genome"]["parts"])
 
 
-GAINS = {"catching light": _has("light"), "having a mouth": _has("mouth"), "a skin that holds water in": _has("skin"),
+GAINS = {"catching light": _has("light"), "having a mouth": _has("mouth"), "having a skin": _has("skin"),
          "a body large enough to see": lambda one, home: 2 * body(one["genome"])["body_radius"] >= VISIBLE,
          "life on land": lambda one, home: home == LAND}
 

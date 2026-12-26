@@ -44,7 +44,7 @@ WORDS = {
     "visible": ("bodies grew large enough to see", "nothing ever grew large enough to see"), "ten centimetres": ("a body reached ten centimetres", None),
     "a metre": ("a body reached a metre", None), "on land": ("life settled on land", None), "bodies on land": ("visible creatures lived on land", None),
     "back to sea": ("land creatures went back to the water", None), "in the rock": (None, "nothing ever settled in the rock"),
-    "died out": ("life died out", None), "started again": ("life started a second time from nothing", None), "alive at the end": ("something is alive at the end", None),
+    "died out": ("all life died out at some point", None), "started again": ("life started a second time from nothing", None), "alive at the end": ("something is alive at the end", None),
     "few species": ("there were never more than four species at once", None), "breathes oxygen": ("life learned to breathe oxygen", None),
 }
 PLANET = {"no star", "low gravity", "high gravity", "no land", "mostly land", "long ice", "many freezes", "boiled", "sea froze solid",
@@ -67,6 +67,8 @@ def size_text(metres):
     for unit, name in ((1, "m"), (1e-2, "cm"), (1e-3, "mm")):
         if metres >= unit:
             return f"{float(f'{metres / unit:.2g}'):g} {name}"
+    if metres >= 1e-4:
+        return f"{float(f'{metres / 1e-3:.2g}'):g} mm"
     return f"{float(f'{metres / 1e-6:.2g}'):g} thousandths of a mm"
 
 
@@ -115,7 +117,7 @@ def _novelty(digests, alive):
             if best is None or value > best[0]:
                 best = (value, one)
         if best:
-            out[i] = _found(best[0], f"Nothing like it lived on any other world: {describe(best[1])}", best[1]["born"], best[1]["id"])
+            out[i] = _found(best[0], f"Far from anything on the other worlds: {describe(best[1])}", best[1]["born"], best[1]["id"])
     return out
 
 
