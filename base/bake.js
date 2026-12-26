@@ -2,7 +2,9 @@
 // everything they reach. Runs as a worker, so it imports nothing; also plain functions, for tests.
 
 // Gives every face its patch of the light map: about four points a metre. Returns the map's size.
-export function pack(quads, dens = 4, most = 9000) {
+// Faces cut from a larger one (of) use that one's patch.
+export function pack(all, dens = 4, most = 9000) {
+  const quads = all.filter(q => !q.of);
   const len = v => Math.hypot(v[0], v[1], v[2]), side = (l, small) => small ? 1 : Math.max(2, Math.min(64, Math.ceil(l * dens) + 1)); let area = 0;
   for (const q of quads) { const a = len(q.u), b = len(q.v), small = Math.max(a, b) < 0.32; q.lw = q.e ? 1 : side(a, small); q.lh = q.e ? 1 : side(b, small); area += (q.lw + 1) * (q.lh + 1); }
   if (area > most && dens > 2.2) return pack(quads, dens * 0.85, most);

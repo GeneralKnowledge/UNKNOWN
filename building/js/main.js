@@ -17,13 +17,13 @@ const st = { room: T.home, x: 0, y: 0, z: 4, yaw: 0, pitch: 0, t: 0 }, body = ne
 const TIDE = 600; let tide = 0, marks = {}, torch = 'auto', torchK = 0; // restless doors may change every ten minutes of play
 
 // ---------------------------------------------------------------- what the map may ask
-const names = id => { const r = T.room(id, 0), a = T.address(id), w = WARDS[r.theme], c = look(r).dado, k = v => Math.min(255, Math.round(v * 1.15 + 18)); return { kind: KINDS[r.kind].name, room: a.room, ward: a.ward, theme: w.name.toLowerCase(), colour: `rgb(${k(c >> 16)} ${k(c >> 8 & 255)} ${k(c & 255)})` }; };
+const names = id => { const r = T.room(id, 0), a = T.address(id), w = WARDS[r.theme], c = look(r).dado, k = v => Math.min(255, Math.round(v * 1.15 + 18)); return { title: id === T.home ? KINDS[r.kind].name : `${KINDS[r.kind].name} ${a.room}`, kind: KINDS[r.kind].name, room: a.room, ward: a.ward, theme: w.name.toLowerCase(), colour: `rgb(${k(c >> 16)} ${k(c >> 8 & 255)} ${k(c & 255)})` }; };
 const memo = f => { const m = new Map(); return id => { let v = m.get(id); if (v === undefined) { v = f(id); m.set(id, v); if (m.size > 3000) m.delete(m.keys().next().value); } return v; }; };
-const plan = memo(id => { const b = build(T.room(id, 0)); return { rects: b.zones.map(z => [z.x0, z.x1, z.z0, z.z1]), doors: b.doors.map(d => ({ x: d.x, y: d.y, z: d.z, q: d.q })), edges: b.edges, size: b.size }; }), named = memo(names), title = id => { const n = named(id); return n.kind === 'The Landing' ? n.kind : `${n.kind} ${n.room}`; };
+const plan = memo(id => { const b = build(T.room(id, 0)); return { rects: b.zones.map(z => [z.x0, z.x1, z.z0, z.z1]), doors: b.doors.map(d => ({ x: d.x, y: d.y, z: d.z, q: d.q })), edges: b.edges, size: b.size }; }), named = memo(names), title = id => named(id).title;
 const atlas = new Atlas(plan);
 
 // ---------------------------------------------------------------- rooms, kept ready a couple of doors ahead
-const cells = new Map(), links = new Map();
+let pinned = false; const cells = new Map(), links = new Map();
 const linkKey = (id, i, to) => { const a = `${id}:${i}`, b = `${to.room}:${to.door}`; return a < b ? a + '|' + b : b + '|' + a; };
 const link = (id, i, to) => { const k = linkKey(id, i, to); let l = links.get(k); if (!l) links.set(k, l = { open: to.open ? 1 : 0, want: 0, into: null, always: to.open, restless: to.restless }); return l; };
 function paintSigns(c, n, id) { // plates over the doors, and chalk beside them
@@ -37,7 +37,7 @@ function need(id, rank) {
   c = { id, rec, built, W, rank, cell: null, on: 0, used: performance.now(), flick: (rec.seed >>> 7) % 17 === 0 && !built.look.dead }; cells.set(id, c);
   const probes = built.doors.map(d => ({ p: [d.x - Math.sin(d.yaw) * 0.5, d.y + 1.2, d.z - Math.cos(d.yaw) * 0.5], n: [-Math.sin(d.yaw), 0, -Math.cos(d.yaw)] })); for (const d of built.doors) probes.push({ p: [d.x - Math.sin(d.yaw) * 1.4, d.y + 1.1, d.z - Math.cos(d.yaw) * 1.4], n: [0, 1, 0] });
   const strip = q => ({ o: q.o, u: q.u, v: q.v, n: q.n, m: q.m, c: q.c, e: q.e, round: q.round, lx: q.lx, ly: q.ly, lw: q.lw, lh: q.lh });
-  bakery.light({ quads: built.quads.map(strip), blocks: new Float32Array(built.blocks), lights: built.lights, size: W, albedo: ALBEDO, probes }, () => c.rank, light => { if (cells.get(id) !== c) return; c.light = light; });
+  bakery.light({ quads: built.quads.filter(q => !q.of).map(strip), blocks: new Float32Array(built.blocks), lights: built.lights, size: W, albedo: ALBEDO, probes }, () => c.rank, light => { if (cells.get(id) !== c) return; c.light = light; });
   return c;
 }
 // Only one room a frame goes to the graphics card.
@@ -51,7 +51,7 @@ function leaves(c) { c.leaves?.forEach(l => { if (l) { l.removeFromParent(); l.g
 function around() { // what should be ready, nearest first; what can be let go
   const at = new Map([[st.room, 0]]), q = [st.room]; for (const id of q) { const d = at.get(id); if (d >= 3) continue; const c = need(id, d); for (const to of c.rec.doors) { const e = d + (to.open ? 0.6 : 1); if (e <= 2.3 && (!at.has(to.room) || at.get(to.room) > e)) { at.set(to.room, e); q.push(to.room); } } }
   for (const [id, d] of at) need(id, d); const now = performance.now(); for (const [id, c] of cells) { if (at.has(id)) c.used = now; else c.rank = 9; }
-  if (cells.size > 34) for (const c of [...cells.values()].filter(c => !at.has(c.id)).sort((a, b) => a.used - b.used).slice(0, cells.size - 30)) { if (c.cell) stage.drop(c.cell); cells.delete(c.id); }
+  if (!pinned && cells.size > 34) for (const c of [...cells.values()].filter(c => !at.has(c.id)).sort((a, b) => a.used - b.used).slice(0, cells.size - 30)) { if (c.cell) stage.drop(c.cell); cells.delete(c.id); }
 }
 const here = () => cells.get(st.room);
 function wire() { // tells each doorway what is behind it now
@@ -130,8 +130,9 @@ const fresh = () => { atlas.clear(); marks = {}; st.t = 0; tide = 0; map.way = n
 const scenes = () => { const go = (name, f, yaw, x, z) => ({ name, set: () => { f(); if (yaw !== undefined) Object.assign(st, { yaw }); if (x !== undefined) Object.assign(st, { x, z }); for (const l of links.values()) if (!l.always) l.open = l.want = 0; }, each: () => {} }), find = f => [...cells.keys()].concat([...seen]).find(id => f(T.room(id))), seen = new Set(); const q = [T.home]; for (const id of q) { if (q.length > 400) break; for (const d of T.room(id).doors) if (!seen.has(d.room)) { seen.add(d.room); q.push(d.room); } } const kind = (k, name, f = () => true) => { const id = find(r => r.kind === k && f(r)); return id === undefined ? null : go(name, () => place(id)); };
   return [go('The Landing', () => place(T.home)), kind('corridor', 'loop', r => r.oddity === 'loop'), kind('corner', 'three corners', r => r.oddity === 'turns'), kind('stairs', 'falling stairs', r => r.oddity === 'falling'), ...['hall', 'office', 'archive', 'baths', 'plant', 'store', 'well', 'sitting', 'bedroom', 'washroom', 'waiting', 'junction', 'corridor'].map(k => kind(k, k, r => !look(r).dead))].filter(Boolean); };
 const bench = new Bench({ stage, scenes: [], update: dt => { while (dress()); for (const c of cells.values()) c.on = 1; update(dt); }, draw, keep: () => { const s = { ...st }, w = shell.playing; return () => { Object.assign(st, s); shell.playing = w; around(); }; } });
-// Every room a scene shows is lit before it is timed.
-const speed = async () => { if (map.open) closeMap(); shell.hands.stop(); shell.playing = false; const list = scenes().filter(s => ['The Landing', 'loop', 'three corners', 'hall', 'archive', 'store', 'baths'].includes(s.name)); bench.scenes = list; stage.hold = () => {}; for (const s of list) { s.set(); await ready(1.1); } await show(bench); shell.playing = true; shell.pause(); };
+// Every room a scene shows is lit before anything is timed, and none is let go until the end.
+bench.run = async o => { pinned = true; try { bench.scenes = scenes().filter(s => ['The Landing', 'loop', 'three corners', 'hall', 'archive', 'store', 'baths'].includes(s.name)); stage.hold = () => {}; for (const s of bench.scenes) { s.set(); await ready(1.1); } return await Bench.prototype.run.call(bench, o); } finally { pinned = false; } };
+const speed = async () => { if (map.open) closeMap(); shell.hands.stop(); shell.playing = false; const s = { ...st }; await show(bench); Object.assign(st, s); around(); shell.playing = true; shell.pause(); };
 const shell = new Shell({ id: 'adjoining-1', title: 'Adjoining', line: 'An endless building. Every door leads somewhere, and hardly ever to the room next door.', touchHow: 'Left thumb walks, push further to hurry. Right thumb looks. Doors open as you reach them.', keysHow: 'W A S D to walk, Shift to hurry. The mouse looks. Doors open as you reach them. M is the map, C chalks a mark by a door, L is your light. Escape pauses.', look: (dx, dy) => { st.yaw -= dx; st.pitch = Math.max(-1.45, Math.min(1.45, st.pitch - dy)); }, onPlay: () => { sound.vol = shell.prefs.vol; sound.start(); label(); }, onPause: () => sound.mute(true), report: () => { const t = atlas.counts(); return `${t.rooms} rooms found, ${t.folds} places that cannot be. ${stage.report()}`; },
   extras: [{ label: 'Your light', buttons: [['When it is dark', () => { torch = 'auto'; }, () => torch === 'auto'], ['Always on', () => { torch = 'on'; }, () => torch === 'on'], ['Off', () => { torch = 'off'; }, () => torch === 'off']] }, { label: 'Try the building', fold: true, buttons: [['Measure the speed', () => setTimeout(speed, 50)]] }] });
 const map = new MapSheet(atlas, { names: named, you: () => st, onClose: () => closeMap(), onWay: id => { map.way = id; guide(); }, far: id => T.apart(st.room, id) }); map.way = null;

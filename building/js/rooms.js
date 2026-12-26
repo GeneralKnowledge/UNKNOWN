@@ -56,7 +56,9 @@ const F = {
   clock(d) { d.tube('z', 0, 2.25, 0, 0.05, 0.22, paint(0xf1ecdc), { n: 16, caps: false }); d.box(-0.155, 0.155, 2.095, 2.405, 0.045, 0.056, paint(0xf1ecdc), { solid: false, shade: false }); d.box(-0.01, 0.01, 2.25, 2.39, 0.056, 0.062, paint(0x151515), { solid: false, shade: false }); d.box(0, 0.1, 2.24, 2.26, 0.056, 0.062, paint(0x151515), { solid: false, shade: false }); },
   picture(d, w, h) { d.box(-w / 2, w / 2, 1.35, 1.35 + h, 0, 0.03, wood(0x3a2515), { solid: false, shade: false }); d.box(-w / 2 + 0.05, w / 2 - 0.05, 1.4, 1.3 + h, 0.03, 0.034, S(M.CONCRETE, d.r.of([0x6c7f73, 0x8a6a4a, 0x4d5f78, 0x9a8f70]), 2), { solid: false, shade: false }); },
   fern(d) { d.tube('y', 0, 0, 0.25, 0.32, 0.2, S(M.PLASTER, 0x9a5a3c), { solid: true }); for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.1 + 0.12 * d.r(), h = 0.5 + 0.55 * d.r(), x = Math.cos(a) * r, z = 0.25 + Math.sin(a) * r; d.box(x - 0.035, x + 0.035, 0.3, h, z - 0.012, z + 0.012, cloth(0x3f6b3a), { solid: false, shade: false }); d.box(x - 0.1, x + 0.1, h, h + 0.12, z - 0.07, z + 0.07, cloth(i % 2 ? 0x4b7a42 : 0x386035), { solid: false }); } },
-  tent(d, c) { const s = cloth(c); for (let i = 0; i < 6; i++) { const w = 1.15 - i * 0.19, y = i * 0.27; for (const k of [-1, 1]) d.box(k < 0 ? -w : w - 0.19, k < 0 ? -w + 0.19 : w, y, y + 0.27, 0, 2.3, s, { solid: i < 4 }); } d.box(-0.96, 0.96, 0, 0.1, 0.1, 2.2, cloth(0x6b5a3f), { solid: false }); d.box(-1, 1, 0, 1.4, 0, 0.04, s); d.box(-0.05, 0.05, 1.55, 1.64, 0, 2.3, s, { solid: false }); },
+  tent(d, c) { const s = cloth(c), side = (k, n) => { const p = (x, y, z) => d.point(x, y, z), o = p(k * 1.15, 0, 0), u = p(0, 1.62, 0).map((v, i) => v - o[i]), v = p(k * 1.15, 0, 2.3).map((q, i) => q - o[i]), m = p(k * 0.82 * n, 0.58 * n, 0), z = p(0, 0, 0); d.face(o, u, v, m.map((q, i) => q - z[i]), { ...s, round: true }); }; for (const k of [-1, 1]) { side(k, 1); side(k, -1); } // cloth over a pole, open at both ends
+    for (let i = 0; i < 5; i++) { const w = 1.05 - i * 0.21, y = i * 0.31; for (const k of [-1, 1]) { const a = d.point(k * w - 0.05, y, 0.03), b = d.point(k * w + 0.05, y + 0.27, 2.27), lo = a.map((v, j) => Math.min(v, b[j])), hi = a.map((v, j) => Math.max(v, b[j])); d.blocks.push(...lo, ...hi); if (i < 3) d.wallOff(lo, hi); } }
+    for (const z of [0.02, 2.24]) d.box(-0.02, 0.02, 0, 1.7, z, z + 0.04, wood(0x6b4526), { solid: false, shade: false }); d.box(-0.42, 0.42, 0, 0.1, 0.2, 2.1, cloth(0x6b5a3f), { solid: false }); d.box(-0.3, 0.3, 0.1, 0.2, 1.65, 2.0, cloth(0xd9d3c3), { solid: false }); d.box(-0.44, 0.44, 0.06, 0.15, 0.2, 1.4, cloth(0x4b5f6b), { solid: false }); },
 };
 
 // ---------------------------------------------------------------- the rooms
@@ -108,7 +110,7 @@ const DRAW = {
     if (W > 11) for (const s of [-1, 1]) if (d.fits(s * W / 5 - 0.25, s * W / 5 + 0.25, -0.25, 0.25)) d.box(s * W / 5 - 0.22, s * W / 5 + 0.22, 0, h, -0.22, 0.22, L.up, { skip: 'yY' });
     const cx = 1.6 + PASS, cz = 2.7 + 0.4; for (let x = e.x0 + 1.9; x < e.x1 - 1.6; x += cx) for (let z = e.z0 + 1.2; z < e.z1 - 2.6; z += cz) if (r() < 0.95 && d.fits(x - 0.8, x + 0.8, z, z + 1.45, 0.05)) {
       d.at(x, 0, z, 0, () => F.desk(d, L)); if (r() < 0.85) d.at(x + 0.1 + (r() - 0.5) * 0.3, 0, z + 1.42, 2, () => F.chair(d, L.dado, metal(IRON))); if (r() < 0.4) d.box(x - 0.8, x + 0.8, 0, 1.35, z - 0.06, z - 0.01, cloth(L.dado)); }
-    wallThings(d, L, e, 6); d.against(e, 0.6, 0.1, () => F.clock(d));
+    for (let i = 0; i < 3; i++) d.against(e, 1.6, 1.45, () => { F.desk(d, L); d.at(...d.point(0.1, 0, 1.42), (d.T.q + 2) % 4, () => F.chair(d, L.dado, metal(IRON))); }); wallThings(d, L, e, 6); d.against(e, 0.6, 0.1, () => F.clock(d));
   },
   waiting(d, L, n) {
     const r = d.r, W = 7 + r() * 4, l = 6.5 + r() * 4, h = L.h + 0.1, e = rect(d, L, W, l, h); d.choose(n, [], d.around(e.x0, e.x1, e.z0, e.z1)); ceilingGrid(d, L, e, 3.2);
@@ -197,5 +199,5 @@ export function leaf(mine, theirs) {
 }
 // Whoever is walking, as seen from behind down a corridor that comes back to itself.
 export function figure() { const part = f => { const d = new Draft(dice(2)); f(d); return d.quads; }, coat = cloth(0x8a3b26), dark = cloth(0x2a2d33), skin = paint(0xc79a7a); return {
-  body: part(d => { d.box(-0.22, 0.22, 0.78, 1.42, -0.13, 0.13, coat); d.box(-0.25, 0.25, 0.62, 0.95, -0.15, 0.15, coat); d.box(-0.05, 0.05, 1.42, 1.5, -0.05, 0.05, skin); d.box(-0.1, 0.1, 1.5, 1.74, -0.11, 0.11, skin); d.box(-0.115, 0.115, 1.6, 1.79, -0.09, 0.13, cloth(0x2b1f18)); d.box(-0.17, 0.17, 0.9, 1.38, 0.13, 0.3, cloth(0x5c6137)); }),
-  leg: part(d => d.box(-0.08, 0.08, -0.82, 0, -0.08, 0.08, dark)), arm: part(d => { d.box(-0.055, 0.055, -0.55, 0, -0.06, 0.06, coat); d.box(-0.045, 0.045, -0.64, -0.55, -0.05, 0.05, skin); }) }; }
+  body: part(d => { d.tube('y', 0, 0.62, 0, 0.42, 0.21, coat); d.tube('y', 0, 0.98, 0, 0.4, 0.185, coat); d.tube('x', -0.25, 1.35, 0, 0.5, 0.085, coat); d.tube('y', 0, 1.4, 0, 0.12, 0.055, skin); d.tube('y', 0, 1.49, 0, 0.13, 0.092, skin, { n: 12 }); d.tube('y', 0, 1.6, 0.005, 0.13, 0.108, cloth(0x3b4a5a), { n: 12 }); d.box(-0.16, 0.16, 0.92, 1.34, 0.15, 0.31, cloth(0x5c6137)); d.tube('x', -0.19, 1.39, 0.23, 0.38, 0.065, cloth(0x8f7a4a)); }),
+  leg: part(d => { d.tube('y', 0, -0.8, 0, 0.8, 0.075, dark); d.box(-0.055, 0.055, -0.82, -0.74, -0.17, 0.08, cloth(0x1d1712)); }), arm: part(d => { d.tube('y', 0, -0.52, 0, 0.52, 0.055, coat); d.tube('y', 0, -0.62, 0, 0.1, 0.042, skin); }) }; }
