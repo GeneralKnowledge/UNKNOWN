@@ -153,9 +153,9 @@ bench.run = async o => { pinned = true; try { bench.scenes = scenes().filter(s =
 const keep = () => { const was = structuredClone({ st, atlas: atlas.save(), works: works.save(), marks }), { way } = map, light = torch; return async () => { atlas.load(was.atlas); works.load(was.works); marks = was.marks; torch = light; map.way = way; Object.assign(st, was.st); Object.assign(body, { vx: 0, vz: 0, vy: 0 }); tide = Math.floor(st.t / TIDE); cells.forEach(c => c.cell && stage.drop(c.cell)); cells.clear(); links.clear(); around(); await ready(0.5); label(); guide(); }; };
 // Makes for one door after another, as somebody exploring would. When something is in the way it is turned round by the test, and tries another door.
 let passed = 0; function wander() {
-  let t = 0, room = null, came = -1, aim = 0, near = false, off = 0, yaw = 0; passed = 0;
+  let t = 0, room = null, sx = 0, sz = 0, came = -1, aim = 0, near = false, off = 0, yaw = 0; passed = 0;
   return dt => {
-    if ((t += dt) < 3.2) { yaw = st.yaw; return; } const c = here(), l = c.built.doors; if (room !== st.room) { if (room !== null) passed++; room = st.room; came = l.reduce((b, d, i) => Math.hypot(d.x - st.x, d.z - st.z) < Math.hypot(l[b].x - st.x, l[b].z - st.z) ? i : b, 0); aim = -1; yaw = st.yaw; }
+    if ((t += dt) < 3.2) { yaw = st.yaw; sx = st.x; sz = st.z; return; } const c = here(), l = c.built.doors; if (room !== st.room || Math.hypot(st.x - sx, st.z - sz) > 1.5) { if (room !== null) passed++; room = st.room; came = l.reduce((b, d, i) => Math.hypot(d.x - st.x, d.z - st.z) < Math.hypot(l[b].x - st.x, l[b].z - st.z) ? i : b, 0); aim = -1; yaw = st.yaw; } sx = st.x; sz = st.z;
     const pick = () => { const q = l.map((_, i) => i).filter(i => i !== came && i !== aim && !link(c.id, i, c.rec.doors[i]).fast); aim = q.length ? q[Math.floor(Math.random() * q.length)] : came; near = false; }; if (aim < 0) pick(); if (Math.abs(st.yaw - yaw) > 1) { off = 1.4; pick(); } yaw = st.yaw; if ((off -= dt) > 0) return;
     const d = l[aim], [ax, az] = local(d, st.x, st.z); near ||= Math.abs(ax) < 0.35 && az > -2.2; const out = near ? 0.8 : -1.4, x = d.x + Math.sin(d.yaw) * out, z = d.z + Math.cos(d.yaw) * out, want = Math.atan2(st.x - x, st.z - z), turn = want - st.yaw - TAU * Math.round((want - st.yaw) / TAU); yaw = st.yaw += Math.max(-4 * dt, Math.min(4 * dt, turn));
   };
