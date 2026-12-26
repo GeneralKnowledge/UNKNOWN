@@ -58,7 +58,7 @@ function goIn(d, gate, n) {
   const at = { x: d.x, y: d.y - 400, z: d.z, yaw: 0 }, mesh = new THREE.Mesh(q.b.geometry(), stage.deepStone), on = [stage.put(mesh, at, false)], things = [{ d: at, solids: q.b.solids, rooms: [{ c: [0, 0, 0], h: [900, 900, 900] }] }], stand = [];
   if (q.stand) { const w = new Mason(0.4); watcher(w, 1.05, 0, 1.6, 0, { course: 1.5 }); w.block(0, 0, 0, 6, 1.6, 6, { mat: DARK }); for (const [x, z, yaw] of q.stand) { const m = new THREE.Mesh(w.geometry(), stage.deepStone), p = { x: at.x + x, y: at.y, z: at.z + z, yaw: yaw + Math.PI }; m.rotation.y = p.yaw; on.push(stage.put(m, p, false)); things.push({ d: p, solids: w.solids }); stand.push({ d: p, m }); } }
   one.mesh.material = one.within; stage.scene.add(one.mesh);
-  deep = { ...q, on2: q.on, way, d, n: n ?? 0, y: at.y, at, on, things, stand }; stage.enter({ objects: [...on.map(e => e.object), one.mesh], sky: q.sky, ambient: q.ambient, fog: q.fog, thick: q.thick, lamps: q.lamps.map(l => ({ ...l, at: [at.x + l.at[0], at.y + l.at[1], at.z + l.at[2]] })) });
+  deep = { ...q, on2: q.on, way, d, n: n ?? 0, y: at.y, at, on, things, stand }; stage.enter({ things, objects: [...on.map(e => e.object), one.mesh], sky: q.sky, ambient: q.ambient, fog: q.fog, thick: q.thick, lamps: q.lamps.map(l => ({ ...l, at: [at.x + l.at[0], at.y + l.at[1], at.z + l.at[2]] })) });
   st.x = at.x + Math.max(-q.w * 0.6, Math.min(q.w * 0.6, was ? st.x - at.x : 0)); st.z = at.z - 1.2; st.y = at.y; if (q.sky) update(0); stage.exposure = 0.02;
 }
 let fresh = false; // the next picture is worked out in full, because the sky or the hour has jumped

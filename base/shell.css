@@ -21,7 +21,7 @@ summary{cursor:pointer;display:flex;align-items:center;min-height:48px;width:fit
 label{display:grid;gap:4px;width:min(320px,100%)}input[type=range]{width:100%;height:44px;accent-color:var(--sand)}
 #hint{position:fixed;left:0;right:0;bottom:15%;text-align:center;padding:0 24px;opacity:0;transition:opacity 1.5s;pointer-events:none;text-shadow:0 1px 10px #000b}
 .hud{position:fixed;opacity:.62;background:#1b121066;color:var(--ink);padding:0 18px;border-radius:24px;transition:opacity .4s}
-#pause{top:14px;right:14px}#rest{right:18px;bottom:22px;min-height:56px;border-radius:28px}
+#pause{top:14px;right:14px}#rest[hidden]{display:none!important}#rest{right:18px;bottom:22px;min-height:56px;border-radius:28px}
 #stick{position:fixed;width:112px;height:112px;margin:-56px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #fff4e266;display:none;pointer-events:none}
 #stick i{position:absolute;left:36px;top:36px;width:40px;height:40px;border-radius:50%;background:#fff4e255}
 body:not(.play) #hint,body:not(.play) .hud,.held .hud{display:none}

@@ -7,6 +7,7 @@ import { Prints } from 'base/prints.js';
 import { Scatter } from 'base/scatter.js';
 import { Sound } from 'base/sound.js';
 import { Mason, DARK } from 'base/blocks.js';
+import { Bench, show } from 'base/bench.js';
 import { noise } from 'base/random.js';
 
 // 1. The ground: a height for every place. out.rock (0..1) lays bare stone, out.hue tints the sand.
@@ -34,10 +35,15 @@ const draw = full => stage.draw(0, { full });
 function settle() { stage.eye.x = st.x; stage.eye.z = st.z; stage.settle(0); update(0); scatter.update(0, true); draw(true); }
 
 // 4. Title, menu and saving.
-const shell = new Shell({ id: 'starter-1', title: 'Starter', line: 'A place to begin.', touchHow: 'Left thumb walks. Right thumb looks.', keysHow: 'W A S D to walk, Shift to go faster. The mouse looks. Escape pauses.', look: (dx, dy) => { st.yaw -= dx; st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy)); }, onPlay: () => { sound.vol = shell.prefs.vol; sound.start(); }, onPause: () => sound.mute(true), report: () => stage.report() });
+const shell = new Shell({ id: 'starter-1', title: 'Starter', line: 'A place to begin.', touchHow: 'Left thumb walks. Right thumb looks.', keysHow: 'W A S D to walk, Shift to go faster. The mouse looks. Escape pauses.', look: (dx, dy) => { st.yaw -= dx; st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy)); }, onPlay: () => { sound.vol = shell.prefs.vol; sound.start(); }, onPause: () => sound.mute(true), report: () => stage.report(),
+  extras: [{ label: 'For testing', fold: true, buttons: [['Speed test', () => setTimeout(() => show(bench).then(() => shell.pause()), 50)]] }] });
 shell.onVolume = v => sound.setVolume(v); shell.state = () => ({ ...st });
 const home = () => { Object.assign(st, { x: 0, z: 0, yaw: 0, pitch: 0 }); st.y = sample(0, 0); settle(); };
-const s = shell.load(); home(); if (s?.x) { Object.assign(st, { x: s.x, y: s.y, z: s.z, yaw: s.yaw, T: s.T }); settle(); }
-shell.open({ saved: !!s?.x, go: 'Walk', home: 'Back to the start', onAgain: home, onHome: home });
-window.game = { st, stage, body, shell, update, draw, settle, sample, set: o => { Object.assign(st, o); if (o.y === undefined) st.y = sample(st.x, st.z); settle(); } };
+const s = shell.load(); home(); const saved = Number.isFinite(s?.x); if (saved) { Object.assign(st, { x: s.x, y: s.y, z: s.z, yaw: s.yaw, T: s.T }); settle(); }
+shell.open({ saved, go: 'Walk', home: 'Back to the start', onAgain: home, onHome: home });
+// 5. The views that are timed and looked at after every change. Add one for each new sight.
+const view = (name, x, z, yaw, T) => ({ name, set: () => { Object.assign(st, { x, z, yaw, T, y: sample(x, z) }); settle(); } });
+const scenes = [view('Morning', 0, 0, 0, 0.12), view('Night', 40, 20, 2, 0.8), view('Among the stones', 0, -30, 0.3, 0.3)];
+const bench = new Bench({ stage, scenes, update, draw, keep: () => { const was = { ...st }; return () => { Object.assign(st, was); settle(); }; } });
+window.game = { bench, st, stage, body, shell, update, draw, settle, sample, set: o => { Object.assign(st, o); if (o.y === undefined) st.y = sample(st.x, st.z); settle(); } };
 if (!window.BASE_TEST) stage.run(dt => { if (!shell.paused) { update(dt); draw(false); } });
