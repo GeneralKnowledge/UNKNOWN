@@ -154,7 +154,7 @@ def test_the_brief_is_a_valid_planet():
     (("physical", "surface_gravity"), 1.2, "does not fit"),
     (("physical", "radius_earth"), 1.5, "does not fit"),
     (("physical", "mas_earth"), 1, "unknown setting"),
-    (("orbit", "type"), "star", "phase 2"),
+    (("orbit", "type"), "star", "stellar_distance"),
     (("atmosphere", "nitrogen"), 0.9, "add up"),
     (("interior", "tectonic_activity"), "wild", "one of"),
 ])

@@ -48,13 +48,14 @@ class Water:
 
     def start(self, state):
         state.salinity = self.planet.salinity
-        state.seafloor_pressure = self.planet.water * self.planet.gravity
         self._layers(state, 0.0)
 
     def shell_for(self, flux, state):
         """Steady shell thickness that lets out `flux`, its stiff part, and whether the rest churns."""
         if self.planet.fixed_surface_temperature:
             top = self.planet.fixed_surface_temperature
+        elif self.planet.star:
+            top = state.surface_temperature
         else:
             # The frost keeps its warming ratio while this step looks for the matching flux.
             bare = (flux / SIGMA + T_BACKGROUND**4) ** 0.25
@@ -79,11 +80,13 @@ class Water:
         return conducting, conducting, False
 
     def step(self, state, dt):
-        total = self.planet.water
-        if total <= 0:
+        total = self.planet.water - state.water_lost
+        if self.planet.water <= 0:
             return
         flux, lid = state.heat_flux, state.ice_lid
-        if dt > 0:
+        if self.planet.star and state.ice_cover < 0.999:
+            state.ice_mass, state.ice_convecting = 0.0, False      # open water somewhere; sea ice is thin
+        elif dt > 0:
             before = state.ice_mass / ICE_DENSITY
             # Freezing gives off heat that must also get out. Find the outflow where both agree.
             low, high = flux * 1e-3, 1e6
@@ -102,7 +105,7 @@ class Water:
     def _layers(self, state, lid):
         """Split the water column into shell, ocean and dense ice; conserves water and salt."""
         p = self.planet
-        g, total = p.gravity, p.water
+        g, total = p.gravity, p.water - state.water_lost
         top = state.ice_mass * g
         bottom = total * g
         # Saltier water resists freezing, and freezing makes it saltier: settle the two together.
@@ -120,12 +123,16 @@ class Water:
         state.ocean_depth = ocean / WATER_DENSITY
         state.deep_ice = rest / DEEP_ICE_DENSITY if rest > 1.0 else 0.0
         state.salinity = salinity
+        state.seafloor_pressure = bottom
 
     @staticmethod
     def _ocean_mass(state, top, bottom, total):
         """Liquid water between the shell and any dense ice below, kg/m2. Also sets its temperature."""
         depression = SALT_DEPRESSION * state.salinity
         state.ocean_temperature = melting_point(top) - depression
+        if state.band_temperatures and state.ice_mass == 0:
+            # Deep water is as cold as the coldest place it can sink from.
+            state.ocean_temperature = max(state.ocean_temperature, min(state.band_temperatures))
 
         def liquid(pressure):
             return (state.ocean_temperature + OCEAN_ADIABAT * (pressure - top)

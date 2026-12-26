@@ -58,7 +58,7 @@ class Historian:
                                        f"and {_percent(left)} of the air is left"))
         if old is None:
             return out
-        if new.ice_thickness > 0 and new.ocean_depth > 0:
+        if new.ice_thickness > 0 and new.ocean_depth > 0 and not new.band_temperatures:
             once("ice", f"Ice has closed over the ocean; the surface is at {new.surface_temperature - 273.15:.0f} °C")
         for km in (1, 10, 50):
             if old.ice_thickness < km * 1000 <= new.ice_thickness:
@@ -70,12 +70,30 @@ class Historian:
         if old.melt_rate > 0 and new.melt_rate == 0:
             once("volcanoes end", "The last volcanoes go out; radioactivity is the only source of hydrogen left"
                  if new.hydrogen_radiolysis else "The last volcanoes go out")
-        if old.ocean_depth > 0 and new.ocean_depth == 0:
+        if old.ocean_depth > 0 and new.ocean_depth == 0 and new.ice_thickness > 0:
             once("frozen", "The last of the ocean freezes")
         if old.ocean_depth == 0 < new.ocean_depth:
             once("thawed", "Liquid water returns under the ice")
+        self._climate(old, new, once, out)
         self._life(old, new, once, out)
         return out
+
+    @staticmethod
+    def _climate(old, new, once, out):
+        if not new.band_temperatures:
+            return
+        warmth = f"{new.surface_temperature - 273.15:.0f} °C on average"
+        if new.freezes > old.freezes:
+            out.append(("snowball", f"Ice spreads to the equator and covers the whole planet, {warmth}"))
+        if old.ice_cover >= 0.999 > new.ice_cover:
+            out.append(("snowball ends", f"Volcanic carbon dioxide has built up to {new.co2:.2g} bar and the ice melts, "
+                                         f"{warmth}"))
+        if old.ice_cover < 0.01 <= new.ice_cover < 0.999:
+            once("ice caps", f"Ice settles at the poles, {warmth}")
+        if old.surface_temperature < 330 <= new.surface_temperature:
+            once("steam", f"The air fills with steam and heat can no longer get out, {warmth}")
+        if old.ocean_depth > 0 and new.ocean_depth == 0 and new.ice_mass == 0:
+            once("dry", "The last water is lost to space")
 
     def _life(self, old, new, once, out):
         for one in new.lineages:

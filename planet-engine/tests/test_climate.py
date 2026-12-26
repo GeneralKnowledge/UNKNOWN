@@ -1,0 +1,92 @@
+"""Checks on planets with a sun."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+import yaml
+
+from planetengine import planet as planets
+from planetengine.constants import YEAR
+from planetengine.engine import Simulation
+from planetengine.modules import climate
+
+WORLDS = Path(__file__).parent.parent / "worlds"
+
+
+def settle(sunlight=1.0, co2=climate.CO2_EARTH, start=288.0):
+    """Average temperature in C of an Earth with this much of today's sunlight and this much CO2 in bar."""
+    haze = 0.07 / 1.07
+    t = climate.balance(np.full(climate.BANDS, start), sunlight * 1361 / 4 * climate.sunlight_by_band(23.4), 0.29,
+                        co2, 1 - (1 - climate.CLOUDS) * (1 - haze), climate.SPREADING_OF_HEAT, climate.THIN,
+                        climate.THICK)
+    return t.mean() - 273.15
+
+
+@pytest.fixture(scope="module")
+def earth():
+    return Simulation(planets.load(WORLDS / "earth.yaml", None)).run(samples=60)
+
+
+def test_earth_now():
+    """Matched to Earth, so this only guards the matching: 13.7 C before industry."""
+    assert settle() == pytest.approx(13.7, abs=0.7)
+
+
+def test_doubling_carbon_dioxide():
+    """Not matched directly: the IPCC (2021) gives 2.5 to 4 C as likely."""
+    assert 2.5 < settle(co2=2 * climate.CO2_EARTH) - settle() < 4.0
+
+
+def test_ice_has_two_answers():
+    """The same sunlight gives a warm or a frozen planet, depending on its past."""
+    assert settle(0.95) > -5 and settle(0.95, start=220.0) < -40
+
+
+def test_frozen_earth_thaws():
+    """Hoffman et al. (1998) needed about 0.12 bar of CO2; later models need more."""
+    assert settle(0.94, 0.05, 220.0) < -20 and settle(0.94, 0.4, 220.0) > 20
+
+
+def test_too_much_sun():
+    """Three-dimensional models put the steam limit for Earth near 1.10 times today's sunlight (Leconte 2013)."""
+    assert settle(1.05) < 30 and settle(1.15) > 55
+
+
+def test_faint_young_sun():
+    assert climate.luminosity(1.0, 0) == pytest.approx(0.714, abs=0.01)
+    assert climate.luminosity(1.0, 4.57e9) == pytest.approx(1.0)
+
+
+def test_earth_history(earth):
+    """Rocks show liquid water for almost all of Earth's past, although the young sun was 30% fainter. Only the
+    present-day volcanoes and weathering are matched; the past is not."""
+    end = earth.final
+    assert 5 < end.surface_temperature - 273.15 < 25
+    assert 3e-5 < end.co2 < 2e-3
+    assert all(0 < s["surface_temperature"] - 273.15 < 60 for s in earth.samples if s["time"] / YEAR > 1e8)
+
+
+def test_carbon_balances(earth):
+    """On a quiet planet weathering returns what volcanoes give."""
+    for s in earth.samples[-10:]:
+        assert s["weathering"] == pytest.approx(s["outgassing"], rel=0.05)
+
+
+def test_step_length_does_not_matter(earth):
+    fine = Simulation(planets.load(WORLDS / "earth.yaml", None)).run(samples=20, longest=2e6 * YEAR).final
+    assert fine.surface_temperature == pytest.approx(earth.final.surface_temperature, abs=0.3)
+
+
+def test_planet_too_close_loses_its_water():
+    spec = yaml.safe_load((WORLDS / "earth.yaml").read_text())
+    spec["planet"]["orbit"]["stellar_distance"] = 0.72
+    end = Simulation(planets.build(spec, None)).run(samples=20).final
+    assert end.ocean_depth == 0 and end.surface_temperature > 330
+
+
+def test_star_must_outlive_the_run():
+    spec = yaml.safe_load((WORLDS / "earth.yaml").read_text())
+    spec["planet"]["orbit"]["star_mass"] = 1.4
+    with pytest.raises(planets.PlanetError):
+        planets.build(spec, None)

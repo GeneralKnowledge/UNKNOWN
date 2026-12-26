@@ -1,0 +1,10 @@
+# The endless ocean from the project brief: water everywhere, low gravity, a sun like ours.
+planet:
+  name: "Thalassa"
+  physical: {mass_earth: 0.5, radius_earth: 0.83}
+  orbit: {type: star, stellar_distance: 0.95, star_mass: 1.0, day_hours: 24, axial_tilt: 20}
+  interior: {tectonic_activity: moderate, radiogenic_heat: 1.0, primordial_heat: 0.85}
+  atmosphere: {pressure_bar: 1.5, nitrogen: 0.6, carbon_dioxide: 0.4}
+  hydrosphere: {surface_water: 1.0, ocean_depth_km: 12}
+  biology: {abiogenesis_enabled: true, evolution_enabled: true}
+  simulation: {duration_years: 5000000000, random_seed: 12345}

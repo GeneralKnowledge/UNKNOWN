@@ -29,6 +29,7 @@ class WorldState:
     heat_flux: float = q("W/m2", "modelled", "Interior and tidal heat reaching the base of the water")
     lithosphere: float = q("m", "modelled", "Thickness of the stiff outer rock layer")
     melt_rate: float = q("m3/s", "modelled", "Magma produced in the mantle")
+    mantle_melting: float = q("m3/s", "modelled", "Mantle rock that passes through melting and gives up its gases")
 
     # Water
     ice_mass: float = q("kg/m2", "modelled", "Ice shell, mass per area")
@@ -49,6 +50,17 @@ class WorldState:
         "unit": "kg/m2", "trust": "calculated", "text": "Each gas still in the air"})
     frosts: dict = field(default_factory=dict, metadata={
         "unit": "kg/m2", "trust": "calculated", "text": "Each gas lying frozen on the ground"})
+
+    # Climate, only for planets with a sun
+    sunlight: float = q("W/m2", "calculated", "Sunlight at the planet's distance")
+    band_temperatures: list = field(default_factory=list, metadata={
+        "unit": "K", "trust": "modelled", "text": "Yearly mean temperature in bands of equal area, pole to pole"})
+    ice_cover: float = q("", "modelled", "Share of the surface under ice")
+    co2: float = q("bar", "modelled", "Carbon dioxide in the air, with any that lies frozen")
+    outgassing: float = q("mol/yr", "modelled", "Carbon dioxide from volcanoes")
+    weathering: float = q("mol/yr", "modelled", "Carbon dioxide turned into rock")
+    water_lost: float = q("kg/m2", "speculative", "Water lost to space")
+    freezes: int = q("", "modelled", "Times the planet has frozen over", 0)
 
     # Chemistry
     habitats: list = field(default_factory=list, metadata={

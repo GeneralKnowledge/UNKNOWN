@@ -48,7 +48,7 @@ def solidus(pressure):
 
 class Interior:
     writes = ("mantle_temperature", "core_temperature", "radiogenic_power", "core_power",
-              "interior_power", "heat_flux", "lithosphere", "melt_rate")
+              "interior_power", "heat_flux", "lithosphere", "melt_rate", "mantle_melting")
 
     def __init__(self, planet):
         self.planet = planet
@@ -87,7 +87,8 @@ class Interior:
         return fraction, span / (SHALLOW_DENSITY * self.planet.gravity)
 
     def _shell(self, state, surface):
-        """One unbroken shell: heat flux, its thickness, magma volume per area per second."""
+        """One unbroken shell: heat flux, its thickness, and per area per second the magma and the mantle
+        rock it came from."""
         p, t = self.planet, state.mantle_temperature
         eta = self.viscosity(t)
         rate = ACTIVATION / (GAS * t * t)
@@ -99,7 +100,8 @@ class Interior:
         speed = 0.38 * DIFFUSIVITY / p.mantle_depth * math.sqrt(rayleigh / (rate * contrast))
         fraction, zone = self._melting(
             state, state.seafloor_pressure + SHALLOW_DENSITY * p.gravity * thickness)
-        return flux, thickness, 2 * zone * speed * fraction / p.mantle_depth
+        passing = 2 * zone * speed / p.mantle_depth
+        return flux, thickness, passing * fraction, passing if fraction else 0.0
 
     def _plates(self, state, surface):
         """Moving plates: heat flow set by the plates' own stiffness, so it changes little as the mantle
@@ -113,7 +115,7 @@ class Interior:
         thickness = CONDUCTIVITY * contrast / flux
         lifetime = 4 * thickness**2 / (math.pi * DIFFUSIVITY)
         fraction, zone = self._melting(state, state.seafloor_pressure)
-        return flux, thickness, fraction * zone / lifetime
+        return flux, thickness, fraction * zone / lifetime, zone / lifetime if fraction else 0.0
 
     def step(self, state, dt):
         p = self.planet
@@ -122,13 +124,14 @@ class Interior:
             state.interior_power = p.constant_heat_flux * p.area
             return
         surface = state.ocean_temperature or state.surface_temperature or 250.0
-        shell, shell_depth, shell_melt = self._shell(state, surface)
-        plate, plate_depth, plate_melt = self._plates(state, surface)
+        shell, shell_depth, shell_melt, shell_passing = self._shell(state, surface)
+        plate, plate_depth, plate_melt, plate_passing = self._plates(state, surface)
         w = p.plates
         flux = shell ** (1 - w) * plate**w
         state.lithosphere = shell_depth ** (1 - w) * plate_depth**w
         melt = shell_melt * (1 - w) + plate_melt * w
         state.melt_rate = melt * p.area
+        state.mantle_melting = (shell_passing * (1 - w) + plate_passing * w) * p.area
         # Magma carries its own heat out as it freezes and cools at the surface.
         magma = melt * SHALLOW_DENSITY * (LATENT_HEAT + HEAT_CAPACITY * 0.5 * (
             state.mantle_temperature - surface)) * (1 - w)

@@ -12,7 +12,8 @@ KNOWN = {
     "name": None,
     "description": None,
     "physical": {"mass_earth", "radius_earth", "surface_gravity", "magnetic_field"},
-    "orbit": {"type", "stellar_distance", "orbital_period", "surface_temperature"},
+    "orbit": {"type", "stellar_distance", "orbital_period", "surface_temperature", "star_mass", "star_age",
+              "axial_tilt", "day_hours"},
     "interior": {"composition", "primordial_heat", "initial_mantle_temperature", "radiogenic_heat",
                  "core_state", "tectonic_activity", "tidal_flux", "constant_heat_flux"},
     "atmosphere": {"pressure_bar", "nitrogen", "carbon_dioxide", "methane", "other"},
@@ -24,7 +25,7 @@ KNOWN = {
 # Accepted so that specifications stay valid as the engine grows, but nothing reads them yet.
 NOT_MODELLED = {
     "physical": ["magnetic_field"],
-    "orbit": ["stellar_distance", "orbital_period"],
+    "orbit": ["orbital_period"],
     "interior": ["core_state"],
     "biology": ["intelligence_enabled"],
 }
@@ -44,6 +45,8 @@ UNCERTAIN = {
     "upkeep": (40.0, 0.5, "log10"),                 # kJ per mol of carbon per year to stay alive
     "mutation_tempo": (40.0, 0.3, "log10"),         # new variants tested per million years
     "rock_carbon": (0.1, 0.7, "log10"),             # mol of CO2 from minerals per mol of hydrogen in deep rock
+    "volcanic_carbon": (1.0, 0.2, "log10"),         # CO2 per volume of magma, times Earth's
+    "weathering_warmth": (13.7, 3.0, "add"),        # K of warming that speeds weathering 2.7 times
 }
 
 
@@ -70,6 +73,7 @@ class Planet:
     seed: int
     draws: dict
     life: dict
+    star: dict | None = None
     notes: list = field(default_factory=list)
     spec: dict = field(default_factory=dict)
 
@@ -95,6 +99,21 @@ def draw(seed):
         z = 0.0 if seed is None else max(-2.0, min(2.0, rng.gauss(0, 1)))
         out[name] = middle * 10 ** (z * spread) if kind == "log10" else middle + z * spread
     return out
+
+
+def _star(orbit, duration):
+    """The sun and the planet's place beside it. Distance in astronomical units, star mass in Suns."""
+    distance, mass = orbit.get("stellar_distance"), float(orbit.get("star_mass", 1.0))
+    if not distance or distance <= 0:
+        raise PlanetError("orbit type 'star' needs a stellar_distance in astronomical units")
+    if not 0.1 <= mass <= 1.5:
+        raise PlanetError("star_mass must lie between 0.1 and 1.5 Suns")
+    age, steady = float(orbit.get("star_age", 0.0)), 1e10 * mass**-2.5
+    if age + duration > steady:
+        raise PlanetError(f"a star of {mass} Suns burns steadily for {steady / 1e9:.1f} billion years only; "
+                          "shorten duration_years")
+    return {"mass": mass, "distance": float(distance), "age": age,
+            "tilt": float(orbit.get("axial_tilt", 23.4)), "day": float(orbit.get("day_hours", 24.0))}
 
 
 def load(path, seed="from file"):
@@ -138,11 +157,12 @@ def build(spec, seed="from file"):
 
     orbit = spec.get("orbit", {})
     kind = orbit.get("type", "rogue")
-    if kind not in ("rogue", "prescribed"):
-        raise PlanetError(f"orbit type '{kind}' needs the climate module of phase 2; "
-                          "use 'rogue', or 'prescribed' with a surface_temperature")
+    if kind not in ("rogue", "prescribed", "star"):
+        raise PlanetError(f"orbit type must be 'rogue', 'star', or 'prescribed' with a surface_temperature, not '{kind}'")
     if kind == "prescribed" and not orbit.get("surface_temperature"):
         raise PlanetError("orbit type 'prescribed' needs a surface_temperature in K")
+
+    star = _star(orbit, float(spec.get("simulation", {}).get("duration_years", 4.5e9))) if kind == "star" else None
 
     tectonics = interior.get("tectonic_activity", "low")
     if tectonics not in TECTONICS:
@@ -181,6 +201,6 @@ def build(spec, seed="from file"):
         water=float(hydro.get("ocean_depth_km", 0.0)) * 1e3 * 1000.0,
         salinity=float(hydro.get("salinity", 35.0)),
         duration_years=float(simulation.get("duration_years", 4.5e9)),
-        seed=chosen, draws=draws,
+        seed=chosen, draws=draws, star=star,
         life={"origin": bool(biology.get("abiogenesis_enabled")), "present": bool(biology.get("initial_life")),
               "evolves": bool(biology.get("evolution_enabled"))}, notes=notes, spec=spec)

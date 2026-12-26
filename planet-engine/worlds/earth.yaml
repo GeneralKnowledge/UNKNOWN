@@ -1,0 +1,9 @@
+# A check: Earth from the start, with its sun. Nothing here says what climate to have.
+planet:
+  name: "Earth"
+  physical: {mass_earth: 1.0, radius_earth: 1.0}
+  orbit: {type: star, stellar_distance: 1.0, star_mass: 1.0}
+  interior: {tectonic_activity: high, radiogenic_heat: 1.0, primordial_heat: 0.75}
+  atmosphere: {pressure_bar: 1.5, nitrogen: 0.6, carbon_dioxide: 0.4}
+  hydrosphere: {ocean_depth_km: 2.7}
+  simulation: {duration_years: 4560000000}

@@ -1,0 +1,266 @@
+"""Climate of a planet with a sun: temperature by latitude, ice, carbon dioxide, and slow loss of water.
+
+Sunlight absorbed in each of 18 bands of equal area balances heat radiated away and heat carried to the
+neighbours (an energy balance model, as in Williams & Kasting 1997). Bright ice reflects sunlight, so the same
+planet can be warm or frozen over depending on its past; each step starts from the last temperatures and keeps
+that memory. Carbon dioxide comes from volcanoes and goes back into rock by weathering, which runs faster
+when it is warm (Walker, Hays & Kasting 1981).
+
+Not included: seasons, other greenhouse gases than CO2 and water vapour, change of the star's colour,
+planets that always keep one face to their star, clouds that react to climate.
+"""
+
+import math
+
+import numpy as np
+from numba import njit
+
+from ..constants import GAS, MYR, YEAR
+from .surface import vapour_pressure
+
+BANDS = 18
+X = np.linspace(-1, 1, 2 * BANDS + 1)[1::2]      # sine of latitude at the middle of each band
+EARTH_SUNLIGHT = 1361.0        # W/m2
+EARTH_AIR = 1.0e4              # kg/m2
+FREEZING = 271.0               # K, sea water
+CLOUDS = 0.184                 # share of sunlight clouds send back, matched to Earth
+DRY_AIR = 0.8                  # W/m2/K, extra heat let out by dry air, matched to Earth's response to warming
+CLOUD_GREENHOUSE = 24.0        # W/m2 less heat lost than under clear sky, matched to Earth
+OCEAN_ALBEDO, LAND_ALBEDO, ICE_ALBEDO = 0.07, 0.22, 0.60
+SPREADING_OF_HEAT = 0.45       # W/m2/K, matched to Earth; published models use 0.4 to 0.6
+CO2_EARTH = 2.8e-4             # bar, before industry
+VOLCANIC_CO2 = 7.5e12          # mol/yr on Earth
+SEAFLOOR_SHARE = 0.06          # part of Earth's weathering done by the sea floor
+MOST_IN_CRUST = 3e13           # mol/yr that Earth's new sea floor could take up at the very most
+SEAFLOOR_ACTIVATION = 75e3     # J/mol (Krissansen-Totton & Catling 2017)
+EARTH_MELTING = 1.13e11        # m3/yr of mantle passing through melting, what the interior model gives for Earth now
+EARTH_LAND = 1.48e14           # m2
+CO2_MOLAR = 0.044
+WET_LIMIT = 340.0              # K, water vapour reaches the top of the air (Kasting 1988)
+SUBSTEP = 0.5 * MYR
+TOP = 350.0                    # K, end of the fit below
+
+# Heat radiated to space for clear, moist air with 1 bar of nitrogen: Kadoya & Tajika (2019), as printed in
+# Graham (2021, arXiv 2104.01224). Good to 3.3 W/m2 for 1e-5 to 10 bar of CO2 and 150 to 350 K.
+THIN = np.array([
+    [87.8373, -311.289, -504.408, -422.929, -134.611], [54.9102, -677.741, -1440.63, -1467.04, -543.371],
+    [24.7875, 31.3614, -364.617, -747.352, -395.401], [75.8917, 816.426, 1565.03, 1453.73, 476.475],
+    [43.0076, 339.957, 996.723, 1361.41, 612.967], [-31.4994, -261.362, -395.106, -261.600, -36.6589],
+    [-28.8846, -174.942, -378.436, -445.878, -178.948]])
+THICK = np.array([
+    [87.8373, -52.1056, 35.2800, -1.64935, -3.43858], [54.9102, -49.6404, -93.8576, 130.671, -41.1725],
+    [24.7875, 94.7348, -252.996, 171.685, -34.7665], [75.8917, -180.679, 385.989, -344.020, 101.455],
+    [43.0076, -327.589, 523.212, -351.086, 81.0478], [-31.4994, 235.321, -462.453, 346.483, -90.0657],
+    [-28.8846, 284.233, -469.600, 311.854, -72.4874]])
+
+
+@njit(cache=True)
+def radiated(temperature, co2, thin, thick):
+    """W/m2 lost to space under clear sky."""
+    level = math.log10(min(10.0, max(1e-5, co2)))
+    rows, y = (thin, 0.2 * level) if level < 0 else (thick, level)
+    x = 0.01 * (min(TOP, max(150.0, temperature)) - 250.0)
+    out = 0.0
+    for i in range(6, -1, -1):
+        row = 0.0
+        for j in range(4, -1, -1):
+            row = row * y + rows[i, j]
+        out = out * x + row
+    # The fit is for air full of moisture. Real air is drier where it sinks and lets more heat out there.
+    # That stops helping when a hot, steamy atmosphere fills up everywhere.
+    if temperature > 260.0:
+        out += DRY_AIR * min(temperature - 260.0, 50.0) * min(1.0, max(0.0, (340.0 - temperature) / 30.0))
+    return out
+
+
+@njit(cache=True)
+def frozen_share(temperature):
+    """Share of a band under ice: none above -3 C on average over the year, all below -17 C."""
+    return min(1.0, max(0.0, (270.0 - temperature) / 14.0))
+
+
+@njit(cache=True)
+def balance(start, sunlight, land, co2, scatter, spreading, thin, thick):
+    """Temperatures that settle from `start`, K."""
+    n = len(start)
+    t = start.copy()
+    step, heat = 4.0, 8.0                      # years, W yr/m2/K
+    width = 2.0 / n
+    upper, lower, middle, right = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
+    for _ in range(400):
+        for i in range(n):
+            ice = frozen_share(t[i])
+            ground = ice * ICE_ALBEDO + (1 - ice) * (land * LAND_ALBEDO + (1 - land) * OCEAN_ALBEDO)
+            back = scatter + (1 - scatter) ** 2 * ground / (1 - scatter * ground)
+            clear = radiated(t[i], co2, thin, thick)
+            slope = max(0.5, (radiated(t[i] + 1, co2, thin, thick) - clear))
+            edge_low, edge_high = -1 + i * width, -1 + (i + 1) * width
+            down = spreading * (1 - edge_low ** 2) / width ** 2 if i > 0 else 0.0
+            up = spreading * (1 - edge_high ** 2) / width ** 2 if i < n - 1 else 0.0
+            clouds = CLOUD_GREENHOUSE * min(1.0, max(0.0, clear / 250.0))
+            lower[i], upper[i] = -down, -up
+            middle[i] = heat / step + slope + down + up
+            right[i] = heat / step * t[i] + sunlight[i] * (1 - back) - (clear - clouds) + slope * t[i]
+        for i in range(1, n):
+            w = lower[i] / middle[i - 1]
+            middle[i] -= w * upper[i - 1]
+            right[i] -= w * right[i - 1]
+        change = 0.0
+        after = 0.0
+        for i in range(n - 1, -1, -1):
+            after = (right[i] - (upper[i] * after if i < n - 1 else 0.0)) / middle[i]
+            after = min(TOP, max(60.0, after))
+            change = max(change, abs(after - t[i]))
+            t[i] = after
+        if change < 1e-3:
+            break
+    return t
+
+
+def sunlight_by_band(tilt):
+    """Yearly mean sunlight in each band, relative to the planet's mean; `tilt` in degrees."""
+    season = np.linspace(0, 2 * math.pi, 360, endpoint=False)
+    sun = np.arcsin(math.sin(math.radians(tilt)) * np.sin(season))
+    lat = np.arcsin(X)[:, None]
+    half_day = np.arccos(np.clip(-np.tan(lat) * np.tan(sun), -1, 1))
+    daily = (half_day * np.sin(lat) * np.sin(sun) + np.cos(lat) * np.cos(sun) * np.sin(half_day)) / math.pi
+    share = daily.mean(axis=1)
+    return share / share.mean()
+
+
+def luminosity(mass, years):
+    """Brightness of a star over its life, in Suns now. The brightening is Gough (1981), run faster for
+    heavier stars."""
+    now = mass**3.9 if mass > 0.43 else 0.23 * mass**2.3 * (0.43**1.6 / 0.23)
+    return now / (1 + 0.4 * (1 - years / (4.57e9 * mass**-2.5)))
+
+
+class Climate:
+    writes = ("surface_temperature", "ice_top_temperature", "pressure", "gases", "frosts", "sunlight",
+              "band_temperatures", "ice_cover", "co2", "outgassing", "weathering", "water_lost", "freezes")
+
+    def __init__(self, planet):
+        self.planet = planet
+        star = planet.star
+        self.share = sunlight_by_band(star["tilt"])
+        self.other = {gas: column for gas, column in planet.gases.items() if gas != "carbon_dioxide"}
+        air = sum(planet.gases.values())
+        # Thick air and slow turning carry heat further (Williams & Kasting 1997).
+        self.spreading = min(50.0, max(0.02, SPREADING_OF_HEAT * air / EARTH_AIR * (star["day"] / 24.0) ** 2))
+        # Mountains stand higher in low gravity, so land survives deeper water. Matched to Earth's 29%.
+        self.relief = 3.8e6 / (planet.gravity / 9.82)      # kg/m2 of water that would just cover the land
+
+    def start(self, state):
+        state.co2 = self.planet.gases.get("carbon_dioxide", 0.0) * self.planet.gravity / 1e5
+        state.band_temperatures = [288.0] * BANDS
+        self._update(state, 0.0, self._settle(state, state.co2))
+
+    def land(self, state):
+        return max(0.0, 1 - (self.planet.water - state.water_lost) / self.relief)
+
+    def _sunlight(self, state):
+        star = self.planet.star
+        return EARTH_SUNLIGHT * luminosity(star["mass"], star["age"] + state.time / YEAR) / star["distance"] ** 2
+
+    def _settle(self, state, co2):
+        p = self.planet
+        # Air scatters light: about 6% for Earth's column. CO2 scatters more than nitrogen per kilogram.
+        column = (sum(self.other.values()) + 1.6 * co2 * 1e5 / p.gravity) / EARTH_AIR
+        haze = 0.07 * column / (1 + 0.07 * column)
+        scatter = 1 - (1 - CLOUDS) * (1 - haze)
+        return balance(np.array(state.band_temperatures), self._sunlight(state) / 4 * self.share, self.land(state), co2,
+                       scatter, self.spreading, THIN, THICK)
+
+    def outgassing(self, state):
+        """mol of CO2 a year. Carbon leaves with the first drop of melt, so it follows the rock that passes through
+        melting, not the volume of magma."""
+        return VOLCANIC_CO2 * self.planet.draws["volcanic_carbon"] * state.mantle_melting * YEAR / EARTH_MELTING
+
+    def weathering(self, state, temperatures, co2):
+        """mol of CO2 turned to rock each year, on land and on the sea floor."""
+        p, warmth = self.planet, self.planet.draws["weathering_warmth"]
+        open_land = np.array([1 - frozen_share(t) for t in temperatures])
+        # Rain grows with temperature too; both are folded into one e-folding warmth.
+        rate = open_land * np.exp((np.minimum(temperatures, 330.0) - 288.0) / warmth)
+        rate = float(rate.mean()) / EARTH_RATE(warmth)
+        level = max(co2, 1e-9) / CO2_EARTH
+        ground = (1 - SEAFLOOR_SHARE) * VOLCANIC_CO2 * self.land(state) * p.area / EARTH_LAND * rate * level**0.3
+        floor = 0.0
+        if state.ocean_depth > 0 and state.deep_ice == 0:
+            deep = max(FREEZING, float(min(temperatures)))
+            crust = state.mantle_melting * YEAR / EARTH_MELTING     # new sea floor follows spreading, not thickness
+            floor = SEAFLOOR_SHARE * VOLCANIC_CO2 * crust * level**0.23 * math.exp(
+                -SEAFLOOR_ACTIVATION / GAS * (1 / deep - 1 / FREEZING))
+            floor = floor / (1 + floor / (MOST_IN_CRUST * crust)) if crust else 0.0
+        return ground + floor
+
+    def _carbon(self, state, co2):
+        """mol of carbon in air and ocean when the air holds `co2` bar. The sea is kept near saturation with lime,
+        so its bicarbonate follows the square root of CO2. Under global ice the two are still in touch."""
+        p = self.planet
+        air = co2 * 1e5 / p.gravity * p.area / CO2_MOLAR
+        sea = max(0.0, state.ocean_depth) * p.area * (2.0 * math.sqrt(co2 / CO2_EARTH) + 40.0 * co2)
+        return air + sea
+
+    def step(self, state, dt):
+        left = dt
+        if dt == 0:
+            self._update(state, 0.0, self._settle(state, state.co2))
+        while left > 0:
+            part = min(left, SUBSTEP)
+            self._substep(state, part)
+            left -= part
+
+    def _substep(self, state, dt):
+        years = dt / YEAR
+        source = self.outgassing(state)
+        have = self._carbon(state, state.co2)
+
+        def surplus(co2):
+            temperatures = self._settle(state, co2)
+            return have + years * (source - self.weathering(state, temperatures, co2)) - self._carbon(state, co2)
+
+        low, high = math.log(1e-7), math.log(100.0)
+        # Search near the present value first; most steps change little.
+        now = math.log(max(state.co2, 1e-7))
+        for reach in (0.05, 0.5):
+            if surplus(math.exp(now - reach)) > 0 > surplus(math.exp(now + reach)):
+                low, high = now - reach, now + reach
+                break
+        while high - low > 2e-3:
+            middle = 0.5 * (low + high)
+            if surplus(math.exp(middle)) > 0:
+                low = middle
+            else:
+                high = middle
+        state.co2 = math.exp(0.5 * (low + high))
+        self._update(state, dt, self._settle(state, state.co2))
+
+    def _update(self, state, dt, temperatures):
+        p, frozen_before = self.planet, state.ice_cover >= 0.999
+        state.band_temperatures = [float(t) for t in temperatures]
+        state.surface_temperature = float(temperatures.mean())
+        state.ice_top_temperature = state.surface_temperature
+        state.ice_cover = float(np.mean([frozen_share(t) for t in temperatures]))
+        if state.ice_cover >= 0.999 and not frozen_before and dt > 0:
+            state.freezes += 1
+        state.sunlight = self._sunlight(state)
+        state.outgassing = self.outgassing(state)
+        state.weathering = self.weathering(state, temperatures, state.co2)
+        # CO2 snows out where a band is too cold to hold it.
+        holds = vapour_pressure("carbon_dioxide", float(temperatures.min())) / 1e5
+        airborne = min(state.co2, holds)
+        state.gases = {**self.other, "carbon_dioxide": airborne * 1e5 / p.gravity}
+        state.frosts = {**{gas: 0.0 for gas in self.other}, "carbon_dioxide": (state.co2 - airborne) * 1e5 / p.gravity}
+        state.pressure = sum(state.gases.values()) * p.gravity
+        # Above about 340 K water vapour reaches the top of the air, where light splits it and hydrogen escapes.
+        wet = min(1.0, 10 ** ((state.surface_temperature - WET_LIMIT) / 8.0))
+        state.water_lost = min(p.water, state.water_lost + wet * 2.7e6 * dt / (1000 * MYR))
+
+    def limit(self, state):
+        return 10 * MYR
+
+
+def EARTH_RATE(warmth):
+    """The same sum for Earth's present temperatures, so that Earth's land gives Earth's weathering."""
+    return float(np.mean([(1 - frozen_share(t)) * math.exp((t - 288.0) / warmth) for t in 299.0 - 36.0 * X**2]))

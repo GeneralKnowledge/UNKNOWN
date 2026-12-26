@@ -67,8 +67,8 @@ class Chemistry:
         cracks = ROCK_WATER * p.area if wet else 0.0
         state.habitats = [
             self._place("open water", state.ocean_temperature, state.ocean_depth * p.area, 0.0, [0.0] * COUNT),
-            self._place("vents", VENT_TEMPERATURE, mixed * VENT_STAY, mixed, vents),
-            self._place("rock", ROCK_TEMPERATURE, cracks, cracks * ROCK_FLUSHING if touching else 0.0, rock),
+            self._place("vents", max(VENT_TEMPERATURE, state.ocean_temperature), mixed * VENT_STAY, mixed, vents),
+            self._place("rock", max(ROCK_TEMPERATURE, state.ocean_temperature), cracks, cracks * ROCK_FLUSHING if touching else 0.0, rock),
         ]
 
     @staticmethod
