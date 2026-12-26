@@ -358,7 +358,7 @@ class Climate:
     def _substep(self, state, dt):
         years = dt / YEAR
         # Burying dead matter takes carbon out of air and sea; burning or cooking old dead matter brings it back.
-        source = self.outgassing(state) + state.erupting + state.returned - self.debt
+        source = self.outgassing(state) + state.erupting + state.recycled - self.debt
         if state.surface_temperature >= STEAM and airs.rich(state):
             # Under hydrogen the first heat of the rock can boil the sea. It rains out again when that heat has faded.
             state.band_temperatures = [HOTTEST] * BANDS

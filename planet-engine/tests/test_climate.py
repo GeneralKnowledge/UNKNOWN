@@ -148,4 +148,4 @@ def test_plants_cannot_bury_more_carbon_than_the_air_holds():
     seen = []
     Simulation(planets.build(plan, 7)).run(samples=10, watch=lambda state, news: seen.append((state.co2, state.surface_temperature)))
     assert min(co2 for co2, _ in seen) > 5e-5
-    assert max(abs(b[1] - a[1]) for a, b in zip(seen, seen[1:])) < 20
+    assert max(abs(b[1] - a[1]) for a, b in zip(seen, seen[1:])) < 8

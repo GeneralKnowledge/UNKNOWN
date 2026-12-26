@@ -129,3 +129,12 @@ def test_carbon_that_was_not_buried_takes_its_oxygen_back():
     state.unburied = 8e5                                            # more than there is: the rest stays owed
     Ocean._shore(state, [], 1000.0, list(held))
     assert held[OXYGEN] == 0 and state.owed == pytest.approx(2e5)
+
+
+def test_rock_gives_the_air_what_it_loses():
+    """With a hundredth of the step followed, the air once got all the old carbon that a whole step would have freed."""
+    for followed in (0.01, 1.0):
+        state = SimpleNamespace(old_carbon=1e20, returned=1e13, unburied=1e17, buried=2e12, recycled=0.0)
+        Ocean._rock(state, 1e6, followed)
+        assert 1e20 - 1e17 + 2e12 * 1e6 == pytest.approx(state.old_carbon + state.recycled * 1e6)
+        assert state.recycled == pytest.approx(1e13 * followed, rel=0.15)

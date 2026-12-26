@@ -44,7 +44,7 @@ def advance(stocks, places, years):
 
 
 class Ocean:
-    writes = ("stocks", "oxygen", "methane", "buried", "old_carbon", "runoff", "owed", "overhead", "touched", "hydrogen_moles", "methane_moles", "methane_carbon")
+    writes = ("stocks", "oxygen", "methane", "buried", "old_carbon", "recycled", "runoff", "owed", "overhead", "touched", "hydrogen_moles", "methane_moles", "methane_carbon")
 
     def __init__(self, planet):
         self.planet = planet
@@ -121,6 +121,7 @@ class Ocean:
         if lit["volume"] <= 0:
             state.oxygen = state.methane = state.buried = 0.0
             state.runoff, state.owed = [], 0.0
+            self._rock(state, years, 1.0)
             return
         self._shore(state, dry, years, before)
         have, size = state.stocks[lit["name"]], [lit["volume"] + x for x in lit["air"]]
@@ -129,8 +130,14 @@ class Ocean:
         # not be charged for years in which the air was not.
         state.buried = sum(self._fell(state, h) * h.get("buried", 0.0) for h in [lit] + dry) + (
             state.followed * sum(h["loss"][ORGANIC] * state.stocks[h["name"]][ORGANIC] for h in state.habitats if h not in dry))
+        self._rock(state, years, state.followed)
+
+    @staticmethod
+    def _rock(state, years, followed):
+        """Old carbon: what was buried goes in, and what heat and oxygen turn back goes to the air, no more and no less."""
         share = state.returned / state.old_carbon if state.old_carbon else COOKED
-        state.old_carbon = max(0.0, (state.old_carbon - state.unburied + state.buried * years) / (1 + share * state.followed * years))
+        state.old_carbon = max(0.0, (state.old_carbon - state.unburied + state.buried * years) / (1 + share * followed * years))
+        state.recycled = share * followed * state.old_carbon
 
     @staticmethod
     def _fell(state, place):
