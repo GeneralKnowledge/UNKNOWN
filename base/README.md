@@ -51,7 +51,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `prints.js`, `scatter.js` | Footprints; stones and tufts around the walker |
 | `walker.js`, `hands.js` | Walking; keys, mouse and thumbs |
 | `shell.js`, `shell.css` | Title, pause menu, hints, saving |
-| `sound.js`, `steps.js` | Wind, notes, thunder; footsteps on sand, gravel and stone |
+| `sound.js`, `steps.js` | Wind, notes, thunder, `muffle(k)` for ears under water; footsteps on sand, gravel and stone |
 | `bench.js` | The speed test: a game lists scenes, the test plays and times them |
 | `net/` | Many players on one server: the page kept in step, others drawn smoothly, who is near, voices nearby. See below |
 | `random.js` | Seeded noise |

@@ -17,6 +17,7 @@ uniform vec4 uFlash; uniform vec3 uFlashCol; // lightning: which way, how bright
 uniform vec3 uDim; uniform float uCloud,uStormy,uDusk;
 uniform vec4 uCover;               // clouds that shade the ground: how much sky they take, how high they are, where the wind has carried them
 uniform vec4 uMist;                // mist lying low: how thick, from what height, how deep, how bright towards the sun
+uniform vec4 uUnder;               // the eye is under water: 1, how high the surface stands, how far one sees, how bright it is
 uniform vec4 uMan;                  // where someone stands, and whether they are there to be seen: the ground under them is a little darker
 float sat(float x){return clamp(x,0.,1.);}
 float hash12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -84,7 +85,23 @@ vec3 wallOf(vec3 col,vec3 v,float d){
   float in1=step(uWall.x-uWall.y,0.)*step(0.,uWall.x);
   return mix(col,uDustCol*mix(max(lit,.2),.62+.25*sat(v.y),in1),g);
 }
+// Under water: which way the sun stands once its light is bent, the colour of the water itself that way, and what is left of
+// a colour after its light has come down from the surface and across to the eye. Light dances on whatever is near the top.
+vec3 sunBent(){return vec3(uLight.x*.75,sqrt(1.-.5625*dot(uLight.xz,uLight.xz)),uLight.z*.75);}
+vec3 waterCol(vec3 v){
+  float e=max(uUnder.y-uCam.y,0.),up=v.y*.5+.5,to=sat(dot(v,sunBent()));
+  vec3 l=uAmbUp*.95+uAmbSide*.25+uLightCol*max(uLight.y,.10)*.62;
+  return uUnder.w*l*mix(vec3(.012,.085,.125),vec3(.10,.40,.43),up*up*up)*(1.+.8*to*to*to*to+1.3*pow(to,24.))*exp(-e*vec3(.09,.030,.022));
+}
+vec3 inWater(vec3 col,vec3 p){
+  float d=length(p),dp=max(uUnder.y-p.y-uCam.y,0.);vec3 v=p/max(d,1e-4),s=sunBent();
+  vec2 w=uCamMod+p.xz+s.xz/s.y*dp;float near=exp(-d*.045-dp*.085)*smoothstep(0.,.6,dp);
+  if(near>.02){float a=textureLod(tN,w/16.+uTime*vec2(.021,.013),0.).x+textureLod(tN,w/8.-uTime*vec2(.024,.017)+.3,0.).y-1.;col*=1.+uUnder.w*near*(3.4*pow(sat(1.-abs(a)*4.2),4.)-.22);}
+  col*=exp(-dp*vec3(.115,.022,.016));
+  return mix(waterCol(v),col,exp(-pow(d/uUnder.z,1.25)*vec3(2.1,1.05,.95)));
+}
 vec3 air(vec3 col,vec3 p){
+  if(uUnder.x>0.)return inWater(col,p);
   float d=length(p);vec3 v=p/max(d,1e-4);
   float low=exp(-max(p.y+uCam.y-8.,0.)*.016);   // haze lies in the hollows, so ridges stand one behind another
   float f=1.-exp(-pow(d*uHaze,1.25)*mix(.50,1.22,low));
@@ -462,7 +479,7 @@ ${FRAG}
 uniform sampler2D tMilky;uniform mat3 uTurn;uniform vec3 uMoon;uniform float uMoonB,uEcl,uAur,uHalo;
 varying vec3 vD;
 void main(){
-  vec3 v=normalize(vD);gBlue=.18;
+  vec3 v=normalize(vD);if(uUnder.x>0.){gl_FragColor=vec4(film(waterCol(v)),1.);return;}gBlue=.18;
   vec3 c=skyAt(vec3(v.x,max(v.y,0.),v.z));
   float cs=dot(v,uSun);
   c+=uSunDisc*(1.-uEcl)*(smoothstep(.99994,.99997,cs)*220.+pow(sat(cs),2200.)*9.*(1.-.6*uDusk)+pow(sat(cs),240.)*1.1*(1.-.55*uDusk))*mix(vec3(1.),vec3(1.25,.70,.34),uDusk);
