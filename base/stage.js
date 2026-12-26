@@ -32,7 +32,7 @@ export class Stage {
   // sample(x, z, T): ground height; out: where it leaves rock and hue. T is time in days.
   // land: another { v, f } to draw the ground with. tall: how far the highest ground stands over the lowest. dust: the colour of what
   // hangs in the air. haze: how much of it there is. gain: brighter for dark ground such as woods. moss: built things are overgrown.
-  constructor(canvas, { sample, out, wind = [1, 0], land = { v: SH.sandV, f: SH.sandF }, tall = 260, dust = [0.70, 0.45, 0.25], haze = 0.024, gain = 1, moss = false }) {
+  constructor(canvas, { sample, out, wind = [1, 0], land = { v: SH.sandV, f: SH.sandF }, tall = 260, dust = [0.70, 0.45, 0.25], haze = 0.024, gain = 1, moss = false, uniforms = {} }) {
     Object.assign(this, { landShader: land, tall, dust, gain, moss });
     this.marks = {}; this.warm = new THREE.Scene(); this.mark('code');
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -60,6 +60,7 @@ export class Stage {
       uDustCol: col(), uExp: u(1), uHaze: u(1 / 9000), uStorm: u(0), uTime: u(0), uNight: u(0), uFrost: u(0), uHeat: u(0), uGust: u(0.3), uWind: u(new THREE.Vector2(...wind)), uHorizon: u(0),
       uWall: u(new THREE.Vector4(0, 1, 1, 0)), uFlash: u(new THREE.Vector4(0, 1, 0, 0)), uFlashCol: col(0.7, 0.82, 1.25), uDim: u(new THREE.Vector3(1, 1, 1)), uMan: u(new THREE.Vector4()), uCover: u(new THREE.Vector4(0, 1400, 0, 0)), uMist: u(new THREE.Vector4(0, 0, 20, 0.2)), uCloud: u(0), uStormy: u(0), uDusk: u(0),
     };
+    Object.assign(this.U, uniforms); this.before = []; // called once a frame when the eye is set and before anything is drawn
     this.#ground(); this.#heavens();
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.flat = new THREE.Camera();
     this.ceilMat = new THREE.ShaderMaterial({ vertexShader: SH.ceilV, fragmentShader: SH.ceilF, uniforms: { tH: this.U.tH, uO: this.U.uO, uLight: this.U.uLight, uL: u(0), uHard: u(0.12), uTall: u(tall) }, depthTest: false, depthWrite: false });
@@ -83,6 +84,8 @@ export class Stage {
   // Put an object at a place in the world. The eye is always the origin when drawing, so far places stay exact.
   put(object, at, casts = true) { (casts ? this.solid : this.scene).add(object); const e = { object, at }; this.placed.add(e); if (casts) this.dirty(); return e; }
   take(e) { e.object.removeFromParent(); this.placed.delete(e); this.dirty(); }
+  // Sharpness of the shadows, 0..1: how many dots across each of the three maps.
+  shadowSize(k) { this.casc.forEach((c, i) => { const n = Math.max(512, Math.round((TOUCH ? (i ? 1024 : 1536) : 2048) * k / 256) * 256); if (c.rt.width === n) return; c.rt.setSize(n, n); c.dirty = true; }); this.fresh = true; }
   dirty() { for (const c of this.casc) c.dirty = true; }
   mesh(mason, at, rooms) { const m = new THREE.Mesh(mason.geometry(), rooms?.length ? this.stoneMat(rooms) : this.stone); m.renderOrder = 1; return this.put(m, at); }
 
@@ -144,7 +147,7 @@ export class Stage {
     const { casc, eye, sky, scene, solid, renderer: r } = this;
     casc.forEach((c, i) => {
       const moved = Math.hypot(c.at.x - eye.x, c.at.y - eye.y, c.at.z - eye.z) / c.R, turned = c.light.distanceTo(sky.light);
-      if (!(force || i === 0 || moved > 0.2 || this.frame % 7 === i && (c.dirty || moved > 0.13 || turned > (i === 1 ? 0.0022 : 0.006)))) return; // the two wide ones never in the same frame, if it can be helped
+      if (!(force || this.fresh || i === 0 || moved > 0.2 || this.frame % 7 === i && (c.dirty || moved > 0.13 || turned > (i === 1 ? 0.0022 : 0.006)))) return; // the two wide ones never in the same frame, if it can be helped
       c.dirty = false; c.at.set(eye.x, eye.y, eye.z); c.light.copy(sky.light);
       c.cam.position.copy(sky.light).multiplyScalar(6000); c.cam.up.set(0, 1, 0); c.cam.lookAt(0, 0, 0); c.cam.updateMatrixWorld(); c.cam.updateProjectionMatrix();
       c.m.multiplyMatrices(c.cam.projectionMatrix, c.cam.matrixWorldInverse);
@@ -154,10 +157,10 @@ export class Stage {
       r.setRenderTarget(c.rt); r.clear(); r.render(scene, c.cam); if (this.shadeFor) { this.shadeFor(i); r.render(this.shade, c.cam); } r.setRenderTarget(null);
       for (const o of hid) o.visible = true; scene.overrideMaterial = null; if (this.body) this.body.visible = !!this.bodySeen; if (this.small) for (const s of this.small) s.visible = true;
     });
-    casc.forEach((c, i) => this.U.uSO.value[i].set(eye.x - c.at.x, eye.y - c.at.y, eye.z - c.at.z));
+    this.fresh = false; casc.forEach((c, i) => this.U.uSO.value[i].set(eye.x - c.at.x, eye.y - c.at.y, eye.z - c.at.z));
   }
   #fit() {
-    const f = this.fixed, w = f?.w ?? innerWidth, h = f?.h ?? innerHeight, s = this.size, px = f ? f.px ?? Math.min(devicePixelRatio || 1, TOUCH ? 2 : 1.75) : Math.min(devicePixelRatio || 1, TOUCH ? 2 : 1.75) * s.scale;
+    const f = this.fixed, w = f?.w ?? innerWidth, h = f?.h ?? innerHeight, s = this.size, px = f ? f.px ?? Math.min(devicePixelRatio || 1, TOUCH ? 2 : 1.75) : Math.min(devicePixelRatio || 1, TOUCH ? 2 : 1.75) * s.scale * (this.sharp ?? 1);
     if (w === s.w && h === s.h && Math.abs(px - s.px) < 0.01) return;
     Object.assign(s, { w, h, px }); this.renderer.setPixelRatio(px); this.renderer.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = this.wide[w > h ? 0 : 1]; this.cam.updateProjectionMatrix();
   }
@@ -178,7 +181,7 @@ export class Stage {
     for (const p of this.placed) p.object.position.set(p.at.x - e.x, p.at.y - e.y, p.at.z - e.z);
     if (this.deep) return this.#drawDeep();
     if (full) for (let l = 0; l < LEVELS; l++) this.#shadeDunes(l); else { this.#shadeDunes(this.frame % LEVELS); if (fast) this.#shadeDunes((this.frame * 3 + 1) % LEVELS); }
-    this.#shadows(full); this.#layGround();
+    this.#layGround(); for (const f of this.before) f(full); this.#shadows(full);
     this.stars.visible = U.uNight.value > 0.01; this.stars.material.uniforms.uPx.value = Math.max(1.4, this.size.px * 1.35);
     r.setRenderTarget(null); if (!this.warmed) this.#dress(); r.clear(); r.render(this.scene, cam);
   }
