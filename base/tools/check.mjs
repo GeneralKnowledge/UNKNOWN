@@ -14,7 +14,7 @@ const wanted = n => !args.length || args.includes(n), faults = [], fault = (game
 const WAIT = 120000, READY = () => !!window.game && document.getElementById('go')?.disabled === false;
 
 async function open(b, url, name, { test, ...ctx }, before) {
-  const c = await b.newContext(ctx), p = await c.newPage(), errors = [];
+  const c = await b.newContext(ctx), p = await c.newPage(), errors = []; c.setDefaultTimeout(WAIT);
   p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load resource|Creating a worker from/.test(m.text())) errors.push(m.text().replace(/\s+/g, ' ').slice(0, 400)); });
   await c.route(u => u.hostname !== 'localhost' && /^http/.test(u.protocol), r => r.abort()); // fonts: a game has to start without them
   await p.addInitScript(test => { window.BASE_DETAIL = 128; if (test) window.BASE_TEST = true; }, test); if (before) await p.addInitScript(before);
@@ -28,7 +28,7 @@ async function scenes(b, url, name) {
   for (const scene of list) {
     const r = await g.p.evaluate(async scene => {
       const g = game; g.shell.playing = true; document.getElementById('title').hidden = true; const go = async () => { const s = listed.find(s => s.name === scene); await s?.set(); await g.ready?.(1.1); for (let i = 0; i < 8; i++) { s?.each?.(i / 60); g.update(1 / 60); } g.draw(true); return s; }, s = g.bench ? await g.bench.fair(go) : await go();
-      const v = document.getElementById('view'), url = v.toDataURL('image/jpeg', 0.85), c = Object.assign(document.createElement('canvas'), { width: 96, height: 54 }).getContext('2d'); c.drawImage(v, 0, 0, 96, 54); await s?.end?.();
+      const v = g.canvas?.() ?? document.getElementById('view'), url = v.toDataURL('image/jpeg', 0.85), c = Object.assign(document.createElement('canvas'), { width: 96, height: 54 }).getContext('2d'); c.drawImage(v, 0, 0, 96, 54); await s?.end?.();
       const d = c.getImageData(0, 0, 96, 54).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { const l = (d[i] + d[i + 1] + d[i + 2]) / 3; lo = Math.min(lo, l); hi = Math.max(hi, l); }
       const st = g.st ?? {}, lost = ['x', 'y', 'z', 'yaw', 'pitch'].filter(k => k in st && !Number.isFinite(st[k])); return { url, spread: hi - lo, lost };
     }, scene).catch(e => ({ broke: e.message.split('\n')[0] }));

@@ -1,6 +1,6 @@
 # Erg (working title)
 
-A first-person walk through an endless desert, in the browser. It is separate from
+A walk through an endless desert, in the browser, behind a small traveller or through the traveller's eyes. It is separate from
 UNKNOWN. It needs this folder and `base/`, which every browser game here shares (see `base/README.md`).
 
 Serve the repository's root folder with any static file server and open `/desert/`. There is no build step.
@@ -11,9 +11,21 @@ Serve the repository's root folder with any static file server and open `/desert
 | `js/places.js` | The structures |
 | `js/insides.js` | The rooms under the ruins (village, vault, needle, mountain). A doorway is a `b.gates.push({ x, w, z0, z1 })` in `places.js`; `goIn` and `goOut` in `main.js` do the crossing. The great door has no room: `goRound` turns the walker about and moves the day on |
 | `js/visit.js` | The "Go to" list, and where to stand to see each place |
+| `js/giant.js` | The Buried One: its pose, the shrine, stair and houses on it, how it stirs. It changes pose when nobody has looked for 90 seconds |
+| `js/strider.js`, `js/riser.js` | The thing that walks along the horizon, and the one that sits up beyond the dunes |
+| `js/slabs.js` | Stones that give when leaned on, and the small figure behind the first of them |
 | `js/weather.js` | Dust storms, dust devils, tornadoes, lightning and the stranger events, and when they come |
 | `js/scenes.js` | The views that the speed test and the picture tool use |
 | `js/main.js` | Puts it together: time, saving, the slow unease, the frame |
+
+## What is hidden (spoilers)
+
+Nothing in the game points at any of this, and it should stay so.
+
+- **The mark** is three rings. They lie as the temple, the needle and the arena really lie, and the ring you stand in is filled. It is in the temple's floor by the door, on the floor of the needle's well and in the arena. `CORNERS` and `MIDDLE` in `world.js`.
+- **The loose stone** is in the temple hall's wall, on the right as you look at the door, with three small pits in it. Lean on it for a second. Behind it lies the Buried One in miniature, always in the pose the real one has now, with a pin where its house without a door stands.
+- **The house without a door** is on its chest. Its middle stone gives in the same way. Inside are the temple's seven seats again, six of them taken.
+- **The middle of the three** is a heap of rocks with a stair between them. The stair that stops in mid-air (`stair` in `PLACED`) climbs towards it. The hall below and the room in the giant open into each other, five kilometres apart, through the same round doorway.
 
 Facts worth knowing:
 

@@ -186,15 +186,15 @@ void main(){
   float d=length(vP);if(vT.w<.999&&hash12(gl_FragCoord.xy)>vT.w)discard;
   vec3 V=-vP/d,n=normalize(vN);float s,y=vP.y+uCam.y;
   if(vL.z<0.){ // bark, and the moss that likes its shaded side and its foot
-    vec4 k=texture(tM,vec3(vL.x*2.,vL.y/3.1,2.)),n2=texture2D(tN,vec2(vL.x*1.5,vL.y/9.));vec3 b=normalize(cross(vec3(0.,1.,0.),n)+1e-4);
+    vec4 k=texture(tM,vec3(vL.x*4.+.05*sin(vL.y*1.3),vL.y/11.,2.)),n2=texture2D(tN,vec2(vL.x*1.5,vL.y/9.));vec3 b=normalize(cross(vec3(0.,1.,0.),n)+1e-4);
     vec3 alb=mix(vec3(.052,.038,.026),vec3(.165,.128,.092),k.y*.6+k.x*.4)*(.6+.8*k.x);
     float gy=y-groundAt(vP.xz,int(lodAt(vP.xz)));float ms=smoothstep(.46,.70,n2.x*.7+.32*exp(-gy*.35)+.20*n.y-.16*dot(n.xz,normalize(uLight.xz+1e-4)));
-    alb=mix(alb,mix(vec3(.040,.080,.014),vec3(.095,.150,.026),k.x),ms);n=normalize(n+b*(k.z-.5)*1.5+vec3(0.,k.w-.5,0.)*1.1);
+    alb=mix(alb,mix(vec3(.018,.036,.008),vec3(.056,.084,.020),k.x),ms*.85);n=normalize(n+b*(k.z-.5)*1.7+vec3(0.,k.w-.5,0.)*.4);
     s=softSand(vP.xz,y);if(s>0.&&dot(vN,uLight)>-.1)s*=builtShadow(vP,normalize(vN));
     vec3 am=mix(uAmbSide*vec3(.8,1.,.65),uAmbUp,sat(n.y*.5+.5));vec3 c=alb*uLightCol*s*sat(dot(n,uLight))*.34+alb*(am*.40+uLightCol*.05*max(uLight.y,.05))*(.35+.65*vT.x)+alb*flash(n);
     gl_FragColor=vec4(film(air(c,vP)),1.);return;
   }
-  vec4 t=texture(tL,vL.xyz);if(cut(t,vL.xy)<.42||d<2.2&&hash12(gl_FragCoord.xy+3.)>smoothstep(.8,2.2,d))discard;
+  vec4 t=texture(tL,vL.xyz);if(cut(t,vL.xy)<.42||d<1.9&&hash12(gl_FragCoord.xy+3.)>smoothstep(1.2,1.9,d))discard;
   n=normalize(n+vec3(t.g-.5,t.r-.5,.5-t.g)*.7);
   s=softSand(vP.xz,y);if(s>0.)s*=builtShadow(vP+uLight*.35,n);
   vec3 alb=mix(uTintA,uTintB,sat(t.r*1.15-.18+.2*t.g*vT.z))*(.66+.62*vT.z);alb=mix(alb,alb*vec3(1.55,1.10,.55),smoothstep(.60,1.,t.g*.5+vT.y*.6)*.55);
@@ -215,7 +215,7 @@ ${LEAVES}
 varying vec3 vN;varying vec4 vL;varying vec2 vT;
 void main(){
   vec3 alb;float ao=vT.x;vec3 n=normalize(vN);
-  if(vL.z<0.){vec4 k=texture(tM,vec3(vL.x*2.,vL.y/3.1,2.));alb=mix(vec3(.052,.038,.026),vec3(.165,.128,.092),k.y);}
+  if(vL.z<0.){vec4 k=texture(tM,vec3(vL.x*4.+.05*sin(vL.y*1.3),vL.y/11.,2.));alb=mix(vec3(.052,.038,.026),vec3(.165,.128,.092),k.y);}
   else{vec4 t=texture(tL,vL.xyz);if(t.a<.42)discard;alb=mix(uTintA,uTintB,sat1(max(0.,t.r*1.15-.10)));alb=mix(alb,alb*vec3(1.55,1.10,.55),smoothstep(.60,1.,t.g*.5+vT.y*.6)*.55);n=normalize(n+vec3(t.g-.5,t.r-.5,0.)*.6);}
   gl_FragColor=uWhat==0?vec4(sqrt(alb*2.),1.):vec4(n*.5+.5,ao*.9+.1);
 }`.replace('sat1(', 'min(1.,');
@@ -279,7 +279,7 @@ void main(){
   float nv=max(dot(n,V),.02),fr=.025+.975*pow(1.-nv,5.);vec3 r=reflect(-V,n);r.y=abs(r.y);
   // what it mirrors: sky, or the woods and slopes along the banks
   float line=uTrees.x*(.55+.9*textureLod(tN,vec2(atan(r.z,r.x)*.9+uCam.z*.0006,uCam.x*.0004),0.).x);
-  vec3 sky=skyAt(normalize(r)),woods=vec3(.020,.036,.013)*(uAmbUp*1.6+uAmbSide+uLightCol*.16);vec3 mir=mix(woods,sky,smoothstep(line-.05,line+.07,r.y));
+  vec3 sky=skyAt(normalize(r)),woods=vec3(.020,.036,.013)*(uAmbUp*1.6+uAmbSide+uLightCol*.16);vec3 mir=mix(woods,sky*vec3(.86,.90,.86),smoothstep(line-.05,line+.07,r.y));
   float s=softSand(rel,y);if(s>0.)s*=builtShadow(vP,vec3(0.,1.,0.));
   // what is under it
   float thick=max(dep,0.)/max(nv,.25);vec3 tr=exp(-thick*vec3(.95,.42,.55));vec4 g=texture(tM,vec3((w+V.xz/max(V.y,.2)*dep*.4)/4.,3.));
@@ -288,7 +288,7 @@ void main(){
   vec3 c=mix(body,bed,tr);c=mix(c,mir,fr);
   c+=uLightCol*s*pow(sat(dot(r,uLight)),mix(900.,140.,sat(rough*1.4)))*3.2*mix(1.,.3,rough);
   // foam: at the edge, over stones, below a fall
-  float f0=A.x*.55+B.x*.45,fo=sat(smoothstep(.22,.0,dep)*.75+vF.w);fo=smoothstep(1.-fo*.92,1.12-fo*.75,f0+.22*fo);
+  float f0=A.x*.55+B.x*.45,fo=sat(smoothstep(.20,.0,dep)*(.10+.75*smoothstep(.45,.7,A.y)*sat(vF.z*.6))+vF.w);fo=smoothstep(1.-fo*.92,1.12-fo*.75,f0+.22*fo);
   c=mix(c,vec3(.62,.66,.66)*(uAmbUp*.50+uAmbSide*.15+uLightCol*s*.30*max(uLight.y,.18)),fo*.92);
   gl_FragColor=vec4(film(air(c,vP)),smoothstep(-.02,.10,dep+.05*fo));
 }`;
@@ -342,7 +342,7 @@ export const shaftF = /* glsl */`
 ${FRAG}
 varying vec2 vQ;varying vec3 vP;varying float vA,vY;
 void main(){float e=1.-vQ.x*vQ.x;e*=e;float n=texture2D(tN,vec2(vQ.x*.16+vY*5.,vY)).x,m=texture2D(tN,vec2(vP.x+vP.z,vP.y)/9.+uTime*.02).y;float a=vA*e*smoothstep(0.,.14,vQ.y)*smoothstep(1.,.45,vQ.y)*(.45+.8*n)*(.6+.7*m);
-  vec3 c=uLightCol*vec3(.95,1.,.72)*a*.05*uExp;gl_FragColor=vec4(c/(1.+c),0.);}`;
+  vec3 c=uLightCol*vec3(.95,1.,.72)*a*.12*uExp;gl_FragColor=vec4(c/(1.+c),0.);}`;
 // Small things in the air: seeds and pollen by day, lights over the grass at dusk.
 export const moteV = /* glsl */`
 ${COMMON}
@@ -368,7 +368,7 @@ uniform vec3 uFrom;uniform float uHorizon;attribute vec2 aWing;attribute vec4 aA
 varying vec3 vN,vP;varying vec2 vK;
 void main(){
   vec3 p=position,n=normal;float k=aWing.x,b=sin(aHow.w)*.95,b2=sin(aHow.w-.9)*.7;float open=1.-aFold.x;
-  vec3 w=p;float m=min(k,.45),o=max(0.,k-.45);w.x=aWing.y*(.05+m*cos(b)*1.+o*cos(b+b2*.6));w.y+=m*sin(b)+o*sin(b+b2*.6);
+  vec3 w=p;k*=.82;float m=min(k,.45),o=max(0.,k-.45);w.x=aWing.y*(.05+m*cos(b)*1.+o*cos(b+b2*.6));w.y+=m*sin(b)+o*sin(b+b2*.6);
   vec3 f=vec3(aWing.y*(.055-.02*k),.045-.05*k,p.z*.6+.10+k*.34);if(k>0.)p=mix(f,w,open);n=k>0.?normalize(vec3(-sin(b)*aWing.y,cos(b),0.)):n;
   float cr=cos(aHow.z),sr=sin(aHow.z),cp=cos(aHow.y),sp=sin(aHow.y),cy=cos(aHow.x),sy=sin(aHow.x);
   #define TURN(v) v=vec3(cr*v.x-sr*v.y,sr*v.x+cr*v.y,v.z);v=vec3(v.x,cp*v.y-sp*v.z,sp*v.y+cp*v.z);v=vec3(cy*v.x+sy*v.z,v.y,-sy*v.x+cy*v.z);

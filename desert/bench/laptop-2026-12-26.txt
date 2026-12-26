@@ -1,0 +1,26 @@
+Laptop, 2026-12-26 16:02 to 16:22. GTX 1060 Max-Q, headless Chromium with real GPU drawing, 1600x900, 1 dot a point,
+plugged in. The chess broadcast ran throughout (about 2.5 processor cores). 60 fps is the most the test can show.
+Don't compare with 2026-12-25: conditions differed. Condensed from the full text of the runs.
+
+Each cell: fps / 1% low / processor ms / card ms / flat out ms
+DESERT                before-1 (d7e881d)      before-2 (d7e881d)      now-1 (eca5007)         now-2 (eca5007)
+Daytime               60 60 1.5 3.14  7.1     50  3 1.8 3.29  4.3     60 60 4.5 3.52  9.4     60 30 6.9 3.76 13.7
+Sunset                60 60 1.6 3.33  6.8     60 60 1.7 3.20  7.0     60 60 4.2 3.62  9.4     60 60 5.3 3.62  9.4
+Clear night           60 60 1.7 3.86  8.7     60 60 1.8 3.87  7.8     60 60 4.6 4.18 10.3     60 60 4.4 4.14 10.6
+Night with aurora     60 60 1.7 2.66  6.3     60 60 1.7 3.49  7.3     60 60 4.4 4.67 10.2     60 60 4.0 3.69  9.6
+Dust storm            60 60 2.4 5.32  9.8     60 60 2.8 6.01  8.6     60 60 5.1 5.86 12.7     53 24 9.3 5.68 16.8
+Distant structures    60 60 3.1 2.82  7.1     58 15 3.1 2.84  7.5     60 60 4.6 3.17  9.6     60 60 4.6 3.52  9.8
+Inside the temple     57  9 3.0 5.66  9.9     60 60 3.0 4.77  9.4     60 60 4.8 5.61 12.7     60 60 4.7 5.69 13.6
+Tornado               60 60 3.2 4.94  9.7     59 17 3.4 5.16 10.4     60 60 5.1 5.77 13.5     60 60 4.8 5.73 13.2
+Jogging               60 60 4.5 3.68  9.0     60 60 4.5 3.48  9.2     60 30 6.2 3.96 12.0     60 60 5.8 3.87 10.9
+
+VALLEY (eca5007)      high-1                  high-2                  low
+Over the valley       60 60 5.5 6.54 10.7     60 60 7.6 6.70 11.9     60 60 5.8 5.75 11.4
+In the meadow         60 60 6.1 6.45 11.7     60 60 7.2 6.60 12.1     60 60 6.4 5.32 11.5
+The temple in the tree 60 60 6.5 6.88 12.4    60 60 7.9 6.74 12.2     60 60 7.0 6.61 12.1
+Deep in the wood      60 60 6.3 7.27 12.7     60 60 7.2 7.56 14.2     60 60 6.4 6.31 12.8
+The great fall        60 60 6.1 7.22 12.0     60 60 6.4 7.46 12.4     60 60 5.7 5.77 11.3
+Sunset by the river   60 60 6.1 7.25 12.2     60 60 6.7 7.58 12.6     60 60 6.0 6.03 11.3
+Rain                  60 60 6.0 6.70 11.0     60 60 6.2 6.95 11.3     60 60 6.0 6.03 11.6
+Mist at sunrise       60 60 6.4 7.14 11.3     60 60 6.4 7.18 11.7     60 40 6.0 5.92 11.1
+Night                 60 60 6.7 6.78 11.5     60 60 5.8 6.84 11.1     60 60 6.1 6.03 10.7

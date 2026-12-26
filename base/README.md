@@ -38,6 +38,8 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `hear.js` | Sound that comes through doorways |
 | `helper.js` | Heavy sums beside the game, also where a page refuses helpers |
 | `traveller.js`, `follow.js` | A figure seen from behind, and the camera that follows |
+| `toys.js` | Small bright things built from simple shapes and painted by corner: a car, a bird, a coin, a tree |
+| `flat.js` | The 2D stage: a camera, sky, far ridges, glow and tint on a plain canvas |
 | `forms.js` | Bodies melted together from simple shapes |
 | `ground.js` | Endless ground from one function, `sample(x, z)` |
 | `sky.js` | Sky light, sun, moon, stars |
@@ -49,9 +51,10 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `water.js`, `air.js`, `birds.js` | Rivers and falls; shafts of sun, pollen, rain; flocks |
 | `quality.js` | Gives up plants, shadows and clouds bit by bit when a phone falls behind |
 | `prints.js`, `scatter.js` | Footprints; stones and tufts around the walker |
-| `walker.js`, `hands.js` | Walking; keys, mouse and thumbs |
-| `shell.js`, `shell.css` | Title, pause menu, hints, saving |
+| `walker.js`, `hands.js` | Walking; keys, mouse and thumbs. `hands.held('Space', 'jump', 'pad0')` asks for a key, a button or a gamepad alike |
+| `shell.js`, `shell.css` | Title, pause menu, hints, saving. `buttons: [['jump', 'Jump']]` puts thumb buttons on a touchscreen |
 | `sound.js`, `steps.js` | Wind, notes, thunder, `muffle(k)` for ears under water; footsteps on sand, gravel and stone |
+| `effects.js` | Short game sounds made on the spot: jump, coin, hit, won, lost |
 | `bench.js` | The speed test: a game lists scenes, the test plays and times them |
 | `net/` | Many players on one server: the page kept in step, others drawn smoothly, who is near, voices nearby. See below |
 | `random.js` | Seeded noise |

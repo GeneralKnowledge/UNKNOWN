@@ -7,10 +7,11 @@ import { PALE, DARK, VOID, GREEN, ROCK } from 'base/blocks.js';
 import { noise, hash, smooth, lerp } from 'base/random.js';
 import * as SH from 'base/glsl.js';
 import { worldToLocal } from './world.js';
+import { smallMark } from './places.js';
 
 const ELBOW = [-205, 9, 232], WRIST = [-150, 4, 350], SHOULDER = [-188, 18, 98];
 // Its shape, n stirrings in. x runs from head to feet, y 0 is about where the sand lies.
-function bones(n, seed) {
+export function bones(n, seed) {
   const r = k => hash(n, k, 90 + Math.round(seed * 100)), curl = n ? r(1) : 0.35, turn = n ? (r(2) - 0.35) * 0.9 : 0, knee = n ? (r(3) - 0.5) * 16 : 0, P = [];
   const H = (x, y, z) => { const a = x + 262, b = y - 30, c = Math.cos(turn), s = Math.sin(turn); return [-262 + a, 30 + b * c - z * s, -6 + b * s + z * c]; }; // the head rolls about its neck
   P.push(egg(H(-292, 32, 0), [43, 38, 32]), egg(H(-259, 58, 0), [13, 13, 12]), egg(H(-270, 52, 0), [20, 13, 21]), egg(H(-289, 73, 0), [7, 11, 6]), cap(H(-303, 70, 0), H(-289, 78, 0), 5, 6.5), egg(H(-276, 67, 0), [4.5, 6, 9]), egg(H(-309, 64, 0), [9, 8, 21]), cap([-262, 26, -3], [-200, 14, 0], 21, 30));
@@ -32,6 +33,10 @@ function mark(p, n) {
 // The top of it over a point, from above.
 export function crown(P, x, z) { let y = 190; for (let i = 0; i < 60 && y > -30; i++) { let d = 1e9; for (const p of P) d = Math.min(d, p.d(x, y, z)); if (d < 0.3) return y; y -= Math.max(0.3, d * 0.9); } return -30; }
 
+// Where the house without a door stands, and the way in once its stone has gone. y: from the ground the giant was laid on.
+export const HOUSE = { x: -160, z: 39 }, sill = P => Math.max(...[-2.6, -1, 0, 1, 2.6].flatMap(u => [-1.2, 0, 2].map(v => crown(P, HOUSE.x + u, HOUSE.z + v)))) + 1.2;
+export function doorOn(d) { return { x: HOUSE.x, w: 0.85, z0: HOUSE.z + 0.9, z1: HOUSE.z + 3, y: d.y + sill(bones(0, d.seed)) + 0.1 }; }
+
 // What was built on it and round it.
 export function onGiant(b, d, rest) {
   const P = bones(0, d.seed), top = (x, z) => crown(P, x, z);
@@ -39,6 +44,11 @@ export function onGiant(b, d, rest) {
   { // the stair up to the elbow, and the way along the arm
     const h = top(-205, 226), n = Math.ceil((h + 6) / 0.46); for (let i = 0; i < n; i++) b.box(-209 - (n - i) * 0.95, -208 - (n - i) * 0.95, Math.max(-14, i * 0.46 - 14), i * 0.46 - 6, 222, 230, { course: 0, seed: 0.3 }); b.box(-210, -200, h - 8, h + 0.4, 221, 231, { course: 1.4 });
     for (let i = 0; i < 7; i++) { const t = i / 6, x = lerp(-203, -191, t), z = lerp(212, 116, t), y = Math.min(top(x - 7, z), top(x + 7, z)); for (const s of [-1, 1]) if (hash(i, s, 17) > 0.18) b.block(x + s * 7, y - 3, z, 1.9, 9 + 2 * b.r(), 1.9, { tx: 0.6, tz: 0.6, mat: i % 3 ? PALE : DARK, glyph: i % 3 ? 0 : 1.2 }); }
+  }
+  { // every house here has a door but this one
+    const { x, z } = HOUSE, y = sill(P), q = { course: 0.8 }; for (const s of [-1, 1]) { b.box(s > 0 ? x + 1.9 : x - 2.6, s > 0 ? x + 2.6 : x - 1.9, y - 5, y + 3.3, z + 0.6, z + 5.6, q); b.box(s > 0 ? x + 0.88 : x - 2.62, s > 0 ? x + 2.62 : x - 0.88, y - 5, y + 2.35, z, z + 0.9, { course: 0 }); b.box(s > 0 ? x + 0.88 : x - 1.9, s > 0 ? x + 1.9 : x - 0.88, y - 1, y + 2.4, z + 0.9, z + 5, { mat: VOID }); }
+    b.box(x - 2.62, x + 2.62, y + 2.36, y + 3.3, z, z + 0.9, { course: 0 }); b.box(x - 1.9, x + 1.9, y + 2.4, y + 3.3, z + 0.9, z + 5.6, q); b.box(x - 1.9, x + 1.9, y - 1, y + 2.4, z + 4.8, z + 5.6, q); b.box(x - 2.9, x + 2.9, y + 3.3, y + 3.65, z - 0.25, z + 5.85, { course: 0 }); b.box(x - 1.9, x + 1.9, y - 5, y + 0.1, z - 0.4, z + 4.8, { course: 0 }); b.box(x - 1.5, x + 1.5, y - 4, y - 0.28, z - 1.5, z - 0.4, { course: 0 }); b.box(x - 0.88, x + 0.88, y + 0.1, y + 0.13, z + 0.9, z + 4.8, { mat: VOID }); b.box(x - 0.88, x + 0.88, y, y + 2.4, z + 3.2, z + 3.4, { mat: VOID });
+    b.slab = { id: 'giant', x0: x - 0.86, x1: x + 0.86, y0: y + 0.11, y1: y + 2.34, z0: z - 0.03, z1: z + 0.8, n: [0, 1] }; b.gates.push({ x, w: 0.85, z0: z + 0.9, z1: z + 3 });
   }
   { // it was held: a band round the wrist, links, and a stone to hold the links
     const y = Math.atan2(WRIST[0] - ELBOW[0], WRIST[2] - ELBOW[2]); b.ring(-158, 5, 333, 21, 4.4, 9, { yaw: y, n: 40, gap: 0.12, from: 2.4, course: 2.2, rough: 0.05, glyph: 2.6 });
@@ -83,7 +93,7 @@ export class Giants {
       // a slow breath, that stops when you come close enough to be sure of it
       this.stir.value.y = 1.5 * breath * smooth(330, 700, D);
       if ((this.next -= dt) < 0 && D < 1700) { this.next = 170 + 260 * Math.random(); this.now = 0.001; } // a hand shifts
-      if (this.now > 0) { this.now += dt / 15; const k = this.now >= 1 ? 0 : Math.sin(Math.PI * smooth(0, 1, this.now)); this.stir.value.x = 7.5 * k; const beat = this.now >= 1 ? 0 : 4 * k * (1 - k) + 0.3 * k; felt = Math.max(felt, beat * near); if (this.now >= 1) this.now = 0; }
+      if (this.now > 0) { this.now += dt / 15; const k = this.now >= 1 ? 0 : Math.sin(Math.PI * smooth(0, 1, this.now)); this.stir.value.x = 7.5 * k; this.stir.value.z = this.now * 9; const beat = this.now >= 1 ? 0 : 4 * k * (1 - k) + 0.3 * k; felt = Math.max(felt, beat * near); if (this.now >= 1) this.now = 0; }
       if (e.since > 90 && !e.farJob && (D > 2600 || D > 1500 && !facing(e.d.x, e.d.z)) && this.now === 0) { e.since = 0; e.n = count(e.d.id, 1); this.#reshape(e); } // and is not quite as it was
     }
     return this.shudder = felt;
