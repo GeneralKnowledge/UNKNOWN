@@ -13,13 +13,15 @@ from planetengine import planet as planets
 from planetengine.constants import MYR
 from planetengine.engine import Simulation, load_checkpoint, save
 from planetengine.life import ecology, genome
-from planetengine.life.chemicals import (ACCEPTORS, CARBON_DIOXIDE, COUNT, DONORS, HYDROGEN, METHANE,
-                                         ORGANIC, SULPHATE, SULPHIDE)
+from planetengine.life.chemicals import (ACCEPTORS, CARBON_DIOXIDE, CARBON_PER_PHOSPHORUS, COUNT, DONORS, HYDROGEN, IRON,
+                                         METHANE, ORGANIC, OXYGEN, PHOSPHATE, SULPHATE, SULPHIDE)
 from planetengine.life.habitat import Habitat
 from planetengine.modules.biosphere import Biosphere
-from planetengine.modules.chemistry import LOSS
+from planetengine.modules.chemistry import IN_ROCK, KEPT, LOSS
 from planetengine.modules.ocean import Ocean
 
+DONOR_OF = {row[0]: i for i, row in enumerate(DONORS)}
+ACCEPTOR_OF = {row[0]: i for i, row in enumerate(ACCEPTORS)}
 ROOT = Path(__file__).parent.parent
 EATER = {"radius": 4e-7, "suits": 320.0, "parts": [
     {"kind": "reaction", "donor": 0, "acceptor": 0, "amount": 0.05}, {"kind": "intake", "amount": 0.02}]}
@@ -41,13 +43,43 @@ def lively():
 
 def places(supply):
     """Open water, vents with this much hydrogen (mol/yr), and quiet rock."""
-    stock = [1e-3, 2.0, 0.01, 0.05, 0.01, 1e-6, 0.0]
+    stock = [1e-3, 2.0, 0.01, 0.05, 0.01, 1e-6, 0.0, 1e-3, 1e-6]
     vents = [0.0] * COUNT
     vents[HYDROGEN] = vents[CARBON_DIOXIDE] = supply
     flow = max(supply, 1e9) * 2
-    return [Habitat("open water", 270.0, 1.7e19, 0.0, list(stock), [0.0] * COUNT, LOSS),
-            Habitat("vents", 320.0, flow * 0.01, flow, list(stock), vents, LOSS),
-            Habitat("rock", 300.0, 2.6e15, 2.6e10, list(stock), [0.0] * COUNT, LOSS)]
+    spots = [Habitat("open water", 270.0, 1.7e19, 0.0, list(stock), [0.0] * COUNT, LOSS),
+             Habitat("vents", 320.0, flow * 0.01, flow, list(stock), vents, list(LOSS)),
+             Habitat("rock", 300.0, 2.6e15, 2.6e10, list(stock), [0.0] * COUNT, list(LOSS))]
+    for h in spots[1:]:                                 # rock keeps phosphate in the water that sits on it
+        h.loss[PHOSPHATE], h.inflow[PHOSPHATE] = KEPT, KEPT * IN_ROCK * h.volume
+    return spots
+
+
+def shiner(donor, stages):
+    return {"radius": 4e-7, "suits": 290.0, "parts": [{"kind": "light", "donor": donor, "stages": stages, "amount": 0.05},
+                                                      {"kind": "intake", "amount": 0.05}]}
+
+
+BURNER = {"radius": 4e-7, "suits": 290.0, "parts": [
+    {"kind": "reaction", "donor": DONOR_OF[ORGANIC], "acceptor": ACCEPTOR_OF[SULPHATE], "amount": 0.05}, {"kind": "intake", "amount": 0.05}]}
+CROWD = [EATER, BURNER, shiner(5, 2)]
+
+
+def sunlit(light=80.0):
+    """The same places with a lit layer on top, 100 m deep over an Earth-sized sea, with air above it."""
+    spots = places(6e11)
+    air = [0.0] * COUNT
+    air[HYDROGEN], air[METHANE], air[OXYGEN] = 2.3e20, 1.3e20, 1.4e20
+    gone = list(LOSS)
+    gone[HYDROGEN], gone[SULPHATE], gone[OXYGEN] = 1e-4, 1e-7, 1e-7
+    inflow = [0.0] * COUNT
+    inflow[HYDROGEN], inflow[SULPHATE], inflow[PHOSPHATE], inflow[CARBON_DIOXIDE] = 2e12, 1e12, 1e11, 1e17
+    gone[CARBON_DIOXIDE] = 1.0
+    for h in spots[1:]:
+        h.temperature = 290.0
+    stock = list(spots[0].stock)
+    return spots + [Habitat("sunlit water", 290.0, 3.6e16, 3.6e15, stock, inflow, gone, light=light, lit_area=3.6e14, air=air,
+                            sinking=0.15, buried=0.02, death=12.0, air_scale=1.8e8)]
 
 
 def test_life_never_looks_at_the_planet():
@@ -59,14 +91,14 @@ def test_life_never_looks_at_the_planet():
 
 def test_known_energy_of_making_methane():
     """4 H2 + CO2 -> CH4 releases about 131 kJ at standard strength, pH 7, so 16 kJ per electron."""
-    one_bar = [0.78, 1000.0, 1000.0, 1000.0, 1000.0, 1000.0, 1000.0]
+    one_bar = [0.78] + [1000.0] * (COUNT - 1)
     released = ecology.energy(0, 0, np.array(one_bar), 298.0, ecology._DONOR, ecology._ACCEPTOR)
     assert released * 8 == pytest.approx(131, rel=0.05)
 
 
 def test_eaters_draw_hydrogen_down_to_the_natural_limit():
     """In real sediments methane makers leave a few to a few tens of nanomol per litre. Not matched to this."""
-    stock = ecology.settle([EATER], [[0.0], [1e6], [0.0]], places(6e11), 40.0, 1e6, most=3000)[1]
+    stock = ecology.settle([EATER], [[0.0], [1e6], [0.0]], places(6e11), 40.0, 1e6)[1]
     assert 1e-9 < stock[1, HYDROGEN] * 1e-3 < 1e-7
 
 
@@ -74,12 +106,12 @@ def test_nothing_lives_without_energy():
     empty = places(0.0)
     for h in empty:
         h.stock = [1e-15] * COUNT
-    biomass = ecology.settle([EATER], [[1e9], [1e9], [1e9]], empty, 40.0, 1e6, most=3000)[0]
+    biomass = ecology.settle([EATER], [[1e9], [1e9], [1e9]], empty, 40.0, 1e6)[0]
     assert biomass.sum() == 0
 
 
 def test_more_energy_carries_more_life():
-    mass = [ecology.settle([EATER], [[0.0], [1e6], [0.0]], places(s), 40.0, 1e6, most=3000)[0].sum()
+    mass = [ecology.settle([EATER], [[0.0], [1e6], [0.0]], places(s), 40.0, 1e6)[0].sum()
             for s in (1e10, 1e11, 1e12)]
     assert mass[1] == pytest.approx(10 * mass[0], rel=0.2)
     assert mass[2] == pytest.approx(10 * mass[1], rel=0.2)
@@ -94,22 +126,47 @@ def test_every_reaction_balances_electrons():
                 assert abs(states[used] - states[left]) == electrons
 
 
-def test_life_neither_makes_nor_loses_matter(lively):
-    """What life gives off, less what it takes, must hold no net carbon or sulphur."""
-    checked = 0
-    for state in lively.samples:
-        if not state["lineages"]:
-            continue
-        for h in state["habitats"]:
-            if h["volume"] <= 0:
-                continue
-            flow = [state["made"][h["name"]][c] - state["taken"][h["name"]][c] * state["stocks"][h["name"]][c]
-                    for c in range(COUNT)]
-            for group in ((CARBON_DIOXIDE, METHANE, ORGANIC), (SULPHATE, SULPHIDE)):
-                size = sum(state["made"][h["name"]][c] for c in group)
-                assert abs(sum(flow[c] for c in group)) <= 0.001 * size + 1.0
-            checked += 1
-    assert checked > 30
+CARBON = {CARBON_DIOXIDE: 1, METHANE: 1, ORGANIC: 1}
+SULPHUR = {SULPHATE: 1, SULPHIDE: 1}
+PHOSPHORUS = {PHOSPHATE: 1, ORGANIC: 1 / CARBON_PER_PHOSPHORUS}
+ELECTRONS = {HYDROGEN: 2, METHANE: 8, SULPHIDE: 8, ORGANIC: 4, OXYGEN: -4, IRON: 1}      # against CO2, sulphate, water
+
+
+def balance(spots, group):
+    """What comes in less what goes out, as a share of what comes and goes, for settled spots."""
+    biomass = np.full((len(spots), len(CROWD)), 1e6)
+    calm = 0
+    while calm < 12:                                    # until nothing piles up or runs down any more
+        biomass, stock, _, _, _, rain, _, followed = ecology.settle(CROWD, biomass, spots, 40.0, 1e8)
+        calm = calm + 1 if followed == 1 else 0
+        for h, now in zip(spots, stock):
+            h.stock = list(now)
+    flows = [weight * h.inflow[c] for h in spots for c, weight in group.items()]
+    flows += [-weight * h.loss[c] * now[c] * (h.volume + h.air[c]) for h, now in zip(spots, stock) for c, weight in group.items()]
+    flows += [-group.get(ORGANIC, 0) * r * h.buried for h, r in zip(spots, rain)]
+    return sum(flows) / sum(abs(x) for x in flows), biomass
+
+
+@pytest.mark.parametrize("group", [CARBON, SULPHUR, PHOSPHORUS, ELECTRONS], ids=["carbon", "sulphur", "phosphorus", "electrons"])
+def test_life_neither_makes_nor_loses_matter(group):
+    """Once a sunlit sea has settled, as much of each element leaves as arrives, and as many electrons."""
+    left, biomass = balance(sunlit(), group)
+    assert biomass[3].sum() > 1e12 and abs(left) < 0.002
+
+
+def test_oxygen_comes_only_from_splitting_water_with_light():
+    def oxygen(crowd, light):
+        spots = sunlit(light)
+        return ecology.settle(crowd, np.full((4, len(crowd)), 1e6), spots, 40.0, 1e6)[1][3, OXYGEN]
+    assert oxygen(CROWD, 80.0) > 1e6 * max(oxygen(CROWD[:2], 80.0), oxygen(CROWD, 0.0))
+
+
+def test_water_takes_two_stages_of_light():
+    """One stage lifts an electron 0.9 V. Water holds its electrons at +0.8 V and CO2 needs them near -0.45 V."""
+    def growth(donor, stages):
+        return ecology.look([shiner(donor, stages)], np.full((4, 1), 1e3), sunlit(), 40.0)[3, 0]
+    assert growth(5, 2) > 1 > 0 > growth(5, 1)
+    assert growth(2, 1) > 1                             # sulphide gives its electrons up more easily
 
 
 def test_hunters_live_off_what_the_rest_grow():
@@ -121,17 +178,17 @@ def test_hunters_live_off_what_the_rest_grow():
 
 def test_parts_fit_inside_the_cell(lively):
     for one in lively.samples[-1]["lineages"]:
-        _, amounts, traits = ecology.arrays([one["genome"]])
+        _, amounts, traits, _ = ecology.arrays([one["genome"]])
         assert ecology.upkeep(traits, 0, 40.0)[1] < 1
         assert one["genome"]["radius"] >= genome.SMALLEST_CELL
 
 
 def test_family_tree_holds_together(lively):
     end = lively.samples[-1]
-    seen = [one["id"] for one in end["lineages"]] + [one["id"] for one in end["fossils"]]
+    seen = [one["id"] for one in end["lineages"]] + [one["id"] for one in end["fossils"] + end["sleeping"]]
     assert len(seen) == len(set(seen)) > 1
     assert len(end["ancestry"]) == end["next_species"] - 1
-    assert all(end["ancestry"][one["id"] - 1] == one["parent"] < one["id"] for one in end["lineages"] + end["fossils"])
+    assert all(end["ancestry"][one["id"] - 1] == one["parent"] < one["id"] for one in end["lineages"] + end["fossils"] + end["sleeping"])
 
 
 def test_same_seed_same_life(lively):
@@ -160,12 +217,12 @@ def test_no_life_when_switched_off():
 
 def pond(richness, seed, steps=500):
     """Evolution alone, in unchanging habitats: proof that life needs no planet."""
-    planet = SimpleNamespace(seed=seed, draws={"upkeep": 5.0, "origin_rate": 1.0, "mutation_tempo": 40.0},
+    planet = SimpleNamespace(seed=seed, star=None, draws={"upkeep": 5.0, "origin_rate": 1.0, "mutation_tempo": 40.0},
                              life={"origin": True, "present": True, "evolves": True})
     spots = [{"name": h.name, "temperature": h.temperature, "volume": h.volume, "exchange": h.exchange,
-              "inflow": h.inflow, "loss": h.loss} for h in places(6e11 * richness)]
-    state = SimpleNamespace(time=0.0, habitats=spots, made={}, taken={}, lineages=[], fossils=[], next_species=1, ancestry=[],
-                            failed_origins=0, stocks={h.name: [x * h.volume for x in h.stock] for h in places(6e11)})
+              "inflow": h.inflow, "loss": h.loss, "air": h.air} for h in places(6e11 * richness)]
+    state = SimpleNamespace(time=0.0, habitats=spots, settled={}, rain={}, lineages=[],
+                            sleeping=[], fossils=[], next_species=1, ancestry=[], failed_origins=0, stocks={h.name: [x * h.volume for x in h.stock] for h in places(6e11)})
     life, water = Biosphere(planet), Ocean(planet)
     life.start(state)
     hunted = 0

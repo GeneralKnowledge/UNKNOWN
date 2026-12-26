@@ -12,20 +12,22 @@ import numpy as np
 
 from ..constants import MYR
 from ..life import ecology, genome as genomes
-from ..life.chemicals import CARBON_DIOXIDE, COUNT, METHANE, ORGANIC, SULPHATE, SULPHIDE
+from ..life.chemicals import COUNT
 from ..life.habitat import Habitat
-from .ocean import advance
 
 STEP = 1.0 * MYR
-MOST_SPECIES = 32
+MOST_SPECIES = 16
+MOST_NEW = 6           # variants that may take hold in one step, the fastest growing ones
 REMEMBERED = 5e6        # years a species must last to enter the fossil record
 SETTLER = 10 * ecology.GONE
-ELEMENTS = ((METHANE, CARBON_DIOXIDE, ORGANIC), (SULPHIDE, SULPHATE))  # carriers of carbon, of sulphur
+REST = 100.0           # million years that sleeping cells last in mud: some woke after 101.5 (Morono et al. 2020)
+MOST_ASLEEP = 24
+MOST_WAKING = 2         # in one step, the fastest growing ones
 BETTER = 1e-3           # growth per year a variant needs to count as an improvement
 
 
 class Biosphere:
-    writes = ("made", "taken", "lineages", "fossils", "next_species", "ancestry", "failed_origins")
+    writes = ("settled", "rain", "lineages", "sleeping", "fossils", "next_species", "ancestry", "failed_origins")
 
     def __init__(self, planet):
         self.planet = planet
@@ -40,8 +42,9 @@ class Biosphere:
         if years == 0:
             return
         rng = random.Random(f"{self.planet.seed}:{state.time:.9e}")
+        self._wake(state)
         if not state.lineages:
-            state.made, state.taken = {}, {}
+            state.settled, state.rain = {}, {}
             if self.planet.life["origin"]:
                 chance = -np.expm1(-self.planet.draws["origin_rate"] * years)
                 if self._open(state, 1) and rng.random() < chance:
@@ -65,8 +68,8 @@ class Biosphere:
         for h in state.habitats:
             volume = h["volume"]
             if volume > 0:
-                stock = [max(1e-15, x / volume) for x in state.stocks[h["name"]]]
-                out.append(Habitat(h["name"], h["temperature"], volume, h["exchange"], stock, h["inflow"], h["loss"]))
+                stock = [max(1e-15, x / (volume + air)) for x, air in zip(state.stocks[h["name"]], h["air"])]
+                out.append(Habitat(**{**h, "stock": stock}))
             else:
                 out.append(Habitat(h["name"], 273.0, 1.0, 0.0, [1e-15] * COUNT, [0.0] * COUNT, h["loss"]))
         if state.habitats[0]["volume"] <= 0:
@@ -74,9 +77,32 @@ class Biosphere:
                 h.exchange = 0.0
         return out
 
+    def _wake(self, state):
+        """Species that have died back to sleeping cells return where they could grow again; the oldest sleepers die."""
+        if not state.sleeping:
+            return
+        habitats = self._habitats(state)
+        growth = self._growth([one["genome"] for one in state.sleeping], np.full((len(habitats), len(state.sleeping)), 1e-3), habitats)
+        soonest = set(sorted(range(len(state.sleeping)), key=lambda i: -growth[:, i].max())[:MOST_WAKING])
+        still, back, dead = [], [], []
+        for i, one in enumerate(state.sleeping):
+            best = int(np.argmax(growth[:, i]))
+            if i in soonest and growth[best, i] > BETTER and state.habitats[best]["volume"] > 0:
+                back.append({k: v for k, v in one.items() if k not in ("died", "home")}
+                            | {"biomass": [SETTLER if h == best else 0.0 for h in range(len(habitats))]})
+            elif (state.time - one["died"]) / MYR > REST:
+                dead.append(self._fossil(one, one["died"], one["home"]))
+            else:
+                still.append(one)
+        state.lineages, state.sleeping, state.fossils = state.lineages + back, still, state.fossils + dead
+
+    @staticmethod
+    def _fossil(one, died, home):
+        return {k: one[k] for k in ("id", "parent", "born", "peak", "genome", "energy", "hunting")} | {"died": died, "home": home}
+
     def _growth(self, plans, biomass, habitats):
         """Growth of each genome in each habitat as things stand, nothing moved."""
-        return ecology.settle(plans, biomass, habitats, self.upkeep, 1.0, most=1)[2]
+        return ecology.look(plans, biomass, habitats, self.upkeep)
 
     def _first(self, state, rng, tries):
         """Try random first cells at the vents."""
@@ -86,7 +112,7 @@ class Biosphere:
             growth = self._growth([made], np.full((len(habitats), 1), 1e-3), habitats)
             if growth[1, 0] > 0:
                 state.lineages = [{"id": state.next_species, "parent": 0, "born": state.time, "genome": made, "peak": 0.0,
-                                   "biomass": [0.0, SETTLER, 0.0], "energy": [], "hunting": 0.0, "thrives": False}]
+                                   "biomass": [SETTLER if h == 1 else 0.0 for h in range(len(habitats))], "energy": [], "hunting": 0.0, "thrives": False}]
                 state.next_species += 1
                 state.ancestry = state.ancestry + [0]
                 return
@@ -110,7 +136,8 @@ class Biosphere:
         biomass[:, len(living):] = 1e-3
         growth = self._growth(plans, biomass, habitats)[:, len(living):]
         done = set()
-        for (parent, child, new_plan), rates in zip(tests, growth.T):
+        ranked = sorted(range(len(tests)), key=lambda i: -growth[:, i].max())[:MOST_NEW]
+        for (parent, child, new_plan), rates in ((tests[i], growth[:, i]) for i in sorted(ranked)):
             best = int(np.argmax(rates))
             if rates[best] < BETTER or parent in done:
                 continue
@@ -146,7 +173,7 @@ class Biosphere:
 
     def _settle(self, state, living, habitats, years):
         biomass = np.array([one["biomass"] for one in living]).T
-        biomass, _, growth, made, taken, fed, hunted, _ = ecology.settle(
+        biomass, stock, growth, fed, hunted, rain, self.rounds, self.followed = ecology.settle(
             [one["genome"] for one in living], biomass, habitats, self.upkeep, years)
         for h, place in enumerate(state.habitats):
             if place["volume"] <= 0:
@@ -154,7 +181,7 @@ class Biosphere:
         totals = biomass.sum(axis=0)
         ranked = sorted(range(len(living)), key=lambda i: -totals[i])[:MOST_SPECIES]
         keep = {i for i in ranked if totals[i] >= ecology.GONE}
-        after, fossils, now = [], [], state.time
+        after, asleep, now = [], [], state.time
         for i, one in enumerate(living):
             if i in keep:
                 share = biomass[:, i]
@@ -163,40 +190,18 @@ class Biosphere:
                 one["energy"] = [float((fed[:, i, k] * share).sum()) for k in range(fed.shape[2])]
                 one["hunting"] = float((hunted[:, i] * share).sum())
                 home = int(np.argmax(share))
-                one["thrives"] = bool(growth[home, i] > -0.1 * ecology.DEATH)
+                one["thrives"] = bool(growth[home, i] > -0.1 * habitats[home].death)
                 after.append(one)
             elif (now - one["born"]) / (MYR / 1e6) >= REMEMBERED:
-                fossils.append({k: one[k] for k in ("id", "parent", "born", "peak", "genome", "energy", "hunting")}
-                               | {"died": now, "home": int(np.argmax(one["biomass"]))})
+                asleep.append(one | {"died": now, "home": int(np.argmax(one["biomass"]))})
         state.lineages = after
-        if fossils:
-            state.fossils = state.fossils + fossils
-        state.made = {h.name: [float(x) for x in made[i]] for i, h in enumerate(habitats)} if after else {}
-        state.taken = {h.name: [float(x) for x in taken[i]] for i, h in enumerate(habitats)} if after else {}
-        if after:
-            self._close_books(state, years)
-
-    @staticmethod
-    def _close_books(state, years):
-        """Life may not create or destroy matter. Populations are only nearly settled, so what it gives off can
-        miss what it takes by a few per cent; the difference goes to the lasting gases first."""
-        for _ in range(12):
-            after = advance(state.stocks, state.habitats, state.made, state.taken, years)
-            worst = 0.0
-            for i, h in enumerate(state.habitats):
-                made, taken = list(state.made[h["name"]]), state.taken[h["name"]]
-                if h["volume"] <= 0:
-                    continue
-                for carriers in ELEMENTS:
-                    missing = sum(taken[c] * after[i, c] - made[c] for c in carriers)
-                    worst = max(worst, abs(missing) / (sum(made[c] for c in carriers) + 1.0))
-                    for c in carriers:
-                        change = max(missing, -made[c])
-                        made[c] += change
-                        missing -= change
-                state.made = {**state.made, h["name"]: made}
-            if worst < 1e-4:
-                break
+        if asleep:
+            asleep = sorted(state.sleeping + asleep, key=lambda one: one["died"])
+            state.fossils = state.fossils + [self._fossil(one, one["died"], one["home"]) for one in asleep[:-MOST_ASLEEP]]
+            state.sleeping = asleep[-MOST_ASLEEP:]
+        state.settled = {h.name: [float(x) for x in stock[i] * (h.volume + np.array(h.air))]
+                         for i, h in enumerate(habitats)} if after else {}
+        state.rain = {h.name: float(rain[i]) for i, h in enumerate(habitats) if rain[i] > 0} if after else {}
 
     def limit(self, state):
         life = self.planet.life

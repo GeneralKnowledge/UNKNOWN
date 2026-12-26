@@ -6,7 +6,9 @@ planet can be warm or frozen over depending on its past; each step starts from t
 that memory. Carbon dioxide comes from volcanoes and goes back into rock by weathering, which runs faster
 when it is warm (Walker, Hays & Kasting 1981).
 
-Not included: seasons, other greenhouse gases than CO2 and water vapour, change of the star's colour,
+Methane that life gives off adds warmth.
+
+Not included: seasons, other greenhouse gases, change of the star's colour,
 planets that always keep one face to their star, clouds that react to climate.
 """
 
@@ -39,7 +41,7 @@ CO2_MOLAR = 0.044
 WET_LIMIT = 340.0              # K, water vapour reaches the top of the air (Kasting 1988)
 SUBSTEP = 0.5 * MYR
 TOP = 350.0                    # K, end of the fit below
-RUNAWAY = 330.0                # K; no planet settles between here and glowing hot, the oceans boil first
+RUNAWAY = 330.0                # K; hotter than this with no more CO2 than Earth has, sunlight alone boils the oceans
 STEAM = 1500.0                 # K, stands for "all water is steam over glowing rock"; not worked out
 
 # Heat radiated to space for clear, moist air with 1 bar of nitrogen: Kadoya & Tajika (2019), as printed in
@@ -77,6 +79,14 @@ def radiated(temperature, co2, thin, thick):
     return out
 
 
+def methane_warming(methane, co2):
+    """W/m2 of heat held in by methane (bar). Follows Byrne & Goldblatt (2015): 7 at 1e-4, about 9 at most. Beyond a
+    fifth as much methane as CO2 an organic haze forms, which is taken to undo the warming, no more."""
+    level = max(methane, 0.0) ** 0.7
+    haze = min(1.0, max(0.0, (methane / max(co2, 1e-9) - 0.2) / 0.3))
+    return 9.0 * level / (level + 4e-4) * (1 - haze)
+
+
 @njit(cache=True)
 def frozen_share(temperature):
     """Share of a band under ice: none above -3 C on average over the year, all below -17 C."""
@@ -84,8 +94,8 @@ def frozen_share(temperature):
 
 
 @njit(cache=True)
-def balance(start, sunlight, land, co2, scatter, spreading, thin, thick):
-    """Temperatures that settle from `start`, K."""
+def balance(start, sunlight, land, co2, scatter, spreading, thin, thick, extra=0.0):
+    """Temperatures that settle from `start`, K. `extra` is heat held in by other gases, W/m2."""
     n = len(start)
     t = start.copy()
     step, heat = 4.0, 8.0                      # years, W yr/m2/K
@@ -104,7 +114,7 @@ def balance(start, sunlight, land, co2, scatter, spreading, thin, thick):
             clouds = CLOUD_GREENHOUSE * min(1.0, max(0.0, clear / 250.0))
             lower[i], upper[i] = -down, -up
             middle[i] = heat / step + slope + down + up
-            right[i] = heat / step * t[i] + sunlight[i] * (1 - back) - (clear - clouds) + slope * t[i]
+            right[i] = heat / step * t[i] + sunlight[i] * (1 - back) - (clear - clouds) + extra + slope * t[i]
         for i in range(1, n):
             w = lower[i] / middle[i - 1]
             middle[i] -= w * upper[i - 1]
@@ -141,13 +151,13 @@ def luminosity(mass, years):
 
 class Climate:
     writes = ("surface_temperature", "ice_top_temperature", "pressure", "gases", "frosts", "sunlight",
-              "band_temperatures", "ice_cover", "co2", "outgassing", "weathering", "water_lost", "freezes")
+              "band_temperatures", "ice_cover", "co2", "outgassing", "weathering", "floor_weathering", "land", "water_lost", "freezes")
 
     def __init__(self, planet):
         self.planet = planet
         star = planet.star
         self.share = sunlight_by_band(star["tilt"])
-        self.other = {gas: column for gas, column in planet.gases.items() if gas != "carbon_dioxide"}
+        self.other = {gas: column for gas, column in planet.gases.items() if gas not in ("carbon_dioxide", "methane")}
         air = sum(planet.gases.values())
         # Thick air and slow turning carry heat further (Williams & Kasting 1997).
         self.spreading = min(50.0, max(0.02, SPREADING_OF_HEAT * air / EARTH_AIR * (star["day"] / 24.0) ** 2))
@@ -159,7 +169,7 @@ class Climate:
         state.band_temperatures = [288.0] * BANDS
         self._update(state, 0.0, self._settle(state, state.co2))
 
-    def land(self, state):
+    def _land(self, state):
         return max(0.0, 1 - (self.planet.water - state.water_lost) / self.relief)
 
     def _sunlight(self, state):
@@ -167,15 +177,27 @@ class Climate:
         return EARTH_SUNLIGHT * luminosity(star["mass"], star["age"] + state.time / YEAR) / star["distance"] ** 2
 
     def _settle(self, state, co2):
-        p = self.planet
         # Only as much CO2 stays in the air as the coldest place can hold.
         co2 = min(co2, vapour_pressure("carbon_dioxide", min(state.band_temperatures)) / 1e5)
-        # Air scatters light: about 6% for Earth's column. CO2 scatters more than nitrogen per kilogram.
-        column = (sum(self.other.values()) + 1.6 * co2 * 1e5 / p.gravity) / EARTH_AIR
-        haze = 0.07 * column / (1 + 0.07 * column)
-        scatter = 1 - (1 - CLOUDS) * (1 - haze)
-        return balance(np.array(state.band_temperatures), self._sunlight(state) / 4 * self.share, self.land(state), co2,
-                       scatter, self.spreading, THIN, THICK)
+        scatter = 1 - (1 - CLOUDS) * (1 - self._haze(co2))
+        return balance(np.array(state.band_temperatures), self._sunlight(state) / 4 * self.share, self._land(state), co2,
+                       scatter, self.spreading, THIN, THICK, methane_warming(state.methane, co2))
+
+    def _boils(self, state):
+        """A hot, CO2-rich planet cools again as rock takes up the gas. It boils for good only if sunlight alone would
+        do it. Three-dimensional models find that CO2 hardly moves that limit."""
+        if state.surface_temperature >= STEAM:
+            return True
+        lit = self._sunlight(state) / 4 * self.share
+        scatter = 1 - (1 - CLOUDS) * (1 - self._haze(CO2_EARTH))
+        return balance(np.full(BANDS, 300.0), lit, self._land(state), CO2_EARTH, scatter, self.spreading, THIN,
+                       THICK).mean() > RUNAWAY
+
+    def _haze(self, co2):
+        """Share of light that the air itself scatters: about 6% for Earth's column. CO2 scatters more than nitrogen
+        per kilogram."""
+        column = (sum(self.other.values()) + 1.6 * co2 * 1e5 / self.planet.gravity) / EARTH_AIR
+        return 0.07 * column / (1 + 0.07 * column)
 
     def outgassing(self, state):
         """mol of CO2 a year. Carbon leaves with the first drop of melt, so it follows the rock that passes through
@@ -190,7 +212,7 @@ class Climate:
         rate = open_land * np.exp((np.minimum(temperatures, 330.0) - 288.0) / warmth)
         rate = float(rate.mean()) / EARTH_RATE(warmth)
         level = max(co2, 1e-9) / CO2_EARTH
-        ground = (1 - SEAFLOOR_SHARE) * VOLCANIC_CO2 * self.land(state) * p.area / EARTH_LAND * rate * level**0.3
+        ground = (1 - SEAFLOOR_SHARE) * VOLCANIC_CO2 * self._land(state) * p.area / EARTH_LAND * rate * level**0.3
         floor = 0.0
         if state.ocean_depth > 0 and state.deep_ice == 0:
             deep = max(FREEZING, float(min(temperatures)))
@@ -198,7 +220,7 @@ class Climate:
             floor = SEAFLOOR_SHARE * VOLCANIC_CO2 * crust * level**0.23 * math.exp(
                 -SEAFLOOR_ACTIVATION / GAS * (1 / deep - 1 / FREEZING))
             floor = floor / (1 + floor / (MOST_IN_CRUST * crust)) if crust else 0.0
-        return ground + floor
+        return ground + floor, floor
 
     def _carbon(self, state, co2):
         """mol of carbon in air and ocean when the air holds `co2` bar. The sea is kept near saturation with lime,
@@ -219,8 +241,9 @@ class Climate:
 
     def _substep(self, state, dt):
         years = dt / YEAR
-        source = self.outgassing(state)
-        if state.surface_temperature > RUNAWAY:
+        # Burying dead matter takes carbon out of air and sea; burning or cooking old dead matter brings it back.
+        source = self.outgassing(state) + state.returned - state.buried
+        if state.surface_temperature >= STEAM:
             # A steam atmosphere holds its heat even if the sun were to dim a little, so there is no way back.
             state.co2 += source * years * CO2_MOLAR * self.planet.gravity / self.planet.area / 1e5
             self._update(state, dt, np.full(BANDS, STEAM))
@@ -229,7 +252,7 @@ class Climate:
 
         def surplus(co2):
             temperatures = self._settle(state, co2)
-            return have + years * (source - self.weathering(state, temperatures, co2)) - self._carbon(state, co2)
+            return have + years * (source - self.weathering(state, temperatures, co2)[0]) - self._carbon(state, co2)
 
         low, high = math.log(1e-7), math.log(100.0)
         # Search near the present value first; most steps change little.
@@ -248,7 +271,7 @@ class Climate:
         self._update(state, dt, self._settle(state, state.co2))
 
     def _update(self, state, dt, temperatures):
-        if temperatures.mean() > RUNAWAY:
+        if temperatures.mean() > RUNAWAY and self._boils(state):
             temperatures = np.full(BANDS, STEAM)
         p, frozen_before = self.planet, state.ice_cover >= 0.999
         state.band_temperatures = [float(t) for t in temperatures]
@@ -259,12 +282,16 @@ class Climate:
             state.freezes += 1
         state.sunlight = self._sunlight(state)
         state.outgassing = self.outgassing(state)
-        state.weathering = self.weathering(state, temperatures, state.co2)
+        state.weathering, state.floor_weathering = self.weathering(state, temperatures, state.co2)
+        state.land = self._land(state)
         # CO2 snows out where a band is too cold to hold it.
         holds = vapour_pressure("carbon_dioxide", float(temperatures.min())) / 1e5
         airborne = min(state.co2, holds)
         state.gases = {**self.other, "carbon_dioxide": airborne * 1e5 / p.gravity}
         state.frosts = {**{gas: 0.0 for gas in self.other}, "carbon_dioxide": (state.co2 - airborne) * 1e5 / p.gravity}
+        for gas, bar, weight in (("oxygen", state.oxygen, 32 / 29), ("methane", state.methane, 16 / 29)):
+            if bar > 1e-9:
+                state.gases = {**state.gases, gas: bar * weight * 1e5 / p.gravity}
         state.pressure = sum(state.gases.values()) * p.gravity
         # Above about 340 K water vapour reaches the top of the air, where light splits it and hydrogen escapes.
         wet = min(1.0, 10 ** ((state.surface_temperature - WET_LIMIT) / 8.0))

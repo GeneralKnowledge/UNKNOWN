@@ -47,6 +47,10 @@ UNCERTAIN = {
     "rock_carbon": (0.1, 0.7, "log10"),             # mol of CO2 from minerals per mol of hydrogen in deep rock
     "volcanic_carbon": (1.0, 0.2, "log10"),         # CO2 per volume of magma, times Earth's
     "weathering_warmth": (13.7, 3.0, "add"),        # K of warming that speeds weathering 2.7 times
+    "burial": (0.035, 0.4, "log10"),                 # share of sinking dead matter buried where water holds no oxygen
+    "iron_trap": (0.02, 0.5, "log10"),              # share of rising phosphate that iron takes out of airless water
+    "cooked_gas": (0.3, 0.25, "log10"),             # share of cooked old carbon that comes out with its hydrogen
+    "sea_floor_phosphate": (0.1, 0.7, "log10"),     # phosphate freed per CO2 weathered at sea, times that on land
 }
 
 

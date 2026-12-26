@@ -2,6 +2,7 @@
 
 Parts:
   reaction  moves electrons from a donor to an acceptor; amount
+  light     pigments that lift electrons from a donor with light, in one stage or two in a row; amount
   intake    pulls chemicals in from thin water; amount
   mouth     swallows other organisms; amount
   swimmer   moves; speed in m/s
@@ -13,12 +14,13 @@ Two numbers belong to the whole cell: its radius and the temperature its protein
 
 import math
 
-from .chemicals import ACCEPTORS, DONORS, NAMES
+from .chemicals import ACCEPTORS, DONORS, NAMES, WATER
 
-KINDS = ("reaction", "intake", "mouth", "swimmer", "sensor", "armour", "glue")
+KINDS = ("reaction", "intake", "mouth", "swimmer", "sensor", "armour", "glue", "light")
 START_AMOUNT = {"reaction": 0.05, "intake": 0.02, "mouth": 0.05, "swimmer": 3e-6,
-                "sensor": 0.02, "armour": 0.05, "glue": 1.0}
+                "sensor": 0.02, "armour": 0.05, "glue": 1.0, "light": 0.05}
 MAX_REACTIONS = 3
+MAX_LIGHT = 2
 SMALLEST_CELL = 1.5e-7  # m, room for the machinery of life
 MAX_PARTS = 12
 
@@ -40,6 +42,8 @@ def mutate(genome, rng):
     for _ in range(rng.choice((1, 1, 1, 2, 2, 3))):
         child = _change(child, rng)
     if sum(part["kind"] == "reaction" for part in child["parts"]) > MAX_REACTIONS:
+        return child, None
+    if sum(part["kind"] == "light" for part in child["parts"]) > MAX_LIGHT:
         return child, None
     return child, plan(child) != plan(genome)
 
@@ -64,6 +68,8 @@ def _change(genome, rng):
         part = {"kind": kind, "amount": START_AMOUNT[kind] * math.exp(rng.gauss(0, 0.5))}
         if kind == "reaction":
             part.update(donor=rng.randrange(len(DONORS)), acceptor=rng.randrange(len(ACCEPTORS)))
+        if kind == "light":
+            part.update(donor=rng.randrange(len(DONORS)), stages=1)
         parts.append(part)
     elif roll < 0.85 and len(parts) < MAX_PARTS:  # a part is copied and drifts
         part = dict(rng.choice(parts))
@@ -72,11 +78,15 @@ def _change(genome, rng):
     elif roll < 0.95:  # a part is lost
         parts.pop(rng.randrange(len(parts)))
     else:  # a reaction is rewired
-        reactions = [part for part in parts if part["kind"] == "reaction"]
+        reactions = [part for part in parts if part["kind"] in ("reaction", "light")]
         if reactions:
             part = rng.choice(reactions)
             if rng.random() < 0.5:
                 part["donor"] = rng.randrange(len(DONORS))
+                if part["kind"] == "light" and rng.random() < 0.2:      # both at once is rare, but cells are many
+                    part["stages"] = 3 - part["stages"]
+            elif part["kind"] == "light":
+                part["stages"] = 3 - part["stages"]
             else:
                 part["acceptor"] = rng.randrange(len(ACCEPTORS))
     return child
@@ -84,7 +94,7 @@ def _change(genome, rng):
 
 def plan(genome):
     """The kinds of parts present, ignoring numbers. A change here makes a new species."""
-    return tuple(sorted({(part["kind"], part.get("donor", -1), part.get("acceptor", -1))
+    return tuple(sorted({(part["kind"], part.get("donor", -1), part.get("acceptor", part.get("stages", -1)))
                          for part in genome["parts"]}))
 
 
@@ -101,5 +111,14 @@ def body(genome):
             "armour": total(genome, "armour"), "glue": total(genome, "glue")}
 
 
+def donor_name(donor):
+    used = DONORS[donor][0]
+    return "water" if used == WATER else NAMES[used]
+
+
+def light_text(donor):
+    return f"sunlight, with electrons from {donor_name(donor)}"
+
+
 def reaction_text(donor, acceptor):
-    return f"{NAMES[DONORS[donor][0]]} with {NAMES[ACCEPTORS[acceptor][0]]}"
+    return f"{donor_name(donor)} with {NAMES[ACCEPTORS[acceptor][0]]}"

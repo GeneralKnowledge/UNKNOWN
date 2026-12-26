@@ -23,9 +23,16 @@ def settle(sunlight=1.0, co2=climate.CO2_EARTH, start=288.0):
     return t.mean() - 273.15
 
 
+def lifeless():
+    """Earth as it would be without life, whose effects on the air are checked in test_life."""
+    spec = yaml.safe_load((WORLDS / "earth.yaml").read_text())
+    spec["planet"]["biology"] = {"abiogenesis_enabled": False, "evolution_enabled": False}
+    return spec
+
+
 @pytest.fixture(scope="module")
 def earth():
-    return Simulation(planets.load(WORLDS / "earth.yaml", None)).run(samples=60)
+    return Simulation(planets.build(lifeless(), None)).run(samples=60)
 
 
 def test_earth_now():
@@ -93,15 +100,26 @@ def test_carbon_balances(earth):
 
 
 def test_step_length_does_not_matter(earth):
-    fine = Simulation(planets.load(WORLDS / "earth.yaml", None)).run(samples=20, longest=2e6 * YEAR).final
+    fine = Simulation(planets.build(lifeless(), None)).run(samples=20, longest=2e6 * YEAR).final
     assert fine.surface_temperature == pytest.approx(earth.final.surface_temperature, abs=0.3)
 
 
 def test_planet_too_close_loses_its_water():
-    spec = yaml.safe_load((WORLDS / "earth.yaml").read_text())
+    spec = lifeless()
     spec["planet"]["orbit"]["stellar_distance"] = 0.72
     end = Simulation(planets.build(spec, None)).run(samples=20).final
     assert end.ocean_depth == 0 and end.water_lost == pytest.approx(2.7e6)
+
+
+def test_hot_thaw_does_not_boil_the_sea(earth):
+    """Carbon dioxide left over from a frozen spell makes a hot sea, but only the sun can keep it boiling."""
+    model, state = climate.Climate(planets.build(lifeless(), None)), earth.final
+    was = state.surface_temperature, state.time
+    state.surface_temperature = 335.0
+    assert not model._boils(state)
+    state.time = 7e9 * YEAR                             # a brighter, older sun
+    assert model._boils(state)
+    state.surface_temperature, state.time = was
 
 
 def test_star_must_outlive_the_run():

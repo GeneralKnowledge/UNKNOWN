@@ -1,24 +1,20 @@
 """Keeps the books of dissolved chemicals: supply from the planet, use and waste of life, mixing, loss.
 
-Knows nothing of what life is. It gets two numbers per chemical and habitat: how much something gives off,
-and what share of the stock something takes.
+Where there is life, the amounts left at the end of a step come from the biosphere, which has to work out both together.
 """
 
 import numpy as np
 
 from ..constants import YEAR
-from ..life.chemicals import CARBON_DIOXIDE, COUNT, SULPHATE
-from .chemistry import HABITATS
+from ..life.chemicals import CARBON_DIOXIDE, COUNT, METHANE, ORGANIC, OXYGEN, PHOSPHATE, SULPHATE
+from .chemistry import COOKED, DISSOLVES
 
 # mol/m3 in the first ocean. Assumed: carbon like today's sea, sulphate scarce as on the early Earth.
-FIRST_OCEAN = {CARBON_DIOXIDE: 2.0, SULPHATE: 0.05}
+FIRST_OCEAN = {CARBON_DIOXIDE: 2.0, SULPHATE: 0.05, PHOSPHATE: 1e-3}
 
 
-NOTHING = [0.0] * COUNT
-
-
-def advance(stocks, places, made, taken, years):
-    """Amounts of every chemical (habitat by chemical, mol) after `years`.
+def advance(stocks, places, years):
+    """Amounts of every chemical (habitat by chemical, mol) after `years` without life.
 
     One backward step for all habitats together, so amounts can never go below zero.
     """
@@ -27,15 +23,13 @@ def advance(stocks, places, made, taken, years):
     for c in range(COUNT):
         a, b = np.eye(n), np.zeros(n)
         for i, h in enumerate(places):
-            name = h["name"]
-            b[i] = stocks[name][c]
+            b[i] = stocks[h["name"]][c]
             a[i, i] += years * h["loss"][c]
             if h["volume"] <= 0:
                 continue
-            b[i] += years * (h["inflow"][c] + made.get(name, NOTHING)[c])
-            a[i, i] += years * taken.get(name, NOTHING)[c]
+            b[i] += years * h["inflow"][c]
             if h["exchange"] > 0 and places[0]["volume"] > 0:
-                out, back = years * h["exchange"] / h["volume"], years * h["exchange"] / places[0]["volume"]
+                out, back = years * h["exchange"] / (h["volume"] + h["air"][c]), years * h["exchange"] / places[0]["volume"]
                 a[i, i] += out
                 a[0, i] -= out
                 a[0, 0] += back
@@ -45,7 +39,7 @@ def advance(stocks, places, made, taken, years):
 
 
 class Ocean:
-    writes = ("stocks",)
+    writes = ("stocks", "oxygen", "methane", "buried", "old_carbon")
 
     def __init__(self, planet):
         self.planet = planet
@@ -58,13 +52,32 @@ class Ocean:
         years = dt / YEAR
         if years == 0:
             return
-        after = advance(state.stocks, state.habitats, state.made, state.taken, years)
+        # Life and water chemistry are worked out together, by the biosphere. This is for a world without life.
+        after = advance(state.stocks, state.habitats, years)
+        for i, h in enumerate(state.habitats):
+            if state.settled and h["volume"] > 0:
+                after[i] = state.settled[h["name"]]
         # A habitat that has closed gives what it held to the open water.
         for i, h in enumerate(state.habitats):
             if i and h["volume"] <= 0:
                 after[0] += after[i]
                 after[i] = 0.0
-        state.stocks = {name: [float(x) for x in after[i]] for i, name in enumerate(HABITATS)}
+        state.stocks = {h["name"]: [float(x) for x in after[i]] for i, h in enumerate(state.habitats)}
+        if self.planet.star:
+            self._air(state, years)
+
+    def _air(self, state, years):
+        """What reaches the air, and the dead matter that ends in rock. Rock keeps it until it is burned or cooked."""
+        lit = state.habitats[-1]
+        if lit["volume"] <= 0:
+            state.oxygen = state.methane = state.buried = 0.0
+            return
+        have, size = state.stocks[lit["name"]], [lit["volume"] + x for x in lit["air"]]
+        state.oxygen, state.methane = (have[c] / size[c] / DISSOLVES[c] for c in (OXYGEN, METHANE))
+        state.buried = state.rain.get(lit["name"], 0.0) * lit["buried"] + sum(
+            h["loss"][ORGANIC] * state.stocks[h["name"]][ORGANIC] for h in state.habitats)
+        share = state.returned / state.old_carbon if state.old_carbon else COOKED
+        state.old_carbon = (state.old_carbon + state.buried * years) / (1 + share * years)
 
     def limit(self, state):
         return float("inf")

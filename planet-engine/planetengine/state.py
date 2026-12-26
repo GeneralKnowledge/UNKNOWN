@@ -58,7 +58,14 @@ class WorldState:
     ice_cover: float = q("", "modelled", "Share of the surface under ice")
     co2: float = q("bar", "modelled", "Carbon dioxide in the air, with any that lies frozen")
     outgassing: float = q("mol/yr", "modelled", "Carbon dioxide from volcanoes")
+    land: float = q("", "modelled", "Share of the surface above water")
+    floor_weathering: float = q("mol/yr", "modelled", "The part of weathering done by the sea floor")
     weathering: float = q("mol/yr", "modelled", "Carbon dioxide turned into rock")
+    oxygen: float = q("bar", "speculative", "Oxygen in the air")
+    methane: float = q("bar", "speculative", "Methane in the air")
+    buried: float = q("mol/yr", "speculative", "Carbon of dead matter buried in the sea floor")
+    old_carbon: float = q("mol", "speculative", "Carbon of dead matter held in rock")
+    returned: float = q("mol/yr", "speculative", "Old carbon that heat and oxygen turn back to carbon dioxide")
     water_lost: float = q("kg/m2", "speculative", "Water lost to space")
     freezes: int = q("", "modelled", "Times the planet has frozen over", 0)
 
@@ -72,12 +79,14 @@ class WorldState:
     chemical_power: float = q("W", "speculative", "Energy that hydrogen-eating microbes could draw on")
 
     # Life
-    made: dict = field(default_factory=dict, metadata={
-        "unit": "mol/yr", "trust": "speculative", "text": "What life gives off in each habitat"})
-    taken: dict = field(default_factory=dict, metadata={
-        "unit": "1/yr", "trust": "speculative", "text": "Share of each chemical that life takes up"})
+    settled: dict = field(default_factory=dict, metadata={
+        "unit": "mol", "trust": "speculative", "text": "Dissolved chemicals once life has had its share"})
+    rain: dict = field(default_factory=dict, metadata={
+        "unit": "mol/yr", "trust": "speculative", "text": "Dead matter that sinks out of each habitat"})
     lineages: list = field(default_factory=list, metadata={
         "unit": "", "trust": "speculative", "text": "Every living species, its genome and where it lives"})
+    sleeping: list = field(default_factory=list, metadata={
+        "unit": "", "trust": "speculative", "text": "Species with no living cells left but some that sleep in mud"})
     fossils: list = field(default_factory=list, metadata={
         "unit": "", "trust": "speculative", "text": "Species that died out after lasting a while"})
     next_species: int = q("", "speculative", "Number the next species will get", 1)

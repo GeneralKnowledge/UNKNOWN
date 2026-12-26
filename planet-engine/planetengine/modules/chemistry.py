@@ -1,9 +1,11 @@
 """What the planet offers to life: habitats, and the chemicals that reach each of them.
 
-Three habitats, all without light:
+Three habitats without light, and a fourth on planets with a sun:
   open water  the ocean itself
   vents       where hot water leaves young volcanic rock and mixes with the ocean
   rock        water in cracks below the sea floor, fed by radioactivity splitting water
+
+  sunlit water  the top 100 m, in touch with the air
 
 Supplies are scaled from estimates for Earth and are uncertain by a factor of ten or more. Dense ice on
 the sea floor is taken to close the vents and to cut the rock off from the ocean. Some studies find that
@@ -11,8 +13,14 @@ such ice can still pass salts slowly (Hernandez et al. 2022), so this is the pes
 in the cracks is kept liquid by the planet's heat and stays a habitat after the ocean freezes.
 """
 
+import math
+
+import numpy as np
+
 from ..constants import EARTH_AGE, MYR, R_EARTH, YEAR
-from ..life.chemicals import CARBON_DIOXIDE, COUNT, HYDROGEN, METHANE, SULPHATE, SULPHIDE
+from ..life.chemicals import (CARBON_DIOXIDE, COUNT, HYDROGEN, IRON, METHANE, ORGANIC, OXYGEN, PHOSPHATE, SULPHATE,
+                              SULPHIDE)
+from .climate import CLOUDS, CO2_EARTH, EARTH_LAND, VOLCANIC_CO2, frozen_share, sunlight_by_band
 from .interior import radiogenic_per_kg
 
 EARTH_CRUST = 20e9               # m3/yr of new sea floor
@@ -21,6 +29,7 @@ EARTH_VENTS = {                  # mol/yr for that much new sea floor
     CARBON_DIOXIDE: 2e12,        # order of magnitude
     SULPHIDE: 3e11,              # order of magnitude
     METHANE: 2e10,               # assumed 1% of the hydrogen
+    IRON: 2e12,                  # as quoted by Ozaki et al. 2019
 }
 EARTH_RADIOLYSIS = 2e10          # mol H2/yr, assumed: 2e8 in young sea floor, a few 1e10 in old crust
 SULPHATE_PER_HYDROGEN = 0.1      # radiolysis also oxidises sulphide minerals; assumed share
@@ -33,16 +42,43 @@ ROCK_WATER = 10.0                # m3 of water in cracks under each m2 of sea fl
 ROCK_FLUSHING = 1e-5             # share swapped with the ocean per year
 JOULES_PER_HYDROGEN = 90e3 / 4   # 4 H2 + CO2 -> CH4 + 2 H2O
 # Share lost each year without life: escape, reactions with rock, burial. Assumed.
-LOSS = [1e-6, 1e-7, 1e-8, 1e-8, 1e-6, 1e-6, 1e-3]
+LOSS = [1e-6, 1e-7, 1e-8, 1e-8, 1e-6, 1e-6, 1e-3, 1e-7, 1e-5]
+IN_ROCK = 1e-3                   # mol/m3 of phosphate that minerals keep in water that sits on rock
+KEPT = 1e-3                      # share renewed each year by those minerals
 
-HABITATS = ("open water", "vents", "rock")
+# With a sun. Numbers are for Earth, scaled by surface, land or volcanism.
+LIT = 100.0                      # m of water that light reaches
+MIXING = 10.0                    # m of water a year swapped between the lit layer and the deep
+CRACKS = 1e-3                    # share of a frozen ocean still open: cracks and meltwater ponds. Assumed
+VISIBLE = 0.45                   # share of sunlight that pigments can use
+SINKING = 0.15                   # share of what dies in the lit layer that sinks out of it; 10 to 20% today
+TURNOVER = 12.0                  # times a year that life in the lit layer is replaced, by viruses, storms and age. Assumed
+WELL_AIRED = 0.03                # mol/m3 of oxygen in the deep at which half the protection of burial is gone. Assumed
+BURIED_IN_AIR = 0.15             # burial with oxygen compared with without (0.3% against 2%)
+PHOSPHATE_FROM_LAND = 1.0e11     # mol/yr that life can use (10 to 15e10, as compiled by Hao et al. 2020)
+PHOSPHATE_LOSS = 1.5e-5          # share taken up by minerals each year; gives today's stay of about 30,000 years
+SULPHATE_LOSS = 4e-8
+VOLCANIC_HYDROGEN = 2.4e12       # mol/yr, 1.7 to 2.9e12 (Catling & Kasting)
+VOLCANIC_SULPHUR = 1e11          # mol/yr that ends as sulphate without oxygen. Order of magnitude
+SULPHUR_FROM_LAND = 1.5e12       # mol/yr freed from old rock by today's oxygen
+HELD = 0.1                       # share of the sea's CO2 renewed from the air each year
+OXYGEN_NOW = 0.21                # bar
+UPLIFT = 6e-9                    # share of old carbon that comes up and burns each year in today's air
+COOKED = 2e-9                    # share of old carbon that heat returns as CO2 each year, some of it with hydrogen
+IRON_LOSS = 1e-4                 # share of dissolved iron settling out as minerals each year without oxygen
+AIRLESS = 1e-3                   # mol/m3 of oxygen in the deep that keeps iron from trapping phosphate (Reinhard et al. 2017)
+ESCAPE = 6.7e15                  # mol H2/yr lost from Earth's air if it were all hydrogen (diffusion limit)
+DISSOLVES = {HYDROGEN: 0.78, METHANE: 1.4, OXYGEN: 1.3}     # mol/m3 of water per bar
+
+HABITATS = ("open water", "vents", "rock", "sunlit water")
 
 
 class Chemistry:
-    writes = ("hydrogen_vents", "hydrogen_radiolysis", "chemical_power", "habitats")
+    writes = ("hydrogen_vents", "hydrogen_radiolysis", "chemical_power", "habitats", "returned")
 
     def __init__(self, planet):
         self.planet = planet
+        self.share = sunlight_by_band(planet.star["tilt"]) if planet.star else None
 
     def start(self, state):
         self.step(state, 0.0)
@@ -65,16 +101,68 @@ class Chemistry:
         rock[SULPHATE] = state.hydrogen_radiolysis * SULPHATE_PER_HYDROGEN
         mixed = VENT_DILUTION * state.hydrogen_vents / VENT_FLUID_HYDROGEN
         cracks = ROCK_WATER * p.area if wet else 0.0
-        state.habitats = [
+        places = [
             self._place("open water", state.ocean_temperature, state.ocean_depth * p.area, 0.0, [0.0] * COUNT),
             self._place("vents", max(VENT_TEMPERATURE, state.ocean_temperature), mixed * VENT_STAY, mixed, vents),
             self._place("rock", max(ROCK_TEMPERATURE, state.ocean_temperature), cracks, cracks * ROCK_FLUSHING if touching else 0.0, rock),
         ]
+        for place in places[1:]:                         # minerals keep phosphate in the water that sits on them
+            place["loss"] = place["loss"][:PHOSPHATE] + [KEPT] + place["loss"][PHOSPHATE + 1:]
+            place["inflow"][PHOSPHATE] = KEPT * IN_ROCK * place["volume"]
+        if p.star:
+            places.append(self._sunlit(state, places[0]))
+        state.habitats = places
+
+    def _sunlit(self, state, deep):
+        """The lit layer with the air above it. Also gives the open water what rivers and volcanoes supply."""
+        p, size = self.planet, self.planet.area / (4 * math.pi * R_EARTH**2)
+        bands = np.array(state.band_temperatures)
+        ice = np.array([frozen_share(t) for t in bands])
+        clear = np.maximum(1 - ice, CRACKS)
+        sea = max(0.0, 1 - state.land)
+        opening = float(clear.mean()) * sea
+        layer = min(LIT, 0.5 * state.ocean_depth / max(sea, 0.01)) if deep["volume"] > 0 else 0.0
+        volume = layer * opening * p.area
+        warm = max(271.0, float((bands * clear).sum() / clear.sum()))
+        volcanoes = state.outgassing / VOLCANIC_CO2
+        inflow = [0.0] * COUNT
+        inflow[HYDROGEN] = VOLCANIC_HYDROGEN * volcanoes + 2 * min(1.0, p.draws["cooked_gas"]) * COOKED * state.old_carbon
+        aired = (max(0.0, state.oxygen) / OXYGEN_NOW) ** 0.4 * state.land * p.area / EARTH_LAND
+        sulphur = SULPHUR_FROM_LAND * aired
+        inflow[SULPHATE] = VOLCANIC_SULPHUR * volcanoes + sulphur
+        inflow[PHOSPHATE] = PHOSPHATE_FROM_LAND / VOLCANIC_CO2 * (
+            state.weathering - state.floor_weathering + p.draws["sea_floor_phosphate"] * state.floor_weathering)
+        burned = UPLIFT * aired * state.old_carbon
+        state.returned = burned + COOKED * state.old_carbon
+        loss = list(LOSS)
+        air_moles = p.area * 1e5 / p.gravity / 0.029                  # in one bar
+        whole_air = air_moles * max(0.01, state.pressure / 1e5)
+        loss[HYDROGEN] = ESCAPE * size / whole_air
+        loss[METHANE] = 0.5 * loss[HYDROGEN]                          # two H2 for each, four needed to lose its carbon
+        deep_oxygen = state.stocks.get("open water", [0.0] * COUNT)[OXYGEN] / max(deep["volume"], 1.0)
+        rising = MIXING * opening * p.area / max(deep["volume"], 1.0)
+        loss[SULPHATE], loss[IRON] = SULPHATE_LOSS, IRON_LOSS
+        loss[PHOSPHATE] = PHOSPHATE_LOSS + p.draws["iron_trap"] * rising / (1 + deep_oxygen / AIRLESS)
+        loss[OXYGEN] = min(1.0, (burned + 2 * sulphur) / max(1.0, state.oxygen * air_moles)) if state.oxygen > 0 else 0.0
+        # The air and the climate decide how much CO2 the sea holds.
+        carbon = 2.0 * math.sqrt(max(state.co2, 1e-9) / CO2_EARTH) + 40.0 * state.co2
+        deep["loss"] = [HELD if c == CARBON_DIOXIDE else 0.0 if c == OXYGEN else loss[c] if c in (SULPHATE, PHOSPHATE, IRON)
+                        else x for c, x in enumerate(deep["loss"])]
+        deep["inflow"][CARBON_DIOXIDE] = HELD * carbon * deep["volume"]
+        loss[CARBON_DIOXIDE] = HELD
+        inflow[CARBON_DIOXIDE] = HELD * carbon * volume
+        air = [air_moles / DISSOLVES[c] if c in DISSOLVES and volume > 0 else 0.0 for c in range(COUNT)]
+        buried = p.draws["burial"] * (BURIED_IN_AIR + (1 - BURIED_IN_AIR) / (1 + deep_oxygen / WELL_AIRED))
+        place = self._place("sunlit water", warm, volume, MIXING * opening * p.area if volume else 0.0, inflow)
+        place.update(loss=loss, air=air, light=state.sunlight / 4 * VISIBLE * (1 - CLOUDS) * float((clear * self.share).sum() / clear.sum()),
+                     lit_area=opening * p.area, sinking=SINKING, death=TURNOVER, buried=buried,
+                     air_scale=air_moles / DISSOLVES[OXYGEN] / 1e12 / size)
+        return place
 
     @staticmethod
     def _place(name, temperature, volume, exchange, inflow):
         return {"name": name, "temperature": temperature, "volume": volume, "exchange": exchange,
-                "inflow": inflow, "loss": LOSS}
+                "inflow": inflow, "loss": LOSS, "air": [0.0] * COUNT}
 
     def limit(self, state):
         return 25 * MYR

@@ -1,7 +1,6 @@
 """Planetary History: notices turning points by comparing the state before and after each step."""
 
-from .life.genome import body, reaction_text
-from .modules.chemistry import HABITATS
+from .life.genome import MAX_REACTIONS, body, light_text, reaction_text
 
 
 def _km(metres):
@@ -19,8 +18,18 @@ def living_in(state, index):
     return sum(one["biomass"][index] for one in state.lineages)
 
 
+def main_light(one):
+    """(donor, stages) of the pigments that give this species most of its energy, or None."""
+    lights = [part for part in one["genome"]["parts"] if part["kind"] == "light"]
+    gained = one["energy"][MAX_REACTIONS:]
+    if not lights or not gained or sum(gained) <= 0.5 * sum(one["energy"]):
+        return None
+    best = max(range(len(lights)), key=lambda k: gained[k])
+    return lights[best]["donor"], lights[best]["stages"]
+
+
 def main_reaction(one):
-    """(donor, acceptor) that gives this species most of its energy, or None."""
+    """(donor, acceptor) that gives this species most of its chemical energy, or None."""
     reactions = [part for part in one["genome"]["parts"] if part["kind"] == "reaction"]
     best = max(range(len(reactions)), key=lambda k: one["energy"][k], default=None)
     return None if best is None or one["energy"][best] <= 0 else (reactions[best]["donor"], reactions[best]["acceptor"])
@@ -78,6 +87,7 @@ class Historian:
         if old.ocean_depth == 0 < new.ocean_depth:
             once("thawed", "Liquid water returns under the ice")
         self._climate(old, new, once, out)
+        self._air(old, new, once)
         self._life(old, new, once, out)
         return out
 
@@ -98,11 +108,25 @@ class Historian:
         if new.surface_temperature > 647 and new.water_lost == old.water_lost > 0:
             once("dry", "The last water is lost to space")
 
+    @staticmethod
+    def _air(old, new, once):
+        for bar, kind, text in ((2e-6, "oxygen traces", "Oxygen that life gives off starts to stay in the air"),
+                                (2e-3, "oxygen", "Oxygen passes one hundredth of today's amount on Earth"),
+                                (0.1, "oxygen half", "Oxygen passes half of today's amount on Earth")):
+            if old.oxygen < bar <= new.oxygen:
+                once(kind, text)
+        if old.methane < 1e-4 <= new.methane:
+            once("methane", "Methane from life builds up in the air and helps to keep the planet warm")
+
     def _life(self, old, new, once, out):
         for one in new.lineages:
             if sum(one["biomass"]) < COMMON or not one["thrives"]:
                 continue
-            pair = main_reaction(one)
+            light, pair = main_light(one), main_reaction(one)
+            if light and one["hunting"] < sum(one["energy"]):
+                once("light", "The first species to live on sunlight")
+                once(f"light {light[0]}", f"A species begins to live on {light_text(light[0])}")
+                continue
             if pair and one["hunting"] < sum(one["energy"]):
                 text = reaction_text(*pair)
                 if "life" not in self.seen:
@@ -113,15 +137,15 @@ class Historian:
                 once("hunters", "A species begins to live mostly by swallowing others")
             if body(one["genome"])["cells"] >= 8:
                 once("bodies", "Cells that stay together after dividing: the first bodies of eight or more")
-        for index, place in enumerate(HABITATS):
+        for index, place in enumerate(h["name"] for h in new.habitats):
             before, after = living_in(old, index), living_in(new, index)
             if after >= COMMON and "life" in self.seen and index != 1:
                 once(f"settles {place}", f"Life settles in the {place}")
             if new.lineages and before > 0 and after == 0 and f"settles {place}" in self.seen | {"settles vents"}:
                 once(f"leaves {place}", f"Life dies out in the {place}")
         if old.lineages and not new.lineages:
-            home = max(range(len(HABITATS)), key=lambda index: living_in(old, index))
-            out.append(("life ends", f"The last living things die in the {HABITATS[home]}"))
+            home = max(range(len(old.habitats)), key=lambda index: living_in(old, index))
+            out.append(("life ends", f"The last living things die in the {old.habitats[home]['name']}"))
             self.seen.add("life ends")
         if new.lineages and not old.lineages and "life ends" in self.seen:
             out.append(("life again", "Life starts again from a new first cell"))
