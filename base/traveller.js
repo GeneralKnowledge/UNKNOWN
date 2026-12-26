@@ -13,7 +13,7 @@ const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 // Where a knee or an elbow goes: a to c with bones l1 and l2, bending towards pole. Returns [joint, end].
-function bend(a, c, l1, l2, pole) {
+export function bend(a, c, l1, l2, pole) {
   let v = sub(c, a), d = Math.hypot(...v); const far = (l1 + l2) * 0.998; if (d > far) { c = add(a, v, far / d); v = sub(c, a); d = far; }
   const u = unit(v), k = (l1 * l1 - l2 * l2 + d * d) / (2 * d || 1), h = Math.sqrt(Math.max(0, l1 * l1 - k * k)), p = unit(add(pole, u, -dot(pole, u))); return [add(add(a, u, k), p, h), c];
 }

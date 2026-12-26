@@ -92,9 +92,13 @@ const PLACED = [
   { type: 'vault', x: 1500, z: 700, yaw: 0.9, seed: 0.6, sink: 0 },
   { type: 'needle', x: 2100, z: -1700, yaw: 0.2, seed: 0.25, sink: 6 },
   { type: 'mountain', x: -4350, z: 3500, yaw: -0.89, seed: 0.66, sink: 25 },
+  { type: 'giant', x: 1500, z: 3650, yaw: 0.35, seed: 0.5, r: 300, sink: 2 },
+  { type: 'span', x: 3300, z: 250, yaw: 1.2, seed: 0.37, r: 200, sink: 8 },
+  { type: 'arena', x: -1500, z: -2350, yaw: 0.6, seed: 0.58, r: 120, sink: 3 },
 ];
+const BIG = new Set(['mountain', 'temple', 'giant', 'span', 'arena', 'needle', 'door']); // seen from much further off
 export const placedAt = i => getPlaced()[i];
-const REACH = { mountain: 1000, temple: 480, door: 170, village: 110, vault: 90, ring: 130, needle: 80, bowl: 130, blades: 110, statue: 90, stair: 90, dusk: 60, pillars: 110, arch: 90 };
+const REACH = { giant: 800, span: 700, arena: 330, mountain: 1000, temple: 480, door: 170, village: 110, vault: 90, ring: 130, needle: 80, bowl: 130, blades: 110, statue: 90, stair: 90, dusk: 60, pillars: 110, arch: 90 };
 const KINDS = [ // type, how common near the temple, how common far away
   ['arch', 5, 2.5], ['pillars', 3, 2], ['ring', 1.2, 1.5], ['blades', 1.6, 1.6], ['village', 2.4, 1], ['stair', 1.4, 1.6],
   ['statue', 1, 3.2], ['vault', 1.1, 1.8], ['needle', 0.7, 1.4], ['bowl', 1, 1], ['door', 0.25, 1.3], ['dusk', 0.6, 1.4],
@@ -120,7 +124,7 @@ function inCell(ix, iz) {
   c = null;
   const x = (ix + 0.18 + 0.64 * hash(ix, iz, 30)) * CELL, z = (iz + 0.18 + 0.64 * hash(ix, iz, 31)) * CELL;
   const far = Math.hypot(x, z);
-  if (far > 1300 && hash(ix, iz, 32) < 0.5 && !getPlaced().some(p => Math.hypot(p.x - x, p.z - z) < (p.type === 'mountain' ? 1500 : 620))) {
+  if (far > 1300 && hash(ix, iz, 32) < 0.5 && !getPlaced().some(p => Math.hypot(p.x - x, p.z - z) < (p.type === 'mountain' ? 1500 : p.type === 'giant' ? 900 : p.type === 'span' ? 800 : 620))) {
     const f = smooth(1500, 9000, far);
     let tot = 0; for (const k of KINDS) tot += lerp(k[1], k[2], f);
     let r = hash(ix, iz, 33) * tot, type = 'arch';
@@ -142,14 +146,14 @@ function inBigCell(ix, iz) {
   c = null;
   const x = (ix + 0.2 + 0.6 * hash(ix, iz, 50)) * BIGCELL, z = (iz + 0.2 + 0.6 * hash(ix, iz, 51)) * BIGCELL;
   if (Math.hypot(x, z) > 8500 && hash(ix, iz, 52) < 0.62)
-    c = finish({ type: 'mountain', x, z, yaw: hash(ix, iz, 53) * 6.283, seed: hash(ix, iz, 54), sink: 25 });
+  { const k = hash(ix, iz, 55), type = k < 0.4 ? 'mountain' : k < 0.62 ? 'giant' : k < 0.82 ? 'span' : 'arena', o = { mountain: { sink: 25 }, giant: { r: 300, sink: 2 }, span: { r: 200, sink: 8 }, arena: { r: 120, sink: 3 } }[type]; c = finish({ type, x, z, yaw: hash(ix, iz, 53) * 6.283, seed: hash(ix, iz, 54), ...o }); }
   bigCells.set(key, c);
   return c;
 }
 // Everything built within r of a place; mountains are found from further off.
 export function builtNear(x, z, r, rBig = r) {
   const L = [];
-  for (const p of getPlaced()) if (Math.hypot(p.x - x, p.z - z) < (p.type === 'mountain' || p.type === 'temple' ? rBig : r)) L.push(p);
+  for (const p of getPlaced()) if (Math.hypot(p.x - x, p.z - z) < (BIG.has(p.type) ? rBig : r)) L.push(p);
   for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
     for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) {
       const c = inCell(i, j); if (c && Math.hypot(c.x - x, c.z - z) < r) L.push(c);
@@ -181,6 +185,9 @@ function modsFor(d) {
   switch (d.type) {
     case 'temple': return [flat(d, 0, 0, 105, 330, 0, 0.3), heap(d, 78, 0, 30, -7.2, drained), pit(d, 43.5, 0, 20.5, 15, -6.3)];
     case 'mountain': return [flat(d, 0, 0, 520, 1000, 30, 0.45)];
+    case 'giant': return [flat(d, 0, 60, 330, 780, 0, 0.16)];
+    case 'span': return [flat(d, 0, 0, 90, 620, 0, 0.45)];
+    case 'arena': return [flat(d, 0, 0, 150, 330, 0, 0.12)];
     case 'ring': return lee(d, 26, 5);
     case 'door': return [flat(d, 0, -34, 16, 70, 6, 0.1), pit(d, 0, 13, 17, 17, 5.2)];
     case 'village': return [flat(d, 0, 0, 34, 105, 0, 0.25)];
