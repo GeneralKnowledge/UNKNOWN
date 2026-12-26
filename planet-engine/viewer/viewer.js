@@ -1,6 +1,7 @@
 // Shows recorded simulations. Nothing here decides what happens to a planet; it only reads the runs.
 const $ = (id) => document.getElementById(id);
 import { createLife, feeding } from './life.js';
+import { fromSpec, settings } from './settings.js';
 const COLOURS = { ice: 'var(--ice)', ocean: 'var(--ocean)', deep: 'var(--deepice)' };
 const JUMPS = [['Start', 0], ['1 million', 1e6], ['100 million', 1e8], ['500 million', 5e8], ['1 billion', 1e9], ['4 billion', 4e9]];
 const PULLS = {
@@ -29,27 +30,46 @@ const PLACES = {
   nereid: { tab: 'Nereid', what: 'No sun at all', title: 'Nereid, a planet without a sun', start: 1.2e9 },
   thalassa: { tab: 'Thalassa', what: 'Endless ocean', title: 'Thalassa, an endless ocean', start: 3.6e9 },
   skerra: { tab: 'Skerra', what: 'Only islands', title: 'Skerra, a world of islands', start: 2.5e9 },
+  isfell: { tab: 'Isfell', what: 'Holes in the ice', title: 'Isfell, an ocean under ice', start: 2.5e9 },
+  ondra: { tab: 'Ondra', what: 'Kneaded moon', title: 'Ondra, the moon of a giant', start: 2e9 },
   earth: { tab: 'Earth', what: 'The check', title: 'Earth, to check the engine', start: 4.5e9 },
+  own: { tab: 'Your own', what: 'Set it up yourself', title: 'Make a planet', start: 4.5e9 },
 };
 const page = document.querySelector('main').innerHTML, top = document.querySelector('header').innerHTML;
 
 // Fills the page with one world. Choosing another world starts again from the empty page.
-async function start(place) {
+async function start(place, mine = null, from = null) {
   document.querySelector('header').innerHTML = top;
   document.querySelector('main').innerHTML = page;
-  const [data, runs, seeds] = await Promise.all([load(`${place}/about`), load(`${place}/runs`), load(`${place}/seeds`).catch(() => null)]);
-  const own = await load(`${place}/seed-${runs[0].seed}`);
-  const END = own.years.at(-1), SUN = data.sun;
-  const F = Object.fromEntries(data.fields.map((name, i) => [name, i]));
-  let world = own, shown = own, years = own.years, now = 0, playing = 0, globe = null, grid = null;
-  const choice = { ...data.own };
   $('worlds').append(...Object.entries(PLACES).map(([id, p]) => {
     const a = el('button', p.tab);
-    a.onclick = () => { if (id !== place) { stop(); start(id).then(() => { scrollTo(0, 0); $('worlds').querySelector('[aria-current]').focus(); }); } };
+    a.onclick = () => { if (id !== place || mine) go(id); };
     a.append(el('span', p.what));
     if (id === place) a.setAttribute('aria-current', 'page');
     return a;
   }));
+  const go = (id, ...more) => { leave(); start(id, ...more).then(() => { scrollTo(0, 0); $('worlds').querySelector('[aria-current]').focus({ preventScroll: true }); }); };
+  let leave = () => {};
+  $('trust').hidden = place === 'own' && !mine;
+  if (place === 'own') {
+    $('make').hidden = false;
+    settings($('make'), mine ? fromSpec(mine.run.spec) : from, (one) => go('own', one));
+    if (!mine) {
+      for (const id of ['stage', 'life', 'climate', 'time', 'treeBox', 'past', 'luck']) $(id).hidden = true;
+      document.body.classList.remove('sunlit');
+      $('name').textContent = PLACES.own.title;
+      $('lede').textContent = 'Choose its sun, its size, its water and its air. Then the simulation runs right here, with nothing decided in advance.';
+      return;
+    }
+    $('trust').after($('make'));               // the result first, the settings for the next one below it
+    $('make').prepend(el('h2', 'Change it and run it again'));
+  }
+  const [data, runs, seeds] = mine ? [mine.about, [], null] : await Promise.all([load(`${place}/about`), load(`${place}/runs`), load(`${place}/seeds`).catch(() => null)]);
+  const own = mine ? mine.run : await load(`${place}/own`);
+  const END = own.years.at(-1), SUN = data.sun;
+  const F = Object.fromEntries(data.fields.map((name, i) => [name, i]));
+  let world = own, shown = own, years = own.years, now = 0, playing = 0, globe = null, others = null;
+  leave = () => stop();
   document.body.classList.toggle('sunlit', SUN);
   const endText = (w) => `${trim(END / 1e9, 1)} ${w < 500 ? 'bn' : 'billion years'}`;
   const HOT = 1000;   // the engine stops working out temperatures once the oceans have boiled
@@ -72,11 +92,13 @@ async function start(place) {
       ['Average surface', celsius(v('surface_temperature'))],
       ['Coldest and warmest belt', v('coldest') > 360 ? 'no difference' : `${Math.round(v('coldest') - 273.15)} and ${celsius(v('warmest'))}`],
       ['Under ice', `${Math.round(v('ice_cover') * 100)}%`],
-      ['Carbon dioxide', gas(v('co2'))],
+      [v('ice_cover') > 0.99 && v('co2') > 1 ? 'Carbon dioxide, much of it frozen' : 'Carbon dioxide', gas(v('co2'))],
       ['Oxygen', gas(v('oxygen'))],
       ['Sunlight, Earth now = 100', `${Math.round(v('sunlight') / 13.61)}`],
       ['Ocean', ocean < 1 ? (v('surface_temperature') > 360 ? 'boiled away' : 'none') : `${km(ocean)} deep`],
       ['Heat from below', `${trim(v('heat_flux') * 1000, 0)} mW/m²`],
+      ...v('ice_cover') > 0.99 ? [['Ice shell', km(ice)], ['Open to the light', v('openings') > 0 ? `1 part in ${Math.round(Number((1 / v('openings')).toPrecision(1))).toLocaleString('en')}` : 'nowhere']] : [],
+      ...world.giant ? [['Unevenness of its orbit', `${(v('eccentricity') * 100).toFixed(1)}%`], ['Heat from being kneaded', `${trim(v('tidal_flux') * 1000, 0)} mW/m²`]] : [],
     ] : [
       ['Surface', `${Math.round(v('surface_temperature') - 273.15)} °C`],
       ['Ice shell', km(ice)],
@@ -97,7 +119,7 @@ async function start(place) {
     if (globe) {
       const total = ice + ocean + deep || 1, steam = SUN && v('surface_temperature') > 360 ? 1 : 0;
       // Water is a thin skin on a real planet, so its layers are drawn thicker than they are; the page says so.
-      const skin = Math.min(0.2, Math.max(0.05, 0.05 + 0.13 * Math.sqrt(world.depth / 80)));
+      const skin = Math.min(0.2, Math.max(0.05, 0.05 + 0.13 * Math.sqrt((world.spec.hydrosphere?.ocean_depth_km ?? 0) / 80)));
       const rock = steam ? 0.995 : 1 - skin, radius = world.radius_km * 1000;
       globe.set({
         core: rock * world.core_km / world.radius_km, rock, bed: rock + skin * deep / total,
@@ -105,6 +127,7 @@ async function start(place) {
         heat: Math.min(1, Math.max(0.15, (v('mantle_temperature') - 1350) / 600)),
         melt: Math.min(1, Math.log10(1 + v('melt_rate') * 0.3)), frost: SUN ? 0 : 1,
         steam, cover: SUN ? v('ice_cover') : 1, land: SUN ? Math.max(0, 1 - (1 - (world.land ?? 0)) * (ocean + ice + deep) / (F0 || 1)) : 0,
+        holes: SUN && v('ice_cover') > 0.99 && v('openings') > 0 ? Math.min(1, Math.max(0.15, (Math.log10(v('openings')) + 5) / 3)) : 0, giant: world.giant ? 1 : 0,
         size: 0.72 + 0.28 * Math.min(1, world.radius_km / 8900),
       });
     }
@@ -156,7 +179,7 @@ async function start(place) {
 
   const airAt = (t) => {
     const v = at(t), temperature = v('surface_temperature');
-    return SUN ? { sun: true, co2: v('co2'), oxygen: v('oxygen'), methane: v('methane'), temperature, cold: v('ice_cover') > 0.9 } : { sun: false, co2: 0, oxygen: 0, methane: 0, temperature, cold: true };
+    return SUN ? { sun: true, co2: v('co2'), oxygen: v('oxygen'), methane: v('methane'), temperature, cold: v('ice_cover') > 0.9, giant: world.giant?.wide, sun_size: world.sun_size } : { sun: false, co2: 0, oxygen: 0, methane: 0, temperature, cold: true };
   };
   const life = createLife(data, (t) => { stop(true); now = t; drawNow(); }, airAt);
   function drawColumn() {
@@ -176,7 +199,7 @@ async function start(place) {
     axis(svg, x, w, h);
     const step = [1, 2, 5, 10, 20, 50].find((s) => most / 1000 / s <= 5) || 100;
     for (let d = 0; d * 1000 <= most; d += step) svg.append(node('text', { x: left - 8, y: y(d * 1000) + 4, 'text-anchor': 'end' }, d ? `${d} km` : '0'));
-    for (const [t, kind, text] of world.events) if (['sealed', 'frozen', 'churn', 'volcanoes end', 'thawed', 'snowball', 'snowball ends', 'steam', 'dry'].includes(kind) && t > 0) {
+    for (const [t, kind, text] of world.events) if (['sealed', 'frozen', 'churn', 'volcanoes end', 'thawed', 'snowball', 'snowball ends', 'steam', 'dry', 'openings', 'openings close', 'kneaded'].includes(kind) && t > 0) {
       const mark = node('path', { d: `M${x(t) - 5},${top - 12}h10l-5,8z`, fill: 'var(--hot)' });
       mark.append(node('title', {}, text));
       svg.append(mark);
@@ -191,36 +214,30 @@ async function start(place) {
 
   function lede() {
     if (SUN) return sunlitLede();
-    const when = (kind) => world.events.find((e) => e[1] === kind)?.[0];
-    const frozen = when('frozen'), sealed = when('sealed');
-    if (world.seed != null) {
-      const began = when('life'), last = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
-      const water = `Its ocean freezes solid after ${(frozen / 1e9).toFixed(1)} billion years.`;
-      if (began == null) return `${water} In this run life never starts.`;
-      return `Life starts at its hot vents after ${age(began)}. ${water} ${last ? 'Something is still alive below at five billion.' : 'By five billion years nothing is left alive.'}`;
-    }
-    const contact = sealed == null ? frozen : sealed;
-    if (frozen == null && sealed == null) return 'This planet keeps a liquid ocean touching warm rock for all five billion years, without any sun.';
-    if (sealed === 0) return `Dense ice covers this planet's sea floor from the start, so its ocean never touches rock. ${frozen == null ? 'The ocean stays liquid for all five billion years.' : `It freezes solid after ${age(frozen)}.`}`;
-    if (frozen == null) return `The ocean stays liquid for five billion years, but dense ice cuts it off from the rock after ${age(sealed)}.`;
-    return contact < frozen ? `The ocean loses touch with the rock after ${age(contact)} and freezes solid after ${age(frozen)}.` : `The ocean freezes solid after ${age(frozen)}.`;
+    const when = (kind) => world.events.find((e) => e[1] === kind)?.[0], end = `${trim(END / 1e9, 1)} billion years`;
+    const frozen = when('frozen'), began = when('life'), last = world.life?.moments.at(-1).reduce((sum, h) => sum + h[1], 0);
+    const water = at(0)('ocean_depth') + at(0)('ice_thickness') < 1 ? 'It has no water, and no sun.' : frozen == null ? `Its ocean stays liquid under the ice for all ${end}, without any sun.` : frozen === 0 ? 'Its water is frozen solid from the start.' : `Its ocean freezes solid after ${age(frozen)}.`;
+    if (began == null) return `${water} In this run life never starts.`;
+    return `Life starts at its hot vents after ${age(began)}. ${water} ${last ? `Something is still alive below at the end.` : `After ${end} nothing is left alive.`}`;
   }
 
   function sunlitLede() {
     const when = (kind) => world.events.find((e) => e[1] === kind)?.[0];
     const v = at(END), steam = when('steam'), dry = when('dry'), end = trim(END / 1e9, 1), began = when('life');
-    const living = world.seed == null || !data.life ? '' : began == null ? ' In this run life never starts.' : ` Life starts at its hot vents after ${age(began)}${when('life ends') >= steam ? ' and dies when the oceans boil' : ''}.`;
+    const living = began == null ? ' In this run life never starts.' : ` Life starts at its hot vents after ${age(began)}${when('life ends') >= steam ? ' and dies when the oceans boil' : ''}.`;
     if (steam != null || dry != null || v('surface_temperature') > 360) return `${steam == null || steam < 1e7 ? 'It is too close to its sun from the start' : `Its brightening sun boils the oceans after ${age(steam)}`}, and the steam ${dry == null ? 'slowly escapes to space' : `is ${dry < 1e7 ? 'soon gone' : `gone after ${age(dry)}`}`}.${living}`;
     const frozen = world.events.filter((e) => e[1] === 'snowball').length;
-    if (v('ice_cover') > 0.99) return `Ice covers it from pole to pole at the end, at ${celsius(v('surface_temperature'))} on average.${v('ocean_depth') > 1 ? ' An ocean survives underneath.' : ''}${living}`;
+    if (world.tracks[F.ocean_depth][0] + world.tracks[F.ice_thickness][0] < 1) return `It has no water, so nothing can live there. It ends at ${celsius(v('surface_temperature'))} on average.`;
+    if (v('ice_cover') > 0.99) return `Ice covers it from pole to pole at the end, at ${celsius(v('surface_temperature'))} on average.${v('ocean_depth') > 1 ? ' An ocean survives underneath.' : ''}${when('openings') != null ? ' Volcanoes keep holes in the ice open to the light.' : ''}${living}`;
+    const thaw = world.tracks[F.ice_cover][3] > 0.99 && when('snowball ends');
+    if (thaw) return `It starts frozen from pole to pole and thaws after ${age(thaw)}, when its sun is brighter and the air is thick with volcanic gas.${when('openings') != null ? ' Until then volcanoes keep holes in the ice open to the light.' : ''} It ends at ${celsius(v('surface_temperature'))} on average.${living}`;
     return `Volcanoes and weathering keep it liveable for all ${end} billion years, although its sun grows ${Math.round((v('sunlight') / world.tracks[F.sunlight][0] - 1) * 100)}% brighter. It ends at ${celsius(v('surface_temperature'))} on average${frozen ? `, after freezing over ${frozen === 1 ? 'once' : `${frozen} times`}` : ''}.${living}`;
   }
 
   function show(next, times) {
     world = next; years = times;
-    $('name').textContent = world.seed != null ? PLACES[place].title : SUN ? 'Another planet with this sun' : 'Another planet without a sun';
+    $('name').textContent = mine ? mine.name : PLACES[place].title;
     $('lede').textContent = lede();
-    $('verdict').textContent = world.seed != null ? '' : `${lede()} Its gravity is ${world.gravity} times Earth's.${data.life ? ' Life is not calculated for changed planets yet.' : ''}`;
     life.show(world);
     for (const b of $('runs').children) b.setAttribute('aria-pressed', Number(b.dataset.seed) === world.seed);
     $('history').replaceChildren(...world.events.map(([t, , text]) => {
@@ -272,50 +289,8 @@ async function start(place) {
     });
   }
 
-  // Other planets
-  const LABELS = {
-    distance: ['Distance from its sun', (v) => `${v} × Earth's`],
-    mass: ['Mass', (v) => `${v} × Earth`], depth: ['Water, if it were all liquid', (v) => `${v} km deep`],
-    heat: ['Radioactive rock', (v) => `${v} × Earth`],
-  };
-  async function pick() {
-    if (Object.entries(data.own).every(([k, v]) => choice[k] === v)) return show(shown, shown.years);
-    if (!grid) {
-      $('verdict').textContent = 'Loading the other planets.';
-      try { grid ??= await load(`${place}/grid`); } catch { $('verdict').textContent = 'The other planets could not be loaded. Try again.'; return; }
-    }
-    const found = grid.find((g) => Object.keys(choice).every((k) => g[k] === choice[k]));
-    if (found) show(found, data.grid_years);
-  }
-  function controls() {
-    const box = $('controls');
-    box.replaceChildren();
-    for (const key of ['distance', 'mass', 'depth', 'heat']) {
-      if (!data.options[key]) continue;
-      const steps = data.options[key], [name, format] = LABELS[key];
-      const wrap = el('div', null, 'control'), label = el('label', name), out = el('output', format(choice[key])), input = el('input');
-      Object.assign(input, { type: 'range', id: `set-${key}`, min: 0, max: steps.length - 1, step: 1, value: steps.indexOf(choice[key]) });
-      input.setAttribute('aria-valuetext', format(choice[key]));
-      label.htmlFor = input.id;
-      label.append(out);
-      input.oninput = () => { choice[key] = steps[input.value]; out.textContent = format(choice[key]); input.setAttribute('aria-valuetext', out.textContent); pick(); };
-      wrap.append(label, input);
-      box.append(wrap);
-    }
-    if (!data.options.tectonics) return;
-    const set = el('fieldset', null, 'control'), row = el('div', null, 'choice');
-    set.append(el('legend', 'Moving plates'), row);
-    for (const [value, text] of [['low', 'None'], ['moderate', 'Sluggish'], ['high', 'Like Earth']]) {
-      const b = el('button', text);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', choice.tectonics === value);
-      b.onclick = () => { choice.tectonics = value; for (const o of row.children) o.setAttribute('aria-pressed', o === b); pick(); };
-      row.append(b);
-    }
-    box.append(set);
-  }
-  $('reset').textContent = `Back to ${data.name}`;
-  $('reset').onclick = () => { Object.assign(choice, data.own); controls(); pick(); };
+  $('alter').onclick = () => (mine ? $('make').scrollIntoView({ behavior: 'smooth' }) : go('own', null, fromSpec(world.spec)));
+  $('luckRuns').hidden = !!mine;
 
   // The same planet with other seeds
   $('runs').append(...runs.map((run) => {
@@ -324,9 +299,7 @@ async function start(place) {
     if (data.life) b.append(el('i', run.life == null ? 'no life' : `${run.species.toLocaleString('en')} species`));
     b.onclick = async () => {
       stop();
-      try { shown = await load(`${place}/seed-${run.seed}`); } catch { $('runsNote').textContent = 'That run could not be loaded. Try again.'; return; }
-      Object.assign(choice, data.own);
-      controls();
+      try { others ??= await load(`${place}/others`); shown = [own, ...others].find((r) => r.seed === run.seed); } catch { $('runsNote').textContent = 'That run could not be loaded. Try again.'; return; }
       show(shown, shown.years);
       life.best();
     };
@@ -390,8 +363,7 @@ async function start(place) {
     if (data.life) lifeInSeeds(s, bars);
   }
 
-  controls();
-  now = PLACES[place].start;
+  now = Math.min(END, PLACES[place].start);
   for (const part of document.querySelectorAll('[data-for]')) part.hidden = part.dataset.for !== (SUN ? 'sun' : 'dark');
   $('life').hidden = $('treeBox').hidden = !data.life;
   $('climate').hidden = !SUN;
@@ -408,4 +380,4 @@ async function start(place) {
   }
 }
 
-await start(location.hash.slice(1) in PLACES ? location.hash.slice(1) : 'nereid');
+await start(location.hash.slice(1) in PLACES ? location.hash.slice(1) : 'skerra');

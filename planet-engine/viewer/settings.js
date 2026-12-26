@@ -1,0 +1,179 @@
+// The settings of a planet: sliders that write the same kind of file the other worlds are made from, and the run itself.
+const el = (tag, text, className) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (className) e.className = className; return e; };
+const round = (x) => Number(x.toPrecision(x >= 100 ? 3 : 2));
+const count = (x) => round(x).toLocaleString('en');
+
+/** The settings a planet starts from when nothing is said. */
+const PLAIN = { where: 'sun', distance: 1, star: 1, tilt: 23.4, day: 24, giant: 1, away: 2.4e6, calm: 0.003, wild: 0.08, cycle: 3e8,
+  mass: 1, water: 2.7, heat: 1, start: 0.75, plates: 'high', pressure: 1.5, co2: 40, seed: 12345 };
+
+export function fromSpec(spec) {
+  const p = spec.planet ?? spec, orbit = p.orbit ?? {}, air = p.atmosphere ?? {}, moon = orbit.moon_of;
+  const [calm, wild] = moon ? [moon.eccentricity[0], moon.eccentricity.at(-1)] : [PLAIN.calm, PLAIN.wild];
+  return { ...PLAIN, where: moon ? 'moon' : orbit.type === 'star' ? 'sun' : 'dark', distance: orbit.stellar_distance ?? 1, star: orbit.star_mass ?? 1,
+    tilt: orbit.axial_tilt ?? 23.4, day: orbit.day_hours ?? 24, giant: moon?.mass_jupiter ?? 1, away: moon?.distance_km ?? PLAIN.away, calm, wild,
+    cycle: moon?.cycle_years ?? PLAIN.cycle, mass: p.physical.mass_earth, water: p.hydrosphere?.ocean_depth_km ?? 0, heat: p.interior?.radiogenic_heat ?? 1,
+    start: p.interior?.primordial_heat ?? 0.75, plates: p.interior?.tectonic_activity ?? 'low', pressure: air.pressure_bar ?? 0,
+    co2: 100 * (air.carbon_dioxide ?? 0), seed: p.simulation?.random_seed ?? 12345 };
+}
+
+function toSpec(s, name) {
+  const orbit = s.where === 'dark' ? { type: 'rogue' } : { type: 'star', stellar_distance: s.distance, star_mass: s.star, axial_tilt: s.tilt, ...s.where === 'sun' ? { day_hours: s.day } : {
+    moon_of: { mass_jupiter: s.giant, distance_km: s.away, eccentricity: [Math.min(s.calm, s.wild), Math.max(s.calm, s.wild)], cycle_years: s.cycle } } };
+  const co2 = Number((s.co2 / 100).toFixed(4));
+  return { planet: { name, physical: { mass_earth: s.mass }, orbit,
+    interior: { tectonic_activity: s.plates, radiogenic_heat: s.heat, primordial_heat: s.start },
+    atmosphere: { pressure_bar: s.pressure, nitrogen: Number((1 - co2).toFixed(4)), carbon_dioxide: co2 },
+    hydrosphere: { ocean_depth_km: s.water }, biology: { abiogenesis_enabled: true, evolution_enabled: true },
+    simulation: { duration_years: 4.5e9, random_seed: s.seed } } };
+}
+
+const sun = (s) => s.where !== 'dark', moon = (s) => s.where === 'moon';
+const bright = (s) => (s.star > 0.43 ? s.star ** 3.9 : 0.23 * s.star ** 2.3 * (0.43 ** 1.6 / 0.23)) / s.distance ** 2;
+const gravity = (s) => s.mass ** (1 - 2 * 0.27);
+const GROUPS = [
+  ['Its place in space', [
+    { key: 'where', name: 'What it circles', choice: [['dark', 'Nothing, no sun'], ['sun', 'A sun'], ['moon', 'A giant planet']] },
+    { key: 'distance', name: 'Distance from the sun', low: 0.3, high: 6, log: true, if: sun, say: (v) => `${round(v)} × Earth's` },
+    { key: 'star', name: 'Size of the sun', low: 0.5, high: 1.3, step: 0.05, if: sun, say: (v) => `${round(v)} × ours` },
+    { key: 'tilt', name: 'Tilt of its axis', low: 0, high: 90, step: 1, if: sun, say: (v) => `${Math.round(v)}°` },
+    { key: 'day', name: 'Length of a day', low: 4, high: 2000, log: true, if: (s) => s.where === 'sun', say: (v) => (v < 72 ? `${round(v)} hours` : `${round(v / 24)} days`) },
+    { key: 'giant', name: 'Mass of the giant planet', low: 0.2, high: 10, log: true, if: moon, say: (v) => `${round(v)} × Jupiter` },
+    { key: 'away', name: 'Distance from the giant', low: 3e5, high: 6e6, log: true, if: moon, say: (v) => `${count(v)} km` },
+    { key: 'calm', name: 'Unevenness of the orbit in calm ages', low: 0, high: 0.2, step: 0.001, if: moon, say: (v) => `${(v * 100).toFixed(1)}%` },
+    { key: 'wild', name: 'Unevenness in wild ages', low: 0, high: 0.2, step: 0.001, if: moon, say: (v) => `${(v * 100).toFixed(1)}%` },
+    { key: 'cycle', name: 'From one wild age to the next', low: 2e7, high: 2e9, log: true, if: moon, say: (v) => `${count(v / 1e6)} million years` },
+  ]],
+  ['The planet itself', [
+    { key: 'mass', name: 'Mass', low: 0.05, high: 5, log: true, say: (v) => `${round(v)} × Earth` },
+    { key: 'water', name: 'Water, if spread evenly', low: 0.05, high: 150, log: true, zero: true, say: (v) => (v ? `${round(v)} km deep` : 'none') },
+    { key: 'heat', name: 'Radioactive rock', low: 0.2, high: 5, log: true, say: (v) => `${round(v)} × Earth` },
+    { key: 'start', name: 'Heat left from its birth', low: 0, high: 1, step: 0.05, say: (v) => `${Math.round(v * 100)}%` },
+    { key: 'plates', name: 'Moving plates', choice: [['low', 'None'], ['moderate', 'Sluggish'], ['high', 'Like Earth']] },
+  ]],
+  ['Its first air', [
+    { key: 'pressure', name: 'Pressure', low: 0.02, high: 60, log: true, zero: true, say: (v) => (v ? `${round(v)} bar` : 'no air') },
+    { key: 'co2', name: 'Carbon dioxide in it', low: 0, high: 100, step: 1, say: (v) => `${Math.round(v)}%` },
+  ]],
+];
+
+const STEPS = 400;
+const toSlider = (k, v) => (k.log ? (k.zero && !v ? 0 : Math.round(STEPS * Math.log(v / k.low) / Math.log(k.high / k.low))) : v);
+const fromSlider = (k, x) => (k.log ? (k.zero && x === 0 ? 0 : round(k.low * (k.high / k.low) ** (x / STEPS))) : x);
+
+function facts(s) {
+  const out = [`${round(gravity(s))} times Earth's gravity`], relief = 3.8 / gravity(s), land = Math.max(0, 1 - s.water / relief);
+  if (sun(s)) { out.push(`${round(bright(s))} times Earth's sunlight`); out.push(land > 0 ? `${Math.round(land * 100)}% land` : 'no land'); }
+  if (moon(s)) {
+    const lap = 2 * Math.PI * Math.sqrt((s.away * 1e3) ** 3 / (6.674e-11 * s.giant * 1.898e27)) / 86400;
+    out.push(`one lap in ${round(lap)} days`, `the giant looks ${Math.round(2 * Math.asin(7e4 / s.away) * 180 / Math.PI / 0.52)} times as wide as our Moon`);
+  }
+  const text = out.join(', ').replace(/\b1 times Earth's/g, "the same as Earth's").replace("the same as Earth's gravity", "Earth's own gravity").replace("the same as Earth's sunlight", 'as much sunlight as Earth');
+  return `${text[0].toUpperCase()}${text.slice(1)}.`;
+}
+
+function surprise() {
+  const any = (list) => list[Math.floor(Math.random() * list.length)], s = { ...PLAIN };
+  for (const [, knobs] of GROUPS) for (const k of knobs) s[k.key] = k.choice ? any(k.choice)[0] : fromSlider(k, k.log ? Math.round(STEPS * (0.15 + 0.7 * Math.random())) : k.low + Math.round((k.high - k.low) * (0.1 + 0.6 * Math.random()) / k.step) * k.step);
+  s.where = any(['sun', 'sun', 'moon', 'dark']); s.distance = round(0.7 + 1.6 * Math.random() ** 1.5); s.star = 1; s.away = round(1e6 + 3e6 * Math.random());
+  if (s.calm > s.wild) [s.calm, s.wild] = [s.wild, s.calm];
+  s.seed = Math.floor(Math.random() * 1e5);
+  return s;
+}
+
+// Finished planets stay in this browser, so that they open again without a new run. Where that is not allowed, nothing is kept.
+const shelf = (mode, work) => new Promise((resolve) => {
+  try {
+    const open = indexedDB.open('planets', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('runs', { keyPath: 'id' });
+    open.onerror = () => resolve(null);
+    open.onsuccess = () => { const ask = work(open.result.transaction('runs', mode).objectStore('runs')); ask.onsuccess = () => resolve(ask.result ?? null); ask.onerror = () => resolve(null); };
+  } catch { resolve(null); }
+});
+export const kept = async () => ((await shelf('readonly', (s) => s.getAll())) ?? []).sort((a, b) => b.when - a.when);
+const keep = async (one) => { await shelf('readwrite', (s) => s.put(one)); for (const old of (await kept()).slice(12)) await shelf('readwrite', (s) => s.delete(old.id)); };
+
+let worker = null;
+/** Puts the settings into `box`. `open(found)` is called with a finished planet: {name, about, run}. */
+export async function settings(box, given, open) {
+  let s = given ?? PLAIN, busy = false;
+  try { s = given ?? { ...PLAIN, ...JSON.parse(localStorage.getItem('planet') ?? '{}') }; } catch { /* nothing remembered */ }
+  const save = () => { try { localStorage.setItem('planet', JSON.stringify(s)); } catch { /* not allowed here */ } };
+  const knobs = el('div', null, 'knobs'), sum = el('p', null, 'sum'), go = el('button', 'Start this planet'), any = el('button', 'Surprise me'), stop = el('button', 'Stop');
+  const name = el('input'), seed = el('input'), dice = el('button', 'New luck'), state = el('div', null, 'running'), bar = el('i'), said = el('p'), news = el('p', null, 'quiet'), track = el('div', null, 'track'), saved = el('div', null, 'saved');
+  const label = (text, input, id) => { const w = el('div', null, 'field'), l = el('label', text); input.id = id; l.htmlFor = id; w.append(l, input); return w; };
+  Object.assign(name, { type: 'text', maxLength: 40, value: 'My planet' }); Object.assign(seed, { type: 'number', min: 0, max: 999999, value: s.seed });
+  go.id = 'go'; any.id = 'surprise'; track.append(bar); track.setAttribute('role', 'progressbar'); state.append(track, said, news); state.hidden = true; stop.hidden = true; said.setAttribute('aria-live', 'polite');
+  const luck = label('Luck, any number', seed, 'set-seed'), acts = el('div', null, 'acts');
+  luck.append(dice); acts.append(go, stop, any);
+  const last = el('div', null, 'last');
+  last.append(label('Name', name, 'set-name'), luck, el('p', 'The same settings and the same number give the same planet again. Another number changes what nobody knows for certain, and every chance event. The other planets on this page were run on a different computer that rounds its last decimals differently, so a rerun of one of them takes its own path.', 'quiet'));
+  box.replaceChildren(knobs, sum, acts, state, saved);
+
+  const change = (k, v) => { s = { ...s, [k]: v }; save(); sum.textContent = facts(s); };
+  function draw() {
+    sum.textContent = facts(s); seed.value = s.seed;
+    knobs.replaceChildren(...GROUPS.map(([title, list]) => {
+      const group = el('fieldset'); group.append(el('legend', title));
+      for (const k of list) {
+        if (k.if && !k.if(s)) continue;
+        const wrap = el('div', null, 'control');
+        if (k.choice) {
+          const row = el('div', null, 'choice'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', k.name);
+          for (const [value, text] of k.choice) { const b = el('button', text); b.type = 'button'; b.setAttribute('aria-pressed', s[k.key] === value); b.onclick = () => { change(k.key, value); draw(); knobs.querySelector(`[aria-label="${k.name}"] [aria-pressed=true]`).focus(); }; row.append(b); }
+          wrap.append(el('p', k.name), row);
+        } else {
+          const l = el('label', k.name), out = el('output', k.say(s[k.key])), input = el('input');
+          Object.assign(input, { type: 'range', id: `set-${k.key}`, min: k.log ? 0 : k.low, max: k.log ? STEPS : k.high, step: k.log ? 1 : k.step, value: toSlider(k, s[k.key]) });
+          l.htmlFor = input.id; l.append(out); input.setAttribute('aria-valuetext', out.textContent);
+          input.oninput = () => { change(k.key, fromSlider(k, Number(input.value))); out.textContent = k.say(s[k.key]); input.setAttribute('aria-valuetext', out.textContent); };
+          wrap.append(l, input);
+        }
+        group.append(wrap);
+      }
+      return group;
+    }));
+    knobs.lastElementChild.append(last);
+  }
+  draw();
+  seed.oninput = () => change('seed', Math.max(0, Math.floor(Number(seed.value) || 0)));
+  dice.onclick = () => { change('seed', Math.floor(Math.random() * 1e5)); seed.value = s.seed; };
+  any.onclick = () => { s = surprise(); save(); draw(); };
+
+  const show = (share, text, more) => { bar.style.width = `${Math.round(share * 100)}%`; track.setAttribute('aria-valuenow', Math.round(share * 100)); said.textContent = text; if (more != null) news.textContent = more; };
+  const rest = () => { busy = false; go.disabled = any.disabled = false; stop.hidden = true; };
+  go.onclick = () => {
+    if (busy) return;
+    busy = true; go.disabled = any.disabled = true; stop.hidden = false; state.hidden = false; state.classList.remove('bad');
+    const spec = toSpec(s, name.value.trim() || 'My planet'), began = performance.now();
+    show(0, 'Fetching the simulation, about 7 MB the first time.', 'Keep this page open and in front while it works.');
+    let latest = '';
+    worker ??= new Worker(new URL('./runner.js', import.meta.url), { type: 'module' });
+    worker.onerror = () => { rest(); state.classList.add('bad'); show(0, 'This browser cannot run the simulation. The other planets on this page still work.', ''); worker = null; };
+    worker.onmessage = async ({ data }) => {
+      if (data.kind === 'loading') show(data.share * 0.1, 'Fetching the simulation, about 7 MB the first time.');
+      if (data.kind === 'running') {
+        latest = data.news || latest;
+        const spent = (performance.now() - began) / 1000;
+        show(0.1 + 0.9 * data.share, `${(data.share * 4.5).toFixed(2)} of 4.5 billion years${data.species ? `, ${data.species} species alive` : ''}. ${Math.round(spent)} seconds so far.`, latest);
+      }
+      if (data.kind === 'refused' || data.kind === 'failed') { rest(); state.classList.add('bad'); show(0, data.kind === 'refused' ? `This planet cannot exist: ${data.problem}.` : `The run broke off: ${data.problem}`, ''); }
+      if (data.kind === 'done') {
+        rest(); state.hidden = true;
+        const one = { id: `${Date.now()}`, when: Date.now(), name: spec.planet.name, about: data.about, run: data.run };
+        await keep(one); open(one);
+      }
+    };
+    worker.postMessage(spec);
+    state.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  stop.onclick = () => { worker?.terminate(); worker = null; rest(); state.hidden = true; };
+
+  const all = await kept();
+  if (all.length) {
+    saved.append(el('h3', 'Planets you made'), el('p', 'Kept in this browser only.', 'quiet'));
+    const row = el('div', null, 'choice');
+    for (const one of all) { const b = el('button', one.name); b.append(el('i', one.run.life ? `${one.run.life.count.toLocaleString('en')} species` : 'no life')); b.onclick = () => open(one); row.append(b); }
+    saved.append(row);
+  }
+}

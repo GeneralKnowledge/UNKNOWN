@@ -49,8 +49,9 @@ def full_runs(name, base, data):
     own = base["planet"]["simulation"]["random_seed"]
     with ProcessPoolExecutor() as pool:
         runs = list(pool.map(full, [(base, seed) for seed in (own, *SHOWN)]))
-    for run in runs:
-        dump(data / f"seed-{run['seed']}.json", run)
+    dump(data / "own.json", runs[0])
+    lines = ",\n".join(json.dumps(run, separators=(",", ":")) for run in runs[1:])
+    (data / "others.json").write_text(f"[\n{lines}\n]\n")
     dump(data / "runs.json", [{"seed": run["seed"], "life": next((e[0] for e in run["events"] if e[1] == "life"), None),
                                "species": run.get("life", {}).get("count", 0)} for run in runs])
 

@@ -104,3 +104,16 @@ figcaption strong{display:block;font-size:16px}
 .tag{margin-top:4px}.tag i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 #card .quiet{margin-top:12px}
 @media(max-width:760px){.look{grid-template-columns:minmax(0,1fr)}#scene{aspect-ratio:1/1}#chapters button{width:136px}#chapters canvas{width:114px;height:76px}#others canvas{width:72px;height:54px}.telling{align-items:flex-start;flex-direction:column;gap:10px}}
+
+.knobs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px clamp(28px,4vw,60px);align-items:start}
+.knobs legend{font-size:19px;font-weight:600;padding:0}.knobs .control p{font-weight:500}.knobs .choice{flex-wrap:wrap}
+.sum{font-size:19px;line-height:1.4;margin:26px 0 20px;padding-top:18px;border-top:1px solid var(--line)}
+.last{margin-top:34px}.field{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px}.field label{flex:1 1 100%;font-weight:500}
+.field input{font:400 16px/1 "Familjen Grotesk",system-ui,sans-serif;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 12px;width:min(100%,240px)}
+.field+.quiet{margin-top:10px}.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+#go{background:var(--hot);border-color:var(--hot);color:#22100b;font-weight:600;font-size:17px;padding:0 22px;min-height:50px}button:disabled{opacity:.5;cursor:default}
+.running{margin-top:20px;font-size:17px}.track{height:12px;border-radius:6px;background:var(--deep);border:1px solid var(--line);overflow:hidden;margin-bottom:10px}.track i{display:block;height:100%;width:0;background:var(--hot)}
+.running.bad .track{display:none}.saved{margin-top:30px}.saved .choice{flex-wrap:wrap;margin-top:12px}.saved .choice button{flex:none;display:grid;gap:5px;align-content:center;justify-items:start;min-height:56px;padding:0 14px}
+.saved i{font-style:normal;font-weight:400;font-size:13px;color:var(--soft)}
+@media(max-width:900px){.knobs{grid-template-columns:minmax(0,1fr);gap:28px}}
+#make>h2{margin-bottom:20px}#alter{margin-top:14px}

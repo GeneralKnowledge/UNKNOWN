@@ -19,9 +19,9 @@ export function createGlobe(box) {
 
   const shared = {
     core: { value: 0.55 }, rock: { value: 0.9 }, bed: { value: 0.92 }, sea: { value: 0.95 },
-    lid: { value: 0.03 }, heat: { value: 1 }, melt: { value: 0 }, frost: { value: 1 }, time: { value: 0 }, cover: { value: 1 }, land: { value: 0 }, steam: { value: 0 },
+    lid: { value: 0.03 }, heat: { value: 1 }, melt: { value: 0 }, frost: { value: 1 }, time: { value: 0 }, cover: { value: 1 }, land: { value: 0 }, steam: { value: 0 }, holes: { value: 0 },
   };
-  const names = 'uniform float core,rock,bed,sea,lid,heat,melt,frost,time,cover,land,steam;varying vec3 at;varying vec3 facing;';
+  const names = 'uniform float core,rock,bed,sea,lid,heat,melt,frost,time,cover,land,steam,holes;varying vec3 at;varying vec3 facing;';
   const vertexShader = `varying vec3 at;varying vec3 facing;void main(){at=position;facing=normalize(mat3(modelMatrix)*normal);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 
@@ -35,6 +35,9 @@ export function createGlobe(box) {
       vec3 ice=mix(vec3(.53,.62,.70),vec3(.86,.91,.92),smoothstep(.3,.65,big+.25*fine));
       ice=mix(ice,vec3(.93,.88,.86),frost*.4*smoothstep(.45,.6,fine));
       ice=mix(ice,vec3(.36,.30,.42),line*.55);
+      float melt_at=noise(p*6.5)+.12*(fine-.5),rim=.93-.13*holes;
+      ice=mix(ice,vec3(.62,.80,.86),smoothstep(rim-.05,rim,melt_at)*step(.001,holes));
+      ice=mix(ice,vec3(.05,.24,.36),smoothstep(rim,rim+.012,melt_at)*step(.001,holes));
       vec3 water=vec3(.07,.24,.40)+.06*fine;
       // Land where the noise is high; ice from the poles down to the latitude that gives the right share.
       float shore=smoothstep(-.012,.012,big-mix(.80,.34,land))*step(.001,land);
@@ -77,6 +80,16 @@ export function createGlobe(box) {
     face.rotation.y = side ? -Math.PI / 2 : Math.PI;
     planet.add(face);
   }
+  // The giant that a moon circles, far behind it.
+  const giant = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), new THREE.ShaderMaterial({ vertexShader, uniforms: shared,
+    fragmentShader: names + NOISE + `void main(){
+      vec3 p=normalize(at);float wave=fbm(vec3(p.x*2.,p.y*9.,p.z*2.)+time*.003);
+      float band=.5+.5*sin(p.y*19.+wave*3.2);
+      vec3 col=mix(vec3(.55,.33,.30),vec3(.87,.71,.58),band);col=mix(col,vec3(.93,.84,.76),smoothstep(.55,.75,wave)*.6);
+      float light=max(0.,dot(facing,normalize(vec3(-.55,.6,.65))));
+      gl_FragColor=vec4(col*(.03+.62*pow(light,.9)),1.);}` }));
+  giant.scale.setScalar(1.15); giant.rotation.z = 0.2; giant.visible = false;
+  scene.add(giant);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let turn = 0, tilt = 0.32, size = 1, drag = null, dirty = true;
 
@@ -90,6 +103,8 @@ export function createGlobe(box) {
     camera.aspect = w / h;
     camera.position.set(0, 0, 4.9 / Math.min(1, camera.aspect));
     camera.updateProjectionMatrix();
+    const beside = (camera.position.z + 4.2) * Math.tan(Math.PI * 14 / 180) * camera.aspect;
+    giant.position.set(Math.min(1.7, beside - 1.25), 0.95, -4.2);
     dirty = true;
   });
   sized.observe(box);
@@ -113,6 +128,6 @@ export function createGlobe(box) {
 
   return {
     // Layer boundaries as shares of the drawn radius, from the core outwards.
-    set(v) { for (const key in v) { if (key === 'size') size = v.size; else shared[key].value = v[key]; } dirty = true; },
+    set(v) { for (const key in v) { if (key === 'size') size = v.size; else if (key === 'giant') giant.visible = !!v.giant; else shared[key].value = v[key]; } dirty = true; },
   };
 }

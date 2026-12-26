@@ -1,6 +1,6 @@
 # Planetary Evolution Engine: v1 specification
 
-One engine that takes a planet's starting conditions and works out what happens to it over billions of years. A new world is a new settings file, never new code. The dark planet is built, with its physics (phase 1) and its life (phase 3). Planets with a sun have a climate, life that feeds on light, land, and an air that life changes. Everything marked *planned* below is a design, open to change.
+One engine that takes a planet's starting conditions and works out what happens to it over billions of years. A new world is a new settings file, never new code. Six worlds are built: a dark planet, an endless ocean, islands, an ice world, a moon kneaded by its giant, and Earth as the check. A settings screen makes more. Everything marked *planned* below is a design, open to change.
 
 ## Three rules
 
@@ -14,9 +14,10 @@ Modules never call each other. They read and write one shared world state, and e
 
 | Module | Decides | Status |
 | --- | --- | --- |
+| Tides | For a moon: how uneven its orbit is, and the heat of being kneaded | Built |
 | Interior | Radioactive heat, mantle and core cooling, volcanism | Built |
 | Surface | Temperature without a sun, air freezing out | Built |
-| Water | Ice shell, ocean, dense deep ice, salt | Built |
+| Water | Ice shell, holes that volcanoes keep open in it, ocean, dense deep ice, salt | Built |
 | Chemistry | Places where life could be, and the chemicals that reach them | Built |
 | Biosphere | Origin of life, evolution, hunting, extinction | Built, first version |
 | Ocean | Mixes dissolved chemicals between places, applies what life takes and gives | Built |
@@ -27,7 +28,7 @@ A module is a class with four things: the fields it writes, `start`, `step`, and
 
 **Time.** Each step is as long as the most impatient module allows: a thousand years while the first ice forms, ten million once the planet is quiet, one million while anything is alive. Runs can be saved and resumed from checkpoints with an identical result.
 
-**Chance.** Eleven poorly known numbers, such as the stiffness of warm ice or how often life starts, are drawn from the seed. The same specification, seed and engine version give the same history. Conclusions come from many seeds, not one.
+**Chance.** Fifteen poorly known numbers, such as the stiffness of warm ice or how often life starts, are drawn from the seed. The same specification, seed and engine version give the same history. Conclusions come from many seeds, not one.
 
 ## The border between planet and life
 
@@ -63,7 +64,13 @@ The surface is 18 belts of latitude of equal area. In each, sunlight that is not
 
 Volcanoes add carbon dioxide and weathering takes it out, faster when it is warm. Nothing tells the planet what temperature to have; that loop finds it. Four things are matched to today's Earth: clouds, the spread of heat, dry air, and the amounts from volcanoes and weathering. Earth's past is not matched.
 
-Left out: seasons, planets that keep one face to their star, the colour of other stars, and clouds that react to climate.
+## Ice with holes, and moons that are kneaded
+
+**Holes in the ice.** On a planet frozen from pole to pole, light normally reaches no water. Volcanoes change that. Holding ice to a metre thick takes as much heat as a metre of ice conducts, so the open share follows from the magma that comes up. The deeper the water, the more of that heat spreads out before it reaches the ice (an assumption: a third is left after 3 km at Earth's gravity). Ice that flows in from the sides is not counted, so the holes are more likely too large than too small. Isfell keeps about one part in 6,000 of its surface open, and life learned to use the light there in 5 of 13 runs.
+
+**Kneading.** A moon on an uneven orbit is squeezed and released on every lap. The heat follows the standard formula for a moon that keeps one face to its planet, with rock that yields by Andrade's law. The soft layer that does most of the rubbing is matched to Io: the engine gives 1.0e14 W, the measured amount. How uneven the orbit gets, and how slowly that swings, belong to the settings file. Moons that would be torn apart or pulled away by the star are refused. Tides in the sea and in the ice, and the orbit losing energy, are left out.
+
+Left out of the climate: seasons, planets that keep one face to their star, the colour of other stars, and clouds that react to climate.
 
 ## The three experiments
 
@@ -73,11 +80,24 @@ Left out: seasons, planets that keep one face to their star, the colour of other
 | B. The endless ocean | What lives without continents, and what does low gravity change? | Deep oceans seal off their floor where physics says so, and only gravity differs between paired runs | Started, see below |
 | C. The mountain planet | How far can flight evolve in low gravity? | Mountain height is limited by rock strength, thin air makes flight cost more, and reaching escape velocity is checked as energy per kilogram | *Planned* |
 
-**First answer to A.** For Nereid as specified, the ocean lasts about 3 billion years (1.6 to 3.9 in nine runs out of ten, 400 seeds) and loses contact with the rock at about 2. No run keeps an ocean for five. Life started in 229 of the 400 runs, always at vents. In all 229 something is still alive after five billion years, but only in the cracks of the rock: the vents close and the ocean freezes above it. Hunters appeared in 141 of those runs, bodies of eight or more cells in 74. Nothing large evolved.
+**First answer to A.** For Nereid as specified, the ocean lasts about 3 billion years and loses contact with the rock at about 2. No run keeps an ocean for five. Life started in 104 of 200 runs, always at vents, and in every one of them something is still alive after five billion years, but only in the cracks of the rock: the vents close and the ocean freezes above it. Hunters appeared in 70 of those runs, bodies large enough to see in 72, and bodies of 10 cm or more in 22, all without any light.
 
-How solid is that? Whether life starts is mostly our own dial. That it lasts leans on one assumption, that the cracks stay wet and warm. It does not lean on the size of the supply: with a tenth, a hundredth and a thousandth of the hydrogen, four of four runs still ended alive, with living matter shrinking in step.
+How solid is that? Whether life starts is mostly our own dial. That it lasts leans on one assumption, that the cracks stay wet and warm. It does not lean on the size of the supply: with a tenth, a hundredth and a thousandth of the hydrogen, four of four runs still ended alive, with living matter shrinking in step (tested before larger bodies were added).
 
-**First look at B.** Thalassa has half Earth's mass, 12 km of water and no land, slightly nearer to a sun like ours. Its oceans boil in all 200 runs, between 3.4 and 4.7 billion years in nine out of ten. More carbon from volcanoes means an earlier end, almost without exception: a warmer start leaves less room for a brightening sun. Life started in 136 runs, lived in the open sea for a while in all of them, and died with the oceans. It fed on rock and vents only, since nothing can use light yet. The gravity comparison is still to do.
+**First look at B.** Thalassa has half Earth's mass, 12 km of water and no land, slightly nearer to a sun like ours. Its oceans boil in every run so far, mostly between 3.4 and 4.7 billion years. More carbon from volcanoes means an earlier end: a warmer start leaves less room for a brightening sun. In 13 full histories life started in 8, learned to use light in all 8, and grew bodies large enough to see in 4. The air never kept 1% of Earth's oxygen. The gravity comparison is still to do.
+
+**The other worlds, 13 full histories each** (the seed in the file and seeds 1 to 12, not chosen by result):
+
+| | Life | Feeds on light | Splits water | Oxygen above 1% of ours | Visible bodies | Creatures on land | Back to the water |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Nereid, no sun | 5 | 0 | 0 | 0 | 3 | 0 | 0 |
+| Thalassa, all ocean | 8 | 8 | 7 | 0 | 4 | 0 | 0 |
+| Skerra, 2.6% land | 8 | 8 | 6 | 2 | 5 | 3 | 2 |
+| Isfell, under ice | 8 | 5 | 5 | 0 | 4 | 0 | 0 |
+| Ondra, kneaded moon | 8 | 8 | 8 | 4 | 2 | 0 | 0 |
+| Earth, the check | 8 | 8 | 7 | 4 | 4 | 3 | 2 |
+
+Ondra starts frozen in all 13 runs and thaws after one to two billion years, as its sun brightens. Life that began in the holes has to survive that thaw.
 
 ## Checks so far
 
@@ -89,13 +109,14 @@ How solid is that? Whether life starts is mostly our own dial. That it lasts lea
 | Europa, stiff part of the ice shell | 23 km | 29 ± 10 km (Juno); heat flow taken from the same paper |
 | Earth, total heat flow today | 40 TW | 46 TW; the plate rule was matched to Earth, so this is a weak check |
 | Hydrogen left over by microbes that eat it with CO₂ | 1 to 100 nM | About the energy limit seen in nature; not matched on purpose |
-| Early Earth under a sun 30% fainter | Stays liquid for 4.5 billion years in 199 of 200 runs; ends at 9 to 21 °C in nine out of ten | Rocks show liquid water for almost all of that time |
+| Early Earth under a sun 30% fainter | Life now changes its air. 3 of 13 runs froze over for a time; before life could do that, 1 of 200 did | Rocks show liquid water for almost all of that time |
 | Warming from doubled CO₂ | 3.1 °C | 2.5 to 4 likely (IPCC, 2021) |
 | Distance beyond which a frozen Earth can never thaw | between 1.25 and 1.3 times Earth's | about 1.27 ([Turbet and others, 2017](https://arxiv.org/abs/1703.04624)) |
 | Sunlight that turns Earth to steam | 1.08 to 1.10 times today's | about 1.10 ([Leconte and others, 2013](https://arxiv.org/abs/1312.3337)); chosen to agree |
+| Tidal heat of Io | 1.0e14 W | 1.0e14 W; matched |
 | No energy supply | Life always dies | It must |
 
-Known weak points: Earth froze over in only 1 of 200 runs, although rocks say it did at least twice. Once a planet's oceans boil, its temperature is no longer worked out: everything is taken to be steam over glowing rock, with no way back. The ocean's lifetime depends most on how stiff warm ice is, which is poorly known. Dense ice is taken to seal the sea floor, though salts may pass through it slowly (Hernandez and others, 2022). Supplies of hydrogen, CO₂ and sulphate are scaled from Earth and may be off by ten or more. Most cells live near the smallest size the engine allows, so that limit matters. Freezing of dense ice releases heat that is not counted. "Moderate" tectonics is a halfway blend, not a physical theory.
+Known weak points: Earth is a poor match for the real one. In most runs it never freezes over, although rocks say it did at least twice, and its oxygen comes and goes at levels and times unlike the record. A single species of large creature can outweigh all life on the real Earth. Once a planet's oceans boil, its temperature is no longer worked out: everything is taken to be steam over glowing rock, with no way back. The ocean's lifetime depends most on how stiff warm ice is, which is poorly known. Dense ice is taken to seal the sea floor, though salts may pass through it slowly (Hernandez and others, 2022). Supplies of hydrogen, CO₂ and sulphate are scaled from Earth and may be off by ten or more. Most cells live near the smallest size the engine allows, so that limit matters. Freezing of dense ice releases heat that is not counted. "Moderate" tectonics is a halfway blend, not a physical theory.
 
 ## The projects suggested in the brief
 
@@ -109,8 +130,11 @@ Known weak points: Earth froze over in only 1 of 200 runs, although rocks say it
 
 None of them is used so far. Copying GPL code in would put the whole engine under the GPL, so they should stay separate programs that exchange files with it.
 
+## Running it in a browser
+
+The page can run the engine itself, for a planet that a visitor sets up. `browser/build.py` rewrites the engine's fast functions from Python to C++ (numba supplies the types), compiles them for browsers, and packs them with the engine's own source, [Pyodide](https://pyodide.org) (MPL 2) and numpy (BSD). On one computer the C++ and the numba version agree to the last digit. Between a browser and that computer the last digits of functions such as the exponential differ, so chance falls differently: a rerun of the same seed starts with the same planet but its family tree soon goes its own way.
+
 ## Next
 
-1. **New worlds:** 2 to 3% land, an ice world whose vents open the ice to sunlight, and a moon on an uneven orbit that is kneaded by tides.
-2. **A settings screen** to change a world in many ways.
-3. **Paired runs for experiment B** in which only gravity differs, then the mountain planet.
+1. **Paired runs for experiment B** in which only gravity differs, then the mountain planet.
+2. **Earth's freezes and oxygen**, to find out what the engine lacks.

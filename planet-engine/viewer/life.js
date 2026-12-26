@@ -88,7 +88,7 @@ export function createLife(about, goTo, airAt) {
     const words = [air.temperature > 360 ? 'far too hot' : `${Math.round(air.temperature - 273.15)} °C at the surface`];
     if (air.sun) { words.push(air.oxygen < 2e-6 ? 'no oxygen in the air' : air.oxygen < 1e-3 ? `${Math.round(air.oxygen * 1e6)} ppm of oxygen in the air` : `${Number(air.oxygen.toPrecision(2))} bar of oxygen in the air`); if (air.cold) words.push('ice everywhere'); } else words.push('no light');
     $('sceneText').replaceChildren(el('strong', `${PLACES[place]}, ${years(time)} years`), el('span', words.join(', ')));
-    $('sceneNote').textContent = lead ? `${now[1] || list.length} species live here. All are drawn at their true size beside each other.` : now[3] == null && place ? 'This place does not exist at this moment.' : 'Nothing lives here at this moment.';
+    $('sceneNote').textContent = lead ? `${(now[1] || list.length) === 1 ? 'One species lives' : `${now[1] || list.length} species live`} here${list.length > 1 ? '. All are drawn at their true size beside each other' : ''}.` : now[3] == null && place === 4 ? 'There is no bare ground at this moment.' : now[3] == null && place ? 'This place does not exist at this moment.' : 'Nothing lives here at this moment.';
     $('spots').replaceChildren(...life.moments[moment].map((h, i) => {
       const b = el('button', PLACES[i]);
       b.append(el('i', h[1] ? `${h[1]} species` : 'empty'));

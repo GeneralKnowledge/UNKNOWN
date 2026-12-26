@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planets where life finds its own way</title>
-<meta name="claude:search" content="An interactive viewer for a planetary evolution simulator. Four worlds: Nereid, a frozen planet without a sun; Thalassa, an endless ocean; Skerra, an ocean with a few islands; and Earth as a check. Living scenes show the creatures that evolved there, drawn from their genes, from the first cells to animals in the sea and on land, with a story, a family tree, a timeline of billions of years and a planet cut open to its core. Other seeds and other settings can be tried. Dark plum page with a 3D planet.">
+<meta name="claude:search" content="An interactive viewer for a planetary evolution simulator. Six worlds: Nereid, a frozen planet without a sun; Thalassa, an endless ocean; Skerra, an ocean with a few islands; Isfell, an ice world with holes that volcanoes keep open; Ondra, a moon kneaded by its giant; and Earth as a check. Living scenes show the creatures that evolved there, drawn from their genes. A settings screen lets you set up your own planet and runs the engine in the page.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="viewer.css">
 </head>
@@ -16,7 +16,9 @@
 </header>
 
 <main>
-<section class="stage" aria-label="The planet now">
+<section class="band" id="make" aria-label="Settings" hidden></section>
+
+<section class="stage" id="stage" aria-label="The planet now">
   <div id="globe" role="img" aria-label="The planet cut open, showing core, mantle, ocean and ice"></div>
   <div class="now">
     <p id="age" aria-live="off"></p>
@@ -40,9 +42,9 @@
     </div>
     <p class="quiet">Who lives, where, how large they are and what they live on comes from the simulation. Each feature you see stands for a gene the creature has. How a gene looks, and every colour, is our choice.</p>
   </div>
-  <h3 class="again">The same planet, other luck</h3>
+  <div id="luckRuns"><h3 class="again">The same planet, other luck</h3>
   <p class="quiet" id="runsNote">Every number starts a separate run. The first is the one in the planet's file, the rest are seeds 1 to 12, not picked by result.</p>
-  <div id="runs"></div>
+  <div id="runs"></div></div>
 </section>
 
 <section class="band" id="climate" aria-label="Climate" hidden>
@@ -52,7 +54,7 @@
   </div>
 </section>
 
-<section class="band time" aria-label="Timeline">
+<section class="band time" id="time" aria-label="Timeline">
   <div class="head"><h2>Its water through time</h2><div id="legend" class="legend"></div></div>
   <div id="column" tabindex="0" role="slider" aria-label="Time" aria-valuemin="0" aria-valuemax="5000"><svg></svg><div id="tip" hidden></div></div>
   <div class="jumps">
@@ -66,18 +68,16 @@
   <div id="tree"><svg role="img"></svg><div class="tip" hidden></div></div>
 </section>
 
-<section class="band split past">
+<section class="band split past" id="past">
   <div>
     <h2>Planetary history</h2>
     <p class="quiet">Written by the simulation from what happened in this run. Choose a line to go there.</p>
     <ol id="history"></ol>
   </div>
   <div>
-    <h2>Change the planet</h2>
-    <p class="quiet">Each setting is a separate simulation of the same engine, run in advance.</p>
-    <div id="controls"></div>
-    <button id="reset">Back to Nereid</button>
-    <p id="verdict"></p>
+    <h2>Change this planet</h2>
+    <p class="quiet">Take it closer to its sun, drain its sea, give it a giant neighbour. The simulation then runs on your own device, life included, in one to a few minutes.</p>
+    <button id="alter">Change its settings</button>
   </div>
 </section>
 
@@ -98,7 +98,7 @@
   </div>
 </section>
 
-<section class="band trust">
+<section class="band trust" id="trust">
   <h2>How far to trust this</h2>
   <div class="three" data-for="dark">
     <div><h3>Calculated</h3><p>Gravity, heat from radioactive decay, surface temperature, which gases freeze, pressure at the sea floor and where ice melts.</p></div>
@@ -107,11 +107,11 @@
   </div>
   <div class="three" data-for="sun" hidden>
     <div><h3>Calculated</h3><p>Gravity, sunlight at that distance, how the sun brightens with age, how much light each latitude gets, heat lost to space through moist air with carbon dioxide.</p></div>
-    <div><h3>Modelled</h3><p>Clouds, ice and how heat spreads are set so that today's Earth comes out right. Its past is not: the engine keeps the young Earth from freezing under a sun 30% fainter. How often Earth freezes over, and when its air fills with oxygen, differ widely between runs and mostly do not match what the rocks record.</p></div>
+    <div><h3>Modelled</h3><p>Clouds, ice and how heat spreads are set so that today's Earth comes out right. A moon's heat from being kneaded is matched to Io, and how large the holes in ice are follows from volcanic heat, without counting ice that flows in. Its past is not: the engine keeps the young Earth from freezing under a sun 30% fainter. How often Earth freezes over, and when its air fills with oxygen, differ widely between runs and mostly do not match what the rocks record.</p></div>
     <div><h3>Speculative</h3><p>How fast water escapes once the air is full of steam, volcanic carbon in the distant past, and everything alive. Once the oceans boil the engine no longer works out how hot it gets.</p></div>
   </div>
-  <p>No plant, animal or history here was written by hand. Cells are lists of parts, changes are random, and what survives is what can pay its energy bill. The kinds of parts are ours, though: life here cannot invent a part we did not think of. Left out: a magnetic field, a thick hydrogen atmosphere, moons, salts passing slowly through deep ice, life arriving from elsewhere, and seasons. Large creatures sometimes weigh far more in total than all life on the real Earth, so read their numbers with care.</p>
-  <p class="quiet">A creature's length, width, frame, skin, mouth, senses and speed come from its genes, and its colour from what it eats. How many legs and eyes that gives, its pattern, the hills, the water and the light are drawn by us. The globe's surface pattern, coastlines and lighting are decoration. A real planet far from any star would look black. The water and ice layers are drawn several times thicker than they are, or they would be a hairline. Colours inside follow the simulated temperatures and layers.</p>
+  <p>No plant, animal or history here was written by hand. Cells are lists of parts, changes are random, and what survives is what can pay its energy bill. The kinds of parts are ours, though: life here cannot invent a part we did not think of. Left out: a magnetic field, a thick hydrogen atmosphere, tides in the sea, salts passing slowly through deep ice, life arriving from elsewhere, and seasons. Large creatures sometimes weigh far more in total than all life on the real Earth, so read their numbers with care.</p>
+  <p class="quiet">A creature's length, width, frame, skin, mouth, senses and speed come from its genes, and its colour from what it eats. How many legs and eyes that gives, its pattern, the hills, the water and the light are drawn by us. Holes in the ice are drawn far larger than they are. The globe's surface pattern, coastlines and lighting are decoration. A real planet far from any star would look black. The water and ice layers are drawn several times thicker than they are, or they would be a hairline. Colours inside follow the simulated temperatures and layers.</p>
 </section>
 </main>
 <script type="module" src="viewer.js"></script>

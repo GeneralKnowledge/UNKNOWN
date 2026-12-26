@@ -7,15 +7,17 @@ Starts from a planet's physical properties and works out what happens to it over
     python -m planetengine many worlds/nereid.yaml --count 200
     python -m pytest -q
     python tools/export_viewer.py                            # refresh the viewer's data, about an hour
+    python browser/build.py                                  # lets the page run planets itself; needs clang and wasm-ld
     python -m http.server -d viewer                          # then open http://localhost:8000
 
 | Path | What it holds |
 | --- | --- |
-| `worlds/` | One YAML file per planet. `nereid` and `thalassa` are the experiments, the others are checks against Earth, Mars and Europa |
+| `worlds/` | One YAML file per planet. `nereid`, `thalassa`, `skerra` (islands), `isfell` (ice) and `ondra` (moon) are the experiments, the others are checks against Earth, Mars and Europa |
 | `planetengine/state.py` | The shared world state, with unit and trust for every field |
 | `planetengine/planet.py` | Reads and checks a specification; the uncertain numbers each seed draws |
 | `planetengine/modules/` | The science, one file per subject, sources noted at the top |
 | `planetengine/life/` | Genomes, the chemistry cells can use, and how species share food. Knows nothing about planets |
 | `planetengine/engine.py` | Step length, checkpoints, saving |
 | `planetengine/history.py` | The rules that notice events |
-| `viewer/` | The web page. It only reads recorded runs from `viewer/data/` |
+| `viewer/` | The web page. It shows recorded runs from `viewer/data/`, and runs planets that a visitor sets up |
+| `browser/` | Turns the engine's fast functions into something a browser can run |
