@@ -581,9 +581,9 @@ void main(){
 export const footV = /* glsl */`
 ${COMMON}
 attribute vec4 aAt;attribute vec4 aHow; // place | heading, side, age, bare
-uniform vec3 uFootO;varying vec2 vQ;varying float vA,vB;varying vec3 vP,vT;
+uniform vec3 uFootO;uniform vec2 uFootS;varying vec2 vQ;varying float vA,vB;varying vec3 vP,vT;
 void main(){
-  vec2 q=position.xz;float c=cos(aHow.x),s=sin(aHow.x);vec2 o=vec2(c*q.x*.19+s*q.y*.32,-s*q.x*.19+c*q.y*.32);
+  vec2 q=position.xz;float c=cos(aHow.x),s=sin(aHow.x);vec2 o=vec2(c*q.x*uFootS.x+s*q.y*uFootS.y,-s*q.x*uFootS.x+c*q.y*uFootS.y);
   vec3 p=aAt.xyz+uFootO;vec2 r=p.xz+o;float d=length(p);
   float l=d<60.?groundAt(r,0)-uCam.y:p.y;
   vP=vec3(r.x,l+.012,r.y);vQ=vec2(q.x*aHow.y,q.y);vA=aHow.z;vB=aHow.w;vT=vec3(c,0.,-s);
