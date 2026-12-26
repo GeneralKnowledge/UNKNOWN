@@ -1,0 +1,6 @@
+{
+  "title": "Turtle Day",
+  "checks": [
+    "node turtle/tools/two.mjs"
+  ]
+}
