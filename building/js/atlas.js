@@ -43,10 +43,11 @@ export class Atlas {
   // Whether two ends of a link meet on the drawing.
   meets(id, i) { const L = this.link(id, i); if (!L?.to) return true; const a = this.plan(id).doors[i], b = this.plan(L.to[0]).doors[L.to[1]], p = placed(this.rooms.get(id).at, a.x, a.z), q = placed(this.rooms.get(L.to[0]).at, b.x, b.z); return Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.7; }
 
+  // shut(id, i): set by whoever knows which doors no one gets through.
   // ---- finding the way, by doors already walked: the doors to take, one after another.
   route(from, to) {
     if (from === to) return []; const back = new Map([[from, null]]), q = [from];
-    for (const id of q) { for (let i = 0, n = this.plan(id).doors.length; i < n; i++) { const L = this.link(id, i); if (!L?.to || back.has(L.to[0]) || !this.rooms.has(L.to[0])) continue; back.set(L.to[0], [id, i]); if (L.to[0] === to) { const way = []; for (let k = to; back.get(k); k = back.get(k)[0]) way.unshift({ room: back.get(k)[0], door: back.get(k)[1] }); return way; } q.push(L.to[0]); } } return null;
+    for (const id of q) { for (let i = 0, n = this.plan(id).doors.length; i < n; i++) { const L = this.link(id, i); if (!L?.to || this.shut?.(id, i) || back.has(L.to[0]) || !this.rooms.has(L.to[0])) continue; back.set(L.to[0], [id, i]); if (L.to[0] === to) { const way = []; for (let k = to; back.get(k); k = back.get(k)[0]) way.unshift({ room: back.get(k)[0], door: back.get(k)[1] }); return way; } q.push(L.to[0]); } } return null;
   }
   // The nearest known door nobody has been through.
   frontier(from) { let best = null; for (const [k, L] of this.links) { if (L.to) continue; const [id, i] = k.split(':').map(Number); if (!this.rooms.has(id)) continue; const w = this.route(from, id); if (w && (!best || w.length < best.way.length)) best = { room: id, door: i, way: w }; } return best; }
