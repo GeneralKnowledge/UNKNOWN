@@ -1,6 +1,7 @@
 // What the vanished people built.
 // Local space: y 0 is the ground the thing was placed on, -z is its front.
 import { Mason, PALE, DARK, VOID, GREEN, ROCK } from 'base/blocks.js';
+import { onGiant } from './giant.js';
 import { worldToLocal, localToWorld, builtNear, sample } from './world.js';
 
 // A watcher. No face: where a head should be, a broken ring.
@@ -165,6 +166,21 @@ const BUILD = {
     for (const s of [-1, 1]) { b.box(s * 8.05 - 0.15, s * 8.05 + 0.15, -6.2, -1, -6, 6, { mat: DARK, glyph: 1.25 }); b.pillar(s * 4.6, -7, 4.6, 0.5, 0.8, 7.7, {}); b.pillar(s * 4.6, -7, -4.6, 0.5, 0.8, 7.7, {}); }
     b.box(-1.7, 1.7, -7, -3.2, 8.0, 8.3, { mat: GREEN, solid: false }); b.box(-1.3, 1.3, -7, -3.8, 7.92, 8.3, { mat: VOID, solid: false }); b.gates.push({ x: 0, w: 1.3, z0: 7.2, z1: 9 });
     b.rooms.push({ c: [0, -3.2, 0], h: [8.25, 3.95, 8.3], d: [0, 0.7, 0], k: 10 });
+  },
+  giant(b, d, rest) { onGiant(b, d, rest); },
+  span(b, d, rest) { // a road through the air, for something with a longer stride. The middle has gone.
+    const n = 13, gap = 84, h = 78; for (let i = 0; i < n; i++) {
+      const x = (i - (n - 1) / 2) * gap, y = rest(x, 0), lost = i === 7, low = i === 8; if (i === 3) continue;
+      const H = lost ? 26 : low ? h - 9 : h; for (const s of [-1, 1]) b.block(x, y - 14, s * 11, 15, H - y + 14, 9, { tx: 0.62, tz: 0.8, dz: -s * 3, course: 3, roll: lost ? 0.05 : 0 });
+      if (lost) { b.rubble(x, 0, 0, 36, 16, 8, { rest }); continue; } b.block(x, H - 6, 0, 21, 6, 24, { course: 0, mat: i % 4 ? PALE : DARK, glyph: i % 4 ? 0 : 3.4 }); b.box(x - 5, x + 5, H * 0.45, H * 0.45 + 5, -9, 9, { course: 0 });
+    }
+    for (let i = 0; i < n - 1; i++) { const x0 = (i - (n - 1) / 2) * gap; if (i === 2 || i === 3 || i === 6 || i === 7 || i === 8) { if (i === 6) b.box(x0 - 0.4, x0 + 29, h, h + 7, -9, 9, { course: 3 }); if (i === 8) b.box(x0 + 41, x0 + gap - 0.6, h, h + 7, -9, 9, { course: 3 }); if (i === 2) b.box(x0 - 0.4, x0 + 37, h, h + 7, -9, 9, { course: 3 }); if (i === 3) b.box(x0 + gap - 24, x0 + gap - 0.6, h, h + 7, -9, 9, { course: 3 }); continue; } b.box(x0 - 0.4, x0 + gap - 0.6, h, h + 7, -9, 9, { course: 3 }); for (const s of [-1, 1]) for (let k = 0; k < 6; k++) if (b.r() > 0.25) b.box(x0 + k * 14 + 1, x0 + k * 14 + 9, h + 7, h + 9.4, s * 8.2 - 0.8, s * 8.2 + 0.8, { course: 0 }); }
+    b.block(-gap * 3.1, rest(-gap * 3.1, 14) - 6, 16, 64, 14, 17, { yaw: 0.35, roll: 0.16, pitch: 0.2, course: 3 }); b.rubble(gap * 0.6, 0, 0, 50, 14, 6, { rest });
+  },
+  arena(b, d, rest) { // seats too high for us, round a floor with one mark on it
+    for (let r = 0; r < 5; r++) { const R = 92 + r * 11.5, n = 30 + r * 4, H = 5.5 + r * 6.4; for (let i = 0; i < n; i++) { const a = i / n * 6.28318, g = Math.abs(((a + 1.5708) % 3.14159) - 1.5708); if (g > 1.44 || b.r() < 0.05 + 0.035 * r) continue; const e = Math.sin(a * 1.5 + d.seed * 9) > 0.86 ? 0.45 + 0.3 * b.r() : 1; b.block(Math.cos(a) * R, -9, Math.sin(a) * R, 12, H * e + 9, 6.28318 * R / n * 0.985, { yaw: -a, course: 2.6 }); } }
+    for (const s of [-1, 1]) for (const w of [-1, 1]) { b.block(w * 15, -9, s * 104, 11, 62, 34, { tx: 0.7, tz: 0.8, course: 2.8 }); b.box(w * 15 - 4, w * 15 + 4, 24, 32, s * 104 - 15.6, s * 104 + 15.6, { mat: DARK, glyph: 3.6, course: 0 }); }
+    b.box(-20, 20, 50, 60, 92, 116, { course: 2.8, glyph: 5 }); b.ring(0, 0.2, 0, 46, 5, 2.2, { pitch: Math.PI / 2, n: 64, gap: 0.22, mat: DARK }); b.block(0, -3, 0, 7, 5, 7, { mat: DARK, glyph: 1.6 }); b.pillar(0, 2, 0, 1.1, 1.8, 13, { mat: GREEN, course: 0 }); b.rubble(50, 0, -40, 50, 16, 5, { rest });
   },
   bowl(b) { // rows of seats looking down at nothing
     for (let r = 0; r < 6; r++) { const R = 11 + r * 3.9, n = 14 + r * 4; for (let i = 0; i < n; i++) { const a = i / n * 6.283; if (Math.abs(((a + 1.571) % 6.283) - 3.1416) > 2.9 || b.r() < 0.12) continue; const y = -11 * (1 - (R / 34) ** 2); b.block(Math.cos(a) * R, y - 1, Math.sin(a) * R, 1.3, 1.9, 6.283 * R / n * 0.93, { yaw: -a, course: 0 }); } }

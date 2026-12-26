@@ -1,7 +1,7 @@
 // Places to jump to from the pause menu, and where to stand so that each can be seen.
 import { sample, builtNear, placedAt, localToWorld } from './world.js';
 
-const FROM = { temple: 210, ring: 85, blades: 85, village: 75, stair: 60, statue: 70, door: 60, dusk: 75, vault: 34, needle: 95, mountain: 1150, pillars: 60, arch: 45, bowl: 48 }, TALL = { temple: 60, ring: 30, blades: 30, village: 5, stair: 14, statue: 12, door: 14, dusk: 25, vault: 2, needle: 45, mountain: 230, pillars: 10, arch: 8, bowl: 0 };
+const FROM = { temple: 210, ring: 85, blades: 85, village: 75, stair: 60, statue: 70, door: 60, dusk: 75, vault: 34, needle: 95, giant: 1250, span: 330, arena: 175, mountain: 1150, pillars: 60, arch: 45, bowl: 48 }, TALL = { temple: 60, ring: 30, blades: 30, village: 5, stair: 14, statue: 12, door: 14, dusk: 25, vault: 2, needle: 45, giant: 60, span: 70, arena: 40, mountain: 230, pillars: 10, arch: 8, bowl: 0 };
 // Stands off its front, or as near to that as gives a clear view over the dunes.
 function before(d, T) {
   const r = FROM[d.type] * (d.type === 'statue' ? Math.max(1, d.k * 0.45) : 1), top = d.y + (d.sink ?? 0) + TALL[d.type] * (d.type === 'statue' ? d.k * 0.6 : 1); let best = null;
@@ -21,7 +21,9 @@ function far(st) {
   for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28318, r = 4000 + 9000 * Math.random(), L = builtNear(Math.cos(a) * r, Math.sin(a) * r, 1500).filter(d => FROM[d.type] && d.type !== 'dusk' && Math.hypot(d.x, d.z) > 2500); if (L.length) return before(L[Math.floor(Math.random() * L.length)], st.T); }
   return place(1)(st);
 }
+// At the top of the stair by its elbow.
+function onArm(st) { const d = placedAt(11), [x, z] = localToWorld(d, -205, 226); return { x, z, y: d.y + 60, yaw: d.yaw, pitch: -0.05, drop: true }; }
 export const stops = [
   ['Inside the temple', () => null], ['The temple, from outside', place(0)], ['The broken ring', place(1)], ['The blades', place(2)], ['The village', place(3)], ['The stair', place(4)], ['The buried watcher', place(5)], ['The door', place(6)],
-  ['The vault', place(8)], ['The needle', place(9)], ['The mountain', place(10)], ['The posts that come at dusk', dusk], ['Somewhere far away', far],
+  ['The vault', place(8)], ['The needle', place(9)], ['The mountain', place(10)], ['The buried one', place(11)], ['On the buried one\'s arm', onArm], ['The broken road', place(12)], ['The arena', place(13)], ['The posts that come at dusk', dusk], ['Somewhere far away', far],
 ];

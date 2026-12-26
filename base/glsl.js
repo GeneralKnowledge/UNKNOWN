@@ -208,6 +208,9 @@ void main(){
 export const builtV = /* glsl */`
 ${COMMON}
 uniform float uHorizon;
+#ifdef LIVE
+attribute float aLive;uniform vec3 uStir; // what bends (above 0) and what breathes (below)
+#endif
 attribute vec4 aFace,aMat; // across, up, half width, height | stuff, course, seed, carving
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
 void main(){
@@ -215,7 +218,11 @@ void main(){
   #ifdef USE_INSTANCING
   lp=(instanceMatrix*vec4(position,1.)).xyz;ln=normalize(mat3(instanceMatrix)*normal);
   #endif
-  vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vL=lp;vN=mat3(modelMatrix)*ln;vF=aFace;vM=aMat;
+  vL=lp;
+  #ifdef LIVE
+  float bent=max(aLive,0.);lp.y+=bent*uStir.x*(1.2-.5*bent)+max(-aLive,0.)*uStir.y;lp.z-=bent*bent*uStir.x*.9;
+  #endif
+  vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vN=mat3(modelMatrix)*ln;vF=aFace;vM=aMat;
   vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
   ${heat}
 }`;
