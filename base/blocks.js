@@ -3,7 +3,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { rng } from 'base/random.js';
 
-export const PALE = 0, DARK = 1, VOID = 2, GREEN = 3, ROCK = 4, STRAW = 5, SAND = 6; // SAND only shows in rooms drawn by their own lamps
+export const PALE = 0, DARK = 1, VOID = 2, GREEN = 3, ROCK = 4, STRAW = 5, SAND = 6, IRON = 7; // SAND only shows in rooms drawn by their own lamps
 const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), eu = new THREE.Euler(), v3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
 const FACES = [[1, 0, 4, 5], [3, 2, 6, 7], [0, 3, 7, 4], [2, 1, 5, 6], [7, 6, 5, 4], [0, 1, 2, 3]];
 
@@ -37,7 +37,7 @@ export class Mason {
     if (solid) {
       const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
       for (const p of c) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); }
-      this.solids.push({ planes, lo, hi });
+      this.solids.push({ planes, lo, hi, mat });
     }
     return this;
   }
@@ -95,9 +95,9 @@ export class Mason {
     }
     const s = 0.86; const k0 = r0 * s, k1 = r1 * s;
     const c = [[-k0, 0, -k0], [k0, 0, -k0], [k0, 0, k0], [-k0, 0, k0], [-k1, h, -k1], [k1, h, -k1], [k1, h, k1], [-k1, h, k1]].map(p => [p[0] + x + (p[1] ? dx : 0), p[1] + y, p[2] + z + (p[1] ? dz : 0)]);
-    this.solidOnly(c); return this;
+    this.solidOnly(c, o.mat); return this;
   }
-  solidOnly(c) { const { p, n, f, m } = this, k = [p.length, n.length, f.length, m.length]; this.hex(c); p.length = k[0]; n.length = k[1]; f.length = k[2]; m.length = k[3]; }
+  solidOnly(c, mat) { const { p, n, f, m } = this, k = [p.length, n.length, f.length, m.length]; this.hex(c, { mat }); p.length = k[0]; n.length = k[1]; f.length = k[2]; m.length = k[3]; }
   // rest(x, z): the height of the ground there, for stones lying on sand rather than on a floor
   rubble(x, y, z, r, n, s, { rest, ...o } = {}) {
     for (let i = 0; i < n; i++) {

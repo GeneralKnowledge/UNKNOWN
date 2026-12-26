@@ -13,6 +13,7 @@ thing standing on it and a walk, in about 50 lines. Serve the repository's root 
 | `ground.js` | Endless ground from one function, `sample(x, z)` |
 | `sky.js` | Sky light, sun, moon, stars |
 | `glsl.js`, `surfaces.js` | Every shader, and the sand, stone, cliff and gravel textures painted at the start |
+| `roomlight.js` | Light in rooms made of blocks, worked out once as the room opens: soft shadows, dark corners, colour off the walls |
 | `blocks.js` | `Mason` builds things from six-sided blocks; the walker bumps into them |
 | `storms.js` | Blown sand, plumes, twisters, lightning |
 | `prints.js`, `scatter.js` | Footprints; stones and tufts around the walker |
@@ -32,3 +33,12 @@ old against new means anything there. For real frame rates open the game with `?
 ## Rooms away from the world
 
 `stage.enter({ objects, ambient, lamps, fog, thick, sky })` draws only those objects, lit by up to three lamps, until `stage.enter(null)`. Use `stage.deepStone` for what is built there. `Mason.terrain()` lays ground in miniature. `desert/js/insides.js` is the example.
+
+Give `enter` the `things` the walker bumps into as well, `[{ d: { x, y, z, yaw }, solids }]`, and the room's light is worked out in a
+worker and comes up over half a second. It needs no change to how a room is built. Leave `things` out and rooms look as before.
+
+## Wear
+
+`new Stage(canvas, { ..., wear: [damp, rust, cracks, dust] })`, each 0 to 1, ages everything made of `PALE`, `DARK` or `IRON` blocks:
+damp from the foot and leaks from the head of a wall, wet floors that catch the light, mould, rust, lost patches of surface, dust.
+`[0.3, 0.25, 0.2, 0.4]` is old, `[0.8, 0.8, 0.8, 0.7]` is abandoned. `stage.wear.set(...)` changes it while playing. Left out, it is not even compiled.
