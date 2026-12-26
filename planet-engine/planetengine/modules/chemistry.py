@@ -21,7 +21,8 @@ import numpy as np
 from ..constants import EARTH_AGE, MYR, R_EARTH, YEAR
 from ..life.chemicals import (CARBON_DIOXIDE, COUNT, HYDROGEN, IRON, METHANE, ORGANIC, OXYGEN, PHOSPHATE, SULPHATE,
                               SULPHIDE)
-from .climate import CLOUDS, CO2_EARTH, EARTH_LAND, VOLCANIC_CO2, frozen_share, sunlight_by_band
+from ..sky import dark_spells
+from .climate import CLOUDS, CO2_EARTH, EARTH_LAND, VOLCANIC_CO2, X, frozen_share, sunlight_by_band
 from .interior import radiogenic_per_kg
 
 EARTH_CRUST = 20e9               # m3/yr of new sea floor
@@ -122,7 +123,8 @@ class Chemistry:
             place["loss"] = place["loss"][:PHOSPHATE] + [KEPT] + place["loss"][PHOSPHATE + 1:]
             place["inflow"][PHOSPHATE] = KEPT * IN_ROCK * place["volume"]
         if p.star:
-            places += self._sunlit(state, places[0])
+            places += self._sunlit(state, places[0]) if state.sunlight > 0 else [
+                self._place(name, 273.0, 0.0, 0.0, [0.0] * COUNT) for name in HABITATS[3:]]
         for place in places[:4]:
             place["weight"] = BUOYED * p.gravity
         state.habitats = places
@@ -177,7 +179,12 @@ class Chemistry:
         place = self._place("sunlit water", warm, volume, MIXING * opening * p.area if volume else 0.0, inflow)
         place.update(loss=loss, air=air, lit_area=opening * p.area, sinking=SINKING, death=TURNOVER, buried=buried,
                      air_scale=air_moles / DISSOLVES[OXYGEN] / 1e12 / size)
+        spells = dark_spells(p.star["sky"], p.star["tilt"], p.star["day"], X, state.time / YEAR)
+        weight = clear / clear.sum()
+        shares = (weight[:, None] * spells[:, :, 0]).sum(axis=0)
+        lengths = (weight[:, None] * spells[:, :, 0] * spells[:, :, 1]).sum(axis=0) / np.maximum(shares, 1e-12)
         for one in (place, ground):
+            one["spells"] = [[float(a), float(b)] for a, b in zip(shares, lengths)]
             one["light"] = state.sunlight / 4 * VISIBLE * (1 - CLOUDS) * float((clear * self.share).sum() / clear.sum())
         return [place, ground]
 

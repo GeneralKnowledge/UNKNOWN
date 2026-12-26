@@ -117,7 +117,7 @@ export function createLife(about, goTo, airAt) {
     if (f.cells > 1.5) rows.push(['Each cell', `${length(f.radius * 2)} across`]);
     if (f.speed > 1e-6) rows.push(['Speed', `${length(f.speed)} a second`]);
     rows.push(['Works best at', `${f.suits} °C`], ['Lived', `${years(s.born)} to ${s.died == null ? 'the end' : years(s.died)}`], ['Most alive at once', mass(s.peak)]);
-    const words = { mouth: 'a mouth', sensor: 'senses', armour: 'armour', folds: s.home === LAND || place === LAND ? 'folds to breathe with' : 'gills', frame: 'a stiff frame', skin: 'a tight skin', swimmer: 'something to move with', intake: 'pores that take food in' };
+    const words = { mouth: 'a mouth', sensor: 'senses', armour: 'armour', folds: s.home === LAND || place === LAND ? 'folds to breathe with' : 'gills', frame: 'a stiff frame', skin: 'a tight skin', rest: 'a way to sleep through the dark', swimmer: 'something to move with', intake: 'pores that take food in' };
     const has = Object.keys(words).filter((k) => f.parts[k]).map((k) => words[k]);
     if (f.lights.length) has.unshift('pigments');
     const dl = el('dl');

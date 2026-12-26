@@ -8,7 +8,10 @@ when it is warm (Walker, Hays & Kasting 1981).
 
 Methane that life gives off adds warmth.
 
-Not included: seasons, other greenhouse gases, change of the star's colour,
+Where the light swings over years, because the orbit is oval or another star comes and goes, the temperatures are carried
+through whole rounds of the strongest such swing. When a star is lost, air freezes out and the surface is left with the heat from inside.
+
+Not included: seasons in temperature, other greenhouse gases, change of the star's colour,
 planets that always keep one face to their star, clouds that react to climate.
 """
 
@@ -18,11 +21,12 @@ import numpy as np
 from numba import njit
 
 from ..constants import GAS, MYR, YEAR
-from .surface import vapour_pressure
+from ..sky import daily_light
+from .surface import Surface, frozen_out, vapour_pressure
 
 BANDS = 18
 X = np.linspace(-1, 1, 2 * BANDS + 1)[1::2]      # sine of latitude at the middle of each band
-EARTH_SUNLIGHT = 1361.0        # W/m2
+HEAT = 8.0                     # W yr/m2/K that the top of the sea stores
 EARTH_AIR = 1.0e4              # kg/m2
 FREEZING = 271.0               # K, sea water
 CLOUDS = 0.184                 # share of sunlight clouds send back, matched to Earth
@@ -41,6 +45,7 @@ CO2_MOLAR = 0.044
 WET_LIMIT = 340.0              # K, water vapour reaches the top of the air (Kasting 1988)
 FROST_LIMIT = 5.0         # bar. Dry ice is heavier than water ice: more than this sinks through the shell and stays on the sea floor. Assumed
 SUBSTEP = 0.5 * MYR
+SWING_STEPS = 24
 TOP = 350.0                    # K, end of the fit below
 RUNAWAY = 330.0                # K; hotter than this with no more CO2 than Earth has, sunlight alone boils the oceans
 STEAM = 1500.0                 # K, stands for "all water is steam over glowing rock"; not worked out
@@ -95,64 +100,82 @@ def frozen_share(temperature):
 
 
 @njit(cache=True)
+def _advance(t, step, sunlight, land, co2, scatter, spreading, thin, thick, extra, work):
+    """Carry the temperatures `t` through `step` years, in place. Returns the largest change."""
+    n, width = len(t), 2.0 / len(t)
+    upper, lower, middle, right = work[0], work[1], work[2], work[3]
+    for i in range(n):
+        ice = frozen_share(t[i])
+        ground = ice * ICE_ALBEDO + (1 - ice) * (land * LAND_ALBEDO + (1 - land) * OCEAN_ALBEDO)
+        back = scatter + (1 - scatter) ** 2 * ground / (1 - scatter * ground)
+        clear = radiated(t[i], co2, thin, thick)
+        slope = max(0.5, (radiated(t[i] + 1, co2, thin, thick) - clear))
+        edge_low, edge_high = -1 + i * width, -1 + (i + 1) * width
+        down = spreading * (1 - edge_low ** 2) / width ** 2 if i > 0 else 0.0
+        up = spreading * (1 - edge_high ** 2) / width ** 2 if i < n - 1 else 0.0
+        clouds = CLOUD_GREENHOUSE * min(1.0, max(0.0, clear / 250.0))
+        lower[i], upper[i] = -down, -up
+        middle[i] = HEAT / step + slope + down + up
+        right[i] = HEAT / step * t[i] + sunlight[i] * (1 - back) - (clear - clouds) + extra + slope * t[i]
+    for i in range(1, n):
+        w = lower[i] / middle[i - 1]
+        middle[i] -= w * upper[i - 1]
+        right[i] -= w * right[i - 1]
+    change = 0.0
+    after = 0.0
+    for i in range(n - 1, -1, -1):
+        after = (right[i] - (upper[i] * after if i < n - 1 else 0.0)) / middle[i]
+        after = min(TOP, max(60.0, after))
+        change = max(change, abs(after - t[i]))
+        t[i] = after
+    return change
+
+
+@njit(cache=True)
 def balance(start, sunlight, land, co2, scatter, spreading, thin, thick, extra=0.0):
     """Temperatures that settle from `start`, K. `extra` is heat held in by other gases, W/m2."""
-    n = len(start)
-    t = start.copy()
-    step, heat = 4.0, 8.0                      # years, W yr/m2/K
-    width = 2.0 / n
-    upper, lower, middle, right = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
+    t, work = start.copy(), np.zeros((4, len(start)))
     for _ in range(400):
-        for i in range(n):
-            ice = frozen_share(t[i])
-            ground = ice * ICE_ALBEDO + (1 - ice) * (land * LAND_ALBEDO + (1 - land) * OCEAN_ALBEDO)
-            back = scatter + (1 - scatter) ** 2 * ground / (1 - scatter * ground)
-            clear = radiated(t[i], co2, thin, thick)
-            slope = max(0.5, (radiated(t[i] + 1, co2, thin, thick) - clear))
-            edge_low, edge_high = -1 + i * width, -1 + (i + 1) * width
-            down = spreading * (1 - edge_low ** 2) / width ** 2 if i > 0 else 0.0
-            up = spreading * (1 - edge_high ** 2) / width ** 2 if i < n - 1 else 0.0
-            clouds = CLOUD_GREENHOUSE * min(1.0, max(0.0, clear / 250.0))
-            lower[i], upper[i] = -down, -up
-            middle[i] = heat / step + slope + down + up
-            right[i] = heat / step * t[i] + sunlight[i] * (1 - back) - (clear - clouds) + extra + slope * t[i]
-        for i in range(1, n):
-            w = lower[i] / middle[i - 1]
-            middle[i] -= w * upper[i - 1]
-            right[i] -= w * right[i - 1]
-        change = 0.0
-        after = 0.0
-        for i in range(n - 1, -1, -1):
-            after = (right[i] - (upper[i] * after if i < n - 1 else 0.0)) / middle[i]
-            after = min(TOP, max(60.0, after))
-            change = max(change, abs(after - t[i]))
-            t[i] = after
-        if change < 1e-3:
+        if _advance(t, 4.0, sunlight, land, co2, scatter, spreading, thin, thick, extra, work) < 1e-3:
             break
     return t
 
 
+@njit(cache=True)
+def through_swings(start, sunlight, series, period, land, co2, scatter, spreading, thin, thick, extra=0.0):
+    """Mean, lowest and highest temperatures once light that rises and falls as `series` over `period` years has run
+    for so long that every round is like the last. What the sea stores evens out what is quick."""
+    t, work, n, places = start.copy(), np.zeros((4, len(start))), len(series), len(start)
+    mean, low, high, lit = start.copy(), start.copy(), start.copy(), start.copy()
+    for _ in range(80):
+        before = mean.copy()
+        for i in range(places):
+            mean[i], low[i], high[i] = 0.0, t[i], t[i]
+        for k in range(n):
+            for i in range(places):
+                lit[i] = sunlight[i] * series[k]
+            _advance(t, period / n, lit, land, co2, scatter, spreading, thin, thick, extra, work)
+            for i in range(places):
+                mean[i] += t[i] / n
+                low[i], high[i] = min(low[i], t[i]), max(high[i], t[i])
+        moved = 0.0
+        for i in range(places):
+            moved = max(moved, abs(mean[i] - before[i]))
+        if moved < 0.02:
+            break
+    return mean, low, high
+
+
 def sunlight_by_band(tilt):
     """Yearly mean sunlight in each band, relative to the planet's mean; `tilt` in degrees."""
-    season = np.linspace(0, 2 * math.pi, 360, endpoint=False)
-    sun = np.arcsin(math.sin(math.radians(tilt)) * np.sin(season))
-    lat = np.arcsin(X)[:, None]
-    half_day = np.arccos(np.clip(-np.tan(lat) * np.tan(sun), -1, 1))
-    daily = (half_day * np.sin(lat) * np.sin(sun) + np.cos(lat) * np.cos(sun) * np.sin(half_day)) / math.pi
-    share = daily.mean(axis=1)
+    share = daily_light(tilt, X).mean(axis=1)
     return share / share.mean()
-
-
-def luminosity(mass, years):
-    """Brightness of a star over its life, in Suns now. The brightening is Gough (1981), run faster for
-    heavier stars."""
-    now = mass**3.9 if mass > 0.43 else 0.23 * mass**2.3 * (0.43**1.6 / 0.23)
-    return now / (1 + 0.4 * (1 - years / (4.57e9 * mass**-2.5)))
 
 
 class Climate:
     writes = ("surface_temperature", "ice_top_temperature", "pressure", "gases", "frosts", "sunlight",
-              "band_temperatures", "ice_cover", "co2", "outgassing", "weathering", "floor_weathering", "land", "water_lost", "freezes")
+              "band_temperatures", "ice_cover", "co2", "outgassing", "weathering", "floor_weathering", "land", "water_lost", "freezes",
+              "band_lows", "band_highs")
 
     def __init__(self, planet):
         self.planet = planet
@@ -174,8 +197,20 @@ class Climate:
         return max(0.0, 1 - (self.planet.water - state.water_lost) / self.relief)
 
     def _sunlight(self, state):
-        star = self.planet.star
-        return EARTH_SUNLIGHT * luminosity(star["mass"], star["age"] + state.time / YEAR) / star["distance"] ** 2
+        return self.planet.star["sky"].light(state.time / YEAR)
+
+    def _swung(self, state, temperatures):
+        """The same climate with the coming and going of the light: (mean, lowest, highest) for each band."""
+        swings = [s for s in self.planet.star["sky"].swings(state.time / YEAR) if np.ptp(s[1]) > 0.1 and s[0] > 0.3]
+        if not swings or temperatures.mean() >= RUNAWAY:
+            return temperatures, temperatures, temperatures
+        # Of several swings the one that moves temperatures most; the sea evens out those shorter than a few years.
+        period, series = max(swings, key=lambda s: np.ptp(s[1]) * min(1.0, s[0] / 5.0))
+        series = series.reshape(SWING_STEPS, -1).mean(axis=1)
+        co2 = min(state.co2, self._holds(state))
+        scatter = 1 - (1 - CLOUDS) * (1 - self._haze(co2))
+        return through_swings(temperatures, self._sunlight(state) / 4 * self.share, series, period, self._land(state), co2,
+                              scatter, self.spreading, THIN, THICK, methane_warming(state.methane, co2))
 
     def _settle(self, state, co2):
         # Only as much CO2 stays in the air as the coldest place can hold.
@@ -236,7 +271,23 @@ class Climate:
         sea = max(0.0, state.ocean_depth) * p.area * (2.0 * math.sqrt(co2 / CO2_EARTH) + 40.0 * co2)
         return air + sea
 
+    def _dark(self, state):
+        """The star is gone: only heat from inside is left, and the air falls as snow."""
+        columns = {gas: state.gases.get(gas, 0.0) + state.frosts.get(gas, 0.0) for gas in {**state.gases, **state.frosts}}
+        cold = Surface(self.planet).temperature_for(state.heat_flux)
+        state.gases, state.frosts, depth = frozen_out(columns, cold, self.planet.gravity)
+        state.pressure = sum(state.gases.values()) * self.planet.gravity
+        state.surface_temperature = cold
+        state.ice_top_temperature = Surface.under_frost(cold, state.heat_flux, depth)
+        state.band_temperatures = state.band_lows = state.band_highs = [cold] * BANDS
+        state.freezes += state.ice_cover < 0.999
+        state.ice_cover, state.sunlight = 1.0, 0.0
+        state.outgassing, state.weathering, state.floor_weathering = self.outgassing(state), 0.0, 0.0
+
     def step(self, state, dt):
+        if self._sunlight(state) == 0:
+            self._dark(state)
+            return
         left = dt
         if dt == 0:
             self._update(state, 0.0, self._settle(state, state.co2))
@@ -280,6 +331,8 @@ class Climate:
         if temperatures.mean() > RUNAWAY and self._boils(state):
             temperatures = np.full(BANDS, STEAM)
         p, frozen_before = self.planet, state.ice_cover >= 0.999
+        temperatures, lows, highs = self._swung(state, temperatures)
+        state.band_lows, state.band_highs = [float(t) for t in lows], [float(t) for t in highs]
         state.band_temperatures = [float(t) for t in temperatures]
         state.surface_temperature = float(temperatures.mean())
         state.ice_top_temperature = state.surface_temperature
@@ -304,7 +357,8 @@ class Climate:
         state.water_lost = min(p.water, state.water_lost + wet * 2.7e6 * dt / (1000 * MYR))
 
     def limit(self, state):
-        return 10 * MYR
+        left = self.planet.star["sky"].leaves * YEAR - state.time
+        return min(10 * MYR, left) if left > 0 else 10 * MYR
 
 
 def EARTH_RATE(warmth):

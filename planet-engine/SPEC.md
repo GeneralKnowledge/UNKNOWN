@@ -10,8 +10,8 @@ Underneath is the Planetary Evolution Engine: it takes one planet's starting con
 
 | Layer | Does | Status |
 | --- | --- | --- |
-| Stellar systems | Stars, their light, their orbits | One star or none. Double and triple stars *planned* |
-| Planetary systems | Planets, moons, orbits, collisions | One planet or moon at a time. A giant planet kneads its moon |
+| Stellar systems | Stars, their light, their orbits | None to three stars, checked for orbits that last. A star can be lost |
+| Planetary systems | Planets, moons, orbits, collisions | One planet or moon at a time, on a round or an oval path. A giant planet kneads its moon |
 | Planet physics | Interior, surface, water, ice, air, climate | Built, first versions |
 | Habitats and chemistry | Five kinds of places, what reaches them, what reacts | Built. Air as a place to live and land with height *planned* |
 | Biosphere | Origin, mutation, evolution, ecology, extinction | Built, one tree of life on a planet |
@@ -24,7 +24,7 @@ Each layer knows only the ones below it. The engine cannot tell that it is part 
 
 ## Scenarios
 
-A scenario is a file of circumstances with room to vary: "a planet without a star, 0.2 to 5 Earth masses, water 3 to 100 km deep". It never asks for a kind of life. Nine run today. Six more are written down with the physics they wait for: the planet that loses its star, two suns, three suns, twin worlds, the collision of two kinds of life, and the mountain world. One of the nine, "Anything goes", draws as widely as the engine allows.
+A scenario is a file of circumstances with room to vary: "a planet without a star, 0.2 to 5 Earth masses, water 3 to 100 km deep". It never asks for a kind of life. Twelve run today. Three more are written down with the physics they wait for: twin worlds, the collision of two kinds of life, and the mountain world. One of the twelve, "Anything goes", draws as widely as the engine allows.
 
 Every planet passes the engine's own physics check. A refused draw is kept with its reason and rolled again. A request in plain words works too (`python -m laboratory ask "..."`): fixed phrases stand for settings, and the answer lists what was assumed and what the engine cannot do yet.
 
@@ -71,7 +71,26 @@ What this cannot see: anything the engine does not record, and behaviour, which 
 
 ## The first universe
 
-UNIVERSERESULT
+Fifty worlds were chosen from 200 candidates and run three times each, 150 histories of up to 4.5 billion years, with engine 0.7.0. It took about 70 minutes on four processor cores.
+
+| | |
+| --- | --- |
+| Histories in which life started | 71 of 150 |
+| Worlds where it started every time, sometimes, never | 19, 9, 22 |
+| Life learned to feed on light | 59 histories |
+| Creatures large enough to see | 45 |
+| Creatures on land large enough to see | 5 |
+| Creatures of a metre or more | 3 |
+| All life died out at some point | 13. It started again from nothing in 1 |
+
+What the laboratory pointed at:
+
+- **World 45 had three different fates.** A heavy, bright planet of a short-lived star, chosen only for being unlike the others. With the same planet and other luck, one history stayed microbial, one reached 3 cm, and one had creatures 2 m across on land, living on light. Its star boiled the oceans after 3.4 billion years each time.
+- **World 25** is a small moon under ice, kneaded by its giant. Life there took the step to a skin 39 separate times, and learned to breathe oxygen although ice covered all of it for over 1.5 billion years.
+- **World 05** is a dry world that was picked blindly. In one of its histories life died out and later began again from a new first cell. No other history did that.
+- **World 11** changed most: lines of descent moved between habitats 131 times.
+
+What to be careful about. Only 19 of the 50 worlds had life every time, and how readily life starts is a number nobody knows. Sixteen of the 50 are kneaded moons, because those differ most from each other; since then no scenario may take more than half again its equal share. "Large" follows from this engine's rules for bodies, which reward size where light is plentiful, and have not been checked against real ecology.
 
 ## Three rules
 
@@ -135,13 +154,23 @@ The surface is 18 belts of latitude of equal area. In each, sunlight that is not
 
 Volcanoes add carbon dioxide and weathering takes it out, faster when it is warm. Nothing tells the planet what temperature to have; that loop finds it. Four things are matched to today's Earth: clouds, the spread of heat, dry air, and the amounts from volcanoes and weathering. Earth's past is not matched.
 
+## More than one star, and none
+
+**Orbits.** A second or third star makes a close pair that the planet circles, or stands further out; its distance decides. Orbits that would not last are refused, with the limits that Holman and Wiegert (1999) found by simulation. The limit for a third star is a simple rule: at its nearest it must stay three times further away than the others ever part. Orbits then stay as they are. In reality they slowly change, and pull the planet's orbit along.
+
+**Light.** The light of all stars is added, averaged over the orbits, and each star brightens at its own pace. Where the light swings because the path is oval or a star comes near every few years, temperatures are carried through whole rounds of the strongest swing. The quick dance of a close pair, eclipses, and the colour of the stars are left out.
+
+**Nights and winters for life.** Each place has three rhythms of darkness: night, winter, and the coming and going of stars. What lives on light first uses what it has laid by, then its own body. A small cell gets through a night easily and a winter badly; a large body lasts longer. A new part, *rest*, shuts a body down in the dark. Nothing tells life to use it. How much can be laid by and how long falling asleep takes are assumptions.
+
+**Losing the star.** At a set moment the light ends. The air falls as snow, gas by gas, the sea freezes from the top, and only heat from inside is left. In first tests life near the surface ended within the first step, and life at the vents or in the rock went on, as long as liquid water touched them. What throws the star out, and what its passing does to the orbit, is not simulated.
+
 ## Ice with holes, and moons that are kneaded
 
 **Holes in the ice.** On a planet frozen from pole to pole, light normally reaches no water. Volcanoes change that. Holding ice to a metre thick takes as much heat as a metre of ice conducts, so the open share follows from the magma that comes up. The deeper the water, the more of that heat spreads out before it reaches the ice (an assumption: a third is left after 3 km at Earth's gravity). Ice that flows in from the sides is not counted, so the holes are more likely too large than too small. Isfell keeps about one part in 6,000 of its surface open, and life learned to use the light there in 5 of 13 runs.
 
 **Kneading.** A moon on an uneven orbit is squeezed and released on every lap. The heat follows the standard formula for a moon that keeps one face to its planet, with rock that yields by Andrade's law. The soft layer that does most of the rubbing is matched to Io: the engine gives 1.0e14 W, the measured amount. How uneven the orbit gets, and how slowly that swings, belong to the settings file. Moons that would be torn apart or pulled away by the star are refused. Tides in the sea and in the ice, and the orbit losing energy, are left out.
 
-Left out of the climate: seasons, planets that keep one face to their star, the colour of other stars, and clouds that react to climate.
+Left out of the climate: temperatures through the seasons, planets that keep one face to their star, the colour of other stars, and clouds that react to climate.
 
 ## The three experiments
 
@@ -209,9 +238,8 @@ The page can run the engine itself, for a planet that a visitor sets up. `browse
 
 New physics, in this order. Each step makes waiting scenarios run.
 
-1. **Double and triple stars**, with orbits checked for stability, and starlight that changes within a year and over ages. Then a star that is lost.
-2. **Planets that keep one face to their star.**
-3. **Impacts and transfer between worlds**, and with it several trees of life on one planet.
-4. **Richer air and ground:** hydrogen that holds heat in, land with height, and air as a place to live.
+1. **Planets that keep one face to their star.** Several of today's planets of dim stars should already do so and do not.
+2. **Impacts and transfer between worlds**, and with it several trees of life on one planet.
+3. **Richer air and ground:** hydrogen that holds heat in, land with height, and air as a place to live.
 
 Alongside: what the engine lacks for Earth's freezes and oxygen.

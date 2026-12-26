@@ -7,7 +7,7 @@ Abbot & Switzer (2011). Freezing leaves salt behind, so a shrinking ocean gets s
 
 import math
 
-from ..constants import MYR, SIGMA, T_BACKGROUND
+from ..constants import MYR, SIGMA, T_BACKGROUND, YEAR
 
 ICE_DENSITY = 917.0
 WATER_DENSITY = 1000.0
@@ -56,7 +56,7 @@ class Water:
         """Steady shell thickness that lets out `flux`, its stiff part, and whether the rest churns."""
         if self.planet.fixed_surface_temperature:
             top = self.planet.fixed_surface_temperature
-        elif self.planet.star:
+        elif state.sunlight > 0:
             top = state.surface_temperature
         else:
             # The frost keeps its warming ratio while this step looks for the matching flux.
@@ -169,4 +169,7 @@ class Water:
         """Short steps while the first ice forms, then set by how fast the planet cools."""
         if self.planet.water <= 0:
             return 25 * MYR
+        gone = state.time - self.planet.star["sky"].leaves * YEAR if self.planet.star else -1.0
+        if 0 <= gone < 100 * MYR:                           # a new shell forms when the star is lost
+            return max(0.001 * MYR, 0.1 * gone)
         return max(0.001 * MYR, 0.1 * state.time) if state.time < 100 * MYR else 10 * MYR

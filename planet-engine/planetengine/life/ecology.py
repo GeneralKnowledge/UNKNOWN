@@ -59,6 +59,9 @@ WALL = 8e-9                     # m, thickness of a membrane with a thin wall
 JELLY, STIFF = 100.0, 2e6       # Pa, weight per area that soft tissue bears, and tissue full of frame squared
 DRYING, BURNING = 50.0, 100.0   # per year, deaths of bare cells in dry air and in raw ultraviolet. Assumed
 SEAL = 0.003                    # amount of skin that halves both
+FUEL = 20.0                     # kJ per mol of carbon that a body can lay by in the light, a fifth of its weight in sugar or fat
+FALLING_ASLEEP = 0.03           # years it takes to shut down and start again; shorter nights cannot be slept through this way
+RESTFUL = 0.02                  # amount of `rest` that shuts down half of a body
 GASES = np.array([HYDROGEN, METHANE, OXYGEN, CARBON_DIOXIDE])
 
 _DONOR = np.array(DONORS, dtype=np.float64)
@@ -70,7 +73,7 @@ def arrays(genomes):
     count = len(genomes)
     pairs = np.full((count, MAX_REACTIONS, 2), -1, dtype=np.int64)
     amounts = np.zeros((count, MAX_REACTIONS))
-    traits = np.zeros((count, 15))
+    traits = np.zeros((count, 16))
     lights = np.zeros((count, MAX_LIGHT, 3))     # donor, stages, amount
     for i, genome in enumerate(genomes):
         slot = lit = 0
@@ -86,7 +89,7 @@ def arrays(genomes):
         traits[i] = (genome["radius"], genome["suits"], b["body_radius"], b["intake"], b["mouth"],
                      b["speed"], b["sensor"], b["armour"], b["glue"],
                      amounts[i].sum() + lights[i, :, 2].sum(), b["folds"], b["frame"], b["skin"], b["long"],
-                     b["cells"] ** -0.25)       # Kleiber: large bodies live slower, by the fourth root of their mass
+                     b["cells"] ** -0.25, b["rest"])       # Kleiber: large bodies live slower, by the fourth root of their mass
     return pairs, amounts, traits, lights
 
 
@@ -156,8 +159,8 @@ def rust(stock, volume, room, air_scale, net):
 @njit(cache=True)
 def upkeep(traits, i, thrift, weight):
     """kJ per mol of carbon per year to stay alive, and the share of the cell taken by extra machinery."""
-    r, _, big, intake, mouth, speed, sensor, armour, glue, engines, folds, frame, skin, long, slow = traits[i]
-    machinery = engines + intake + mouth + sensor + armour + 0.01 * glue + folds + frame + skin
+    r, _, big, intake, mouth, speed, sensor, armour, glue, engines, folds, frame, skin, long, slow, rest = traits[i]
+    machinery = engines + intake + mouth + sensor + armour + 0.01 * glue + folds + frame + skin + rest
     # The genome and its readers take the same room in any cell. Membrane and wall take room with the surface, which a long
     # shape has more of; in a body only the outer cells feel that shape. (slow is cells^-0.25)
     fixed = (1.0e-7 / r) ** 3 + 3 * WALL / r * (1 + (long ** (1 / 3) - 1) * slow ** (4 / 3))
@@ -168,6 +171,22 @@ def upkeep(traits, i, thrift, weight):
         move += 0.5 * 1000.0 * 0.4 * speed**3 * 0.75 / (big * CARBON_DENSITY) / 0.25 * long ** (-2 / 3)
     height = big * long ** (2 / 3) * 1000.0 * weight / (JELLY + STIFF * frame * frame)      # against what it can bear
     return thrift * slow * (1 + 3 * machinery + fixed + height**4) + move * SECONDS / 1e3, machinery + fixed
+
+
+@njit(cache=True)
+def in_the_dark(rest, cost, spells):
+    """Share of the time that a species sleeps, and share that it goes hungry for want of light.
+
+    A body lives on what it has laid by for as long as that lasts, and after that on its own substance. Cells of a
+    kind that can shut down do so when the dark lasts longer than shutting down takes."""
+    asleep, hungry, depth = 0.0, 0.0, rest / (rest + RESTFUL)
+    lasts = FUEL / max(cost, 1e-9)
+    for q in range(len(spells)):
+        share, length = spells[q]
+        asleep += depth * share * length / (length + FALLING_ASLEEP)
+        hungry += share * length / (length + lasts)
+    asleep = min(asleep, 0.99)
+    return asleep, min(1.0, hungry) * (1 - depth)
 
 
 @njit(cache=True)
@@ -204,21 +223,23 @@ def _bite(traits, j, big):
 
 
 @njit(cache=True)
-def facts_of(pairs, traits, temperature, volume, death, dry, glare, weight, thrift, _DONOR):
+def facts_of(pairs, traits, temperature, volume, death, dry, glare, weight, thrift, spells, _DONOR):
     """All that depends on the genomes and the place but not on how much there is of anything, worked out once.
 
     Per species: cost of living, room left in the cell, exchange with the water, speed of its chemistry, share lost each
-    year, most that it can swallow. And for each pair, the share of its food an eater meets for each mol of it.
+    year, most that it can swallow, share of the time awake, share hungry in the dark. And for each pair, the share of its food an eater meets for each mol of it.
     """
     L = len(traits)
-    facts, bites = np.zeros((L, 6)), np.zeros((L, L))
+    facts, bites = np.zeros((L, 8)), np.zeros((L, L))
     for i in range(L):
         big, mouth, speed, sensor, slow = traits[i, 2], traits[i, 4], traits[i, 5], traits[i, 6], traits[i, 14]
         cost, taken = upkeep(traits, i, thrift, weight)
         free = max(0.0, 1.0 - taken)
         speedup = warmth(temperature, traits[i, 1]) * slow
-        facts[i] = np.array([cost, free, exchange_of(traits, i), speedup, death * slow + harm(traits, i, dry, glare),
-                             TOP_SPEED_OF_EATING * mouth * speedup * free])      # swallowed carbon per carbon per year
+        asleep, hungry = in_the_dark(traits[i, 15], cost, spells)
+        awake = 1 - asleep
+        facts[i] = np.array([cost * awake, free, exchange_of(traits, i) * awake, speedup, (death * slow + harm(traits, i, dry, glare)) * awake,
+                             TOP_SPEED_OF_EATING * mouth * speedup * free * awake, awake, hungry])      # swallowed carbon per carbon per year
         burns = False
         for k in range(pairs.shape[1]):
             if pairs[i, k, 0] >= 0 and int(_DONOR[pairs[i, k, 0], 0]) == ORGANIC:
@@ -297,7 +318,7 @@ def rates(biomass, stock, pairs, amounts, lights, facts, bites, temperature, vol
     # faster than it grows.
     for i in range(L):
         b = biomass[i]
-        cost, free, reach, speedup, lost, _ = facts[i]
+        cost, free, reach, speedup, lost, _, awake, hungry = facts[i]
         shine = shines[i]
         power, food, best, burn = 0.0, 0.0, 0.0, 0.0
         drawn, breathed = np.zeros(K), np.zeros(K)     # how much each reaction counts for building, for burning prey
@@ -319,7 +340,7 @@ def rates(biomass, stock, pairs, amounts, lights, facts, bites, temperature, vol
             gained, drive = gain_of[d, a], drive_of[d, a]
             if drive == 0.0:
                 continue
-            top = amounts[i, k] * free * TOP_SPEED_OF_REACTIONS * speedup * drive
+            top = amounts[i, k] * free * TOP_SPEED_OF_REACTIONS * speedup * drive * awake
             cd, ca = int(_DONOR[d, 0]), int(_ACCEPTOR[a, 0])
             supply = drive * reach * least(near[cd] * _DONOR[d, 2], near[ca] * _ACCEPTOR[a, 2])
             rate = top * supply / (top + supply + 1e-30)  # electrons per molC per year
@@ -342,6 +363,9 @@ def rates(biomass, stock, pairs, amounts, lights, facts, bites, temperature, vol
             else:
                 food += rate / _DONOR[d, 2]
                 net[PHOSPHATE] += n / _DONOR[d, 2] / CARBON_PER_PHOSPHORUS
+
+        if hungry > 0 and lights[i, 0, 2] > 0:         # in long darkness, what lives on light burns itself to stay alive
+            lost += hungry * max(0.0, cost - power) / BUILD_FROM_FOOD
 
         best = best / burn if burn > 0 else 0.0
         photons = 0.0
@@ -492,7 +516,7 @@ def _back(a, order, x):
 
 @njit(cache=True)
 def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, room, exchange, inflow, loss, light, lit_area,
-          sinking, buried, death, air_scale, dry, glare, weight, thrift, dt, _DONOR, _ACCEPTOR):
+          sinking, buried, death, air_scale, dry, glare, weight, spells, thrift, dt, _DONOR, _ACCEPTOR):
     """Carry life and water chemistry through `dt` years together. Changes biomass (habitat by species) and stock
     (habitat by chemical, mol/m3).
 
@@ -511,9 +535,9 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
     rain, rained, usual = np.zeros(H), np.zeros(H), np.zeros((H, COUNT))
     n = L + COUNT
     mark, marked, fallen = stock.copy(), 0.0, np.zeros(H)
-    facts, bites = np.zeros((H, L, 6)), np.zeros((H, L, L))
+    facts, bites = np.zeros((H, L, 8)), np.zeros((H, L, L))
     for h in range(H):
-        facts[h], bites[h] = facts_of(pairs, traits, temperature[h], volume[h], death[h], dry[h], glare[h], weight[h], thrift, _DONOR)
+        facts[h], bites[h] = facts_of(pairs, traits, temperature[h], volume[h], death[h], dry[h], glare[h], weight[h], thrift, spells[h], _DONOR)
     while done < dt and steps < MOST_STEPS:
         steps += 1
         tau = min(tau, dt - done)
@@ -746,7 +770,7 @@ def settle(genomes, biomass, habitats, thrift, dt):
         found = solve(
             some, water, *packed, temperature[part], volume[part], room[part], np.zeros(1) if part[0] != OPEN else exchange[part],
             inflow[part] + swap * sea, loss[part] + swap / room[part],
-            *(column(x)[part] for x in ("light", "lit_area", "sinking", "buried", "death", "air_scale", "dry", "glare", "weight")),
+            *(column(x)[part] for x in ("light", "lit_area", "sinking", "buried", "death", "air_scale", "dry", "glare", "weight", "spells")),
             thrift, float(dt), _DONOR, _ACCEPTOR)
         biomass[part], stock[part] = some, water
         growth[part], fed[part], hunted[part], rain[part] = found[:4]
@@ -764,12 +788,12 @@ def look(genomes, biomass, habitats, thrift):
     """Growth of each species in each habitat as things stand, nothing moved."""
     biomass, stock, packed, temperature, volume, room, column, order = _columns(genomes, biomass, habitats)
     light, area, sinking, death, scale = (column(x) for x in ("light", "lit_area", "sinking", "death", "air_scale"))
-    dry, glare, weight = (column(x) for x in ("dry", "glare", "weight"))
+    dry, glare, weight, spells = (column(x) for x in ("dry", "glare", "weight", "spells"))
     count = len(genomes)
     growth = np.zeros((len(habitats), count))
     pairs, amounts, traits, lights = packed
     for h in range(len(habitats)):
-        facts, bites = facts_of(pairs, traits, temperature[h], volume[h], death[h], dry[h], glare[h], weight[h], thrift, _DONOR)
+        facts, bites = facts_of(pairs, traits, temperature[h], volume[h], death[h], dry[h], glare[h], weight[h], thrift, spells[h], _DONOR)
         rates(biomass[h], stock[h], pairs, amounts, lights, facts, bites, temperature[h], volume[h], room[h], light[h], area[h],
               sinking[h], scale[h], dry[h], growth[h], np.zeros(COUNT), np.zeros((count, MAX_REACTIONS + MAX_LIGHT)),
               np.zeros(count), _DONOR, _ACCEPTOR)

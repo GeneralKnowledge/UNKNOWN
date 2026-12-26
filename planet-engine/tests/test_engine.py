@@ -184,3 +184,9 @@ def test_no_number_ever_goes_bad():
         for s in run("nereid", seed, samples=60).samples:
             assert all(math.isfinite(v) for v in s.values() if isinstance(v, float))
             assert s["ocean_depth"] >= 0 and s["ice_thickness"] >= 0 and s["deep_ice"] >= 0
+
+
+def test_life_that_is_given_takes_hold_at_once():
+    given = spec("earth")
+    given["planet"]["biology"]["initial_life"], given["planet"]["simulation"]["duration_years"] = True, 1e6
+    assert Simulation(planets.build(given, 1)).run(samples=10).final.lineages

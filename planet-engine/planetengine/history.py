@@ -72,6 +72,8 @@ class Historian:
                 once("sealed", "Dense ice already covers the sea floor and keeps the ocean off the rock")
             if new.surface_temperature > 647:
                 once("steam", "It is so hot that all the water is steam")
+        if old is not None and old.sunlight > 0 and new.sunlight == 0:
+            once("star leaves", "The star is gone. No light falls on the planet any more, and its air begins to fall as snow")
         frozen = [gas for gas, column in new.frosts.items()
                   if column > 0.5 * (column + new.gases[gas]) and f"frost {gas}" not in self.seen]
         if frozen:

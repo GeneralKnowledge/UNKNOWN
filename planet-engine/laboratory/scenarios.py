@@ -1,7 +1,7 @@
 """Scenarios: circumstances with room to vary. Rolling one gives a planet, and physics decides whether it may exist.
 
 In a scenario file any setting of a planet may be a value, {from, to} for an even draw, {from, to, log: true} for an
-even draw over sizes, or {one_of: [...]}. Three kinds of chance are kept apart:
+even draw over sizes, or {one_of: [...]}. `orbit.light`, in place of a distance, is how much light arrives, 1 for Earth. Three kinds of chance are kept apart:
   experiment  which circumstances are tried: scenario and settings
   world       the numbers of this planet that science does not pin down (simulation.random_seed)
   evolution   origins and mutations, everything that happens to life (simulation.evolution_seed)
@@ -15,6 +15,7 @@ from pathlib import Path
 import yaml
 
 from planetengine import planet
+from planetengine.sky import luminosity, steady
 
 FOLDER = Path(__file__).resolve().parent.parent / "scenarios"
 COMMON = {"biology": {"abiogenesis_enabled": True, "evolution_enabled": True}, "simulation": {"duration_years": 4.5e9}}
@@ -48,15 +49,35 @@ def merged(base, more):
     return out
 
 
+def _distance_for(light, orbit):
+    """Where the planet must circle to get `light` times what Earth gets from the sun, halfway through the stars' quiet
+    years, when the light of all stars is counted. Stars closer in than that shine together with the main one."""
+    def glow(mass):
+        return luminosity(mass, 0.4 * steady(mass))
+
+    others = [orbit[k] for k in ("second_star", "third_star") if orbit.get(k)]
+    distance = math.sqrt(glow(orbit["star_mass"]) / light)
+    for _ in range(5):
+        near = glow(orbit["star_mass"]) + sum(glow(s["mass"]) for s in others if s["separation"] < distance)
+        far = sum(glow(s["mass"]) / s["separation"] ** 2 for s in others if s["separation"] >= distance)
+        distance = math.sqrt(near / max(light - far, 0.1 * light))
+    return distance
+
+
 def roll(scenario, rng):
     """One planet from a scenario. Settings that depend on each other are finished here: air adds up to one."""
     spec = _drawn(merged(COMMON, scenario["planet"]), rng)
     air = spec.setdefault("atmosphere", {})
     air["nitrogen"] = max(0.0, round(1 - sum(v for k, v in air.items() if k not in ("pressure_bar", "nitrogen")), 6))
     star = spec.get("orbit", {})
+    if "light" in star:
+        star["stellar_distance"] = float(f"{_distance_for(star.pop('light'), star):.4g}")
     if star.get("type") == "star":          # heavy stars burn out early, so the run may have to be shorter
-        steady = 1e10 * float(star.get("star_mass", 1.0)) ** -2.5
-        spec["simulation"]["duration_years"] = float(f"{min(spec['simulation']['duration_years'], 0.95 * steady - star.get('star_age', 0)):.3g}")
+        masses = [float(star.get("star_mass", 1.0))] + [float(star[k]["mass"]) for k in ("second_star", "third_star") if star.get(k)]
+        length = spec["simulation"]["duration_years"]
+        if not star.get("star_leaves_after_years"):
+            length = min(length, 0.95 * steady(max(masses)) - star.get("star_age", 0))
+        spec["simulation"]["duration_years"] = float(f"{length:.3g}")
     return spec
 
 

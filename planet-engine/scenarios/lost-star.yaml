@@ -1,3 +1,12 @@
 name: The planet that loses its star
 question: Life has lived on sunlight for billions of years. Then the star is gone. What is left, and what does it turn into?
-waits_for: A star that can disappear during a run, and air rich in hydrogen that holds heat in
+planet:
+  physical: {mass_earth: {from: 0.5, to: 4, log: true}}
+  orbit:
+    type: star
+    star_mass: {from: 0.7, to: 1.1}
+    light: {from: 0.6, to: 1.2}
+    star_leaves_after_years: {from: 1.5e+9, to: 3.8e+9}
+  interior: {tectonic_activity: {one_of: [moderate, high]}, radiogenic_heat: {from: 0.8, to: 2.5}}
+  atmosphere: {pressure_bar: {from: 0.7, to: 8, log: true}, carbon_dioxide: {from: 0.0005, to: 0.1, log: true}}
+  hydrosphere: {ocean_depth_km: {from: 2, to: 25, log: true}}

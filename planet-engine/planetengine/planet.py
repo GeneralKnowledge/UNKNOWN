@@ -7,13 +7,14 @@ from dataclasses import dataclass, field
 import yaml
 
 from .constants import AU, CORE_DENSITY_RATIO, CORE_MASS_FRACTION, G, M_EARTH, M_JUPITER, M_SUN, R_EARTH
+from .sky import Impossible, Sky
 
 KNOWN = {
     "name": None,
     "description": None,
     "physical": {"mass_earth", "radius_earth", "surface_gravity", "magnetic_field"},
     "orbit": {"type", "stellar_distance", "orbital_period", "surface_temperature", "star_mass", "star_age",
-              "axial_tilt", "day_hours", "moon_of"},
+              "axial_tilt", "day_hours", "moon_of", "eccentricity", "second_star", "third_star", "star_leaves_after_years"},
     "interior": {"composition", "primordial_heat", "initial_mantle_temperature", "radiogenic_heat",
                  "core_state", "tectonic_activity", "tidal_flux", "constant_heat_flux"},
     "atmosphere": {"pressure_bar", "nitrogen", "carbon_dioxide", "methane", "other"},
@@ -109,16 +110,14 @@ def draw(seed):
 
 def _star(orbit, duration):
     """The sun and the planet's place beside it. Distance in astronomical units, star mass in Suns."""
-    distance, mass = orbit.get("stellar_distance"), float(orbit.get("star_mass", 1.0))
+    distance = orbit.get("stellar_distance")
     if not distance or distance <= 0:
         raise PlanetError("orbit type 'star' needs a stellar_distance in astronomical units")
-    if not 0.1 <= mass <= 1.5:
-        raise PlanetError("star_mass must lie between 0.1 and 1.5 Suns")
-    age, steady = float(orbit.get("star_age", 0.0)), 1e10 * mass**-2.5
-    if age + duration > steady:
-        raise PlanetError(f"a star of {mass} Suns burns steadily for {steady / 1e9:.1f} billion years only; "
-                          "shorten duration_years")
-    return {"mass": mass, "distance": float(distance), "age": age,
+    try:
+        sky = Sky(orbit, duration)
+    except Impossible as problem:
+        raise PlanetError(str(problem)) from None
+    return {"mass": sky.masses[0], "distance": sky.distance, "age": sky.age, "sky": sky,
             "tilt": float(orbit.get("axial_tilt", 23.4)), "day": float(orbit.get("day_hours", 24.0))}
 
 
@@ -133,7 +132,7 @@ def _host(moon, star, mass, radius):
         raise PlanetError("moon_of.eccentricity needs a lowest and a highest value, from 0 to 0.3")
     if distance * (1 - high) < 2.5 * radius * (heavy / mass) ** (1 / 3):
         raise PlanetError("this moon comes so close to its planet that the tides would tear it apart")
-    held = star["distance"] * AU * (heavy / (3 * star["mass"] * M_SUN)) ** (1 / 3)
+    held = star["distance"] * AU * (heavy / (3 * star["sky"].held_by * M_SUN)) ** (1 / 3)
     if distance * (1 + high) > 0.4 * held:
         raise PlanetError(f"the star would pull this moon away; it must stay within {0.4 * held / 1e9:.1f} million km")
     return {"mass": heavy, "distance": distance, "round": low, "stretched": high,

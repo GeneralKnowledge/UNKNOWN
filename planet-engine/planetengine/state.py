@@ -60,6 +60,10 @@ class WorldState:
     sunlight: float = q("W/m2", "calculated", "Sunlight at the planet's distance")
     band_temperatures: list = field(default_factory=list, metadata={
         "unit": "K", "trust": "modelled", "text": "Yearly mean temperature in bands of equal area, pole to pole"})
+    band_lows: list = field(default_factory=list, metadata={
+        "unit": "K", "trust": "modelled", "text": "Lowest temperature in each band as the light slowly comes and goes"})
+    band_highs: list = field(default_factory=list, metadata={
+        "unit": "K", "trust": "modelled", "text": "Highest temperature in each band as the light slowly comes and goes"})
     ice_cover: float = q("", "modelled", "Share of the surface under ice")
     co2: float = q("bar", "modelled", "Carbon dioxide in the air, with any that lies frozen")
     outgassing: float = q("mol/yr", "modelled", "Carbon dioxide from volcanoes")

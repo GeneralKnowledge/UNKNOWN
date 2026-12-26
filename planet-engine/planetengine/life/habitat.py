@@ -23,7 +23,9 @@ class Habitat:
     dry: float = 0.0         # how much of the time there is no water around; 0 under water
     glare: float = 0.0       # harsh ultraviolet light, 1 with nothing in the air to stop it
     weight: float = 0.3      # m/s2, what is left of gravity after buoyancy
+    spells: list = None      # rhythms of darkness: (share of the time that is dark, length of one dark spell in years)
     joined: bool = False     # life can be carried here from open water although no water flows back
 
     def __post_init__(self):
         self.air = self.air or [0.0] * len(self.stock)
+        self.spells = self.spells or [[0.0, 0.0]] * 3
