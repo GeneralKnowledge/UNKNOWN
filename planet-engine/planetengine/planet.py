@@ -71,12 +71,15 @@ class PlanetError(ValueError):
 
 
 def _founders(wanted):
-    """The creatures a planet starts with: none, all of our own list, some of them by name, or the reader's own."""
+    """The creatures a planet starts with: none, all of our own list, some of them by name, the reader's own, or `ours` and more."""
     if not wanted:
         return []
     ours = {one["name"]: one for one in FOUNDERS}
     chosen = list(ours.values()) if wanted is True else []
     for one in [] if wanted is True else wanted:
+        if one == "ours":
+            chosen += ours.values()
+            continue
         if isinstance(one, str) and one not in ours:
             raise PlanetError(f"no founder is called '{one}'; there are {', '.join(ours)}")
         chosen.append(ours[one] if isinstance(one, str) else one)

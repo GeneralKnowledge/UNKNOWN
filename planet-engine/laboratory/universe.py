@@ -67,7 +67,8 @@ class Universe:
             raise FileExistsError(f"{folder} already holds a universe")
         for part in ("paused", "histories"):
             (folder / part).mkdir(parents=True, exist_ok=True)
-        runnable = [s for s in scenarios.load_all().values() if "planet" in s and (not only or s["id"] in only)]
+        # A scenario marked `apart` is followed for another length of time, so its worlds are only compared among themselves.
+        runnable = [s for s in scenarios.load_all().values() if "planet" in s and (s["id"] in only if only else not s.get("apart"))]
         rolled = [scenarios.candidate(seed, n, runnable) for n in range(candidates or 4 * worlds)]
         with get_context("spawn").Pool(workers) as pool:
             for one, look in zip(rolled, pool.map(digest.first_look, [c["spec"] for c in rolled], chunksize=4)):

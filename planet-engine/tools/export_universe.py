@@ -57,7 +57,7 @@ def main():
         worlds.append(entry)
         if full:
             (out / f"{one['id']}.json").write_text(json.dumps({"about": record.about(world), "runs": full}, separators=(",", ":")))
-    listed = [{k: s.get(k) for k in ("id", "name", "question", "waits_for")} for s in scenarios.load_all().values()]
+    listed = [{k: s.get(k) for k in ("id", "name", "question", "waits_for")} for s in scenarios.load_all().values() if not s.get("apart")]
     index = {"about": {k: about[k] for k in ("experiment_seed", "candidates", "refused", "engine", "made")}, "signals": told["signals"], "scenarios": listed, "finds": told["finds"]}
     head = json.dumps(index, separators=(",", ":"))[:-1]
     lines = ",\n".join(json.dumps(w, separators=(",", ":")) for w in worlds)

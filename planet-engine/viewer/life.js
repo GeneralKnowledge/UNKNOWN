@@ -263,7 +263,7 @@ export function createLife(about, goTo, airAt) {
         lines.set(String(id), line);
         svg.append(line);
       }
-      $('treeNote').textContent = begins.size > 1 ? 'Each dot is a separate beginning: life that started here, or cells that came inside a stone from another planet.' : '';
+      $('treeNote').textContent = run.events.some((e) => e[1] === 'given') ? 'The dots are the kinds this planet was given at the start, and when they first found a living. Everything else descends from them.' : begins.size > 1 ? 'Each dot is a separate beginning: life that started here, or cells that came inside a stone from another planet.' : '';
       for (const [t, text] of ticks(start, end)) if (x(t) < w - 110) svg.append(node('text', { x: x(t), y: h - 6, 'text-anchor': x(t) < 12 ? 'start' : 'middle' }, text));
       svg.append(node('text', { x: x(end), y: h - 6, 'text-anchor': 'end' }, span(end, w < 500)));
       const cursor = node('line', { y1: 0, y2: h - bottom, stroke: 'var(--hot)', 'stroke-width': 2 });

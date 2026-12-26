@@ -1,22 +1,47 @@
 # Worlds: a universal evolution laboratory
 
-Starts from a planet's physical properties and works out what happens to it over billions of years. This version covers dark planets and planets with a sun: heat, volcanoes, ice, oceans, climate, air, land, and life that evolves on chemical energy, light and each other, from single cells to bodies. The design is in [SPEC.md](SPEC.md). Separate from the games in this repository.
+Give it a planet: its size, its sun, its water, its air. It works out what happens over millions or billions of years, and what, if anything, comes to live there. Nothing about the outcome is written in advance. Rock cools, volcanoes breathe, seas freeze and thaw, cells feed on whatever energy there is, and what cannot pay for its own body dies out. Every sentence in a planet's history comes from something that happened in the run.
+
+You can
+
+- start from bare rock and wait to see whether life begins, or from a planet that is already full of it
+- choose the sun, or two, or three, or none; make it a moon, an island world, an ice world
+- send rocks, floods of lava, droughts, storms, slow warming and cooling, viruses and parasites
+- run hundreds of planets at once and let the laboratory point out the odd ones
+- add your own planets, creatures, disasters and physics: see [EXTENDING.md](EXTENDING.md)
+
+It is not a model of Earth's past. Earth is only one of the checks, and it matches badly in places. What is calculated, what is modelled and what is guesswork is kept apart everywhere; [SPEC.md](SPEC.md) has the design, the sources, the checks and the known weak points.
+
+## Start
+
+Needs Python 3.10 or newer.
 
     pip install -e ".[test]"
-    python -m planetengine run worlds/nereid.yaml            # one history; --seed 7, --middle, --out run.db
+    python -m planetengine run worlds/garden.yaml            # full of life from the start, about a minute
+    python -m planetengine run worlds/nereid.yaml --seed 7   # one planet, one history; also --middle, --out run.db
     python -m planetengine many worlds/nereid.yaml --count 200
-    python -m laboratory make universes/first --worlds 50    # many worlds: roll them, look at each, choose
+    python -m laboratory ask "a dark planet with thick air and strong volcanoes"
+
+Many worlds at once:
+
+    python -m laboratory make universes/first --worlds 50    # roll them, look at each, choose
     python -m laboratory run universes/first                 # all histories; stop it any time, run it again to carry on
-    python -m laboratory report universes/first              # what was unusual; also status, pause, resume, more, add, ask
-    python tools/export_universe.py universes/first          # for the web page
-    python -m pytest -q
-    python tools/export_viewer.py                            # refresh the viewer's data, about an hour
+    python -m laboratory report universes/first              # what was unusual; also status, pause, resume, more, add
+
+The web page:
+
+    python tools/export_viewer.py                            # record the planets it shows, about two hours on four cores
+    python tools/export_universe.py universes/first
     python browser/build.py                                  # lets the page run planets itself; needs clang and wasm-ld
     python -m http.server -d viewer                          # then open http://localhost:8000
 
+Tests: `python -m pytest -q`
+
+## Where things are
+
 | Path | What it holds |
 | --- | --- |
-| `worlds/` | One YAML file per planet. `nereid`, `thalassa`, `skerra` (islands), `isfell` (ice) and `ondra` (moon) are the experiments, the others are checks against Earth, Mars and Europa |
+| `worlds/` | One YAML file per planet. `garden` starts full of life; `nereid` (no sun), `thalassa` (all water), `skerra` (islands), `isfell` (ice) and `ondra` (moon) are the experiments; the others are checks against Earth, Mars and Europa |
 | `scenarios/` | Circumstances with room to vary, one file each |
 | `laboratory/` | The layer above the engine: scenarios, experiment manager, discovery |
 | `planetengine/state.py` | The shared world state, with unit and trust for every field |

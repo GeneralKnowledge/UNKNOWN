@@ -92,6 +92,7 @@ def test_a_recording_never_calls_a_vanished_species_alive():
     base = {"planet": {"name": "Test", "physical": {"mass_earth": 1.0}, "orbit": {"type": "star", "stellar_distance": 1.0}, "interior": {"tectonic_activity": "high"},
                        "atmosphere": {"pressure_bar": 1.0, "nitrogen": 0.7895, "oxygen": 0.21, "carbon_dioxide": 0.0005}, "hydrosphere": {"ocean_depth_km": 2.7},
                        "biology": {"founders": True, "evolution_enabled": True}, "simulation": {"duration_years": 6e7, "random_seed": 7}}}
+    assert record.about(planet.build(base, 7))["life"]
     run = Simulation(planet.build(base, 7)).run()
     run.samples[-1]["fossils"] = []
     told, alive = record.life(run)["species"], {one["id"] for one in run.samples[-1]["lineages"]}

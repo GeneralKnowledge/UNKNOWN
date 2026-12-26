@@ -176,7 +176,7 @@ def life(run):
 
 def about(world):
     """What the viewer needs to know about a world before it shows any run of it."""
-    return {"engine": __version__, "name": world.name, "sun": bool(world.star), "life": world.life["origin"],
+    return {"engine": __version__, "name": world.name, "sun": bool(world.star), "life": bool(world.life["origin"] or world.life["present"] or world.life["founders"]),
             "fields": fields(world), "about": describe(), "habitats": HABITATS,
             "chemicals": chemicals.NAMES, "donors": [d[0] for d in chemicals.DONORS],
             "acceptors": [a[0] for a in chemicals.ACCEPTORS]}

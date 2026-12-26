@@ -228,7 +228,7 @@ export async function settings(box, given, open) {
         if (k.if && !k.if(s)) continue;
         const wrap = el('div', null, 'control');
         if (k.choice) {
-          const row = el('div', null, 'choice'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', k.name);
+          const row = el('div', null, k.choice.length > 4 ? 'choice many' : 'choice'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', k.name);
           for (const [value, text] of k.choice) { const b = el('button', text); b.type = 'button'; b.setAttribute('aria-pressed', s[k.key] === value); b.onclick = () => { const was = s[k.key]; change(k.key, value); if (k.key === 'begun' && value !== was && [value, was].includes('full')) for (const x in FULL) change(x, value === 'full' ? FULL[x] : PLAIN[x]); draw(); knobs.querySelector(`[aria-label="${k.name}"] [aria-pressed=true]`).focus(); }; row.append(b); }
           wrap.append(el('p', k.name), row);
         } else {

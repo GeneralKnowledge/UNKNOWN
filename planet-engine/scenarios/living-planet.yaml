@@ -1,5 +1,6 @@
 # Followed for 200 million years, not billions: compare it with other living planets, not with worlds where life had to start.
 name: The living planet
+apart: true
 question: Everything is there from the start, from germs to animals of several metres. Who is still there after 200 million years, and what did the rest turn into?
 planet:
   physical: {mass_earth: {from: 0.4, to: 2, log: true}}
