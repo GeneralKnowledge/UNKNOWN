@@ -1,7 +1,7 @@
 // Puts one game and the base side by side in a folder that can be served or shared: node base/tools/pack.mjs game out-folder
 // Prints the files as the publishing tool wants them.
 import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process';
-const root = path.resolve(import.meta.dirname, '../..'), LEAVE = ['tools', 'starter', 'bench', 'game.json'];
+const root = path.resolve(import.meta.dirname, '../..'), LEAVE = ['tools', 'server', 'starter', 'bench', 'game.json'];
 
 // Which base this is: the last commit that touched it, and its day. "+" means it has changed since.
 export function baseStamp() {
