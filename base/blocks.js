@@ -98,6 +98,8 @@ export class Mason {
     this.solidOnly(c, o.mat); return this;
   }
   solidOnly(c, mat) { const { p, n, f, m } = this, k = [p.length, n.length, f.length, m.length]; this.hex(c, { mat }); p.length = k[0]; n.length = k[1]; f.length = k[2]; m.length = k[3]; }
+  // Something from forms.js, drawn with the rest. What it is bumped into as is up to whoever puts it there (solidOnly).
+  skin(g) { const { position: p, normal: n, aFace: f, aMat: m } = g.attributes; for (const i of g.index.array) { this.p.push(p.getX(i), p.getY(i), p.getZ(i)); this.n.push(n.getX(i), n.getY(i), n.getZ(i)); this.f.push(f.getX(i), f.getY(i), f.getZ(i), f.getW(i)); this.m.push(m.getX(i), m.getY(i), m.getZ(i), m.getW(i)); } g.dispose(); return this; }
   // rest(x, z): the height of the ground there, for stones lying on sand rather than on a floor
   rubble(x, y, z, r, n, s, { rest, ...o } = {}) {
     for (let i = 0; i < n; i++) {
