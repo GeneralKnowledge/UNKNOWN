@@ -69,6 +69,8 @@ try {
   if (wanted('new')) { const r = spawnSync('node', [path.join(root, 'base/tools/new-game.mjs'), made, `It's a "test" & <more>`], { encoding: 'utf8' }); if (r.status) fault('new', r.stderr.trim()); else jobs.push({ name: 'new', dir: made }); }
   const one = async g => {
     const t = Date.now(), out = path.join(tmp, g.name), missing = []; pack(g.dir, out); const s = await serve(out, missing); let n = 0;
+    // What a game's server needs is not kept in the repository, so a fresh copy has to fetch it before its own checks can run.
+    const server = path.join(root, g.dir, 'server'); if (full && fs.existsSync(path.join(server, 'package-lock.json')) && !fs.existsSync(path.join(server, 'node_modules'))) await new Promise(done => exec('npm ci --omit=dev --ignore-scripts --no-audit --no-fund', { cwd: server }, (e, o, r) => { if (e) fault(g.name, `its server's packages could not be fetched: ${r.trim().split('\n').at(-1)}`); done(); }));
     const own = full ? (g.checks ?? []).map(c => () => new Promise(done => exec(c, { cwd: root, maxBuffer: 1e8 }, (e, o, r) => { if (e) fault(g.name, `${c}\n${(o + r).trim().split('\n').slice(-12).join('\n')}`); done(); }))) : [];
     try { n = await scenes(b, s.url, g.name); await phone(b, s.url, g.name, g.keeps); if (g.name === 'starter') await helpers(b, s.url); } catch (e) { fault(g.name, e.message.split('\n')[0]); }
     for (const m of new Set(missing)) fault(g.name, `asks for ${m}, which is not in the pack`); s.close(); for (const f of own) await f();
