@@ -1,14 +1,15 @@
 // When the sky does something. Long quiet stretches, then one thing at a time.
-import { Twister, Lightning, Grains, Plumes } from 'base/storms.js';
-import { smooth, hash } from 'base/random.js';
-import { Mason, DARK } from 'base/blocks.js';
-import { WIND as W, builtNear } from './world.js';
+import { Twister, Lightning, Grains, Plumes } from './storms.js';
+import { smooth, hash } from './random.js';
+import { Mason, DARK } from './blocks.js';
 
 const wave = (t, s) => { const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f); return hash(i, s, 60) * (1 - u) + hash(i + 1, s, 60) * u; };
 const rise = (t, a, b, life) => smooth(0, a, t) * (1 - smooth(life - b, life, t));
 
 export class Weather {
-  constructor(stage, sound, body) {
+  // wind: which way it blows over the sand. tall(x, z): something high within a few hundred metres of there, that lightning would sooner strike.
+  constructor(stage, sound, body, { wind: W, tall = () => null } = {}) {
+    this.W = W; this.tall = tall;
     Object.assign(this, { stage, sound, body, t: 0, now: null, next: 100, n: 0, gust: 0.3, storm: 0, roar: 0, twisters: [], thunder: [], glass: [], held: null });
     this.bolts = new Lightning(stage); this.grains = new Grains(stage); this.plumes = new Plumes(stage, W); Twister.rehearse(stage);
   }
@@ -37,7 +38,7 @@ export class Weather {
   clear() { for (const t of this.twisters) t.end(); this.twisters.length = 0; this.now = null; this.stage.U.uWall.value.w = 0; this.next = 150 + 200 * Math.random(); this.held = null; }
   strike(near) {
     const e = this.stage.eye, a = e.yaw + (Math.random() - 0.5) * (near ? 1.2 : 3.4), d = near ? 45 + 60 * Math.random() : 180 + 2300 * Math.random() ** 1.6; let x = e.x - Math.sin(a) * d, z = e.z - Math.cos(a) * d;
-    const tall = !near && Math.random() < 0.3 && builtNear(e.x, e.z, 1800).filter(b => ['needle', 'temple', 'ring', 'blades'].includes(b.type)).find(b => Math.hypot(b.x - x, b.z - z) < 700); if (tall) { x = tall.x; z = tall.z; }
+    const tall = !near && Math.random() < 0.3 && this.tall(x, z); if (tall) { x = tall.x; z = tall.z; }
     const far = this.bolts.strike(x, z); this.thunder.push({ t: far / 340, d: far }); if (!tall && far < 260) this.fuse(x, z);
   }
   // where lightning strikes sand it leaves glass, in the shape of the strike
@@ -46,6 +47,7 @@ export class Weather {
     const T = this.stage.clip.lv[0].T; this.glass.push(this.stage.mesh(b, { x, y: this.stage.sample(x, z, T), z })); if (this.glass.length > 8) { const g = this.glass.shift(); this.stage.take(g); g.object.geometry.dispose(); }
   }
   update(dt, rate, T, playing, inside) {
+    const { W } = this;
     const { stage, U = stage.U } = this, w = dt * Math.min(rate, 5); this.t += w;
     if (playing) { if (this.now) this.now.t += w; else if ((this.next -= w) < 0) { this.n++; this.start(this.pick(stage.sky.night > 0.5)); } }
     const ev = this.now, e = stage.eye; let cloud = 0.42 * smooth(0.42, 0.8, wave(T * 2.3, 11)), stormy = 0, storm = 0, ecl = 0, aur = 0, pull = 0, roar = 0; this.body.wind = null;

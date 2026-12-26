@@ -9,7 +9,7 @@ const SLOT = 0.03, KIND = { human: 0, machine: 2, old: 3 }, FIGHTS = new Set(['r
 const LOOK = { farmer: [1, 0, GEAR.tool], woodcutter: [1, 0, GEAR.tool], digger: [1, 0, GEAR.tool], gatherer: [0.35, 0, GEAR.basket], guard: [0, 0, GEAR.spear], merchant: [0, 0, GEAR.none], 'keeping watch': [0, 0, GEAR.spear], 'by the fire': [0, 1, GEAR.none] };
 export class People {
   // land: { up(x, z) what is underfoot there, posts: [{ world, road, at(i) }] where crossings are kept, clear(x, z) whether one can camp there }. day: seconds in one.
-  constructor(stage, homes, land, { day = 1800, max = 72 } = {}) { Object.assign(this, { stage, homes, land, secs: day, near: 0, quiet: 0, list: [], fray: new Map(), lying: [], heard: new Map(), said: new Map() }); this.crowd = new Crowd(stage, { max, uFolk: homes.U.uFolk, uFire: homes.U.uFire }); }
+  constructor(stage, homes, land, { day = 1800, max = 72 } = {}) { Object.assign(this, { stage, homes, land, secs: day, near: 0, quiet: 0, list: [], fray: new Map(), lying: [], heard: new Map(), said: new Map() }); this.crowd = new Crowd(stage, { max, uFolk: homes.U.uFolk, uFire: homes.U.uFire, uBounce: homes.U.uBounce }); }
   // A place to be, for someone doing something during one stretch of the day.
   #spot(p, h, doing, k) {
     const r = i => hash(p.id, k, 880 + i), a = r(1) * 6.283; switch (doing) {
