@@ -14,7 +14,7 @@ export function plant(x, z, a, b) {
   const size = (lone ? 1.15 : 0.62 + 0.62 * hash(Math.round(x * 7), Math.round(z * 7), 63) ** 1.4) * (1 - 0.35 * smooth(420, 760, rel)); return { kind, size, y: y - 0.25 - 0.5 * slope };
 }
 export function growing(stage) {
-  const g = (o) => new Cover(stage, o), meadow = 'want=smoothstep(.72,.84,ny)*(1.-smoothstep(.10,.30,rock))*(1.-smoothstep(.12,.45,wet))*mix(1.,.30,smoothstep(.25,.6,wood));tall=(.55+.95*m.x)*mix(1.,.62,smoothstep(.2,.6,wood));tint=smoothstep(.35,.75,textureLod(tN,W/257.,0.).x*.7+m2.y*.35);';
+  const g = (o) => new Cover(stage, o), meadow = 'want=smoothstep(.72,.84,ny)*(1.-smoothstep(.07,.17,rock))*(1.-smoothstep(.12,.45,wet))*mix(1.,.30,smoothstep(.25,.6,wood));tall=(.55+.95*m.x)*mix(1.,.62,smoothstep(.2,.6,wood));tint=smoothstep(.35,.75,textureLod(tN,W/257.,0.).x*.7+m2.y*.35);';
   const L = {
     grass: g({ geometry: blades({ n: 9, w: 0.030, lean: 0.55, r: 0.42, joints: 2, seed: 0.31 }), cell: 4, per: 190, reach: [0, 0, 11, 17], size: [0.30, 0.78, 1, -0.05], grows: meadow }),
     mid: g({ geometry: blades({ n: 8, w: 0.075, lean: 0.5, r: 0.62, joints: 1, seed: 0.52 }), cell: 8, per: 190, reach: [10, 16, 36, 54], size: [0.38, 0.86, 1.25, -0.05], grows: meadow, tell: 0.3 }),
