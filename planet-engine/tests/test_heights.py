@@ -31,7 +31,7 @@ MOSS = {"radius": 5e-6, "suits": 298.0, "long": 1.0, "parts": [
 def growth(animal, **place):
     stock = [1e-9] * COUNT
     stock[OXYGEN], stock[CARBON_DIOXIDE], stock[PHOSPHATE], stock[ORGANIC] = 0.27, 0.02, 1e-3, 0.01
-    where = Habitat("land", 298.0, 3e13, 0.0, stock, [0.0] * COUNT, [1.0] * COUNT, **({"light": 80.0, "lit_area": 1e14, "death": 12.0, "dry": 0.5, "weight": 9.82, "thick": 1.2} | place))
+    where = Habitat("land", 298.0, place.pop("volume", 3e13), 0.0, stock, [0.0] * COUNT, [1.0] * COUNT, **({"light": 80.0, "lit_area": 1e14, "death": 12.0, "dry": 0.5, "weight": 9.82, "thick": 1.2} | place))
     return ecology.look([MOSS, animal], [[1e14, 1e6]], [where], 40.0)[0, 1]
 
 
@@ -55,7 +55,8 @@ def test_air_thins_and_cools_with_height():
 
 def flown(mass, gravity=9.82, thick=1.2, wings=0.02, speed=1.0, cells=1e9):
     traits = np.zeros((1, 18))
-    traits[0, [2, 5, 14, 17]] = (mass / 4189.0) ** (1 / 3), speed, cells**-0.25, wings
+    big = (mass / 4189.0) ** (1 / 3)
+    traits[0, [0, 2, 5, 14, 17]] = big * cells ** (-1 / 3), big, speed, cells**-ecology.SLOWER, wings
     return ecology.aloft(traits, 0, gravity, thick)
 
 
@@ -72,6 +73,21 @@ def test_wings_pay_in_air_and_cost_in_water():
     assert growth(beast(5e-3, 0.02, 1e-2)) > growth(beast(5e-3, speed=1e-2))
     wet = {"dry": 0.0, "weight": 0.3, "thick": 0.0}
     assert growth(beast(5e-3, 0.02, 1e-2), **wet) < growth(beast(5e-3, speed=1e-2), **wet)
+
+
+def test_animals_rest_at_measured_rates():
+    """Means of Makarieva et al. (2008) at 25 C, W/kg: insects of 0.06 g 2.9, fish and reptiles of 300 g 0.36. The spread is tenfold each way."""
+    def rest(size):
+        return ecology.upkeep(ecology.arrays([beast(size, speed=1e-6)])[2], 0, 40.0, 0.3)[0] / 2630
+    assert 0.8 < rest(5e-3) < 10 and 0.12 < rest(8e-2) < 1.2
+    germ = {"radius": 5e-7, "suits": 298.0, "long": 1.0, "parts": beast(1e-3)["parts"][:2]}
+    assert ecology.upkeep(ecology.arrays([germ])[2], 0, 40.0, 0.3)[0] < 100        # a germ can still live on next to nothing
+
+
+def test_a_small_animal_gains_by_flying():
+    """The same body, with wings and without, where food is far apart."""
+    thin = {"volume": 3e14}
+    assert growth(beast(2e-3, 0.005, 0.03), **thin) > growth(beast(2e-3, speed=0.03), **thin)
 
 
 def test_only_what_flies_stays_among_the_clouds():

@@ -21,6 +21,12 @@ GAS = 8.314e-3                  # kJ/mol/K
 CARBON_DENSITY = 1.2e4          # mol of carbon per m3 of cell
 DIFFUSION = 1e-9 * 3.156e7      # m2/yr
 TOP_SPEED_OF_REACTIONS = 2e4    # mol electrons per mol carbon per year for each unit of amount, 298 K
+SLOWER = 0.11                   # how the pace of life falls with the number of cells. At rest protozoa use 7.5 W/kg, insects 2.9,
+                                # sea animals without a spine 1.3, fish and reptiles 0.36 (Makarieva et al. 2008, 25 C)
+TISSUE = 100.0 * 2630.0         # kJ per mol of carbon per year that each unit of gut and nerve costs, used or not. The first number
+                                # is W/kg before the slowing; a body with 0.15 of both then rests at 2 W/kg if insect-sized and at
+                                # 0.7 if fish-sized, within the measured rates
+ORGANS = 1000.0                 # cells it takes to have such organs; single cells swallow without them. Order of magnitude
 TOP_SPEED_OF_EATING = 1e4      # mol eaten per mol of eater per year for each unit of mouth. A single cell with 0.1 of mouth eats
                                 # twice its weight a day; flagellates that grow 0.7 to 2 a day need 2 to 5 (PMC9303649, table 2)
 SAVED = 0.4                     # share of reaction energy a cell can keep
@@ -104,7 +110,7 @@ def arrays(genomes):
         traits[i] = (genome["radius"], genome["suits"], b["body_radius"], b["intake"], b["mouth"],
                      b["speed"], b["sensor"], b["armour"], b["glue"],
                      amounts[i].sum() + lights[i, :, 2].sum(), b["folds"], b["frame"], b["skin"], b["long"],
-                     b["cells"] ** -0.25, b["rest"], genome.get("make", 0.0), b["wings"])       # Kleiber: large bodies live slower, by the fourth root of their mass
+                     b["cells"] ** -SLOWER, b["rest"], genome.get("make", 0.0), b["wings"])
     return pairs, amounts, traits, lights
 
 
@@ -184,7 +190,7 @@ def aloft(traits, i, weight, thick):
     mass = 4189.0 * traits[i, 2] ** 3
     strain = (mass / HEAVIEST_BIRD) ** (1 / 3) * (weight / BIRD_GRAVITY) ** 1.5 * math.sqrt(BIRD_AIR / thick * SPAN / wings)
     pace = math.sqrt(2 * weight * mass ** (1 / 3) / (thick * 0.6 * 0.2 * wings / SPAN))
-    able = 1 / (1 + strain**8) / (1 + (SMALLEST_FLIER / traits[i, 2]) ** 8) / (1 + (MUSCLE_AND_WING * traits[i, 14] ** 4) ** 2)
+    able = 1 / (1 + strain**8) / (1 + (SMALLEST_FLIER / traits[i, 2]) ** 8) / (1 + (MUSCLE_AND_WING * (traits[i, 0] / traits[i, 2]) ** 3) ** 2)
     often = traits[i, 5] / pace
     return able * often / (often + PRACTICE), pace
 
@@ -204,8 +210,8 @@ def upkeep(traits, i, thrift, weight, thick=0.0, falls=0.0):
     r, _, big, intake, mouth, speed, sensor, armour, glue, engines, folds, frame, skin, long, slow, rest, _, wings = traits[i]
     machinery = engines + intake + mouth + sensor + armour + 0.01 * glue + folds + frame + skin + rest + wings
     # The genome and its readers take the same room in any cell. Membrane and wall take room with the surface, which a long
-    # shape has more of; in a body only the outer cells feel that shape. (slow is cells^-0.25)
-    fixed = (1.0e-7 / r) ** 3 + 3 * WALL / r * (1 + (long ** (1 / 3) - 1) * slow ** (4 / 3))
+    # shape has more of; in a body only the outer cells feel that shape.
+    fixed = (1.0e-7 / r) ** 3 + 3 * WALL / r * (1 + (long ** (1 / 3) - 1) * r / big)
     if weight > 2.0:            # out of water: W per kg is a share of the weight times the speed
         mass = max(LIGHTEST, 4189.0 * big**3)
         flies, pace = aloft(traits, i, weight, thick)
@@ -219,7 +225,7 @@ def upkeep(traits, i, thrift, weight, thick=0.0, falls=0.0):
         move = DRAG * speed * speed / (big * big * CARBON_DENSITY) * long ** (1 / 3)
         move += 0.5 * 1000.0 * 0.4 * speed**3 * 0.75 / (big * CARBON_DENSITY) / 0.25 * long ** (-2 / 3)
     height = big * long ** (2 / 3) * 1000.0 * weight / (JELLY + STIFF * frame * frame)      # against what it can bear
-    return thrift * slow * (1 + 3 * machinery + fixed + height**4) + move * SECONDS / 1e3, machinery + fixed
+    return slow * (thrift * (1 + 3 * machinery + fixed + height**4) + TISSUE * (mouth + sensor) / (1 + ORGANS * (r / big) ** 3)) + move * SECONDS / 1e3, machinery + fixed
 
 
 @njit(cache=True)
