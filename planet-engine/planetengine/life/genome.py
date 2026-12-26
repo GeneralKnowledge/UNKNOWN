@@ -9,25 +9,30 @@ Parts:
   sensor    finds food and danger further away; amount
   armour    resists being swallowed; amount
   glue      keeps cells together after division; doublings of cell number
-Two numbers belong to the whole cell: its radius and the temperature its proteins suit.
+  folds     branching surfaces and the channels behind them, so that a body can feed all its cells; amount
+  frame     stiff tissue that carries weight; amount
+  skin      a seal against drying out and harsh light; amount
+Three numbers belong to the whole creature: the radius of its cells, the temperature its proteins suit, and how many
+times longer than wide it is.
 """
 
 import math
 
 from .chemicals import ACCEPTORS, DONORS, NAMES, WATER
 
-KINDS = ("reaction", "intake", "mouth", "swimmer", "sensor", "armour", "glue", "light")
+KINDS = ("reaction", "intake", "mouth", "swimmer", "sensor", "armour", "glue", "light", "folds", "frame", "skin")
 START_AMOUNT = {"reaction": 0.05, "intake": 0.02, "mouth": 0.05, "swimmer": 3e-6,
-                "sensor": 0.02, "armour": 0.05, "glue": 1.0, "light": 0.05}
+                "sensor": 0.02, "armour": 0.05, "glue": 1.0, "light": 0.05, "folds": 0.02, "frame": 0.02, "skin": 0.01}
 MAX_REACTIONS = 3
 MAX_LIGHT = 2
 SMALLEST_CELL = 1.5e-7  # m, room for the machinery of life
-MAX_PARTS = 12
+MAX_PARTS = 16
+LONGEST = 30.0          # times longer than wide
 
 
 def random_first(rng, temperature):
     """A first cell: one random reaction and a crude way of taking things in. Most cannot live."""
-    return {"radius": 10 ** rng.uniform(-6.6, -5.8), "suits": temperature + rng.uniform(-15, 15),
+    return {"radius": 10 ** rng.uniform(-6.6, -5.8), "suits": temperature + rng.uniform(-15, 15), "long": 1.0,
             "parts": [{"kind": "reaction", "donor": rng.randrange(len(DONORS)),
                        "acceptor": rng.randrange(len(ACCEPTORS)), "amount": 0.05},
                       {"kind": "intake", "amount": 0.02}]}
@@ -49,18 +54,20 @@ def mutate(genome, rng):
 
 
 def _change(genome, rng):
-    child = {"radius": genome["radius"], "suits": genome["suits"],
+    child = {"radius": genome["radius"], "suits": genome["suits"], "long": genome.get("long", 1.0),
              "parts": [dict(part) for part in genome["parts"]]}
     parts, roll = child["parts"], rng.random()
     if roll < 0.70 or not parts:
         for _ in range(rng.choice((1, 1, 2, 3))):
-            pick = rng.randrange(len(parts) + 2)
+            pick = rng.randrange(len(parts) + 3)
             if pick == 0:
                 child["radius"] = max(SMALLEST_CELL, genome["radius"] * math.exp(rng.gauss(0, 0.35)))
             elif pick == 1:
                 child["suits"] += rng.gauss(0, 5)
+            elif pick == 2:
+                child["long"] = min(LONGEST, max(1.0, child["long"] * math.exp(rng.gauss(0, 0.35))))
             else:
-                parts[pick - 2]["amount"] *= math.exp(rng.gauss(0, 0.35))
+                parts[pick - 3]["amount"] *= math.exp(rng.gauss(0, 0.35))
         child["parts"] = [part for part in parts if part["amount"] > (1e-7 if part["kind"] == "swimmer" else 1e-3)]
         return child
     if roll < 0.80 and len(parts) < MAX_PARTS:  # a new part appears, crude at first
@@ -108,7 +115,8 @@ def body(genome):
     return {"cells": cells, "body_radius": genome["radius"] * cells ** (1 / 3),
             "intake": total(genome, "intake"), "mouth": total(genome, "mouth"),
             "speed": total(genome, "swimmer"), "sensor": total(genome, "sensor"),
-            "armour": total(genome, "armour"), "glue": total(genome, "glue")}
+            "armour": total(genome, "armour"), "glue": total(genome, "glue"), "folds": total(genome, "folds"),
+            "frame": total(genome, "frame"), "skin": total(genome, "skin"), "long": genome.get("long", 1.0)}
 
 
 def donor_name(donor):

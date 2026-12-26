@@ -81,6 +81,8 @@ class WorldState:
     # Life
     settled: dict = field(default_factory=dict, metadata={
         "unit": "mol", "trust": "speculative", "text": "Dissolved chemicals once life has had its share"})
+    runoff: list = field(default_factory=list, metadata={
+        "unit": "mol/yr", "trust": "speculative", "text": "Chemicals that rivers and life on land pass to the sea and air"})
     rain: dict = field(default_factory=dict, metadata={
         "unit": "mol/yr", "trust": "speculative", "text": "Dead matter that sinks out of each habitat"})
     lineages: list = field(default_factory=list, metadata={

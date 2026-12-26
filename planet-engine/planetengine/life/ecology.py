@@ -37,6 +37,7 @@ GONE = 1.0                      # mol of carbon on the whole planet; fewer count
 PATIENCE = 0.003
 MOST_STEPS = 40                 # within one call of `solve`
 DOOMED = -6.0                   # logarithm of an amount that counts as nothing
+ELECTRONS = np.array([2.0, 0.0, 8.0, 0.0, 8.0, 4.0, -4.0, 0.0, 1.0])     # each chemical can give (or, below zero, take)
 NOTHING = -46.0                 # the same for mol/m3 of a chemical
 OPEN = 0                        # index of the open water among the habitats
 LIFT = 0.9                      # volts one stage of pigments can raise an electron and still hold on to it
@@ -48,6 +49,15 @@ PHOTON = 220.0                  # kJ per mol of visible light
 METHANE_BURNS = 1.8368, -1.2448, 100.0  # Claire et al. (2006), Catling et al. (2007): 1/(1e12 mol)/yr against 1e12 mol
 SULPHIDE_BURNS, IRON_BURNS = 1e3, 1e4   # m3/mol/yr in water with oxygen; both fast, so the numbers hardly matter
 
+SHEAR = 0.1                     # per second, how fast turbulent water slides past itself in the sea
+SPREAD_IN_WATER = 1e-9          # m2/s, the same diffusion in seconds
+THINNEST = 0.05                 # amount of folds that brings a body's exchange halfway to that of its single cells
+IN_AIR = 100.0                  # gases reach a body in air at least this much faster than one in water
+JELLY, STIFF = 100.0, 2e6       # Pa, weight per area that soft tissue bears, and tissue full of frame squared
+DRYING, BURNING = 50.0, 100.0   # per year, deaths of bare cells in dry air and in raw ultraviolet. Assumed
+SEAL = 0.003                    # amount of skin that halves both
+GASES = np.array([HYDROGEN, METHANE, OXYGEN, CARBON_DIOXIDE])
+
 _DONOR = np.array(DONORS, dtype=np.float64)
 _ACCEPTOR = np.array(ACCEPTORS, dtype=np.float64)
 
@@ -57,7 +67,7 @@ def arrays(genomes):
     count = len(genomes)
     pairs = np.full((count, MAX_REACTIONS, 2), -1, dtype=np.int64)
     amounts = np.zeros((count, MAX_REACTIONS))
-    traits = np.zeros((count, 10))
+    traits = np.zeros((count, 15))
     lights = np.zeros((count, MAX_LIGHT, 3))     # donor, stages, amount
     for i, genome in enumerate(genomes):
         slot = lit = 0
@@ -72,7 +82,8 @@ def arrays(genomes):
         b = body(genome)
         traits[i] = (genome["radius"], genome["suits"], b["body_radius"], b["intake"], b["mouth"],
                      b["speed"], b["sensor"], b["armour"], b["glue"],
-                     amounts[i].sum() + lights[i, :, 2].sum())
+                     amounts[i].sum() + lights[i, :, 2].sum(), b["folds"], b["frame"], b["skin"], b["long"],
+                     b["cells"] ** -0.25)       # Kleiber: large bodies live slower, by the fourth root of their mass
     return pairs, amounts, traits, lights
 
 
@@ -108,11 +119,11 @@ def energy(donor, acceptor, stock, temperature, _DONOR, _ACCEPTOR):
 
 @njit(cache=True)
 def least(a, b):
-    """The smaller of two, with the corner rounded off a little where they are close."""
+    """The smaller of two, with the corner rounded off: a cell short of two things grows slower than on either alone."""
     if a <= 0 or b <= 0:
         return min(a, b)
     low, high = min(a, b), max(a, b)
-    return low / (1 + (low / high) ** 6) ** (1 / 6)
+    return low / (1 + (low / high) ** 4) ** 0.25
 
 
 @njit(cache=True)
@@ -140,13 +151,35 @@ def rust(stock, volume, room, air_scale, net):
 
 
 @njit(cache=True)
-def upkeep(traits, i, thrift):
+def upkeep(traits, i, thrift, weight):
     """kJ per mol of carbon per year to stay alive, and the share of the cell taken by extra machinery."""
-    r, _, big, intake, mouth, speed, sensor, armour, glue, engines = traits[i]
-    machinery = engines + intake + mouth + sensor + armour + 0.01 * glue
+    r, _, big, intake, mouth, speed, sensor, armour, glue, engines, folds, frame, skin, long, slow = traits[i]
+    machinery = engines + intake + mouth + sensor + armour + 0.01 * glue + folds + frame + skin
     fixed = (1.0e-7 / r) ** 3   # the genome and its readers take the same room in any cell
-    swim = DRAG * speed * speed / (big * big * CARBON_DENSITY) * SECONDS / 1e3
-    return thrift * (1 + 3 * machinery + fixed) + swim, machinery + fixed
+    if weight > 2.0:            # out of water: walking costs about half the weight times the distance
+        move = 0.5 * speed * weight * 1000.0 / CARBON_DENSITY
+    else:                       # sticky water for the small, heavy water for the large
+        move = DRAG * speed * speed / (big * big * CARBON_DENSITY) * long ** (1 / 3)
+        move += 0.5 * 1000.0 * 0.4 * speed**3 * 0.75 / (big * CARBON_DENSITY) / 0.25 * long ** (-2 / 3)
+    height = big * long ** (2 / 3) * 1000.0 * weight / (JELLY + STIFF * frame * frame)      # against what it can bear
+    return thrift * slow * (1 + 3 * machinery + fixed + height**4) + move * SECONDS / 1e3, machinery + fixed
+
+
+@njit(cache=True)
+def harm(traits, i, dry, glare):
+    """Deaths per year from air and raw sunlight."""
+    big, skin = traits[i, 2], traits[i, 12]
+    return (dry * DRYING / (1 + big / 0.01) + glare * BURNING / (1 + big / 1e-4)) / (1 + skin / SEAL)
+
+
+@njit(cache=True)
+def exchange_of(traits, i):
+    """m3 of water a year that each mol of carbon can empty: diffusion, helped by motion, shape and folds."""
+    r, big, intake, speed, folds, long = traits[i, 0], traits[i, 2], traits[i, 3], traits[i, 5], traits[i, 10], traits[i, 13]
+    branched = 0.9 * folds / (folds + THINNEST)         # between the whole body (0) and every cell on its own (1)
+    scale = big ** (1 - branched) * r**branched
+    swept = 0.4 * ((speed + SHEAR * big) * big / SPREAD_IN_WATER) ** (1 / 3)
+    return 3 * DIFFUSION * (1 + swept) / (scale * scale * CARBON_DENSITY) * intake / (intake + 0.02) * long ** (1 / 3)
 
 
 @njit(cache=True)
@@ -157,42 +190,60 @@ def _bite(traits, j, big):
 
 
 @njit(cache=True)
-def _hunger(biomass, volume, temperature, pairs, traits, thrift, _DONOR):
+def facts_of(pairs, traits, temperature, volume, death, dry, glare, weight, thrift, _DONOR):
+    """All that depends on the genomes and the place but not on how much there is of anything, worked out once.
+
+    Per species: cost of living, room left in the cell, exchange with the water, speed of its chemistry, share lost each
+    year, most that it can swallow. And for each pair, the share of its food an eater meets for each mol of it.
+    """
+    L = len(traits)
+    facts, bites = np.zeros((L, 6)), np.zeros((L, L))
+    for i in range(L):
+        big, mouth, speed, sensor, slow = traits[i, 2], traits[i, 4], traits[i, 5], traits[i, 6], traits[i, 14]
+        cost, taken = upkeep(traits, i, thrift, weight)
+        free = max(0.0, 1.0 - taken)
+        speedup = warmth(temperature, traits[i, 1]) * slow
+        facts[i] = np.array([cost, free, exchange_of(traits, i), speedup, death * slow + harm(traits, i, dry, glare),
+                             50.0 * mouth * speedup * free])      # swallowed carbon per carbon per year
+        burns = False
+        for k in range(pairs.shape[1]):
+            if pairs[i, k, 0] >= 0 and int(_DONOR[pairs[i, k, 0], 0]) == ORGANIC:
+                burns = True
+        if mouth <= 0 or not burns:
+            continue
+        sweep = 0.75 * ((speed + DRIFT) * SECONDS) / (big * CARBON_DENSITY) * (1 + 20 * sensor)
+        for j in range(L):
+            if j != i and traits[j, 2] < big:
+                bites[i, j] = _bite(traits, j, big) * sweep / volume
+    return facts, bites
+
+
+@njit(cache=True)
+def _hunger(biomass, facts, bites):
     """How much of each lineage is wanted in all, and by whom (mol of carbon per year, eater by food).
 
     Food met = water swept; food that is big, armoured or good at fleeing spoils the catch.
     """
     L = len(biomass)
-    appetite = np.zeros((L, L))
-    wanted = np.zeros(L)
+    appetite, wanted = np.zeros((L, L)), np.zeros(L)
     for i in range(L):
-        _, suits, big, _, mouth, speed, sensor, _, _, _ = traits[i]
-        if mouth <= 0 or biomass[i] <= 0:
+        if facts[i, 5] <= 0 or biomass[i] <= 0:
             continue
-        burns = False
-        for k in range(pairs.shape[1]):
-            if pairs[i, k, 0] >= 0 and int(_DONOR[pairs[i, k, 0], 0]) == ORGANIC:
-                burns = True
-        if not burns:
-            continue
-        sweep = 0.75 * ((speed + DRIFT) * SECONDS) / (big * CARBON_DENSITY) * (1 + 20 * sensor)
         met = 0.0
         for j in range(L):
-            if j != i and traits[j, 2] < big:
-                appetite[i, j] = _bite(traits, j, big) * sweep * biomass[j] / volume
-                met += appetite[i, j]
-        free = max(0.0, 1.0 - upkeep(traits, i, thrift)[1])
-        capacity = 50.0 * mouth * warmth(temperature, suits) * free   # swallowed carbon per carbon per year
+            met += bites[i, j] * biomass[j]
         if met > 0:
+            each = facts[i, 5] / (facts[i, 5] + met) * biomass[i]
             for j in range(L):
-                appetite[i, j] *= capacity / (capacity + met) * biomass[i]
-                wanted[j] += appetite[i, j]
+                if bites[i, j] > 0:
+                    appetite[i, j] = bites[i, j] * biomass[j] * each
+                    wanted[j] += appetite[i, j]
     return wanted, appetite
 
 
 @njit(cache=True)
-def rates(biomass, stock, pairs, amounts, traits, lights, temperature, volume, room, light, lit_area, sinking, death,
-          air_scale, thrift, growth, net, fed, hunted, _DONOR, _ACCEPTOR):
+def rates(biomass, stock, pairs, amounts, lights, facts, bites, temperature, volume, room, light, lit_area, sinking,
+          air_scale, dry, growth, net, fed, hunted, _DONOR, _ACCEPTOR):
     """How fast everything in one habitat changes, as things stand. Species must come smallest first.
 
     Fills growth (per year), net (mol/yr that life and rust add to each chemical), and the energy each species gets
@@ -202,26 +253,38 @@ def rates(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
     net[:] = 0.0
     rain = 0.0
     eaten, share = np.zeros(L), np.ones(L)
-    wanted, appetite = _hunger(biomass, volume, t, pairs, traits, thrift, _DONOR)
-    shine = 0.0
+    wanted, appetite = _hunger(biomass, facts, bites)
+    shines = np.zeros(L)
     if light > 0:
-        # Pigments shade each other: with more of them than light, each gets its share.
-        asked = 0.0
-        for i in range(L):
-            free = max(0.0, 1.0 - upkeep(traits, i, thrift)[1])
-            asked += biomass[i] * lights[i, :, 2].sum() * free * TOP_SPEED_OF_REACTIONS
-        shine = light / (light + HALF_BRIGHT)
+        # Pigments shade each other: with more of them than light, each gets its share. On land the tallest come first.
+        bright = light / (light + HALF_BRIGHT)
         arriving = light * lit_area * SECONDS / 1e3 / PHOTON
-        shine *= arriving / (arriving + asked * shine)
+        asked = np.zeros(L)
+        for i in range(L):
+            asked[i] = biomass[i] * (lights[i, 0, 2] + lights[i, 1, 2]) * facts[i, 1] * TOP_SPEED_OF_REACTIONS * facts[i, 3] * bright
+        if dry > 0:
+            for i in range(L - 1, -1, -1):
+                shines[i] = bright * arriving / (arriving + asked[i] + 1e-30)
+                arriving -= asked[i] * shines[i] / bright
+        else:
+            shines[:] = bright * arriving / (arriving + asked.sum())
+    near = stock.copy()             # what is there to be taken in: in air, gases come faster
+    if dry > 0:
+        near[GASES] *= IN_AIR
+    # What each pair of donor and acceptor releases now, and how fast it runs so close to balance.
+    D, A = len(_DONOR), len(_ACCEPTOR)
+    gives, takes = np.zeros(D), np.zeros(A)
+    for d in range(D):
+        gives[d] = volts(_DONOR[d], True, stock, t)
+    for a in range(A):
+        takes[a] = volts(_ACCEPTOR[a], False, stock, t)
+    gain_of, drive_of = np.zeros((D, A)), np.full((D, A), -1.0)
     # Smallest first: by the time an eater's turn comes, what its food has grown is known, and nobody can be eaten
     # faster than it grows.
     for i in range(L):
         b = biomass[i]
-        r, suits, big, intake, mouth, speed, sensor, armour, glue, engines = traits[i]
-        speedup = warmth(t, suits)
-        cost, taken = upkeep(traits, i, thrift)
-        free = max(0.0, 1.0 - taken)
-        reach = 3 * DIFFUSION / (big * big * CARBON_DENSITY) * intake / (intake + 0.02)
+        cost, free, reach, speedup, lost, _ = facts[i]
+        shine = shines[i]
         power, food, best, burn = 0.0, 0.0, 0.0, 0.0
         drawn, breathed = np.zeros(K), np.zeros(K)     # how much each reaction counts for building, for burning prey
         for k in range(K):
@@ -231,18 +294,23 @@ def rates(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                 continue
             if int(_DONOR[d, 0]) < 0:       # nothing takes electrons from water without light
                 continue
-            release = energy(d, a, stock, t, _DONOR, _ACCEPTOR) - LEAST_USEFUL
-            if release < -14.0:           # so far below break-even that nothing measurable runs
+            if drive_of[d, a] < 0:
+                release = FARADAY * (takes[a] - gives[d]) - LEAST_USEFUL
+                if release < -30.0:             # so far below break-even that nothing measurable runs
+                    drive_of[d, a] = 0.0
+                else:                           # no sharp corner at zero
+                    release = 0.4 * math.log1p(math.exp(min(release, 50.0) / 0.4)) + max(0.0, release - 50.0)
+                    gain_of[d, a] = release * SAVED
+                    drive_of[d, a] = -math.expm1(-release)   # reactions slow down as they near balance
+            gained, drive = gain_of[d, a], drive_of[d, a]
+            if drive == 0.0:
                 continue
-            release = 0.4 * math.log(1 + math.exp(min(release, 50.0) / 0.4)) + max(0.0, release - 50.0)   # no sharp corner at zero
-            gained = release * SAVED
-            drive = 1 - math.exp(-release)   # reactions slow down as they near balance
             top = amounts[i, k] * free * TOP_SPEED_OF_REACTIONS * speedup * drive
             cd, ca = int(_DONOR[d, 0]), int(_ACCEPTOR[a, 0])
-            supply = drive * reach * least(stock[cd] * _DONOR[d, 2], stock[ca] * _ACCEPTOR[a, 2])
+            supply = drive * reach * least(near[cd] * _DONOR[d, 2], near[ca] * _ACCEPTOR[a, 2])
             rate = top * supply / (top + supply + 1e-30)  # electrons per molC per year
             if cd == ORGANIC:           # the same reaction can burn swallowed food, if the acceptor lasts
-                breath = reach * stock[ca] * _ACCEPTOR[a, 2]
+                breath = reach * near[ca] * _ACCEPTOR[a, 2]
                 breathed[k] = drive * top * breath / (top + breath + 1e-30)
                 best += gained * breathed[k]
                 burn += breathed[k]
@@ -286,6 +354,7 @@ def rates(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
             burned = min(catch, burn / 4, max(0.0, (catch * BUILD_FROM_FOOD - left) / (worth + BUILD_FROM_FOOD)))
             gain = max(0.0, min(catch - burned, (left + burned * worth) / BUILD_FROM_FOOD))
             left += burned * worth - gain * BUILD_FROM_FOOD
+            left = 0.0 if abs(left) < 1e-9 * cost else left     # nothing left is nothing, not a rounding error
             hunted[i] = burned * worth
             n = 4 * burned * b
             for k in range(K):
@@ -299,21 +368,21 @@ def rates(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
             net[ORGANIC] += (catch - burned - gain) * b
         else:
             hunted[i] = 0.0
-        phosphate = reach * stock[PHOSPHATE] * CARBON_PER_PHOSPHORUS    # carbon it can build with what it finds
+        phosphate = reach * near[PHOSPHATE] * CARBON_PER_PHOSPHORUS    # carbon it can build with what it finds
         fresh = 0.0
         for k in range(lights.shape[1]):
-            if photons <= spent_light or lights[i, k, 2] <= 0 or left < 0:
+            if photons <= spent_light or lights[i, k, 2] <= 0:
                 break
             d, stages = int(lights[i, k, 0]), lights[i, k, 1]
-            short = volts(_DONOR[d], True, stock, t) + NEEDED - stages * LIFT
+            short = gives[d] + NEEDED - stages * LIFT
             if short > 0.2:
                 continue                       # the light cannot lift electrons that far
             each = 4 * stages + BUILD_WITH_LIGHT / PHOTON_KEPT
             mine = (photons - spent_light) * lights[i, k, 2] / lights[i, k:, 2].sum() / (1 + math.exp(short / 0.01))
             cd = int(_DONOR[d, 0])
-            made = least(least(mine / each, max(0.0, phosphate - fresh)), reach * stock[CARBON_DIOXIDE])
+            made = least(least(mine / each, max(0.0, phosphate - fresh)), reach * near[CARBON_DIOXIDE])
             if cd >= 0:
-                limit = reach * stock[cd] * _DONOR[d, 2] / 4
+                limit = reach * near[cd] * _DONOR[d, 2] / 4
                 made = made * limit / (made + limit + 1e-30)
                 net[cd] -= made * 4 / _DONOR[d, 2] * b
             if _DONOR[d, 1] >= 0:
@@ -342,8 +411,9 @@ def rates(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                         continue
                     d = pairs[i, k, 0]
                     cd, part, per_carbon = int(_DONOR[d, 0]), drawn[k] / total, 4 / _DONOR[d, 2]
-                    # Building cannot outrun the intake of the electron donor or of phosphate.
-                    made = least(least(left / BUILD_FROM_CO2 * part, reach * stock[cd] / per_carbon), room_left * part)
+                    # Building cannot outrun the intake of the electron donor or of phosphate, nor take electrons from
+                    # where they no longer flow.
+                    made = drive_of[d, pairs[i, k, 1]] * least(least(left / BUILD_FROM_CO2 * part, reach * near[cd] / per_carbon), room_left * part)
                     fresh += made
                     net[cd] -= made * per_carbon * b
                     if _DONOR[d, 1] >= 0:
@@ -353,7 +423,7 @@ def rates(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
             left = 0.0
         net[PHOSPHATE] -= fresh * b / CARBON_PER_PHOSPHORUS
         shrink = left / BUILD_FROM_FOOD         # starving cells burn themselves
-        growth[i] = gain + shrink - death
+        growth[i] = gain + shrink - lost
         if wanted[i] > 0:
             share[i] = least(1.0, (1 - HIDDEN) * gain * b / wanted[i])
         net[ORGANIC] += gain * b       # in balance, as much dies as is built; the eaten part comes off below
@@ -408,7 +478,7 @@ def _back(a, order, x):
 
 @njit(cache=True)
 def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, room, exchange, inflow, loss, light, lit_area,
-          sinking, buried, death, air_scale, thrift, dt, _DONOR, _ACCEPTOR):
+          sinking, buried, death, air_scale, dry, glare, weight, thrift, dt, _DONOR, _ACCEPTOR):
     """Carry life and water chemistry through `dt` years together. Changes biomass (habitat by species) and stock
     (habitat by chemical, mol/m3).
 
@@ -416,15 +486,20 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
     each looks for the state at its end that agrees with the rates there (backward Euler, Newton's method, all
     amounts as logarithms). Whatever the rates give off they took from somewhere, so no matter is lost.
     Returns growth, energy from each reaction, energy from prey, sinking dead matter (the mean over `dt`, since a bloom
-    may last a thousand years and a step a million), the number of steps and how many years were followed.
+    may last a thousand years and a step a million), the number of steps, how many years were followed, the mean stock
+    over those, and what is still to be handed to the open water (mol).
     """
     H, L = biomass.shape
     K = pairs.shape[1] + lights.shape[1]
     done, tau, steps = 0.0, dt, 0
     grown, fed_out, hunted_out = np.zeros((H, L)), np.zeros((H, L, K)), np.zeros((H, L))
-    rain, rained = np.zeros(H), np.zeros(H)
+    owed = np.zeros(COUNT)
+    rain, rained, usual = np.zeros(H), np.zeros(H), np.zeros((H, COUNT))
     n = L + COUNT
-    start = stock.copy()
+    mark, marked, fallen = stock.copy(), 0.0, np.zeros(H)
+    facts, bites = np.zeros((H, L, 6)), np.zeros((H, L, L))
+    for h in range(H):
+        facts[h], bites[h] = facts_of(pairs, traits, temperature[h], volume[h], death[h], dry[h], glare[h], weight[h], thrift, _DONOR)
     while done < dt and steps < MOST_STEPS:
         steps += 1
         tau = min(tau, dt - done)
@@ -442,14 +517,24 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
             for c in range(COUNT):
                 old[h, count[h] + c] = math.log(max(stock[h, c], 1e-20))
         now = old.copy()
+        for h in range(H):              # what starts from nothing needs a first guess: what would arrive if nobody took it
+            for c in range(COUNT):
+                fresh = tau * inflow[h, c] / (1 + tau * (loss[h, c] + exchange[h] / room[h, c])) / room[h, c]
+                if stock[h, c] < min(1e-13, 1e-6 * fresh):
+                    now[h, count[h] + c] = math.log(0.01 * fresh)
         good, rounds, leash, last = False, 0, 3.0, 1e300
+        sizes = np.ones((H, COUNT))
         for rounds in range(24):
             wrong, slope = np.zeros((H, n)), np.zeros((H, n, n))
             rain_slope = np.zeros((H, n))
             for h in range(H):
                 m = count[h]
                 mine = who[h, :m]
-                P, A, T, G = pairs[mine], amounts[mine], traits[mine], lights[mine]
+                P, A, G, F = pairs[mine], amounts[mine], lights[mine], facts[h][mine]
+                E = np.zeros((m, m))
+                for q in range(m):
+                    for v in range(m):
+                        E[q, v] = bites[h, mine[q], mine[v]]
                 growth, net, fed, hunted = np.zeros(m), np.zeros(COUNT), np.zeros((m, K)), np.zeros(m)
                 first, first_rain = np.zeros(m + COUNT), 0.0
                 for v in range(-1, m + COUNT):
@@ -457,8 +542,8 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                     if v >= 0:
                         here[v] += 1e-5
                     b, s = np.exp(here[:m]), np.exp(here[m:])
-                    fall = rates(b, s, P, A, T, G, temperature[h], volume[h], room[h], light[h], lit_area[h], sinking[h],
-                                 death[h], air_scale[h], thrift, growth, net, fed, hunted, _DONOR, _ACCEPTOR)
+                    fall = rates(b, s, P, A, G, F, E, temperature[h], volume[h], room[h], light[h], lit_area[h], sinking[h],
+                                 air_scale[h], dry[h], growth, net, fed, hunted, _DONOR, _ACCEPTOR)
                     f = np.zeros(m + COUNT)
                     for q in range(m):
                         f[q] = here[q] - old[h, q] - tau * PATIENCE * growth[q]
@@ -467,8 +552,8 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                             inflow[h, c] + net[c] - loss[h, c] * room[h, c] * s[c])
                         if h != OPEN:
                             f[m + c] += tau * exchange[h] * s[c]
-                            if c == ORGANIC:
-                                f[m + c] += tau * fall
+                        if c == ORGANIC:
+                            f[m + c] += tau * fall
                         if c == PHOSPHATE and light[h] > 0:       # in the lit layer living things hold much of it
                             f[m + c] += (b.sum() - np.exp(old[h, :m]).sum()) / CARBON_PER_PHOSPHORUS
                     if h == OPEN:
@@ -498,7 +583,7 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                     wrong[h, count[h] + c] -= tau * exchange[h] * math.exp(now[OPEN, mo + c])
                 wrong[OPEN, mo + ORGANIC] -= tau * rain[h] * (1 - buried[h])
             # How far off, compared with what is there and what passes through.
-            off, sizes = 0.0, np.ones((H, COUNT))
+            off = 0.0
             for h in range(H):
                 m = count[h]
                 for q in range(m):
@@ -559,11 +644,10 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                         step = math.log(max(0.05, 1.0 - move))
                     now[h, q] = min(60.0, max(DOOMED if q < count[h] else NOTHING, now[h, q] + step))
         if not good:
-            if tau <= 1e-4:
-                good = True
-            else:
-                tau *= 1e-3 if tau == dt else 0.1
-                continue
+            if tau <= 1e-7:             # never take a step that does not add up
+                break
+            tau *= 1e-3 if tau == dt else 0.1
+            continue
         for h in range(H):
             m = count[h]
             for q in range(m):
@@ -572,27 +656,53 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                     biomass[h, who[h, q]] = 0.0
             for c in range(COUNT):
                 amount = math.exp(now[h, m + c])
-                exact = amount - wrong[h, m + c] * sizes[h, c] / room[h, c]     # what the flows really leave behind
-                stock[h, c] = exact if exact > 0.5 * amount else amount
+                usual[h, c] += amount * tau
+                # What the flows really leave behind differs a little. A place that is flushed in days holds so little that
+                # this remainder would drown it, so there it goes to the open water, which is where the flush went.
+                rest = -wrong[h, m + c] * sizes[h, c]
+                if abs(rest) < 0.01 * amount * room[h, c]:
+                    stock[h, c] = amount + rest / room[h, c]
+                else:
+                    stock[h, c] = amount
+                    owed[c] += rest
+        if H > 1:
+            for c in range(COUNT):
+                if stock[OPEN, c] * room[OPEN, c] + owed[c] > 0:
+                    stock[OPEN, c] += owed[c] / room[OPEN, c]
+                    owed[c] = 0.0
         done += tau
         rained += rain * tau
+        if steps <= MOST_STEPS // 2:
+            mark, marked, fallen = stock.copy(), done, rained.copy()
         tau *= 10.0 if rounds < 8 else 3.0
-    if done < dt:
-        # Life that keeps swinging never lets the steps grow long. Then what was followed stands for the rest: carry the
-        # slow drift of every chemical on, as far as nothing runs down by more than half.
-        reach = dt / done - 1
+    usual = usual / done if done > 0 else stock.copy()
+    if marked < done < dt:
+        # Life that keeps swinging never lets the steps grow long. Then the second half of what was followed, when the
+        # first upheaval is over, stands for the rest: carry its drift on, as far as nothing changes by more than half.
+        span = done - marked
+        reach = (dt - done) / span
         for h in range(H):
             for c in range(COUNT):
-                fall = start[h, c] - stock[h, c]
-                if fall > 0 and stock[h, c] > 1e-7:
-                    reach = min(reach, 0.5 * stock[h, c] / fall)
+                drift = abs(stock[h, c] - mark[h, c])
+                if drift > 0:
+                    reach = min(reach, 0.5 * max(stock[h, c], 1e-7) / drift)
+        # Nor may there be more phosphorus or more electrons than flow in: what swung up for a century would otherwise
+        # become matter from nothing over a million years.
+        for kind in range(2):
+            rise, supply = 0.0, 0.0
+            for h in range(H):
+                for c in range(COUNT):
+                    held = (1.0 if c == PHOSPHATE else 0.0) if kind == 0 else ELECTRONS[c]
+                    rise += held * room[h, c] * (stock[h, c] - mark[h, c])
+                    supply += max(0.0, held) * inflow[h, c]
+            if rise > 0:
+                reach = min(reach, supply * (dt - done) / rise)
         for h in range(H):
             for c in range(COUNT):
-                if stock[h, c] > 1e-7:
-                    stock[h, c] += reach * (stock[h, c] - start[h, c])
-        done *= 1 + reach
-        rained *= 1 + reach
-    return grown, fed_out, hunted_out, rained / dt, steps, done
+                stock[h, c] = max(0.5 * stock[h, c], stock[h, c] + reach * (stock[h, c] - mark[h, c]))
+        done += reach * span
+        rained += reach * (rained - fallen)
+    return grown, fed_out, hunted_out, rained / dt, steps, done, usual, owed
 
 
 def _columns(genomes, biomass, habitats):
@@ -610,22 +720,43 @@ def _columns(genomes, biomass, habitats):
 def settle(genomes, biomass, habitats, thrift, dt):
     """Python side of `solve`. Returns (biomass, stock, growth, fed, hunted, rain, steps, share of dt followed)."""
     biomass, stock, packed, temperature, volume, room, column, order = _columns(genomes, biomass, habitats)
-    growth, fed, hunted, rain, steps, done = solve(
-        biomass, stock, *packed, temperature, volume, room, column("exchange"), column("inflow"), column("loss"),
-        column("light"), column("lit_area"), column("sinking"), column("buried"), column("death"), column("air_scale"),
-        thrift, float(dt), _DONOR, _ACCEPTOR)
+    H, L = biomass.shape
+    growth, fed, hunted, rain = np.zeros((H, L)), np.zeros((H, L, MAX_REACTIONS + MAX_LIGHT)), np.zeros((H, L)), np.zeros(H)
+    # The open water and the lit layer above it are worked out together. Every other place meets the sea only through a
+    # slow exchange and may have a quick rhythm of its own, so it goes first, by itself, with the sea as it was.
+    alone = [h for h, place in enumerate(habitats) if h != OPEN and (place.joined or not place.light)]
+    inflow, loss, exchange, steps, followed = column("inflow"), column("loss"), column("exchange"), 0, 1.0
+    for part in [[h] for h in alone] + [[h for h in range(H) if h not in alone]]:
+        some, water, sea = biomass[part], stock[part], stock[OPEN].copy()
+        swap = exchange[part[0]] if part[0] != OPEN else 0.0
+        found = solve(
+            some, water, *packed, temperature[part], volume[part], room[part], np.zeros(1) if part[0] != OPEN else exchange[part],
+            inflow[part] + swap * sea, loss[part] + swap / room[part],
+            *(column(x)[part] for x in ("light", "lit_area", "sinking", "buried", "death", "air_scale", "dry", "glare", "weight")),
+            thrift, float(dt), _DONOR, _ACCEPTOR)
+        biomass[part], stock[part] = some, water
+        growth[part], fed[part], hunted[part], rain[part] = found[:4]
+        steps, followed = max(steps, found[4]), min(followed, found[5] / dt)
+        if part[0] != OPEN:
+            given = swap * (found[6][0] - sea) + found[7] / dt      # what the sea gets, or gives if below zero
+            inflow[OPEN] += np.maximum(given, 0.0)
+            loss[OPEN] += np.maximum(-given, 0.0) / np.maximum(sea * room[OPEN], 1e-30)
+            inflow[OPEN, ORGANIC] += rain[part[0]] * (1 - habitats[part[0]].buried)
     back = np.argsort(order)
-    return biomass[:, back], stock, growth[:, back], fed[:, back], hunted[:, back], rain, steps, done / dt
+    return biomass[:, back], stock, growth[:, back], fed[:, back], hunted[:, back], rain, steps, followed
 
 
 def look(genomes, biomass, habitats, thrift):
     """Growth of each species in each habitat as things stand, nothing moved."""
     biomass, stock, packed, temperature, volume, room, column, order = _columns(genomes, biomass, habitats)
     light, area, sinking, death, scale = (column(x) for x in ("light", "lit_area", "sinking", "death", "air_scale"))
+    dry, glare, weight = (column(x) for x in ("dry", "glare", "weight"))
     count = len(genomes)
     growth = np.zeros((len(habitats), count))
+    pairs, amounts, traits, lights = packed
     for h in range(len(habitats)):
-        rates(biomass[h], stock[h], *packed, temperature[h], volume[h], room[h], light[h], area[h], sinking[h], death[h],
-              scale[h], thrift, growth[h], np.zeros(COUNT), np.zeros((count, MAX_REACTIONS + MAX_LIGHT)), np.zeros(count),
-              _DONOR, _ACCEPTOR)
+        facts, bites = facts_of(pairs, traits, temperature[h], volume[h], death[h], dry[h], glare[h], weight[h], thrift, _DONOR)
+        rates(biomass[h], stock[h], pairs, amounts, lights, facts, bites, temperature[h], volume[h], room[h], light[h], area[h],
+              sinking[h], scale[h], dry[h], growth[h], np.zeros(COUNT), np.zeros((count, MAX_REACTIONS + MAX_LIGHT)),
+              np.zeros(count), _DONOR, _ACCEPTOR)
     return growth[:, np.argsort(order)]

@@ -6,8 +6,10 @@ Where there is life, the amounts left at the end of a step come from the biosphe
 import numpy as np
 
 from ..constants import YEAR
-from ..life.chemicals import CARBON_DIOXIDE, COUNT, METHANE, ORGANIC, OXYGEN, PHOSPHATE, SULPHATE
-from .chemistry import COOKED, DISSOLVES
+from ..life.chemicals import CARBON_DIOXIDE, COUNT, HYDROGEN, IRON, METHANE, ORGANIC, OXYGEN, PHOSPHATE, SULPHATE, SULPHIDE
+from .chemistry import COOKED, DISSOLVES, HABITATS
+
+ELECTRONS = {HYDROGEN: 2, METHANE: 8, SULPHIDE: 8, ORGANIC: 4, IRON: 1}      # that each mol can give to oxygen
 
 # mol/m3 in the first ocean. Assumed: carbon like today's sea, sulphate scarce as on the early Earth.
 FIRST_OCEAN = {CARBON_DIOXIDE: 2.0, SULPHATE: 0.05, PHOSPHATE: 1e-3}
@@ -39,7 +41,7 @@ def advance(stocks, places, years):
 
 
 class Ocean:
-    writes = ("stocks", "oxygen", "methane", "buried", "old_carbon")
+    writes = ("stocks", "oxygen", "methane", "buried", "old_carbon", "runoff")
 
     def __init__(self, planet):
         self.planet = planet
@@ -68,16 +70,30 @@ class Ocean:
 
     def _air(self, state, years):
         """What reaches the air, and the dead matter that ends in rock. Rock keeps it until it is burned or cooked."""
-        lit = state.habitats[-1]
+        lit, land = state.habitats[HABITATS.index("sunlit water")], state.habitats[HABITATS.index("land")]
         if lit["volume"] <= 0:
             state.oxygen = state.methane = state.buried = 0.0
+            state.runoff = []
             return
         have, size = state.stocks[lit["name"]], [lit["volume"] + x for x in lit["air"]]
         state.oxygen, state.methane = (have[c] / size[c] / DISSOLVES[c] for c in (OXYGEN, METHANE))
-        state.buried = state.rain.get(lit["name"], 0.0) * lit["buried"] + sum(
-            h["loss"][ORGANIC] * state.stocks[h["name"]][ORGANIC] for h in state.habitats)
+        state.buried = sum(state.rain.get(h["name"], 0.0) * h["buried"] for h in (lit, land)) + sum(
+            h["loss"][ORGANIC] * state.stocks[h["name"]][ORGANIC] for h in state.habitats if h is not land)
+        self._shore(state, land)
         share = state.returned / state.old_carbon if state.old_carbon else COOKED
         state.old_carbon = (state.old_carbon + state.buried * years) / (1 + share * years)
+
+    @staticmethod
+    def _shore(state, land):
+        """What leaves the land for the sea and the air. Life there took its electrons from water, so for all that leaves
+        able to burn, oxygen was left over."""
+        if land["volume"] <= 0:
+            state.runoff = []
+            return
+        gone = [rate * amount for rate, amount in zip(land["loss"], state.stocks["land"])]
+        spare = sum(ELECTRONS[c] * gone[c] for c in ELECTRONS) + 4 * state.rain.get("land", 0.0)
+        gone[OXYGEN], gone[CARBON_DIOXIDE] = spare / 4, 0.0            # the climate keeps count of CO2
+        state.runoff = gone
 
     def limit(self, state):
         return float("inf")

@@ -20,5 +20,10 @@ class Habitat:
     death: float = 0.05      # share of living things lost each year to all but hunger and being eaten
     air_scale: float = 0.0   # 1e12 mol of oxygen in the air for each mol/m3 in the water, per Earth-sized surface
 
+    dry: float = 0.0         # how much of the time there is no water around; 0 under water
+    glare: float = 0.0       # harsh ultraviolet light, 1 with nothing in the air to stop it
+    weight: float = 0.3      # m/s2, what is left of gravity after buoyancy
+    joined: bool = False     # life can be carried here from open water although no water flows back
+
     def __post_init__(self):
         self.air = self.air or [0.0] * len(self.stock)

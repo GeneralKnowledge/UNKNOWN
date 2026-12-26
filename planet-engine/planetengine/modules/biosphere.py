@@ -23,7 +23,7 @@ SETTLER = 10 * ecology.GONE
 REST = 100.0           # million years that sleeping cells last in mud: some woke after 101.5 (Morono et al. 2020)
 MOST_ASLEEP = 24
 MOST_WAKING = 2         # in one step, the fastest growing ones
-BETTER = 1e-3           # growth per year a variant needs to count as an improvement
+BETTER = 0.01           # growth a variant needs to count as an improvement, as a share of the usual deaths there
 
 
 class Biosphere:
@@ -87,7 +87,7 @@ class Biosphere:
         still, back, dead = [], [], []
         for i, one in enumerate(state.sleeping):
             best = int(np.argmax(growth[:, i]))
-            if i in soonest and growth[best, i] > BETTER and state.habitats[best]["volume"] > 0:
+            if i in soonest and growth[best, i] > BETTER * habitats[best].death and state.habitats[best]["volume"] > 0:
                 back.append({k: v for k, v in one.items() if k not in ("died", "home")}
                             | {"biomass": [SETTLER if h == best else 0.0 for h in range(len(habitats))]})
             elif (state.time - one["died"]) / MYR > REST:
@@ -139,7 +139,7 @@ class Biosphere:
         ranked = sorted(range(len(tests)), key=lambda i: -growth[:, i].max())[:MOST_NEW]
         for (parent, child, new_plan), rates in ((tests[i], growth[:, i]) for i in sorted(ranked)):
             best = int(np.argmax(rates))
-            if rates[best] < BETTER or parent in done:
+            if rates[best] < BETTER * habitats[best].death or parent in done:
                 continue
             old = living[parent]
             home = old["biomass"][best]
@@ -167,7 +167,7 @@ class Biosphere:
     def _linked(habitats, target, one):
         """Whether water can carry this species to the target from somewhere it lives."""
         for h, amount in enumerate(one["biomass"]):
-            if amount > 0 and all(x == ecology.OPEN or habitats[x].exchange > 0 for x in (h, target)):
+            if amount > 0 and all(x == ecology.OPEN or habitats[x].exchange > 0 or habitats[x].joined for x in (h, target)):
                 return True
         return False
 

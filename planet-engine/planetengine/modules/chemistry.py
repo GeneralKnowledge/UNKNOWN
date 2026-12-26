@@ -1,11 +1,12 @@
 """What the planet offers to life: habitats, and the chemicals that reach each of them.
 
-Three habitats without light, and a fourth on planets with a sun:
+Three habitats without light, and two more on planets with a sun:
   open water  the ocean itself
   vents       where hot water leaves young volcanic rock and mixes with the ocean
   rock        water in cracks below the sea floor, fed by radioactivity splitting water
 
   sunlit water  the top 100 m, in touch with the air
+  land          wet ground that is not frozen, if any land stands above the sea
 
 Supplies are scaled from estimates for Earth and are uncertain by a factor of ten or more. Dense ice on
 the sea floor is taken to close the vents and to cut the rock off from the ocean. Some studies find that
@@ -70,7 +71,17 @@ AIRLESS = 1e-3                   # mol/m3 of oxygen in the deep that keeps iron 
 ESCAPE = 6.7e15                  # mol H2/yr lost from Earth's air if it were all hydrogen (diffusion limit)
 DISSOLVES = {HYDROGEN: 0.78, METHANE: 1.4, OXYGEN: 1.3}     # mol/m3 of water per bar
 
-HABITATS = ("open water", "vents", "rock", "sunlit water")
+# On land
+SOIL = 0.3                       # m of water held by each m2 of ground
+DRY = 0.5                        # share of the time that the ground has no water to spare. Assumed, the same everywhere
+RUNOFF = 1.0                     # share of what the soil water holds that rivers carry off each year
+AIRED = 1e4                      # times a year that the gases in the soil are renewed
+ADRIFT = 0.01                    # share of what dies on land that ends in rivers or peat, about 1% today
+PEAT = 0.1                       # share of that buried on land; the two together give today's few 1e12 mol/yr
+SHIELD = 2e-3                    # bar of oxygen that halves the harsh ultraviolet light, by the ozone it feeds
+BUOYED = 0.03                    # share of its weight that a body still has under water
+
+HABITATS = ("open water", "vents", "rock", "sunlit water", "land")
 
 
 class Chemistry:
@@ -110,7 +121,9 @@ class Chemistry:
             place["loss"] = place["loss"][:PHOSPHATE] + [KEPT] + place["loss"][PHOSPHATE + 1:]
             place["inflow"][PHOSPHATE] = KEPT * IN_ROCK * place["volume"]
         if p.star:
-            places.append(self._sunlit(state, places[0]))
+            places += self._sunlit(state, places[0])
+        for place in places[:4]:
+            place["weight"] = BUOYED * p.gravity
         state.habitats = places
 
     def _sunlit(self, state, deep):
@@ -129,9 +142,10 @@ class Chemistry:
         inflow[HYDROGEN] = VOLCANIC_HYDROGEN * volcanoes + 2 * min(1.0, p.draws["cooked_gas"]) * COOKED * state.old_carbon
         aired = (max(0.0, state.oxygen) / OXYGEN_NOW) ** 0.4 * state.land * p.area / EARTH_LAND
         sulphur = SULPHUR_FROM_LAND * aired
-        inflow[SULPHATE] = VOLCANIC_SULPHUR * volcanoes + sulphur
-        inflow[PHOSPHATE] = PHOSPHATE_FROM_LAND / VOLCANIC_CO2 * (
-            state.weathering - state.floor_weathering + p.draws["sea_floor_phosphate"] * state.floor_weathering)
+        inflow[SULPHATE] = VOLCANIC_SULPHUR * volcanoes
+        inflow[PHOSPHATE] = PHOSPHATE_FROM_LAND / VOLCANIC_CO2 * p.draws["sea_floor_phosphate"] * state.floor_weathering
+        ground = self._ground(state, bands, clear, sulphur)
+        shore = state.runoff or ([0.0] * COUNT)      # what rivers brought and life on land gave to the air in the last step
         burned = UPLIFT * aired * state.old_carbon
         state.returned = burned + COOKED * state.old_carbon
         loss = list(LOSS)
@@ -152,11 +166,36 @@ class Chemistry:
         loss[CARBON_DIOXIDE] = HELD
         inflow[CARBON_DIOXIDE] = HELD * carbon * volume
         air = [air_moles / DISSOLVES[c] if c in DISSOLVES and volume > 0 else 0.0 for c in range(COUNT)]
+        for c, amount in enumerate(shore):
+            if amount >= 0:
+                inflow[c] += amount
+            elif state.stocks.get("sunlit water", [0.0] * COUNT)[c] > 0:
+                loss[c] += -amount / state.stocks["sunlit water"][c]
         buried = p.draws["burial"] * (BURIED_IN_AIR + (1 - BURIED_IN_AIR) / (1 + deep_oxygen / WELL_AIRED))
         place = self._place("sunlit water", warm, volume, MIXING * opening * p.area if volume else 0.0, inflow)
-        place.update(loss=loss, air=air, light=state.sunlight / 4 * VISIBLE * (1 - CLOUDS) * float((clear * self.share).sum() / clear.sum()),
-                     lit_area=opening * p.area, sinking=SINKING, death=TURNOVER, buried=buried,
+        place.update(loss=loss, air=air, lit_area=opening * p.area, sinking=SINKING, death=TURNOVER, buried=buried,
                      air_scale=air_moles / DISSOLVES[OXYGEN] / 1e12 / size)
+        for one in (place, ground):
+            one["light"] = state.sunlight / 4 * VISIBLE * (1 - CLOUDS) * float((clear * self.share).sum() / clear.sum())
+        return [place, ground]
+
+    def _ground(self, state, bands, clear, sulphur):
+        """The land as a home for life. The air above it is that of the last step; what life there changes, the ocean
+        module passes on with the next."""
+        p = self.planet
+        area = state.land * p.area * float((clear * (clear > 0.5)).mean()) if state.ocean_depth > 0 else 0.0
+        warm = float((bands * clear).sum() / clear.sum())
+        inflow, loss = [0.0] * COUNT, [RUNOFF] * COUNT
+        inflow[PHOSPHATE] = PHOSPHATE_FROM_LAND / VOLCANIC_CO2 * (state.weathering - state.floor_weathering)
+        inflow[SULPHATE] = sulphur
+        volume = SOIL * area
+        for c in (HYDROGEN, METHANE, OXYGEN, CARBON_DIOXIDE):
+            loss[c] = AIRED
+        inflow[OXYGEN] = AIRED * volume * DISSOLVES[OXYGEN] * max(0.0, state.oxygen)
+        inflow[CARBON_DIOXIDE] = AIRED * volume * 40.0 * state.co2
+        place = self._place("land", warm, volume, 0.0, inflow)
+        place.update(loss=loss, lit_area=area, sinking=ADRIFT, buried=PEAT, death=TURNOVER, dry=DRY, weight=p.gravity,
+                     glare=1 / (1 + max(0.0, state.oxygen) / SHIELD), joined=True)
         return place
 
     @staticmethod
