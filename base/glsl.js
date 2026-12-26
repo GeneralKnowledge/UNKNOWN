@@ -15,6 +15,8 @@ uniform vec2 uWind;
 uniform vec4 uWall;                 // a wall of dust: its front down the wind from here, depth, height, thickness
 uniform vec4 uFlash; uniform vec3 uFlashCol; // lightning: which way, how bright
 uniform vec3 uDim; uniform float uCloud,uStormy,uDusk;
+uniform vec4 uCover;               // clouds that shade the ground: how much sky they take, how high they are, where the wind has carried them
+uniform vec4 uMist;                // mist lying low: how thick, from what height, how deep, how bright towards the sun
 uniform vec4 uMan;                  // where someone stands, and whether they are there to be seen: the ground under them is a little darker
 float sat(float x){return clamp(x,0.,1.);}
 float hash12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -32,7 +34,13 @@ vec4 clipTex(sampler2DArray t,vec2 rel){
   float l=lodAt(rel);int a=int(l);int b=min(a+1,LV-1);float f=smoothstep(.45,1.,fract(l));
   return mix(texture(t,cuv(rel,a)),texture(t,cuv(rel,b)),f);
 }
-float softSand(vec2 rel,float y){float s=.25*exp2(lodAt(rel));float c=clipTex(tC,rel).r;return smoothstep(-.10-.30*s,.06+.05*s,y-c);}
+// How thick the clouds are over a place at cloud height. The sky draws them with the same words, so a shadow lies under its cloud.
+float cloudAt(vec2 w){
+  vec2 q=w/5200.+uCover.zw;float a=textureLod(tN,q,0.).x*.60+textureLod(tN,q*2.63+.31,0.).y*.27+textureLod(tN,q*7.7+.6,0.).x*.13;
+  return smoothstep(.80-.62*uCover.x,.98-.50*uCover.x,a);
+}
+float cloudSun(vec2 rel,float y){if(uCover.x<=0.)return 1.;return 1.-.86*cloudAt(uCam.xz+rel+uLight.xz/max(uLight.y,.12)*(uCover.y-y));}
+float softSand(vec2 rel,float y){float s=.25*exp2(lodAt(rel));float c=clipTex(tC,rel).r,h=smoothstep(-.10-.30*s,.06+.05*s,y-c);return h>0.?h*cloudSun(rel,y):h;}
 float casc(sampler2DShadow t,mat4 m,vec3 p,out float edge){
   vec4 q=m*vec4(p,1.);vec3 u=q.xyz*.5+.5;vec2 e=abs(q.xy);edge=smoothstep(.9,1.,max(e.x,e.y));
   if(edge>=1.||u.z>=1.)return 1.;
@@ -83,6 +91,12 @@ vec3 air(vec3 col,vec3 p){
   vec3 a=skyAt(normalize(vec3(v.x,max(v.y,.012),v.z)));
   a=mix(a,uDustCol,.12);
   col=mix(col,a,f);
+  if(uMist.x>0.){ // thickness along the way, for mist that thins out upwards
+    float y0=uCam.y-uMist.y,y1=p.y+uCam.y-uMist.y,H=uMist.z,dy=y1-y0,e0=exp(-max(y0,-H)/H),e1=exp(-max(y1,-H)/H);
+    float m=abs(dy)<.5?.5*(e0+e1):H*(e0-e1)/dy;m*=.55+.9*textureLod(tN,(uCam.xz+p.xz*.7)/760.+uTime*vec2(.0011,.0007),0.).x;
+    float t=1.-exp(-uMist.x*m*max(d-6.,0.)),to=pow(sat(dot(v,uLight)*.5+.5),6.);
+    col=mix(col,uAmbUp*.42+uAmbSide*.20+uLightCol*(.030+uMist.w*to)*mix(1.,cloudSun(p.xz*.5,uCam.y),.6),t);
+  }
   float g=1.-exp(-d*uStorm*(1.+.35*sin(p.x*.03+uTime*.9)*sin(p.z*.021-uTime*.6)));
   return wallOf(mix(col,uDustCol,g),v,d);
 }
@@ -363,7 +377,7 @@ export const ceilV = `varying vec2 vU;void main(){vU=uv;gl_Position=vec4(positio
 export const ceilF = /* glsl */`
 precision highp float;precision highp int;precision highp sampler2DArray;
 #define LV ${LEVELS}
-uniform sampler2DArray tH;uniform vec2 uO[LV];uniform vec3 uLight;uniform int uL;uniform float uHard;
+uniform sampler2DArray tH;uniform vec2 uO[LV];uniform vec3 uLight;uniform int uL;uniform float uHard,uTall;
 varying vec2 vU;
 float gAt(vec2 rel,int l){
   float s=.25*float(1<<l);vec2 p=rel/s+uO[l];ivec2 i=ivec2(floor(p));vec2 f=p-floor(p);
@@ -379,7 +393,7 @@ void main(){
   for(int i=0;i<46;i++){
     vec2 q=p+dir*d;float r=max(abs(q.x),abs(q.y));
     int l=max(uL,int(ceil(log2(r/28.))));l=max(l,int(floor(log2(d*.05/.25+1e-3))));
-    if(l>=LV||d*tn>260.)break;
+    if(l>=LV||d*tn>uTall)break;
     c=max(c,gAt(q,l)-d*tn);
     d*=1.0+uHard;d+=s*.5;
   }

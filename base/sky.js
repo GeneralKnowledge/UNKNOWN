@@ -34,8 +34,8 @@ function T(h, mu, o) {
 }
 
 export class Sky {
-  constructor() {
-    this.bm = 0.024;
+  constructor(haze = 0.024) { // haze: how much dust the air carries
+    this.bm = haze;
     makeTrans(this.bm);
     this.data = new Uint16Array(W * H * 4).fill(0);
     this.tex = new THREE.DataTexture(this.data, W, H, THREE.RGBAFormat, THREE.HalfFloatType);
