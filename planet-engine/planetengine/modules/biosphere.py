@@ -12,7 +12,7 @@ import numpy as np
 
 from ..constants import MYR
 from ..life import ecology, genome as genomes
-from ..life.chemicals import COUNT
+from ..life.chemicals import COUNT, HYDROGEN
 from ..life.habitat import Habitat
 
 STEP = 1.0 * MYR
@@ -38,10 +38,11 @@ class Biosphere:
 
     def step(self, state, dt):
         years = dt / (MYR / 1e6)
-        if years == 0:          # the round before time starts: the sea and its chemicals are there by now
-            if self.planet.life["present"] and self._open(state, 1):
-                self._first(state, random.Random(f"{self.planet.luck}:first"), tries=1000)
+        if years == 0:
             return
+        # Life that is given to a planet arrives as soon as the vents have something to live on.
+        if self.planet.life["present"] and state.next_species == 1 and self._open(state, 1) and state.stocks["vents"][HYDROGEN] > 0:
+            self._first(state, random.Random(f"{self.planet.luck}:first"), tries=1000)
         rng = random.Random(f"{self.planet.luck}:{state.time:.9e}")
         self._wake(state)
         if not state.lineages:

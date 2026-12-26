@@ -36,7 +36,7 @@ def tracks(world, run):
     for name in fields(world):
         if name in ("coldest", "warmest"):
             pick = min if name == "coldest" else max
-            values = [pick(s["band_temperatures"]) for s in run.samples]
+            values = [pick(s["band_lows" if name == "coldest" else "band_highs"]) for s in run.samples]
         elif name == "tidal_flux":
             values = [s["tidal_power"] / world.area for s in run.samples]
         else:
@@ -61,7 +61,7 @@ def record(world, run):
         "gravity": round(world.gravity / 9.82, 2),
         "land": short(max(0.0, 1 - world.water / (3.8e6 / (world.gravity / 9.82)))),
         "giant": giant(world), "sun_size": short(0.533 * world.star["mass"] ** 0.8 / world.star["distance"]) if world.star else None,
-        "spec": world.spec,
+        "sky": world.star["sky"].describe() if world.star else None, "spec": world.spec,
         "events": [[short(years, 5), kind, text] for years, kind, text in run.events],
     }
 

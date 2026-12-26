@@ -62,6 +62,8 @@ class Ocean:
         # A habitat that has closed gives what it held to the open water.
         for i, h in enumerate(state.habitats):
             if i and h["volume"] <= 0:
+                if h["name"] == "sunlit water" and state.oxygen:
+                    after[i][list(DISSOLVES)] = 0.0       # nearly all of these gases is in the air, and stays there or falls as snow
                 after[0] += after[i]
                 after[i] = 0.0
         state.stocks = {h["name"]: [float(x) for x in after[i]] for i, h in enumerate(state.habitats)}

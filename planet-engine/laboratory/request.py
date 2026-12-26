@@ -27,11 +27,17 @@ MEANS = [
     (r"moon of|\bmoon\b|tidal|kneaded", {"orbit": {"type": "star", "moon_of": {"mass_jupiter": 1.0, "distance_km": 1200000, "eccentricity": [0.003, 0.08], "cycle_years": 3e8}}},
      "A moon is read as one that circles a planet like Jupiter at 1.2 million km, on an orbit that is uneven by up to 8%"),
     (r"short.?lived star|bright star|heavy star", {"orbit": {"star_mass": 1.3, "stellar_distance": 1.8}}, "A bright star is read as 1.3 times our sun's mass"),
+    (r"two (suns|stars)|binary|double star", {"orbit": {"star_mass": 0.85, "second_star": {"mass": 0.8, "separation": 0.2, "eccentricity": 0.2}}},
+     "Two suns are read as a close pair of 0.85 and 0.8 times our sun's mass, with the planet circling both"),
+    (r"three (suns|stars)|trinary|triple", {"orbit": {"star_mass": 0.8, "second_star": {"mass": 0.7, "separation": 0.2, "eccentricity": 0.2},
+                                                      "third_star": {"mass": 1.1, "separation": 14.0, "eccentricity": 0.5}}},
+     "Three suns are read as a close pair that the planet circles, and a third star that comes near every few decades"),
+    (r"loses? (its|the) (star|sun)|ejected|(star|sun) (is|gets) lost", {"orbit": {"star_leaves_after_years": 2.5e9}}, "The star is taken to be lost after 2.5 billion years"),
 ]
 # What is asked for now and then, and what it needs first.
 NOT_YET = [
-    (r"two (suns|stars)|binary|double star", "two-suns"), (r"three (suns|stars)|trinary|triple", "three-suns"), (r"twin|second planet|neighbou?r planet", "twin-worlds"),
-    (r"loses? (its|the) (star|sun)|ejected", "lost-star"), (r"mountain|flying|flight", "mountain-world"), (r"asteroid|impact|collision|foreign life", "collision-of-life"),
+    (r"twin|second planet|neighbou?r planet", "twin-worlds"),
+    (r"mountain|flying|flight", "mountain-world"), (r"asteroid|impact|collision|foreign life", "collision-of-life"),
 ]
 BLANKET = r"hydrogen.?(rich)?|insulating"
 PLAIN = {"physical": {"mass_earth": 1.0}, "orbit": {"type": "star", "star_mass": 1.0, "stellar_distance": 1.0},

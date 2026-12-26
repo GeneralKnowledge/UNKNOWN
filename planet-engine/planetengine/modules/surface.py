@@ -14,6 +14,7 @@ SPECIES = {
     "nitrogen": (63.15, 12520.0, 2.5e5, 296.8, 950.0),
     "carbon_dioxide": (216.6, 518000.0, 5.9e5, 188.9, 1560.0),
     "methane": (90.69, 11700.0, 6.0e5, 518.3, 490.0),
+    "oxygen": (54.36, 146.0, 2.8e5, 259.8, 1400.0),
 }
 FROST_CONDUCTION = 100.0  # W/m, conductivity is this over temperature (Abbot & Switzer 2011, CO2)
 FROST_LIMIT = 220.0       # K, warmer frost melts or flows away at its base
@@ -24,6 +25,16 @@ def vapour_pressure(gas, temperature):
     if temperature >= t3:
         return math.inf  # liquid and warm gas are left in the air; only frost is modelled
     return p3 * math.exp(latent / r * (1 / t3 - 1 / temperature))
+
+
+def frozen_out(columns, temperature, gravity):
+    """Which part of each gas (kg/m2) stays in the air, which lies as frost, and how deep the frost is in m."""
+    air, frost, depth = {}, {}, 0.0
+    for gas, column in columns.items():
+        air[gas] = min(column, vapour_pressure(gas, temperature) / gravity)
+        frost[gas] = column - air[gas]
+        depth += frost[gas] / SPECIES[gas][4]
+    return air, frost, depth
 
 
 class Surface:
@@ -46,12 +57,7 @@ class Surface:
     def step(self, state, dt):
         p = self.planet
         state.surface_temperature = self.temperature_for(state.heat_flux)
-        depth = 0.0
-        for gas, column in p.gases.items():
-            airborne = min(column, vapour_pressure(gas, state.surface_temperature) / p.gravity)
-            state.gases[gas] = airborne
-            state.frosts[gas] = column - airborne
-            depth += (column - airborne) / SPECIES[gas][4]
+        state.gases, state.frosts, depth = frozen_out(p.gases, state.surface_temperature, p.gravity)
         state.pressure = sum(state.gases.values()) * p.gravity
         state.ice_top_temperature = self.under_frost(state.surface_temperature, state.heat_flux, depth)
 

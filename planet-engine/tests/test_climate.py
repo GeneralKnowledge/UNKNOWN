@@ -9,6 +9,7 @@ import yaml
 from planetengine import planet as planets
 from planetengine.constants import YEAR
 from planetengine.engine import Simulation
+from planetengine import sky
 from planetengine.modules import climate
 
 WORLDS = Path(__file__).parent.parent / "worlds"
@@ -80,8 +81,8 @@ def test_too_much_sun():
 
 
 def test_faint_young_sun():
-    assert climate.luminosity(1.0, 0) == pytest.approx(0.714, abs=0.01)
-    assert climate.luminosity(1.0, 4.57e9) == pytest.approx(1.0)
+    assert sky.luminosity(1.0, 0) == pytest.approx(0.714, abs=0.01)
+    assert sky.luminosity(1.0, 4.57e9) == pytest.approx(1.0)
 
 
 def test_earth_history(earth):

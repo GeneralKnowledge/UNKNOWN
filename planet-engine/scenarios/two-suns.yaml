@@ -1,3 +1,15 @@
 name: Two suns
 question: Does light that comes and goes in long rhythms teach life to sleep and wake?
-waits_for: Double stars, and light that changes within a year
+planet:
+  physical: {mass_earth: {from: 0.4, to: 2.5, log: true}}
+  orbit:
+    type: star
+    star_mass: {from: 0.35, to: 0.95}
+    light: {from: 0.4, to: 1.25}
+    eccentricity: {from: 0.0, to: 0.3}
+    axial_tilt: {from: 0, to: 85}
+    day_hours: {from: 10, to: 2000, log: true}
+    second_star: {mass: {from: 0.2, to: 1.35}, separation: {from: 0.05, to: 25, log: true}, eccentricity: {from: 0.0, to: 0.7}}
+  interior: {tectonic_activity: {one_of: [low, moderate, high]}, radiogenic_heat: {from: 0.5, to: 2}}
+  atmosphere: {pressure_bar: {from: 0.5, to: 5, log: true}, carbon_dioxide: {from: 0.0005, to: 0.3, log: true}}
+  hydrosphere: {ocean_depth_km: {from: 0.8, to: 5, log: true}}
