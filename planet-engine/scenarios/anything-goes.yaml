@@ -1,0 +1,12 @@
+name: Anything goes
+question: None. These worlds are drawn as widely as the engine allows, to find what nobody thought to ask.
+planet:
+  physical: {mass_earth: {from: 0.1, to: 5, log: true}}
+  orbit:
+    one_of:
+      - {type: rogue}
+      - {type: star, star_mass: {from: 0.7, to: 1.4}, stellar_distance: {from: 0.6, to: 5, log: true}, axial_tilt: {from: 0, to: 85}, day_hours: {from: 5, to: 300, log: true}}
+      - {type: star, star_mass: {from: 0.7, to: 1.4}, stellar_distance: {from: 0.6, to: 2.5, log: true}, axial_tilt: {from: 0, to: 85}, day_hours: {from: 5, to: 300, log: true}}
+  interior: {tectonic_activity: {one_of: [none, moderate, high]}, radiogenic_heat: {from: 0.2, to: 6, log: true}, primordial_heat: {from: 0.3, to: 1}}
+  atmosphere: {pressure_bar: {from: 0.05, to: 30, log: true}, carbon_dioxide: {from: 0, to: 0.95}, methane: {from: 0, to: 0.05}}
+  hydrosphere: {ocean_depth_km: {from: 0.2, to: 100, log: true}}

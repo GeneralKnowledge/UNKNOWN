@@ -1,0 +1,12 @@
+name: The kneaded moon
+question: What does a moon's life do with heat that comes and goes as its orbit stretches?
+planet:
+  physical: {mass_earth: {from: 0.1, to: 0.8, log: true}}
+  orbit:
+    type: star
+    star_mass: {from: 0.8, to: 1.1}
+    stellar_distance: {from: 0.9, to: 4, log: true}
+    moon_of: {mass_jupiter: {from: 0.5, to: 5, log: true}, distance_km: {from: 500000, to: 3000000, log: true}, eccentricity: [{from: 0, to: 0.01}, {from: 0.02, to: 0.15}], cycle_years: {from: 50000000, to: 1000000000, log: true}}
+  interior: {tectonic_activity: {one_of: [none, moderate]}, radiogenic_heat: {from: 0.5, to: 2, log: true}}
+  atmosphere: {pressure_bar: {from: 0.3, to: 5, log: true}, carbon_dioxide: {from: 0.02, to: 0.6}}
+  hydrosphere: {ocean_depth_km: {from: 1, to: 20, log: true}}

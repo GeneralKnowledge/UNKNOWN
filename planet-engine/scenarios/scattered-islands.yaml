@@ -1,0 +1,8 @@
+name: Scattered islands
+question: Does life settle land that is almost nowhere, and does it stay there?
+planet:
+  physical: {mass_earth: {from: 0.4, to: 1.6, log: true}}
+  orbit: {type: star, star_mass: {from: 0.8, to: 1.1}, stellar_distance: {from: 0.85, to: 1.2}, axial_tilt: {from: 0, to: 45}}
+  interior: {tectonic_activity: high, radiogenic_heat: {from: 0.6, to: 1.8, log: true}}
+  atmosphere: {pressure_bar: {from: 0.5, to: 5, log: true}, carbon_dioxide: {from: 0.05, to: 0.7}}
+  hydrosphere: {ocean_depth_km: {from: 3.2, to: 4.6}}

@@ -34,14 +34,15 @@ class Biosphere:
         self.upkeep = planet.draws["upkeep"]
 
     def start(self, state):
-        if self.planet.life["present"]:
-            self._first(state, random.Random(f"{self.planet.seed}:first"), tries=1000)
+        pass
 
     def step(self, state, dt):
         years = dt / (MYR / 1e6)
-        if years == 0:
+        if years == 0:          # the round before time starts: the sea and its chemicals are there by now
+            if self.planet.life["present"] and self._open(state, 1):
+                self._first(state, random.Random(f"{self.planet.luck}:first"), tries=1000)
             return
-        rng = random.Random(f"{self.planet.seed}:{state.time:.9e}")
+        rng = random.Random(f"{self.planet.luck}:{state.time:.9e}")
         self._wake(state)
         if not state.lineages:
             state.settled, state.rain = {}, {}

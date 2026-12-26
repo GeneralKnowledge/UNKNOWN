@@ -22,6 +22,7 @@ class Run:
     actors: dict = field(default_factory=dict)       # species behind the turning points of life, by kind of event
     checkpoints: list = field(default_factory=list)  # everything needed to carry on from a moment
     steps: int = 0
+    paused: dict = None                              # where a run that was stopped can carry on, exactly
 
     @property
     def final(self):
@@ -47,10 +48,15 @@ class Simulation:
 
         Steps never depend on how many samples are kept: a sample is the first state at or after its mark.
         `longest` caps the step in seconds, to check that results do not hang on step length.
-        `watch(state, events)` is called after every step, for those who want to follow along.
+        `watch(state, events)` is called after every step, for those who want to follow along. When it returns True
+        the run stops there, and passing the stopped Run as `resume` carries on as if nothing had happened.
         """
-        run, historian = Run(self.planet), Historian()
-        run.actors = historian.actors
+        historian = Historian()
+        if isinstance(resume, Run):
+            run, resume = resume, resume.paused
+            run.paused, historian.actors = None, run.actors
+        else:
+            run = Run(self.planet, actors=historian.actors)
         end = self.planet.duration_years * YEAR
         marks = sample_times(end, samples)
         keep = {round((i + 1) * (len(marks) - 1) / checkpoints) for i in range(checkpoints)} - {0}
@@ -76,8 +82,7 @@ class Simulation:
             run.steps += 1
             news = [(state.time / YEAR, *event) for event in historian.look(before, state)]
             run.events += news
-            if watch:
-                watch(state, news)
+            stop = watch and watch(state, news) is True
             passed = index
             while index < len(marks) - 1 and state.time >= marks[index + 1]:
                 index += 1
@@ -86,6 +91,9 @@ class Simulation:
                 if any(passed < k <= index for k in keep):
                     run.checkpoints.append({"index": index, "seen": sorted(historian.seen),
                                             "state": state.to_dict()})
+            if stop and state.time < end:
+                run.paused = {"index": index, "seen": sorted(historian.seen), "state": state.to_dict()}
+                return run
         return run
 
 

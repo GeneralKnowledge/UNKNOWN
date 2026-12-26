@@ -158,12 +158,16 @@ def about(world):
             "acceptors": [a[0] for a in chemicals.ACCEPTORS]}
 
 
-def full(spec, seed="from file", watch=None):
-    """Run a planet and return everything the viewer shows of it."""
-    world = planet.build(copy.deepcopy(spec), seed)
-    run = Simulation(world).run(samples=SAMPLES, watch=watch)
+def whole(world, run):
+    """Everything the viewer shows of a finished run."""
     out = {"seed": world.seed, **record(world, run), "draws": {k: short(v) for k, v in world.draws.items()},
            "years": [short(s["time"] / YEAR, 6) for s in run.samples], "tracks": tracks(world, run)}
     if any(s["lineages"] for s in run.samples):
         out["life"] = life(run)
     return out
+
+
+def full(spec, seed="from file", watch=None):
+    """Run a planet and return everything the viewer shows of it."""
+    world = planet.build(copy.deepcopy(spec), seed)
+    return whole(world, Simulation(world).run(samples=SAMPLES, watch=watch))

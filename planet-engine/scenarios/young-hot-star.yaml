@@ -1,0 +1,8 @@
+name: A short, bright life
+question: A heavier star shines hard and grows brighter fast. How far does life get before the sea is gone?
+planet:
+  physical: {mass_earth: {from: 0.4, to: 3, log: true}}
+  orbit: {type: star, star_mass: {from: 1.15, to: 1.45}, stellar_distance: {from: 1.3, to: 2.6}, axial_tilt: {from: 0, to: 60}}
+  interior: {tectonic_activity: {one_of: [none, moderate, high]}, radiogenic_heat: {from: 0.7, to: 3, log: true}}
+  atmosphere: {pressure_bar: {from: 0.5, to: 5, log: true}, carbon_dioxide: {from: 0.02, to: 0.6}}
+  hydrosphere: {ocean_depth_km: {from: 1, to: 10, log: true}}

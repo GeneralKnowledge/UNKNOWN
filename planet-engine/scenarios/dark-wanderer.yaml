@@ -1,0 +1,8 @@
+name: The dark wanderer
+question: What can live on a planet without a star, on nothing but the heat and chemistry of its rock?
+planet:
+  physical: {mass_earth: {from: 0.2, to: 5, log: true}}
+  orbit: {type: rogue}
+  interior: {tectonic_activity: {one_of: [none, moderate, high]}, radiogenic_heat: {from: 0.4, to: 3, log: true}, primordial_heat: {from: 0.5, to: 1}}
+  atmosphere: {pressure_bar: {from: 0.1, to: 20, log: true}, carbon_dioxide: {from: 0.02, to: 0.6}, methane: {from: 0, to: 0.1}}
+  hydrosphere: {ocean_depth_km: {from: 3, to: 100, log: true}}

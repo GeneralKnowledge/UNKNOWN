@@ -19,7 +19,7 @@ KNOWN = {
     "atmosphere": {"pressure_bar", "nitrogen", "carbon_dioxide", "methane", "other"},
     "hydrosphere": {"surface_water", "subsurface_ocean", "ice_coverage", "ocean_depth_km", "salinity"},
     "biology": {"abiogenesis_enabled", "initial_life", "evolution_enabled", "intelligence_enabled"},
-    "simulation": {"duration_years", "random_seed"},
+    "simulation": {"duration_years", "random_seed", "evolution_seed"},
 }
 
 # Accepted so that specifications stay valid as the engine grows, but nothing reads them yet.
@@ -74,8 +74,9 @@ class Planet:
     water: float
     salinity: float
     duration_years: float
-    seed: int
+    seed: int                 # draws the numbers that nobody knows well
     draws: dict
+    luck: int                 # decides every chance event of life; the same as the seed unless given
     life: dict
     star: dict | None = None
     host: dict | None = None
@@ -231,6 +232,6 @@ def build(spec, seed="from file"):
         water=float(hydro.get("ocean_depth_km", 0.0)) * 1e3 * 1000.0,
         salinity=float(hydro.get("salinity", 35.0)),
         duration_years=float(simulation.get("duration_years", 4.5e9)),
-        seed=chosen, draws=draws, star=star, host=host,
+        seed=chosen, luck=simulation.get("evolution_seed", chosen), draws=draws, star=star, host=host,
         life={"origin": bool(biology.get("abiogenesis_enabled")), "present": bool(biology.get("initial_life")),
               "evolves": bool(biology.get("evolution_enabled"))}, notes=notes, spec=spec)

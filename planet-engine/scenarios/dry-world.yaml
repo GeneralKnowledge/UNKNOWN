@@ -1,0 +1,8 @@
+name: Small seas, wide land
+question: What happens when rock is everywhere and water is scarce?
+planet:
+  physical: {mass_earth: {from: 0.3, to: 2, log: true}}
+  orbit: {type: star, star_mass: {from: 0.7, to: 1.1}, stellar_distance: {from: 0.75, to: 1.3}, axial_tilt: {from: 0, to: 60}}
+  interior: {tectonic_activity: {one_of: [none, moderate, high]}, radiogenic_heat: {from: 0.5, to: 2, log: true}}
+  atmosphere: {pressure_bar: {from: 0.3, to: 5, log: true}, carbon_dioxide: {from: 0.02, to: 0.6}}
+  hydrosphere: {ocean_depth_km: {from: 0.3, to: 2, log: true}}
