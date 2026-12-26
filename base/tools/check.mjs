@@ -1,7 +1,7 @@
 // Does every game still work on this base? node base/tools/check.mjs [game ...] [--full] [--pictures folder]
 // Each game, the starter and a newly made game are packed as they would be published and played in a browser:
 //   scenes    every scene of the speed test (or the opening view) is drawn; no errors, no broken shader, no blank picture
-//   phone     started by touch, walked with the left thumb, paused, and found again after the page is reloaded
+//   phone     started by touch, walked with the left thumb, has an automatic test, paused, and found again after the page is reloaded
 //   bad save  starts from a save that cannot be read, on a page that allows no helpers
 // --full also runs the checks each game lists in its game.json. Slower, and done before publishing.
 import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawnSync, exec } from 'child_process';
@@ -56,6 +56,7 @@ async function phone(b, url, name, keeps) {
   let moved = false; for (const [dx, dy] of [[0, -70], [0, 70], [-70, 0], [70, 0]]) { await send('touchStart', 100, 200); await send('touchMove', 100 + dx, 200 + dy); await p.waitForTimeout(1500); await send('touchEnd'); const at = await spot(); if (at.some((v, i) => i !== 2 && (typeof v === 'number' ? Math.abs(v - from[i]) > 0.05 : v !== from[i]))) { moved = true; break; } }
   if (!moved) fault(name, 'phone: the left thumb does not walk');
   if (keeps) await p.evaluate(keeps); // enough of a game that it is worth keeping
+  if (!await p.evaluate(() => game.tester?.stops().length > 0 && !!document.getElementById('test0'))) fault(name, 'phone: it has no automatic test, or the test goes nowhere');
   await p.evaluate(() => game.shell.pause()); if (await p.evaluate(() => document.getElementById('menu').hidden)) fault(name, 'phone: the pause menu does not open');
   const kept = await p.evaluate(() => localStorage.getItem(game.shell.id)); if (!kept) fault(name, 'phone: nothing is saved'); g.tell('phone');
   await p.reload(); await p.waitForFunction(READY, null, { timeout: WAIT }); if (!await p.evaluate(() => !document.getElementById('again').hidden)) fault(name, 'phone: the save is not found again'); g.tell('phone, second visit');
