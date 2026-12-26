@@ -15,9 +15,11 @@ uniform vec2 uWind;
 uniform vec4 uWall;                 // a wall of dust: its front down the wind from here, depth, height, thickness
 uniform vec4 uFlash; uniform vec3 uFlashCol; // lightning: which way, how bright
 uniform vec3 uDim; uniform float uCloud,uStormy,uDusk;
+uniform vec4 uMan;                  // where someone stands, and whether they are there to be seen: the ground under them is a little darker
 float sat(float x){return clamp(x,0.,1.);}
 float hash12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float hash11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
+float under(vec3 p){vec3 q=p-uMan.xyz;return 1.-uMan.w*.62*exp(-dot(q.xz,q.xz)*6.5)*(1.-smoothstep(.15,1.1,abs(q.y)));}
 vec3 cuv(vec2 rel,int l){float s=.25*float(1<<l);return vec3((rel/s+uO[l]+.5)/256.,float(l));}
 float groundAt(vec2 rel,int l){
   float s=.25*float(1<<l);vec2 p=rel/s+uO[l];ivec2 i=ivec2(floor(p));vec2 f=p-floor(p);
@@ -188,7 +190,7 @@ void main(){
   vec3 c=alb*uLightCol*sh*(dif*.36*mix(1.,form,.5)+graze*sat(nl*4.)*.06);
   c+=alb*uLightCol*sh*smoothstep(.10,.55,dome)*sat(nl*3.)*.085*(1.-cover);                // the lip of a dune
   vec3 amb=mix(uAmbSide,uAmbUp,sat(n.y*.5+.5*n.y*n.y));
-  c+=alb*amb*.37*form*form;c+=alb*flash(n);
+  c+=alb*amb*.37*form*form*under(vP);c+=alb*flash(n);
   c+=alb*alb*uLightCol*max(uLight.y,.04)*.10*form*(1.-.4*n.y);      // light coming up off other sand
   // grains that catch the light
   if(d<14.){float gl=hash12(floor(w*140.));vec3 h=normalize(L+V);
@@ -223,6 +225,15 @@ ${FRAG}
 uniform vec4 uRoomA[2],uRoomB[2],uDoor[2]; uniform float uSeen,uCarve;
 #ifdef DEEP
 uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];
+// How much of a lamp gets past whoever is standing there: they are taken as an upright post.
+float hidden(vec3 p,vec3 lamp){
+  if(uMan.w<=0.)return 1.;
+  vec3 d=lamp-p,e=vec3(0.,1.35,0.),w=p-uMan.xyz-vec3(0.,.2,0.);
+  float a=dot(d,d),b=dot(d,e),c=dot(e,e),f=dot(d,w),g=dot(e,w),den=a*c-b*b;
+  float s=den>1e-5?clamp((b*g-c*f)/den,0.,1.):0.,t=clamp((b*s+g)/c,0.,1.);s=clamp((b*t-f)/a,0.,1.);
+  float gap=length(w+d*s-e*t),soft=.03+.30*s;
+  return mix(1.,smoothstep(.17-soft*.5,.17+soft,gap),smoothstep(.0,.02,s));
+}
 #endif
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
 float ringSdf(vec2 p,float r,float w){float d=abs(length(p)-r)-w;float gap=abs(p.x)-w*1.7;return p.y<0.?max(d,-gap):d;}
@@ -310,8 +321,8 @@ void main(){
   }
   n=normalize(g+t*bump.x+b*bump.y+rn);
   #ifdef DEEP
-  { vec3 c=alb*uDeepAmb*(.6+.4*n.y);
-    for(int i=0;i<3;i++){vec3 q=uLampP[i]-vP;float r2=dot(q,q);vec3 l=q/sqrt(r2+1e-4);float r=uLampC[i].w,k=(.10+.90*sat(dot(n,l)*.85+.15))/(1.+r2/(r*r));c+=alb*uLampC[i].rgb*k;
+  { vec3 c=alb*uDeepAmb*(.6+.4*n.y)*under(vP);
+    for(int i=0;i<3;i++){vec3 q=uLampP[i]-vP;float r2=dot(q,q);vec3 l=q/sqrt(r2+1e-4);float r=uLampC[i].w,k=(.10+.90*sat(dot(n,l)*.85+.15)*hidden(vP,uLampP[i]))/(1.+r2/(r*r));c+=alb*uLampC[i].rgb*k;
       if(id>.5&&id<1.5)c+=uLampC[i].rgb*pow(sat(dot(n,normalize(l+V))),36.)*.10/(1.+r2/(r*r));}
     if(id>2.5&&id<3.5)c+=vec3(.10,.62,.50)*(.30+.30*n1.x)*(.6+.4*sin(uTime*.35));
     c=mix(uDeepFog.rgb,c,exp(-d*uDeepFog.w));gl_FragColor=vec4(film(c),1.);return; }
@@ -326,7 +337,7 @@ void main(){
   if(nl>0.&&dot(g,L)>-.05){sh=softSand(vP.xz,y);if(sh>0.)sh*=builtShadow(vP,g);}
   vec3 c=alb*uLightCol*nl*sh*.34;
   vec3 am=mix(uAmbSide*vec3(1.05,.97,.88),uAmbUp,sat(n.y*.5+.5)*sat(n.y+.6));
-  float occ=.55+.45*smoothstep(0.,5.,gy);
+  float occ=(.55+.45*smoothstep(0.,5.,gy))*under(vP);
   c+=alb*am*.36*amb*occ;c+=alb*flash(n)*amb;
   c+=alb*vec3(.63,.46,.30)*uLightCol*max(uLight.y,0.)*.11*sat(.62-.5*n.y)*mix(1.,amb*.5,inA);
   if(id>.5&&id<1.5){vec3 h=normalize(L+V);c+=uLightCol*sh*pow(sat(dot(n,h)),40.)*.10;c+=skyAt(reflect(-V,n))*pow(1.-sat(dot(n,V)),4.)*.16*amb;}
@@ -451,6 +462,38 @@ void main(){
   gl_FragColor=vec4(sqrt(clamp(c,0.,1.)),1.);
 }`;
 
+// Whoever is walking: cloth, wrappings, leather and skin. Cloth lets a low sun through a little.
+export const figF = /* glsl */`
+${FRAG}
+varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
+uniform float uShade;
+#ifdef DEEP
+uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];
+#endif
+void main(){
+  float d=length(vP),id=vM.x;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 g=n;
+  vec2 uv=vF.xy;vec4 n1=texture2D(tN,uv*1.3+vM.z),n2=texture2D(tN,uv*5.+vM.z*3.);
+  vec3 alb=id<.5?vec3(.235,.105,.070):id<1.5?vec3(.36,.285,.20):id<2.5?vec3(.30,.245,.185):id<3.5?vec3(.095,.060,.040):vec3(.27,.155,.095);
+  alb*=.72+.56*n1.x;alb*=.86+.28*n2.y;
+  float hem=smoothstep(.75,.0,vL.y);alb=mix(alb,vec3(.55,.39,.24),hem*(.30+.35*n1.y)*step(id,3.5)); // sand gets into everything low down
+  if(id>1.5&&id<2.5){float b=fract(uv.y*13.+uv.x*1.6);alb*=.62+.38*smoothstep(0.,.22,b);}
+  float weave=(1.-smoothstep(2.,7.,d))*step(id,2.5);alb*=1.+weave*.10*(sin(uv.x*900.)*sin(uv.y*900.));
+  vec3 t=normalize(cross(vec3(0.,1.,.01),g)),b=cross(g,t);n=normalize(n+(t*(n1.z-.5)+b*(n1.w-.5))*.9+(t*(n2.z-.5)+b*(n2.w-.5))*.35);
+  float cloth=step(id,1.5);
+  #ifdef DEEP
+  vec3 c=alb*uDeepAmb*(.7+.3*n.y);
+  for(int i=0;i<3;i++){vec3 q=uLampP[i]-vP;float r2=dot(q,q);vec3 l=q/sqrt(r2+1e-4);float r=uLampC[i].w;c+=alb*uLampC[i].rgb*(.08+.92*sat(dot(n,l))+cloth*.10*sat(-dot(n,l)))/(1.+r2/(r*r));}
+  c=mix(uDeepFog.rgb,c,exp(-d*uDeepFog.w));gl_FragColor=vec4(film(c),1.);
+  #else
+  vec3 L=uLight;float nl=dot(n,L),sh=softSand(vP.xz,vP.y+uCam.y);if(sh>0.)sh*=builtShadow(vP,g);
+  vec3 c=alb*uLightCol*sh*(sat(nl)*.34+cloth*sat(-nl)*.055);
+  c+=uLightCol*sh*alb*pow(1.-sat(dot(n,V)),3.)*sat(dot(-V,L)*.5+.5)*.20;
+  vec3 am=mix(uAmbSide*vec3(1.05,.97,.88),uAmbUp,sat(n.y*.5+.5));
+  c+=alb*am*.36*uShade*(.62+.38*smoothstep(0.,1.1,vL.y));c+=alb*flash(n)*uShade;
+  c+=alb*vec3(.63,.46,.30)*uLightCol*max(uLight.y,0.)*.12*sat(.6-.5*n.y)*uShade;
+  gl_FragColor=vec4(film(air(c,vP)),1.);
+  #endif
+}`;
 export const footV = /* glsl */`
 ${COMMON}
 attribute vec4 aAt;attribute vec4 aHow; // place | heading, side, age, bare
