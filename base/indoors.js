@@ -15,8 +15,8 @@ const attr = (g, name, data, n) => g.setAttribute(name, new THREE.BufferAttribut
 export function geometry(quads, W = 1) {
   const p = [], n = [], uv = [], lm = [], mat = [], tint = [], ix = []; let k = 0;
   for (const q of quads) {
-    const A = Math.abs(q.n[1]) > 0.7 ? [0, 2] : Math.abs(q.n[0]) > 0.7 ? [2, 1] : [0, 1], L = [Math.hypot(...q.u), Math.hypot(...q.v)];
-    for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const P = [0, 1, 2].map(i => q.o[i] + q.u[i] * a + q.v[i] * b); p.push(...P); n.push(...q.n); if (q.uv) uv.push(q.uv[0] + q.uv[2] * a, q.uv[1] + q.uv[3] * b); else if (q.round) uv.push(q.u[1] ? b * L[1] : a * L[0], q.u[1] ? a * L[0] : b * L[1]); else uv.push(P[A[0]] / q.s, P[A[1]] / q.s); lm.push(((q.lx ?? 0) + 0.5 + a * ((q.lw ?? 1) - 1)) / W, ((q.ly ?? 0) + 0.5 + b * ((q.lh ?? 1) - 1)) / W); mat.push(q.m, q.way ?? 0, q.chalk ?? 0, q.back ?? 0); tint.push(...q.c); }
+    if (q.hidden) continue; const whole = q.of ?? q, F = q.part ?? [0, 1, 0, 1], A = Math.abs(q.n[1]) > 0.7 ? [0, 2] : Math.abs(q.n[0]) > 0.7 ? [2, 1] : [0, 1], L = [Math.hypot(...q.u), Math.hypot(...q.v)];
+    for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const P = [0, 1, 2].map(i => q.o[i] + q.u[i] * a + q.v[i] * b); p.push(...P); n.push(...q.n); if (q.uv) uv.push(q.uv[0] + q.uv[2] * a, q.uv[1] + q.uv[3] * b); else if (q.round) uv.push(q.u[1] ? b * L[1] : a * L[0], q.u[1] ? a * L[0] : b * L[1]); else uv.push(P[A[0]] / q.s, P[A[1]] / q.s); lm.push(((whole.lx ?? 0) + 0.5 + (a ? F[1] : F[0]) * ((whole.lw ?? 1) - 1)) / W, ((whole.ly ?? 0) + 0.5 + (b ? F[3] : F[2]) * ((whole.lh ?? 1) - 1)) / W); mat.push(q.m, q.way ?? 0, q.chalk ?? 0, q.back ?? 0); tint.push(...q.c); }
     ix.push(k, k + 1, k + 2, k, k + 2, k + 3); k += 4;
   }
   const g = new THREE.BufferGeometry(); attr(g, 'position', p, 3); attr(g, 'normal', n, 3); attr(g, 'aUV', uv, 2); attr(g, 'aLM', lm, 2); attr(g, 'aMat', mat, 4); attr(g, 'aTint', tint, 3); g.setIndex(ix); return g;
