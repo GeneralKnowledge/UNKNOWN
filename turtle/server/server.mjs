@@ -3,7 +3,7 @@
 // base/tools/pack.mjs; without it the repository's own files are packed at the start.
 import './base.mjs'; import fs from 'fs'; import os from 'os'; import path from 'path';
 import { WebSocketServer } from 'ws';
-const { Room } = await import('../js/shared/room.js'), { STEP } = await import('../js/shared/move.js'), { host } = await import('../net/host.js');
+const { Room } = await import('../js/shared/room.js'), { STEP } = await import('../js/shared/move.js'), { host } = await import('base/net/host.js');
 
 // Steps the room thirty times a second, catching up after a stumble but not after a long sleep.
 export async function start({ port = 8080, bind, most = 300, proxied, files, origins, ...rules } = {}) {

@@ -4,7 +4,7 @@ import { HOME, NESTS, SIDE, nest, ground, covered, beat, thingsAt, away } from '
 import { STEP, DIVE, BITE, NEST, LAND, SWIM, AIR, STUN, HELD, DEAD, SAFE, newborn, move, launch } from './move.js';
 import { packSnap, readInput, packVoice, VERSION, INPUT, VOICE } from './wire.js';
 import { Gull, Crab, Seal, beak, CARRY } from './hunters.js';
-import { Near, hearers } from '../../net/near.js';
+import { Near, hearers } from 'base/net/near.js';
 
 const R = (a, b) => a + (b - a) * Math.random(), hyp = Math.hypot, IDLE = { x: 0, z: 0, bits: 0 }, CELL = 12, OWED = 15;
 export const EARSHOT = 36, VOICES = 7, CALLS = 6; // how far a voice carries, how many can be heard at once, how many set calls there are
