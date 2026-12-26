@@ -199,7 +199,7 @@ function lede() {
 function sunlitLede() {
   const when = (kind) => world.events.find((e) => e[1] === kind)?.[0];
   const v = at(END), steam = when('steam'), dry = when('dry'), end = trim(END / 1e9, 1), began = when('life');
-  const living = world.seed == null || !data.life ? '' : began == null ? ' In this run life never starts.' : ` Life starts at its hot vents after ${age(began)}${when('life ends') > steam ? ' and dies when the oceans boil' : ''}.`;
+  const living = world.seed == null || !data.life ? '' : began == null ? ' In this run life never starts.' : ` Life starts at its hot vents after ${age(began)}${when('life ends') >= steam ? ' and dies when the oceans boil' : ''}.`;
   if (steam != null || dry != null || v('surface_temperature') > 360) return `${steam == null || steam < 1e7 ? 'It is too close to its sun from the start' : `Its brightening sun boils the oceans after ${age(steam)}`}, and the steam ${dry == null ? 'slowly escapes to space' : `is ${dry < 1e7 ? 'soon gone' : `gone after ${age(dry)}`}`}.${living}`;
   const frozen = world.events.filter((e) => e[1] === 'snowball').length;
   if (v('ice_cover') > 0.99) return `Ice covers it from pole to pole at the end, at ${celsius(v('surface_temperature'))} on average.${v('ocean_depth') > 1 ? ' An ocean survives underneath.' : ''}${living}`;
@@ -348,7 +348,7 @@ function drawAlive() {
 }
 function lifeInSeeds(s, bars) {
   const e = s.life_events, share = (n) => `${n} (${Math.round(n / s.began * 100)}%)`;
-  $('lifeTitle').textContent = `Life started in ${s.began} of the ${s.count} runs, and in ${s.alive_at_end === s.began ? 'all' : s.alive_at_end} of them something is still alive at the end.`;
+  $('lifeTitle').textContent = `Life started in ${s.began} of the ${s.count} runs, and in ${s.alive_at_end === s.began ? 'all' : s.alive_at_end || 'none'} of them something is still alive at the end.`;
   const rows = [['It spread into the rock', e['settles rock']], ['It lived in the open ocean', e['settles open water']],
     ['Something fed on dead matter', e['feeds dead matter with carbon dioxide']], ['Hunters appeared', e.hunters], ['Bodies of eight cells or more', e.bodies]];
   $('lifeCounts').replaceChildren(...rows.map(([k, n]) => { const d = el('div'); d.append(el('dt', k), el('dd', share(n || 0))); return d; }));
@@ -361,7 +361,7 @@ $('aliveLegend').append(...key(LINES.map(([, text, colour]) => [text, colour])))
 {
   const s = data.seeds, [low, , high] = s.ends.map((t) => (t / 1e9).toFixed(1));
   const kept = s.count - s.ended, [cool, , hot] = s.last_temperature.map((k) => Math.round(k - 273.15));
-  const whole = trim(END / 1e9, 1), froze = s.froze ? ` ${s.froze} froze over at least once.` : ' None froze over.';
+  const whole = trim(END / 1e9, 1), froze = s.froze ? ` ${s.froze === 1 ? 'One' : s.froze} froze over at least once.` : ' None froze over.';
   $('luckTitle').textContent = SUN ? (s.ended === 0 ? `In ${s.count} runs with different seeds, none boiled its oceans. Nine in ten end between ${cool} and ${hot} °C on average.${froze}`
     : `In ${s.count} runs with different seeds, ${s.ended === s.count ? 'all' : s.ended} boiled their oceans within ${whole} billion years${s.ended === s.count ? `, nine in ten of them between ${low} and ${high} billion` : ''}.${froze}`)
     : `In ${s.count} runs with different seeds, ${kept ? `${kept} kept` : 'none kept'} an ocean for five billion years. Nine in ten froze solid between ${low} and ${high} billion.`;
@@ -370,6 +370,7 @@ $('aliveLegend').append(...key(LINES.map(([, text, colour]) => [text, colour])))
   $('pull').append(...bars(pulls));
   $('pullTitle').textContent = SUN ? 'What decides when the oceans boil' : 'What decides how long the ocean lasts';
   $('pullBox').hidden = !pulls.length;
+  $('pullBox').parentElement.hidden = !s.ended && !data.life;   // a flat line at 100% says nothing the title does not
   $('lifeLuck').hidden = !data.life;
   if (data.life) lifeInSeeds(s, bars);
 }

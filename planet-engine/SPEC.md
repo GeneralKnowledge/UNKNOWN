@@ -60,12 +60,14 @@ Left out: seasons, methane as a greenhouse gas, planets that keep one face to th
 | | Question | Passes when | Status |
 | --- | --- | --- | --- |
 | A. The dark planet | Can life last billions of years on internal heat alone? | The energy supply agrees with published work, life in a habitat with no energy always dies, and results hold over hundreds of seeds | Built, first answer below |
-| B. The endless ocean | What lives without continents, and what does low gravity change? | Deep oceans seal off their floor where physics says so, and only gravity differs between paired runs | *Planned* |
+| B. The endless ocean | What lives without continents, and what does low gravity change? | Deep oceans seal off their floor where physics says so, and only gravity differs between paired runs | Started, see below |
 | C. The mountain planet | How far can flight evolve in low gravity? | Mountain height is limited by rock strength, thin air makes flight cost more, and reaching escape velocity is checked as energy per kilogram | *Planned* |
 
 **First answer to A.** For Nereid as specified, the ocean lasts about 3 billion years (1.6 to 3.9 in nine runs out of ten, 400 seeds) and loses contact with the rock at about 2. No run keeps an ocean for five. Life started in 229 of the 400 runs, always at vents. In all 229 something is still alive after five billion years, but only in the cracks of the rock: the vents close and the ocean freezes above it. Hunters appeared in 141 of those runs, bodies of eight or more cells in 74. Nothing large evolved.
 
 How solid is that? Whether life starts is mostly our own dial. That it lasts leans on one assumption, that the cracks stay wet and warm. It does not lean on the size of the supply: with a tenth, a hundredth and a thousandth of the hydrogen, four of four runs still ended alive, with living matter shrinking in step.
+
+**First look at B.** Thalassa has half Earth's mass, 12 km of water and no land, slightly nearer to a sun like ours. Its oceans boil in all 200 runs, between 3.4 and 4.7 billion years in nine out of ten. More carbon from volcanoes means an earlier end, almost without exception: a warmer start leaves less room for a brightening sun. Life started in 136 runs, lived in the open sea for a while in all of them, and died with the oceans. It fed on rock and vents only, since nothing can use light yet. The gravity comparison is still to do.
 
 ## Checks so far
 
