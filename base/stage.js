@@ -30,13 +30,16 @@ const v4 = () => [new THREE.Vector4(), new THREE.Vector4()];
 
 export class Stage {
   // sample(x, z, T): ground height; out: where it leaves rock and hue. T is time in days.
-  constructor(canvas, { sample, out, wind = [1, 0] }) {
+  // land: another { v, f } to draw the ground with. tall: how far the highest ground stands over the lowest. dust: the colour of what
+  // hangs in the air. haze: how much of it there is. gain: brighter for dark ground such as woods. moss: built things are overgrown.
+  constructor(canvas, { sample, out, wind = [1, 0], land = { v: SH.sandV, f: SH.sandF }, tall = 260, dust = [0.70, 0.45, 0.25], haze = 0.024, gain = 1, moss = false }) {
+    Object.assign(this, { landShader: land, tall, dust, gain, moss });
     this.marks = {}; this.warm = new THREE.Scene(); this.mark('code');
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.autoClear = false; r.debug.checkShaderErrors = window.BASE_TEST === true; // asking makes the browser wait for each program in turn
     this.cam = new THREE.PerspectiveCamera(62, 1, 0.22, 26000); this.cam.rotation.order = 'YXZ';
     this.scene = new THREE.Scene(); this.solid = new THREE.Group(); this.scene.add(this.solid); // everything in solid casts shadows
-    this.sample = sample; this.clip = new Clip(sample, out); this.sky = new Sky();
+    this.sample = sample; this.clip = new Clip(sample, out); this.sky = new Sky(haze); this.shade = new THREE.Scene(); this.shadeFor = null;
     this.eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 }; this.placed = new Set();
     this.frame = 0; this.dark = 0; this.exposure = 1; this.overcast = 0; this.eclipse = 0; this.wide = [58, 72];
     this.size = { w: 0, h: 0, px: 0, scale: 1, ms: 16 }; this.times = new Float32Array(240); this.timeN = 0;
@@ -55,11 +58,11 @@ export class Stage {
       uO: u(Array.from({ length: LEVELS }, () => new THREE.Vector2())), uCamMod: u(new THREE.Vector2()), uCam: u(new THREE.Vector3()),
       uSun: u(sky.sun), uLight: u(sky.light), uLightCol: u(sky.lightCol), uAmbUp: u(sky.ambUp), uAmbSide: u(sky.ambSide), uSunDisc: u(sky.sunDisc),
       uDustCol: col(), uExp: u(1), uHaze: u(1 / 9000), uStorm: u(0), uTime: u(0), uNight: u(0), uFrost: u(0), uHeat: u(0), uGust: u(0.3), uWind: u(new THREE.Vector2(...wind)), uHorizon: u(0),
-      uWall: u(new THREE.Vector4(0, 1, 1, 0)), uFlash: u(new THREE.Vector4(0, 1, 0, 0)), uFlashCol: col(0.7, 0.82, 1.25), uDim: u(new THREE.Vector3(1, 1, 1)), uMan: u(new THREE.Vector4()), uCloud: u(0), uStormy: u(0), uDusk: u(0),
+      uWall: u(new THREE.Vector4(0, 1, 1, 0)), uFlash: u(new THREE.Vector4(0, 1, 0, 0)), uFlashCol: col(0.7, 0.82, 1.25), uDim: u(new THREE.Vector3(1, 1, 1)), uMan: u(new THREE.Vector4()), uCover: u(new THREE.Vector4(0, 1400, 0, 0)), uMist: u(new THREE.Vector4(0, 0, 20, 0.2)), uCloud: u(0), uStormy: u(0), uDusk: u(0),
     };
     this.#ground(); this.#heavens();
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.flat = new THREE.Camera();
-    this.ceilMat = new THREE.ShaderMaterial({ vertexShader: SH.ceilV, fragmentShader: SH.ceilF, uniforms: { tH: this.U.tH, uO: this.U.uO, uLight: this.U.uLight, uL: u(0), uHard: u(0.12) }, depthTest: false, depthWrite: false });
+    this.ceilMat = new THREE.ShaderMaterial({ vertexShader: SH.ceilV, fragmentShader: SH.ceilF, uniforms: { tH: this.U.tH, uO: this.U.uO, uLight: this.U.uLight, uL: u(0), uHard: u(0.12), uTall: u(tall) }, depthTest: false, depthWrite: false });
     this.depthMat = new THREE.ShaderMaterial({ vertexShader: SH.depthV, fragmentShader: SH.depthF, side: THREE.DoubleSide });
     this.deepU = { uDeepAmb: u(new THREE.Vector3()), uDeepFog: u(new THREE.Vector4()), uLampP: u([0, 1, 2].map(() => new THREE.Vector3())), uLampC: u([0, 1, 2].map(() => new THREE.Vector4())) };
     this.deepStone = this.mat(SH.builtV, SH.builtF, { uRoomA: { value: v4() }, uRoomB: { value: v4() }, uDoor: { value: v4() }, uSeen: { value: 1 }, uCarve: { value: 0 }, ...this.deepU }, { defines: { DEEP: 1 } }); this.rehearse(new THREE.Mesh(new Mason(0.5).block(0, 0, 0, 1, 1, 1).geometry(), this.deepStone));
@@ -75,7 +78,7 @@ export class Stage {
   // Stone, for anything a Mason made. Rooms are dark boxes lit from a doorway.
   stoneMat(rooms = [], o = {}) {
     const A = v4(), B = v4(), D = v4(); rooms.slice(0, 2).forEach((r, i) => { A[i].set(...r.c, 1); B[i].set(...r.h, 0); D[i].set(...r.d, r.k); });
-    return this.mat(SH.builtV, SH.builtF, { uRoomA: { value: A }, uRoomB: { value: B }, uDoor: { value: D }, uSeen: { value: 1 }, uCarve: { value: 0 } }, o);
+    return this.mat(SH.builtV, SH.builtF, { uRoomA: { value: A }, uRoomB: { value: B }, uDoor: { value: D }, uSeen: { value: 1 }, uCarve: { value: 0 } }, this.moss ? { ...o, defines: { MOSS: 1, ...o.defines } } : o);
   }
   // Put an object at a place in the world. The eye is always the origin when drawing, so far places stay exact.
   put(object, at, casts = true) { (casts ? this.solid : this.scene).add(object); const e = { object, at }; this.placed.add(e); if (casts) this.dirty(); return e; }
@@ -89,7 +92,7 @@ export class Stage {
     for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) { const a = j * (Q + 1) + i, b = a + 1, c = a + Q + 1, d = c + 1; ix.push(a, c, b, b, c, d); }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setIndex(ix);
     this.blocks = new THREE.InstancedBufferAttribute(new Float32Array(LEVELS * 64 * 4), 4); this.blocks.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aBlock', this.blocks);
-    this.land = new THREE.Mesh(g, this.mat(SH.sandV, SH.sandF)); this.land.frustumCulled = false; this.land.renderOrder = 2; this.scene.add(this.land);
+    this.land = new THREE.Mesh(g, this.mat(this.landShader.v, this.landShader.f)); this.land.frustumCulled = false; this.land.renderOrder = 2; this.scene.add(this.land);
     this.frustum = new THREE.Frustum(); this.vp = new THREE.Matrix4(); this.bx = new THREE.Box3();
   }
   #layGround() {
@@ -100,7 +103,7 @@ export class Stage {
       for (let i = -4; i < 4; i++) for (let j = -4; j < 4; j++) {
         const x = cx + i * B, z = cz + j * B;
         if (pE > 0 && x >= pX - pE - 0.01 && x + B <= pX + pE + 0.01 && z >= pZ - pE - 0.01 && z + B <= pZ + pE + 0.01) continue;
-        bx.min.set(x - ex, -90 - ey, z - ez); bx.max.set(x + B - ex, 260 - ey, z + B - ez);
+        bx.min.set(x - ex, -90 - ey, z - ez); bx.max.set(x + B - ex, this.tall - ey, z + B - ez);
         if (!this.frustum.intersectsBox(bx)) continue;
         a[n * 4] = x - ex; a[n * 4 + 1] = z - ez; a[n * 4 + 2] = B; a[n * 4 + 3] = l; n++;
       }
@@ -126,12 +129,12 @@ export class Stage {
     const o = this.overcast, e = this.eclipse, k = (1 - 0.80 * o) * (1 - 0.985 * e), a = (1 - 0.62 * o) * (1 - 0.90 * e);
     sky.lightCol.multiplyScalar(k); U.uDim.value.set(a, a * (1 - 0.03 * o), a * (1 - 0.05 * o + 0.10 * e));
     this.amb ??= [new THREE.Color(), new THREE.Color()]; this.amb[0].copy(sky.ambUp).multiplyScalar(a); this.amb[1].copy(sky.ambSide).multiplyScalar(a); U.uAmbUp.value = this.amb[0]; U.uAmbSide.value = this.amb[1];
-    const A = this.amb[0], L = sky.lightCol, el = Math.max(0.1, sky.light.y); U.uDustCol.value.setRGB(0.70 * (A.r * 0.45 + L.r * el * 0.12), 0.45 * (A.g * 0.45 + L.g * el * 0.12), 0.25 * (A.b * 0.40 + L.b * el * 0.12));
+    const A = this.amb[0], L = sky.lightCol, el = Math.max(0.1, sky.light.y); const D = this.dust; U.uDustCol.value.setRGB(D[0] * (A.r * 0.45 + L.r * el * 0.12), D[1] * (A.g * 0.45 + L.g * el * 0.12), D[2] * (A.b * 0.40 + L.b * el * 0.12));
     const y = sky.sun.y, dusk = U.uDusk.value = smooth(-0.30, -0.03, y) * (1 - smooth(0.10, 0.36, y)) * (1 - o); if (y > -0.03) { sky.lightCol.r *= 1 + 0.10 * dusk; sky.lightCol.g *= 1 - 0.16 * dusk; sky.lightCol.b *= 1 - 0.40 * dusk; }
     U.uNight.value = sky.night; this.dome.material.uniforms.uMoonB.value = sky.moonBright; this.dome.material.uniforms.uEcl.value = e;
     this.tm.makeRotationAxis(this.wheel, T * Math.PI * 2 + (this.spin ?? 0)); this.back.setFromMatrix4(this.tm); this.turn.copy(this.back).transpose();
     const lum = 0.35 * (L.r * 0.3 + L.g * 0.6 + L.b * 0.1) * Math.max(0.12, sky.light.y) + (A.r * 0.3 + A.g * 0.6 + A.b * 0.1);
-    let want = Math.min(7, 0.52 * (1 + 0.8 * sky.night) / Math.pow(lum + 0.004, 0.66)) * (1 - 0.38 * o) * (1 - 0.45 * e);
+    let want = Math.min(7, 0.52 * (1 + 0.8 * sky.night) / Math.pow(lum + 0.004, 0.66)) * this.gain * (1 - 0.38 * o) * (1 - 0.45 * e);
     want *= (1 + 2 * inside * (1 - 0.6 * sky.night)) * (1 - 0.35 * storm);
     this.meteors.update(dt, sky.night * (1 - o) * (1 - storm));
     this.exposure = first ? want : this.exposure + (want - this.exposure) * (1 - Math.exp(-dt * 1.6)); U.uExp.value = this.exposure;
@@ -148,7 +151,7 @@ export class Stage {
       if (this.body) this.body.visible = i === 0;
       if (this.small) for (const s of this.small) s.visible = i < 1;
       scene.overrideMaterial = this.depthMat; const hid = scene.children.filter(o => o !== solid && o.visible); for (const o of hid) o.visible = false;
-      r.setRenderTarget(c.rt); r.clear(); r.render(scene, c.cam); r.setRenderTarget(null);
+      r.setRenderTarget(c.rt); r.clear(); r.render(scene, c.cam); if (this.shadeFor) { this.shadeFor(i); r.render(this.shade, c.cam); } r.setRenderTarget(null);
       for (const o of hid) o.visible = true; scene.overrideMaterial = null; if (this.body) this.body.visible = !!this.bodySeen; if (this.small) for (const s of this.small) s.visible = true;
     });
     casc.forEach((c, i) => this.U.uSO.value[i].set(eye.x - c.at.x, eye.y - c.at.y, eye.z - c.at.z));

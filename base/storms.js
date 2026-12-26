@@ -25,6 +25,8 @@ export class Plumes {
     this.from = { value: new THREE.Vector3() }; this.g = g;
     this.mesh = add(stage, new THREE.Mesh(g, stage.mat(SH.plumeV, SH.plumeF, { uFrom: this.from }, { transparent: true, depthWrite: false, side: THREE.DoubleSide })), 9); this.next = 0;
   }
+  // A curtain of sand coming off something high up.
+  fall(x, y, z, size = 5) { const q = this.p.find(e => e.age >= e.life); if (q) Object.assign(q, { x, y, z, size: size * (0.7 + 0.6 * Math.random()), h: size * 1.3, v: 1.2, up: -9 - 4 * Math.random(), life: 2.4 + Math.random(), power: 0.9, crest: true, age: 0, seed: Math.random() }); }
   update(dt, gust, storm) {
     const { stage, wind: W, p } = this, { x: ex, y: ey, z: ez, yaw } = stage.eye, h = (x, z) => stage.sample(x, z, stage.clip.lv[0].T), blow = Math.max(0, gust - 0.16) / 0.84;
     this.next += dt * blow * 85;
