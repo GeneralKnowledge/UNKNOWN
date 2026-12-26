@@ -2,7 +2,8 @@
 
 A lineage here is a species: all cells sharing one plan of parts and nearly the same numbers. Small changes
 that beat their parent where it lives replace it, so a species drifts. A change of plan, or a variant that
-does best somewhere the parent does not live, founds a new species. Life starts once at most.
+does best somewhere the parent does not live, founds a new species. No new life starts while old life is there
+to eat it.
 """
 
 import random
@@ -41,7 +42,7 @@ class Biosphere:
         rng = random.Random(f"{self.planet.seed}:{state.time:.9e}")
         if not state.lineages:
             state.made, state.taken = {}, {}
-            if self.planet.life["origin"] and not state.fossils and state.next_species == 1:
+            if self.planet.life["origin"]:
                 chance = -np.expm1(-self.planet.draws["origin_rate"] * years)
                 if self._open(state, 1) and rng.random() < chance:
                     self._first(state, rng, tries=1)
@@ -84,9 +85,9 @@ class Biosphere:
             made = genomes.random_first(rng, habitats[1].temperature)
             growth = self._growth([made], np.full((len(habitats), 1), 1e-3), habitats)
             if growth[1, 0] > 0:
-                state.lineages = [{"id": 1, "parent": 0, "born": state.time, "genome": made, "peak": 0.0,
-                                   "biomass": [0.0, SETTLER, 0.0], "energy": [], "hunting": 0.0}]
-                state.next_species = 2
+                state.lineages = [{"id": state.next_species, "parent": 0, "born": state.time, "genome": made, "peak": 0.0,
+                                   "biomass": [0.0, SETTLER, 0.0], "energy": [], "hunting": 0.0, "thrives": False}]
+                state.next_species += 1
                 return
             state.failed_origins += 1
 
@@ -121,7 +122,7 @@ class Biosphere:
             start = [0.0] * len(habitats)
             start[best] = max(SETTLER, 1e-3 * home)
             living.append({"id": state.next_species, "parent": old["id"], "born": state.time, "genome": child,
-                           "peak": 0.0, "biomass": start, "energy": [], "hunting": 0.0})
+                           "peak": 0.0, "biomass": start, "energy": [], "hunting": 0.0, "thrives": False})
             state.next_species += 1
         return living
 
@@ -143,7 +144,7 @@ class Biosphere:
 
     def _settle(self, state, living, habitats, years):
         biomass = np.array([one["biomass"] for one in living]).T
-        biomass, _, _, made, taken, fed, hunted, _ = ecology.settle(
+        biomass, _, growth, made, taken, fed, hunted, _ = ecology.settle(
             [one["genome"] for one in living], biomass, habitats, self.upkeep, years)
         for h, place in enumerate(state.habitats):
             if place["volume"] <= 0:
@@ -159,6 +160,8 @@ class Biosphere:
                 one["peak"] = max(one["peak"], float(totals[i]))
                 one["energy"] = [float((fed[:, i, k] * share).sum()) for k in range(fed.shape[2])]
                 one["hunting"] = float((hunted[:, i] * share).sum())
+                home = int(np.argmax(share))
+                one["thrives"] = bool(growth[home, i] > -0.1 * ecology.DEATH)
                 after.append(one)
             elif (now - one["born"]) / (MYR / 1e6) >= REMEMBERED:
                 fossils.append({k: one[k] for k in ("id", "parent", "born", "peak", "genome", "energy", "hunting")}
@@ -195,5 +198,5 @@ class Biosphere:
 
     def limit(self, state):
         life = self.planet.life
-        waiting = life["origin"] and state.next_species == 1 and self._open(state, 1)
+        waiting = life["origin"] and self._open(state, 1)
         return STEP if state.lineages and life["evolves"] or waiting else float("inf")

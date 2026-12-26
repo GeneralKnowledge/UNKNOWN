@@ -112,6 +112,13 @@ def test_life_neither_makes_nor_loses_matter(lively):
     assert checked > 30
 
 
+def test_hunters_live_off_what_the_rest_grow():
+    """Hunters can evolve and last, and never get more energy than the community takes from chemistry."""
+    state, hunted = pond(1, seed=3)
+    assert hunted > 100
+    assert 0 < sum(one["hunting"] for one in state.lineages) < sum(sum(one["energy"]) for one in state.lineages)
+
+
 def test_parts_fit_inside_the_cell(lively):
     for one in lively.samples[-1]["lineages"]:
         _, amounts, traits = ecology.arrays([one["genome"]])

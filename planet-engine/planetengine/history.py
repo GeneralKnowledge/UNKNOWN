@@ -74,12 +74,12 @@ class Historian:
             once("frozen", "The last of the ocean freezes")
         if old.ocean_depth == 0 < new.ocean_depth:
             once("thawed", "Liquid water returns under the ice")
-        self._life(old, new, once)
+        self._life(old, new, once, out)
         return out
 
-    def _life(self, old, new, once):
+    def _life(self, old, new, once, out):
         for one in new.lineages:
-            if sum(one["biomass"]) < COMMON or not one["energy"]:
+            if sum(one["biomass"]) < COMMON or not one["thrives"]:
                 continue
             pair = main_reaction(one)
             if pair and one["hunting"] < sum(one["energy"]):
@@ -100,4 +100,7 @@ class Historian:
                 once(f"leaves {place}", f"Life dies out in the {place}")
         if old.lineages and not new.lineages:
             home = max(range(len(HABITATS)), key=lambda index: living_in(old, index))
-            once("life ends", f"The last living things die in the {HABITATS[home]}")
+            out.append(("life ends", f"The last living things die in the {HABITATS[home]}"))
+            self.seen.add("life ends")
+        if new.lineages and not old.lineages and "life ends" in self.seen:
+            out.append(("life again", "Life starts again from a new first cell"))

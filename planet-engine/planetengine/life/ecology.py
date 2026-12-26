@@ -29,6 +29,7 @@ DRAG = 4.5 * 1.8e-3 / 0.01      # Stokes drag at 1% efficiency; W per molC = DRA
 SECONDS = 3.156e7
 GAPE = 3.0                      # food this many times narrower than the eater goes down half the time
 DRIFT = 5e-7                    # m/s, stirring of the water that brings cells together without swimming
+HIDDEN = 0.2                    # share of new growth out of reach of eaters, in cracks too narrow for them
 GONE = 1.0                      # mol of carbon on the whole planet; fewer counts as extinct
 OPEN = 0                        # index of the open water among the habitats
 
@@ -87,6 +88,47 @@ def upkeep(traits, i, thrift):
 
 
 @njit(cache=True)
+def _bite(traits, j, big):
+    """How easily j is swallowed once met: it must fit; armour resists; senses and speed help it flee."""
+    fits = 1.0 / (1 + (GAPE * traits[j, 2] / big) ** 4)
+    return fits / ((1 + 40 * traits[j, 7]) * (1 + 10 * traits[j, 6] * traits[j, 5] / 1e-5))
+
+
+@njit(cache=True)
+def _hunger(biomass, volume, temperature, pairs, traits, thrift, _DONOR):
+    """How much of each lineage is wanted in all, and by whom (mol of carbon per year, eater by food).
+
+    Food met = water swept; food that is big, armoured or good at fleeing spoils the catch.
+    """
+    L = len(biomass)
+    appetite = np.zeros((L, L))
+    wanted = np.zeros(L)
+    for i in range(L):
+        _, suits, big, _, mouth, speed, sensor, _, _, _ = traits[i]
+        if mouth <= 0 or biomass[i] <= 0:
+            continue
+        burns = False
+        for k in range(pairs.shape[1]):
+            if pairs[i, k, 0] >= 0 and int(_DONOR[pairs[i, k, 0], 0]) == ORGANIC:
+                burns = True
+        if not burns:
+            continue
+        sweep = 0.75 * ((speed + DRIFT) * SECONDS) / (big * CARBON_DENSITY) * (1 + 20 * sensor)
+        met = 0.0
+        for j in range(L):
+            if j != i and traits[j, 2] < big:
+                appetite[i, j] = _bite(traits, j, big) * sweep * biomass[j] / volume
+                met += appetite[i, j]
+        room = max(0.0, 1.0 - upkeep(traits, i, thrift)[1])
+        capacity = 50.0 * mouth * warmth(temperature, suits) * room   # swallowed carbon per carbon per year
+        if met > 0:
+            for j in range(L):
+                appetite[i, j] *= capacity / (capacity + met) * biomass[i]
+                wanted[j] += appetite[i, j]
+    return wanted, appetite
+
+
+@njit(cache=True)
 def solve(biomass, stock, pairs, amounts, traits, temperature, volume, exchange, inflow, loss, thrift,
           dt, most, _DONOR, _ACCEPTOR):
     """Settle biomass (habitat by lineage) and stock (habitat by chemical) into balance over `dt` years.
@@ -105,6 +147,7 @@ def solve(biomass, stock, pairs, amounts, traits, temperature, volume, exchange,
     # sharp thresholds in the chemistry cannot set off a see-saw.
     stock_step, stock_way = np.ones((H, COUNT)), np.zeros((H, COUNT))
     life_step, life_way = np.full((H, L), 0.5), np.zeros((H, L))
+    by_size = np.argsort(traits[:, 2])
     waited = 0
     rounds = 0
     for rounds in range(most):
@@ -113,7 +156,11 @@ def solve(biomass, stock, pairs, amounts, traits, temperature, volume, exchange,
         eaten = np.zeros((H, L))
         for h in range(H):
             t = temperature[h]
-            for i in range(L):
+            wanted, appetite = _hunger(biomass[h], volume[h], t, pairs, traits, thrift, _DONOR)
+            # Smallest first: by the time an eater's turn comes, what its food has grown is known, and nobody
+            # can be eaten faster than it grows.
+            share = np.ones(L)
+            for i in by_size:
                 b = biomass[h, i]
                 r, suits, big, intake, mouth, speed, sensor, armour, glue, engines = traits[i]
                 speedup = warmth(t, suits)
@@ -160,20 +207,13 @@ def solve(biomass, stock, pairs, amounts, traits, temperature, volume, exchange,
                     if cd == ORGANIC:
                         food += rate / _DONOR[d, 2]
 
-                # Swallowing. Food met = water swept; bigger prey, armour and poor senses spoil it.
                 catch = 0.0
-                if mouth > 0 and best > 0 and b > 0:
-                    sweep = 0.75 * ((speed + DRIFT) * SECONDS) / (big * CARBON_DENSITY) * (1 + 20 * sensor)
-                    capacity = 50.0 * mouth * speedup * room   # swallowed carbon per carbon per year
-                    met = 0.0
+                if best > 0 and b > 0:
                     for j in range(L):
-                        if j != i and traits[j, 2] < big:
-                            met += _bite(traits, j, big) * sweep * biomass[h, j] / volume[h]
-                    if met > 0:
-                        catch = capacity * met / (capacity + met)
-                        for j in range(L):
-                            if j != i and traits[j, 2] < big and biomass[h, j] > 0:
-                                eaten[h, j] += catch * b * _bite(traits, j, big) * sweep / volume[h] / met
+                        if appetite[i, j] > 0:
+                            piece = appetite[i, j] * share[j]
+                            catch += piece / b
+                            eaten[h, j] += piece
 
                 # What is swallowed is partly burned, with this lineage's own reactions, partly built in.
                 gain = 0.0
@@ -183,7 +223,7 @@ def solve(biomass, stock, pairs, amounts, traits, temperature, volume, exchange,
                     burned = min(catch, burn / 4, max(0.0, (catch * BUILD_FROM_FOOD - left) / (worth + BUILD_FROM_FOOD)))
                     gain = max(0.0, min(catch - burned, (left + burned * worth) / BUILD_FROM_FOOD))
                     left += burned * worth - gain * BUILD_FROM_FOOD
-                    hunted[h, i] = burned * worth + gain * BUILD_FROM_FOOD
+                    hunted[h, i] = burned * worth
                     n = 4 * burned * b
                     ca = int(_ACCEPTOR[burner, 0])
                     use[h, ca] += n / _ACCEPTOR[burner, 2]
@@ -220,6 +260,8 @@ def solve(biomass, stock, pairs, amounts, traits, temperature, volume, exchange,
                     left = 0.0
                 shrink = left / BUILD_FROM_FOOD         # starving cells burn themselves
                 growth[h, i] = gain + shrink - DEATH
+                if wanted[i] > 0:
+                    share[i] = min(1.0, (1 - HIDDEN) * gain * b / wanted[i])
                 use[h, ORGANIC] -= gain * b    # in balance, as much dies as is built; the eaten part comes off below
         for h in range(H):
             for i in range(L):
@@ -285,13 +327,6 @@ def solve(biomass, stock, pairs, amounts, traits, temperature, volume, exchange,
             break
     # Shares are of the stock the use was worked out with, a rounding error away from the final one.
     return growth, pull - use, pull / (np.maximum(stock, 1e-15) * volume.reshape(H, 1)), fed, hunted, rounds
-
-
-@njit(cache=True)
-def _bite(traits, j, big):
-    """How easily j is swallowed once met: it must fit; armour resists; senses and speed help it flee."""
-    fits = 1.0 / (1 + (GAPE * traits[j, 2] / big) ** 4)
-    return fits / ((1 + 40 * traits[j, 7]) * (1 + 10 * traits[j, 6] * traits[j, 5] / 1e-5))
 
 
 def settle(genomes, biomass, habitats, thrift, dt, most=300):

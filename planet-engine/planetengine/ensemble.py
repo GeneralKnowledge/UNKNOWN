@@ -21,7 +21,7 @@ def _one(job):
         "seed": seed, "draws": planet.draws,
         "ocean_ends": when(run, "frozen"), "contact_ends": min(ends, default=None),
         "volcanoes_end": when(run, "volcanoes end"),
-        "life_begins": when(run, "life"), "life_ends": when(run, "life ends"),
+        "life_begins": when(run, "life"), "alive_at_end": bool(run.samples[-1]["lineages"]),
         "events": {kind: years for years, kind, _ in run.events},
         "track": [[s["time"] / YEAR, s["ice_thickness"], s["ocean_depth"], s["deep_ice"],
                    s["heat_flux"], s["chemical_power"], len(s["lineages"]),
@@ -38,8 +38,9 @@ def many(spec, count, first_seed=1, samples=120):
 
 def share_living(results, years):
     """Share of runs with something alive at `years`."""
-    return sum(r["life_begins"] is not None and r["life_begins"] <= years
-               and (r["life_ends"] is None or r["life_ends"] > years) for r in results) / len(results)
+    def alive(track):
+        return next((row[6] for row in track if row[0] >= years), track[-1][6]) > 0
+    return sum(alive(r["track"]) for r in results) / len(results)
 
 
 def share_alive(results, key, years):
