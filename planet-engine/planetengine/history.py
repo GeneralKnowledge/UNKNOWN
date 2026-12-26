@@ -118,8 +118,34 @@ class Historian:
         self._climate(old, new, once, out)
         self._air(old, new, once)
         self._rocks(old, new, once, out)
+        self._troubles(old, new, once, out)
         self._life(old, new, once, out)
         return out
+
+    def _troubles(self, old, new, once, out):
+        """Eruptions, extreme weather and slow change that came, what they cost, and when life had made up for it."""
+        for one in new.crises:
+            entry = next((x for x in new.toll[len(old.toll):] if x["kind"] == one["kind"]), None)
+            if not entry:
+                continue
+            lost = entry["before"] - entry["least"]
+            where = "" if len(one["where"]) > 1 else f" on the {one['where'][0]}" if one["where"][0] in ("land", "cold land", "far land", "high ground") else f" in the {one['where'][0]}"
+            deed = {"eruption": "Lava floods a country. A veil of sulphur hides the sun for years, and carbon goes on pouring into the air for a hundred thousand",
+                    "winter": f"Years of cold and dim light{where}", "drought": f"A drought of {one['years']:.0f} years{where}",
+                    "heat": f"Years of killing heat{where}, {-one['cooler']:.0f} degrees above the usual", "cold": f"Years of killing cold{where}, {one['cooler']:.0f} degrees below the usual",
+                    "storms": f"Years of storms{where} such as no one here has known"}[one["kind"]]
+            out.append((f"disaster {one['kind']}", f"{deed}. " + (f"{lost} of {entry['before']} species vanish" if lost > 0 else "No species is lost at once")))
+        for was, now in zip(old.toll, new.toll):
+            if was["again"] is None and now["again"]:
+                names = {"rock": "the rock from space", "eruption": "the lava flood", "winter": "the dim years", "heat": "the great heat", "cold": "the great cold", "storms": "the storms"}
+                out.append(("recovered", f"There are nearly as many species again as before ({now['before']}), {self._span(now['again'])} after {names.get(now['kind'], 'the drought')}. "
+                                         f"At the lowest there were {now['least']}"))
+        if abs(new.forced) >= 2:
+            once("warming" if new.forced > 0 else "cooling", f"The planet is slowly being {'warmed' if new.forced > 0 else 'cooled'} from outside, as its settings ask")
+
+    @staticmethod
+    def _span(years):
+        return f"{years / 1e6:.1f} million years" if years >= 1e6 else f"{round(years / 1000, -1 if years >= 1e5 else 0):.0f},000 years" if years >= 1000 else f"{years:.0f} years"
 
     def _rocks(self, old, new, once, out):
         """Rocks from space, and life that comes with stones from next door."""
@@ -132,7 +158,7 @@ class Historian:
             share, since = lost / max(1, len(old.lineages)), (new.time - self.last_rock) / MYR
             much = len(old.lineages) >= 4 and (share >= 0.3 and since > 300 or share >= 0.75 and since > 100)
             kind = "impact deadly" if lost else "impact"
-            if old.lineages and (much or not new.lineages or (lost or rock["km"] >= 100) and kind not in self.seen):
+            if old.lineages and (rock.get("planned") or much or not new.lineages or (lost or rock["km"] >= 100) and kind not in self.seen):
                 self.seen.add(kind)
                 self.last_rock = new.time
                 gone = f". {'Everything alive dies' if not new.lineages else f'{lost} of {len(old.lineages)} species vanish' if lost else 'No species is lost'}"

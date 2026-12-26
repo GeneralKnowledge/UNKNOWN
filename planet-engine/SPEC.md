@@ -220,7 +220,7 @@ In trials that let mutation tune one animal in air with oxygen, food everywhere 
 
 ## Starting with a living planet
 
-`biology.founders: true` gives a planet 23 species to begin with, from germs of half a micrometre to a hunter nearly two metres long: grasses and trees of a kind, floating specks, grazers, burrowers, walkers on two, four and six legs, fliers, finned swimmers and soft-armed hunters (`planetengine/life/founders.py`; a list of your own works too). They are assumptions, and the record says so: they are marked "given", nothing they can do counts as a first, and from the first step they live by the same rules as anything that evolved. What cannot find a living is turned away, and the record says that as well. `worlds/garden.yaml` is an ordinary planet that starts this way, with 0.21 bar of oxygen.
+`biology.founders: true` gives a planet 23 species to begin with, from germs of half a micrometre to a swimmer nearly two metres long: drifting green cells, a sea ribbon, ground cushions and a tall branching stem, crawlers, walkers on two, four, six and more legs, fliers, finned swimmers and soft-armed hunters (`planetengine/life/founders.py`; a list of your own works too). They are assumptions, and the record says so: they are marked "given", nothing they can do counts as a first, and from the first step they live by the same rules as anything that evolved. What cannot find a living is turned away, and the record says that as well. `worlds/garden.yaml` is an ordinary planet that starts this way, with 0.21 bar of oxygen.
 
 Creatures of very different size only live together because of three rules added for this. Food comes in pieces of six sizes, and a mouth fits some better than others. Small bodies are eaten and washed away faster, large ones need more food per meal but less per kilogram. Tall plants shade short ones.
 
@@ -233,6 +233,19 @@ The far continent holds 0.3 of the warm low land. What swims, flies or is smalle
 **Faults this turned up.** Light used on dead matter destroyed its phosphorus. The open sea could lose oxygen at a rate set by how little it held at the start of a step. What land life left in the air was counted at the wrong length of step. All three are repaired, and `tests/test_regions.py` weighs the seas at every step. They touched every planet with a sun, so results recorded with engine 0.12 and earlier would come out differently now; mostly their oxygen was too low.
 
 **In eight gardens followed for 50 million years** animals lived on to the end in seven, and hunters or grazers over 20 cm in six. Oxygen stayed between 0.06 and 1.3 bar. That range is a weak point: Earth has probably kept within 0.15 to 0.35 for 400 million years, helped by fires, which here only limit peat. Large swimmers rarely find a living.
+
+## Disasters and slow change
+
+All are options, off unless asked for (`disasters` in a planet's file). They set circumstances. What dies, what moves and what follows comes from the ordinary rules.
+
+- **Great eruptions**, about one in 25 million years at the setting 1, or at a year you choose. Each pours 1e17 to 2e18 mol of carbon into the air over a hundred thousand years and opens with ten years of cold under a veil of sulphur. The end-Permian ones gave an estimated 3,900 to 12,000 billion tonnes of carbon in about 75,000 years, with CO2 rising six-fold ([Wu and others, 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8035180)).
+- **Extreme weather**: years of drought, heat, cold or storms in one region, at random, or anywhere you choose. Every species grows or starves through those years as it would if they lasted, and so does what feeds on it. A share of one in a thousand sits it out somewhere, far fewer in the worst. How often such years come over millions of years is not known, so the rate and strength are assumed.
+- **Slow change**: a swing of the whole climate over a period you choose, or one long warming or cooling. It is given as heat in W/m2 and not explained.
+- **Rocks from space** at a chosen year, besides the random ones.
+
+The record counts species before and at the lowest, and the years until nine in ten are back. In one garden a 12 km rock took 12 of 22 species, and 19 million years later life still had not made up for it. Most eruptions there cost nothing or three species.
+
+**Weak points.** An eruption of 1e18 mol raised CO2 by 1.4 times, not six: the engine's sea takes up carbon as if it always had lime to spare. No acid rain, no poisoned air, no ozone loss, no spreading fires. So eruptions are probably too mild here. Weather is spread over a region in one stroke.
 
 ## Ice with holes, and moons that are kneaded
 
@@ -316,7 +329,7 @@ In this order. Each piece has to work alone and in every scenario before the nex
 2. **Bodies with limbs.** Done, see "Limbs".
 3. **Start with a living planet.** Done, see the section of that name.
 4. **Regions.** Done, see "Regions". Closed lakes under ice are not in it.
-5. **Disasters and slow change.** Eruptions, extreme weather, ice ages and slow warming as options, with recovery measured.
+5. **Disasters and slow change.** Done, see the section of that name.
 6. **Viruses and parasites.**
 7. **Colonies.** Cells that stay together, share food and divide the work. Possible, never certain.
 8. **Measures of open-ended evolution** in the spirit of MODES, next to the ten the laboratory has.

@@ -43,6 +43,7 @@ class Impacts:
 
     def __init__(self, planet):
         self.planet = planet
+        self.planned = [one for one in (planet.disasters or {"planned": []})["planned"] if one["kind"] == "rock"]
         self.rate = NOW * planet.impacts * (planet.radius / R_EARTH) ** 2
 
     def start(self, state):
@@ -51,13 +52,17 @@ class Impacts:
     def step(self, state, dt):
         years = dt / YEAR
         now, state.strikes = state.time / YEAR, []
-        if self.rate == 0 or years == 0:
+        if years == 0:
+            return
+        state.strikes = [self.effect(one["km"], max(20.0, self.planet.escape_velocity / 1e3)) | {"planned": True}
+                         for one in self.planned if now <= one["at"] < now + years]
+        if self.rate == 0:
             return
         chance = random.Random(f"{self.planet.name}:{self.planet.seed}:{self.planet.luck}:rocks:{state.time:.9e}")
         middle = past(now + self.planet.past + 0.5 * years)
         many = _poisson(self.rate * middle * years, chance)
         sizes = sorted((min(LARGEST, SMALLEST * (1 - chance.random()) ** (-1 / SLOPE)) for _ in range(many)), reverse=True)[:MOST_AT_ONCE]
-        state.strikes = [self.effect(size, self._speed(chance)) for size in sizes]
+        state.strikes += [self.effect(size, self._speed(chance)) for size in sizes]
 
     def _speed(self, chance):
         """km/s: falls in with the escape velocity at least, and with whatever pace it had among the planets."""

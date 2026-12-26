@@ -97,6 +97,12 @@ class WorldState:
     hydrogen_radiolysis: float = q("mol/yr", "speculative", "Hydrogen from radioactivity splitting water in rock")
     chemical_power: float = q("W", "speculative", "Energy that hydrogen-eating microbes could draw on")
 
+    forced: float = q("W/m2", "speculative", "Warming or cooling from outside, as the settings ask", 0.0)
+    erupting: float = q("mol/yr", "speculative", "Carbon from a great eruption that is under way", 0.0)
+    crises: list = field(default_factory=list, metadata={
+        "unit": "", "trust": "speculative", "text": "Extreme weather and eruptions that began in the last step, and what each did"})
+    toll: list = field(default_factory=list, metadata={
+        "unit": "", "trust": "speculative", "text": "Great disasters: species before and at the lowest, and the years until there were as many again"})
     strikes: list = field(default_factory=list, metadata={
         "unit": "", "trust": "speculative", "text": "Rocks of 10 km and more that fell in the last step, and what each did"})
 

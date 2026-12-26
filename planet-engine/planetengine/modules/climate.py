@@ -6,7 +6,7 @@ planet can be warm or frozen over depending on its past; each step starts from t
 that memory. Carbon dioxide comes from volcanoes and goes back into rock by weathering, which runs faster
 when it is warm (Walker, Hays & Kasting 1981).
 
-Methane that life gives off adds warmth.
+Methane that life gives off adds warmth. Great eruptions and slow change from outside come from the disasters module.
 
 Where the light swings over years, because the orbit is oval or another star comes and goes, the temperatures are carried
 through whole rounds of the strongest such swing. When a star is lost, air freezes out and the surface is left with the heat from inside.
@@ -252,7 +252,7 @@ class Climate:
     @staticmethod
     def _held_in(state, co2):
         """W/m2 besides sunlight. Heat from inside counts only where hydrogen lets out so little that it matters."""
-        return methane_warming(state.methane, co2) + (state.heat_flux if airs.rich(state) else 0.0)
+        return state.forced + methane_warming(state.methane, co2) + (state.heat_flux if airs.rich(state) else 0.0)
 
     def _settle(self, state, co2):
         # Only as much CO2 stays in the air as the coldest place can hold.
@@ -349,7 +349,7 @@ class Climate:
     def _substep(self, state, dt):
         years = dt / YEAR
         # Burying dead matter takes carbon out of air and sea; burning or cooking old dead matter brings it back.
-        source = self.outgassing(state) + state.returned - state.buried - self.debt
+        source = self.outgassing(state) + state.erupting + state.returned - state.buried - self.debt
         if state.surface_temperature >= STEAM and airs.rich(state):
             # Under hydrogen the first heat of the rock can boil the sea. It rains out again when that heat has faded.
             state.band_temperatures = [HOTTEST] * BANDS

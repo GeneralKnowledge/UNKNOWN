@@ -11,6 +11,7 @@ bring species of another tree. Rocks from space kill by heat, by darkness, and b
 
 import math
 import random
+from dataclasses import replace
 
 import numpy as np
 
@@ -37,6 +38,11 @@ FEWEST = 1000.0         # bodies on a whole planet below which a species is lost
 COOKED_DEPTH = 30.0     # m of sea boiled off that kill half of what lives near the surface. Assumed
 SCORCHED = 0.3          # m of sea boiled off that go with a sky hot enough to kill half the life on land. Assumed
 SHELTER = 0.5           # share of life in deep rock that outlasts a boiled ocean (Maher & Stevenson 1988 argue for some)
+SPARED = 1e-3           # share of a species that sits out a disaster of weather somewhere, to the power of its strength. Assumed
+SPELLS = 5              # parts in which such a disaster is followed
+SAME_AGAIN = 0.9        # life has recovered when there are this many times as many species as before
+WATCHED = 1e6           # years for which a disaster may still be claiming species
+HEAVY = 0.25            # share of all species that has to go at once for a random disaster to be counted among the great ones
 BETTER = 0.01           # growth a variant needs to count as an improvement, as a share of the usual deaths there
 
 
@@ -47,7 +53,7 @@ def fewest(genome):
 
 
 class Biosphere:
-    writes = ("settled", "rain", "sent", "followed", "lineages", "sleeping", "fossils", "next_species", "ancestry", "failed_origins", "arrivals", "landed", "struck_out", "origins", "waiting", "turned_away")
+    writes = ("settled", "rain", "sent", "followed", "lineages", "sleeping", "fossils", "next_species", "ancestry", "failed_origins", "arrivals", "landed", "struck_out", "toll", "origins", "waiting", "turned_away")
 
     def __init__(self, planet):
         self.planet = planet
@@ -69,8 +75,13 @@ class Biosphere:
         if self.planet.life["present"] and state.next_species == 1 and self._open(state, 1) and state.stocks["vents"][HYDROGEN] > 0:
             self._first(state, random.Random(f"{self.planet.luck}:first"), tries=1000)
         rng = random.Random(f"{self.planet.luck}:{state.time:.9e}")
+        before = len(state.lineages)
         if state.strikes and state.lineages:
             self._strike(state)
+        if state.crises and state.lineages:
+            self._suffer(state)
+        if before:
+            self._count(state, before)
         self._wake(state)
         state.landed = self._land(state)
         if not state.lineages or self.planet.life["several"]:
@@ -145,7 +156,42 @@ class Biosphere:
                 for i, one in enumerate(state.lineages):
                     left[h, i] *= self._after_dark(one, traits, i, rock["dark"], habitats[h])
             order.append(left)
-        share = np.prod(order, axis=0)
+        self._reap(state, np.prod(order, axis=0))
+
+    def _suffer(self, state):
+        """Years of cold, drought, heat or storms. Each species grows or starves in them as it would if they lasted; what eats it
+        feels that too. A few always sit out the worst in some sheltered
+        corner, fewer the worse it is, which saves those of which there are many."""
+        habitats = self._habitats(state)
+        plans, start = [one["genome"] for one in state.lineages], np.array([one["biomass"] for one in state.lineages]).T
+        left = start.copy()
+        for one in state.crises:
+            worse = [replace(h, temperature=h.temperature - one["cooler"], light=h.light * (1 - one["dim"]), dry=min(1.0, h.dry * one["dry"]),
+                             death=h.death + one["gales"]) if h.name in one["where"] else h for h in habitats]
+            before = left.copy()
+            for _ in range(SPELLS):
+                fall = np.minimum(0.0, self._growth(plans, left, worse) - self._growth(plans, start, habitats).clip(max=0.0))
+                left = left * np.exp(np.maximum(-50.0, fall * one["years"] / SPELLS))
+            hit = np.array([h.name in one["where"] for h in habitats])[:, None]
+            left = np.where(hit, np.maximum(left, SPARED ** max(1.0, one["strength"]) * before), before)
+        self._reap(state, left / np.maximum(start, 1e-300))
+
+    def _count(self, state, before):
+        """Keeps count of what great disasters cost and how long life took to make up for it."""
+        now, many, toll = state.time / YEAR, len(state.lineages), [dict(one) for one in state.toll]
+        for one in toll:
+            if one["again"] is None:
+                one["least"] = min(one["least"], many)
+                fell = one["least"] < SAME_AGAIN * one["before"]
+                if many >= SAME_AGAIN * one["before"] and (fell or now - one["at"] > WATCHED):
+                    one["again"] = now - one["at"] if fell else 0.0
+        for one in state.strikes[:1] + state.crises:
+            if one.get("planned") or "carbon" in one or many <= (1 - HEAVY) * before:
+                toll.append({"at": now, "kind": one.get("kind", "rock"), "before": before, "least": many, "again": None})
+        state.toll = toll
+
+    def _reap(self, state, share):
+        """Leaves this share of every species in every habitat, and buries those of which too few are left."""
         alive, dead = [], []
         for i, one in enumerate(state.lineages):
             one = one | {"biomass": [float(b * s) for b, s in zip(one["biomass"], share[:, i])]}

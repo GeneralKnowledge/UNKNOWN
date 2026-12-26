@@ -9,6 +9,7 @@ import yaml
 from .constants import AU, CORE_DENSITY_RATIO, CORE_MASS_FRACTION, G, M_EARTH, M_JUPITER, M_SUN, R_EARTH
 from .air import RICH as air_rich, columns as air_columns
 from .life.founders import FOUNDERS, Unfit, genome
+from .modules import disasters as trouble
 from .sky import Impossible, Sky
 
 KNOWN = {
@@ -24,6 +25,7 @@ KNOWN = {
     "hydrosphere": {"surface_water", "subsurface_ocean", "ice_coverage", "ocean_depth_km", "salinity"},
     "biology": {"abiogenesis_enabled", "initial_life", "evolution_enabled", "intelligence_enabled", "several_origins", "founders"},
     "neighbour": None,
+    "disasters": {"eruptions", "weather", "swing", "planned"},
     "simulation": {"duration_years", "random_seed", "evolution_seed", "begins_at_age_years"},
 }
 
@@ -110,6 +112,7 @@ class Planet:
     host: dict | None = None
     relief: float = 1.0              # how mountainous it is, times Earth; gravity comes on top of that
     impacts: float = 0.0             # rocks from space, times what Earth gets
+    disasters: dict | None = None    # great eruptions, weather, slow change and planned events
     past: float = 0.0                # years between the birth of the planet and the start of the run
     first_oxygen: float = 0.0        # bar in the air at the start
     neighbour: object = None         # another planet that stones can reach, run side by side with this one
@@ -307,6 +310,12 @@ def build(spec, seed="from file"):
     impacts = float(orbit.get("impacts", 0.0))
     if not 0 <= impacts <= 1000:
         raise PlanetError("orbit.impacts must lie between 0 and 1000 times what Earth gets")
+    try:
+        disasters = trouble.read(spec.get("disasters") or {})
+    except (trouble.Wrong, TypeError, AttributeError) as problem:
+        raise PlanetError(str(problem)) from None
+    if disasters and kind != "star":
+        raise PlanetError("disasters need orbit type 'star': they work through sunlight, weather and air")
     neighbour, link = _neighbour(spec, seed) if spec.get("neighbour") else (None, None)
 
     start = interior.get("initial_mantle_temperature")
@@ -325,6 +334,6 @@ def build(spec, seed="from file"):
         salinity=float(hydro.get("salinity", 35.0)),
         duration_years=float(simulation.get("duration_years", 4.5e9)),
         seed=chosen, luck=simulation.get("evolution_seed", chosen), draws=draws, star=star, host=host,
-        relief=relief, impacts=impacts, past=past, first_oxygen=first_oxygen, neighbour=neighbour, link=link,
+        relief=relief, impacts=impacts, disasters=disasters, past=past, first_oxygen=first_oxygen, neighbour=neighbour, link=link,
         life={"origin": bool(biology.get("abiogenesis_enabled")), "present": bool(biology.get("initial_life")),
               "evolves": bool(biology.get("evolution_enabled")), "several": bool(biology.get("several_origins")), "founders": founders}, notes=notes, spec=spec)
