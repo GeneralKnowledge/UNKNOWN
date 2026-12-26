@@ -146,12 +146,12 @@ export async function settings(box, given, open) {
     if (busy) return;
     busy = true; go.disabled = any.disabled = true; stop.hidden = false; state.hidden = false; state.classList.remove('bad');
     const spec = toSpec(s, name.value.trim() || 'My planet'), began = performance.now();
-    show(0, 'Fetching the simulation, about 7 MB the first time.', 'Keep this page open and in front while it works.');
+    show(0, 'Fetching the simulation, up to 20 MB the first time.', 'Keep this page open and in front while it works.');
     let latest = '';
     worker ??= new Worker(new URL('./runner.js', import.meta.url), { type: 'module' });
     worker.onerror = () => { rest(); state.classList.add('bad'); show(0, 'This browser cannot run the simulation. The other planets on this page still work.', ''); worker = null; };
     worker.onmessage = async ({ data }) => {
-      if (data.kind === 'loading') show(data.share * 0.1, 'Fetching the simulation, about 7 MB the first time.');
+      if (data.kind === 'loading') show(data.share * 0.1, 'Fetching the simulation, up to 20 MB the first time.');
       if (data.kind === 'running') {
         latest = data.news || latest;
         const spent = (performance.now() - began) / 1000;

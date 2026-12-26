@@ -14,6 +14,7 @@ import tarfile
 import tempfile
 import urllib.request
 import zipfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,9 +36,11 @@ NUMPY = ("https://files.pythonhosted.org/packages/17/b2/61f2d05541958d904dd53fc9
          "numpy-2.6.0rc1-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
          "e716de8a724cf127b8a0accf200d13cc1f985021dfa99894085ea60c16755da8")
 RUNTIME = {"pyodide.mjs": "pyodide.mjs", "pyodide.asm.mjs": "pyodide.asm.mjs", "pyodide.asm.wasm": "pyodide.asm.wasm",
-           "pyodide-lock.json": "pyodide-lock.json", "python_stdlib.zip": "python.bin"}
+           "pyodide-lock.json": "pyodide-lock.json"}
 UNUSED = ("tests/", "typing/", "f2py/", "random/", "fft/", "polynomial/", "ma/", "testing/", "_pyinstaller/", "ctypeslib/", "char/",
           "rec/", "strings/", "core/")
+IDLE = ("pydoc_data/", "xmlrpc/", "wsgiref/", "curses/", "ensurepip/", "venv/", "idlelib/", "turtle", "tkinter/", "unittest/",
+        "_pyrepl/", "dbm/", "multiprocessing/", "http/", "xml/")     # parts of Python that nothing here asks for
 DOORS = ("facts_of", "rates", "solve", "balance")
 
 
@@ -77,26 +80,35 @@ def fetched(url, promised):
     return data
 
 
+def lines(path, texts):
+    """Source files as a list with one [name, text, checksum] to a line, so that anyone can read what the page is given."""
+    rows = (json.dumps([name, data.decode(), zlib.crc32(data)], ensure_ascii=False) for name, data in texts.items())
+    path.write_text("[\n" + ",\n".join(rows) + "\n]\n")
+
+
 def packed(folder, fast):
-    """numpy, the engine and its compiled functions in one file, with a list of what starts where."""
-    parts = {}
+    """numpy, the engine and its compiled functions: sources as text, compiled parts as the WebAssembly they are."""
+    texts, compiled_parts = {}, {"fast.so": (fast / "fast.wasm").read_bytes()}
     wheel = zipfile.ZipFile(io.BytesIO(fetched(*NUMPY)))
     for name in wheel.namelist():
         inner = name.removeprefix("numpy/")
-        if name.startswith("numpy/") and name.endswith((".py", ".so")) and not inner.startswith(UNUSED) and "/tests/" not in name:
-            parts[name] = wheel.read(name)
-        if "LICENSE" in name and "dist-info/licenses/LICENSE.txt" in name:
+        if name.startswith("numpy/") and not inner.startswith(UNUSED) and "/tests/" not in name:
+            if name.endswith(".py"):
+                texts[name] = wheel.read(name)
+            elif name.endswith(".so"):
+                compiled_parts[name] = wheel.read(name)
+        if "dist-info/licenses/LICENSE.txt" in name:
             (folder / "NUMPY-LICENSE.txt").write_bytes(wheel.read(name))
-    for path in sorted((ROOT / "planetengine").rglob("*.py")):
-        parts[str(path.relative_to(ROOT))] = path.read_bytes()
-    parts |= {"numba.py": (ROOT / "browser/python/numba.py").read_bytes(), "yaml.py": b"", "fast.so": (fast / "fast.wasm").read_bytes(),
-              "fast.json": (fast / "fast.json").read_bytes()}
-    index, start = [], 0
-    for name, data in parts.items():
-        index.append([name, start, len(data)])
-        start += len(data)
-    (folder / "parts.bin").write_bytes(b"".join(parts.values()))
-    (folder / "parts.json").write_text(json.dumps(index) + "\n")
+    lines(folder / "numpy.json", texts)
+    lines(folder / "engine.json", {str(path.relative_to(ROOT)): path.read_bytes() for path in sorted((ROOT / "planetengine").rglob("*.py"))}
+          | {"numba.py": (ROOT / "browser/python/numba.py").read_bytes(), "yaml.py": b"", "fast.json": (fast / "fast.json").read_bytes()})
+    menu = {}
+    for name, data in compiled_parts.items():
+        menu[name] = f"{Path(name).name.split('.')[0].strip('_')}.wasm"
+        (folder / menu[name]).write_bytes(data)
+    if len(set(menu.values())) != len(menu):
+        raise SystemExit("two compiled parts have the same name")
+    (folder / "compiled.json").write_text(json.dumps(menu, indent=1) + "\n")
 
 
 def main():
@@ -108,6 +120,8 @@ def main():
         return
     folder = ROOT / "viewer/engine"
     folder.mkdir(exist_ok=True)
+    for old in folder.iterdir():
+        old.unlink()
     with tempfile.TemporaryDirectory() as scratch:
         fast = Path(scratch)
         compiled(source(fast), fast / "fast.wasm", True)
@@ -115,6 +129,8 @@ def main():
     with tarfile.open(fileobj=io.BytesIO(fetched(*PYODIDE))) as box:
         for name, ours in RUNTIME.items():
             (folder / ours).write_bytes(box.extractfile(f"package/{name}").read())
+        library = zipfile.ZipFile(io.BytesIO(box.extractfile("package/python_stdlib.zip").read()))
+        lines(folder / "python.json", {n: library.read(n) for n in library.namelist() if n.endswith(".py") and not n.startswith(IDLE)})
     print("written:", ", ".join(f"{p.name} {p.stat().st_size // 1000} kB" for p in sorted(folder.iterdir())))
 
 
