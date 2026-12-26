@@ -2,10 +2,9 @@
   "title": "Erg",
   "link": "https://claude.ai/artifact/3sSvJLpmLKfdgDngF27keJ",
   "slug": "173d705e-541f-4006-8afa-f26cbbf0247f",
-  "live": "8fe3c26",
+  "live": "01d49cb",
   "checks": [
     "node desert/tools/walk.mjs"
   ],
-  "keeps": "game.st.played = 60",
-  "base": "45ce939"
+  "keeps": "game.st.played = 60"
 }
