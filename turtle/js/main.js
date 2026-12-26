@@ -8,6 +8,7 @@ import { Follow } from 'base/follow.js';
 import { Prints } from 'base/prints.js';
 import { Sound } from 'base/sound.js';
 import { Bench, show } from 'base/bench.js';
+import { Tour } from 'base/tour.js';
 import { Quality } from 'base/quality.js';
 import { smooth, lerp } from 'base/random.js';
 import { sample, ground, out, waterAt, beat, swash, HOME, thingsAt, away } from './shared/beach.js';
@@ -25,6 +26,7 @@ import { things, Bits } from './things.js';
 import { Deep } from './deep.js';
 import { Noises } from './noises.js';
 import { Hud, CALLS } from './hud.js';
+import { tour, wrong } from './tour.js';
 
 const $ = id => document.getElementById(id), wrap = a => a - 6.2831853 * Math.round(a / 6.2831853), SEAWARD = -Math.PI / 2, any = l => l[Math.floor(Math.random() * l.length)];
 const st = { x: -262, y: 0, z: 0, yaw: SEAWARD, pitch: -0.12, T: 0.02 };
@@ -60,7 +62,7 @@ function hear(m) {
 const placeOf = who => who === id ? st : others.get(who)?.now ?? null, name = who => who === id ? 'You' : cards.get(who)?.name ?? 'A hatchling', dist = p => p ? Math.hypot(p.x - eye.x, p.z - eye.z) : 1e9;
 function snap(s) {
   clock.heard(s.now, here()); const was = mine.state.state, now = s.me.state, ok = now === LAND || now === SWIM || now === AIR || now === STUN; mine.heard(s.me, s.ack, ok && was !== HELD); free = s.free;
-  if (now === HELD) heldAt = s.me; else heldAt = null; if (was !== now && now === SAFE) { diedAt = here(); } if (now !== was && (now === NEST || was >= DEAD && now < DEAD)) { camera.snap(); st.yaw = SEAWARD; st.pitch = -0.17; mine.off = { x: 0, y: 0, z: 0 }; mine.was = { ...mine.state }; }
+  if (now === HELD) { heldAt = s.me; mine.off = { x: 0, y: 0, z: 0 }; } else heldAt = null; if (was !== now && now === SAFE) { diedAt = here(); } if (now !== was && (now === NEST || was >= DEAD && now < DEAD)) { camera.snap(); st.yaw = SEAWARD; st.pitch = -0.17; mine.off = { x: 0, y: 0, z: 0 }; mine.was = { ...mine.state }; }
   for (const t of s.turtles) { if (t.id === id) continue; let o = others.get(t.id); if (!o) others.set(t.id, o = { id: t.id, ph: Math.random() * 6, go: 0, wa: 0, dig: 0, roll: 0, way: 0, now: { x: t.x, y: 0, z: t.z }, move: new Theirs(), px: t.x, pz: t.z }); o.move.heard(s.now, t); o.s = t; }
   s.gulls.forEach((g, i) => { const o = gulls[i] ??= { move: new Theirs(), beat: 0, amp: 0.4, fold: 0, legs: 0, head: 0, bill: 0, now: { x: g.x, y: g.y, z: g.z } }; if (o.s && o.s.state !== g.state) o.since = here(); o.move.heard(s.now, g); o.s = g; }); gulls.length = s.gulls.length;
   for (const b of s.beasts) { let o = beasts.get(b.id); if (!o) beasts.set(b.id, o = { move: new Theirs(), ph: 0, go: 0, up: 0, hold: 0, now: { x: b.x, y: b.y, z: b.z } }); o.move.heard(s.now, b); o.s = b; }
@@ -222,7 +224,7 @@ let hud; const kept = (() => { try { return JSON.parse(localStorage.getItem('tur
 const people = () => { const d = $('people'); if (!d) return; d.replaceChildren(...[...others.keys()].filter(k => !cards.get(k)?.bot && cards.has(k)).sort((a, b) => dist(others.get(a).now) - dist(others.get(b).now)).slice(0, 30).map(k => { const r = document.createElement('div'), n = document.createElement('span'), b = document.createElement('button'); n.textContent = cards.get(k).name; b.className = 'quiet'; const w = () => { b.textContent = voice.muted.has(k) ? 'Unmute' : 'Mute'; }; b.onclick = () => { voice.mute(k, !voice.muted.has(k)); w(); }; w(); r.append(n, b); return r; })); $('peoplehead').hidden = !d.childElementCount; };
 const shell = new Shell({ id: 'turtle-1', title: 'Turtle Day', line: 'You have just hatched. The sea is that way. So is everything that wants to eat you.', rest: false, look: (dx, dy) => { st.yaw -= dx; st.pitch = Math.max(-1.1, Math.min(0.7, st.pitch - dy)); },
   touchHow: 'Left thumb crawls, pushed all the way it sprints. Right thumb looks. Dig hides you in the sand. In the sea you swim where you look, and Dive takes you straight down. Help bites whatever has hold of a friend.', keysHow: 'W A S D to crawl, Shift to sprint. The mouse looks. Space digs into the sand. In the sea you swim where you look, and Space takes you straight down. E bites whatever has hold of a friend. V to talk, 1 to 6 to call out.',
-  onPlay: () => { sound.vol = shell.prefs.vol; sound.start(); if (sound.ctx) voice.attach(sound.ctx, sound.ctx.destination); if (ghost || !joined && !link) server && !solo ? dial() : alone(); }, onPause: () => { if (!online) sound.mute(true); talk(false); people(); }, report: () => [stage.report(), online && `${Math.round(clock.rough * 1000)} ms rough line, ${others.size} in sight`].filter(Boolean).join('. '),
+  onPlay: () => { sound.vol = shell.prefs.vol; sound.start(); if (sound.ctx) voice.attach(sound.ctx, sound.ctx.destination); if (tester.on) return; if (ghost || !joined && !link) server && !solo ? dial() : alone(); }, test: () => tester, onPause: () => { if (!online) sound.mute(true); talk(false); people(); }, report: () => [stage.report(), online && `${Math.round(clock.rough * 1000)} ms rough line, ${others.size} in sight`].filter(Boolean).join('. '),
   extras: [{ label: 'Voices of those near you', sliders: [['Voices', 0, 1.5, () => voice.volume, v => voice.setVolume(v)]], buttons: [['Hands free', () => handsfree(!voice.open), () => voice.open], ['Microphone off', () => { voice.open = false; voice.stop(); micShow(); }, () => voice.state !== 'on']] }, ...server ? [{ label: 'Alone', buttons: [['Practise alone', () => { solo = true; alone(); }, () => solo], ['Join the others', () => { solo = false; dial(); }, () => !solo]] }] : [], { label: 'For testing', fold: true, buttons: [['Speed test', () => setTimeout(() => show(bench).then(() => { ghost = false; alone(); shell.pause(); }), 50)]] }] });
 let solo = false; $('extras').insertAdjacentHTML('afterbegin', '<p id="peoplehead" hidden>Who is near</p><div id="people"></div>');
 hud = new Hud({ touch: shell.hands.touch, saved: kept, onCall: n => link?.send({ t: 'call', n }) }); shell.onVolume = v => sound.setVolume(v); shell.state = () => ({ name: hud.me.name, look: hud.me.look }); shell.load();
@@ -245,7 +247,18 @@ const over = () => { fixedT = null; }, scenes = [
   { name: 'The surf', set: () => pose({ x: -8, z: -30, T: 0.07, t: 3 }), end: over }, { name: 'Out at sea', set: () => pose({ x: 90, z: 0, T: 0.09, state: SWIM, n: 30 }), end: over }, { name: 'Three hundred', set: () => pose({ x: -190, n: 299, T: 0.045, spread: 40, pitch: -0.2 }), end: over },
 ];
 const bench = new Bench({ stage, scenes, update, draw, keep: () => { const p = shell.playing; shell.playing = true; return () => { shell.playing = p; over(); }; } });
-window.game = { camera, beastAt: seal => [...beasts].find(([k]) => seal === (beasts.get(k).now.x > 30))?.[1].now, look: dt => look(dt, clock.now(here())), bench, st, stage, shell, update, draw, settle, sample, hud, voice, pose, set: o => { Object.assign(st, o); }, get room() { return room; }, get mine() { return mine; }, get others() { return others; }, get link() { return link; }, get gulls() { return gulls; }, get clock() { return clock; }, get id() { return id; }, force: v => forced = v, over, get phase() { return phase; } };
+// The automatic test. Everything it does happens on a beach of its own. Alone, the player then finds their beach as they left it; among
+// others they are taken off for the while, so as not to be eaten standing still, and come back by hatching again.
+function aside() {
+  const was = { ...st }, all = [others, cards, beasts, calls].map(m => [m, [...m]]), lists = [gulls, cups].map(l => [l, [...l]]), k = { link, room, bots, online, id, clock, mine, simT, due, unsent, phase, left, runs, home, alive, watch, diedAt, free, heldAt, ghost, joined, fuses, holes, fixedT, slowT, at: { ...at }, self: { ...self }, out: camera.out }; if (online) link?.close(); link = null; leave(); online = false;
+  return () => {
+    leave(); camera.snap(); over(); if (k.online) { Object.assign(st, was); return dial(); } for (const [m, e] of all) for (const [a, b] of e) m.set(a, b); for (const [l, e] of lists) l.push(...e);
+    ({ link, room, bots, online, id, clock, mine, simT, due, unsent, phase, left, runs, home, alive, watch, diedAt, free, heldAt, ghost, joined, fuses, holes, fixedT, slowT } = k); Object.assign(at, k.at); Object.assign(self, k.self); update(0); draw(true); Object.assign(st, was);
+  };
+}
+let looked = 0; const tester = new Tour({ game: 'turtle', shell, bench, keep: aside, at: () => [st.x, st.z], stops: () => tour({ pose, alone, over, small: TOUCH })(() => room), more: () => ({ turtles: alive, corrections: mine.corrections, triangles: stage.renderer.info.render.triangles }),
+  wrong: () => { const t = performance.now(), dt = Math.min(0.1, (t - looked) / 1000); looked = t; return wrong({ state: mine.state, eye: { x: eye.x, y: eye.y, z: eye.z, beat: sea.beat.value }, sunk, off: mine.off }, dt); } });
+window.game = { tester, camera, beastAt: seal => [...beasts].find(([k]) => seal === (beasts.get(k).now.x > 30))?.[1].now, look: dt => look(dt, clock.now(here())), bench, st, stage, shell, update, draw, settle, sample, hud, voice, pose, set: o => { Object.assign(st, o); }, get room() { return room; }, get mine() { return mine; }, get others() { return others; }, get link() { return link; }, get gulls() { return gulls; }, get clock() { return clock; }, get id() { return id; }, force: v => forced = v, over, get phase() { return phase; } };
 
 alone({ n: 110, looking: true, hatch: 1.5 }); for (let i = 0; i < 260; i++) steps(STEP); settle(); // the title: a morning already under way
 await stage.compile?.(); draw(true); shell.open({ saved: !!kept?.look, go: 'Hatch', home: server ? 'Leave and hatch again' : 'Start a new beach', onGo: () => {}, onAgain: () => { solo = true; ghost = true; leave(); }, onHome: () => { leave(); ghost = true; } });

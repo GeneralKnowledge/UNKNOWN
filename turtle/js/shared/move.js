@@ -6,7 +6,7 @@ export const STEP = 1 / 30, SPRINT = 1, DIVE = 2, BITE = 4;
 export const NEST = 0, LAND = 1, SWIM = 2, AIR = 3, STUN = 4, HELD = 5, DEAD = 6, SAFE = 7; // what a turtle is doing
 const wrap = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2)), G = 15, f = { x: 0, z: 0 };
 
-export const newborn = (p = {}) => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: -Math.PI / 2, wind: 1, dig: 0, stun: 0, state: NEST, tired: 0, was: 0, under: 0, ...p });
+export const newborn = (p = {}) => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: -Math.PI / 2, wind: 1, dig: 0, stun: 0, state: NEST, tired: 0, was: 0, under: 0, drive: 0, goX: 0, goZ: 0, ...p });
 export const FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'wind', 'dig', 'stun', 'tired', 'under']; // what has to be the same on both sides (with state and was)
 
 // in: { x, z: which way in the world, up to 1 long; rise: up or down in the water, -1 to 1; bits }. now: the time on the server's clock.
