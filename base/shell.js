@@ -6,7 +6,8 @@ export class Shell {
   // test: gives the game's Tour (tour.js). A button for it is then on the title and in the pause menu.
   // rest: whether there is a button to sit down. id: where the save is kept. how: the controls in words. play/pause: called when the game starts and stops.
   // buttons: [[name, words]] for the right thumb, lowest first; ask hands.held(name). They only show on a touchscreen.
-  constructor({ id, title, line, touchHow, keysHow, look, onPlay, onPause, report, rest = true, buttons = [], extras = [], test }) {
+  // acts: [{ id, label, press, key, click: also the mouse's button, hidden }] for something done once, such as Talk; offer(id, label) shows one, or hides it.
+  constructor({ id, title, line, touchHow, keysHow, look, onPlay, onPause, report, rest = true, buttons = [], extras = [], acts = [], test }) {
     this.id = id; this.marks = []; // buttons that show whether they are on
     this.prefs = { vol: 0.8, look: 1 }; this.playing = false; this.report = report;
     document.body.insertAdjacentHTML('beforeend', `<div id="fade"></div><div id="hint" role="status"></div><div id="stick"><i></i></div>
@@ -19,7 +20,8 @@ export class Shell {
     if (test) { const b = $('test'), c = b.cloneNode(); c.id = 'test0'; $('again').after(c); for (const x of [b, c]) { x.hidden = false; x.textContent = 'Run the automatic test'; x.onclick = () => test().run(); } c.disabled = true; this.test = test; }
     $('rest').hidden = !rest; this.onPlay = onPlay; this.onPause = onPause;
     this.hands = new Hands($('view'), { stick: $('stick'), rest: $('rest'), look, onPause: () => this.pause(), onResume: () => !$('menu').hidden && this.play() });
-    const acts = document.createElement('div'); acts.id = 'acts'; this.acts = {}; for (const [name, words] of buttons) { const b = this.acts[name] = document.createElement('button'); b.className = 'hud act'; b.textContent = words; this.hands.button(name, b); acts.append(b); } if (buttons.length && this.hands.touch) document.body.append(acts);
+    const held = document.createElement('div'); held.id = 'acts'; this.acts = {}; for (const [name, words] of buttons) { const b = this.acts[name] = document.createElement('button'); b.className = 'hud act'; b.textContent = words; this.hands.button(name, b); held.append(b); } if (buttons.length && this.hands.touch) document.body.append(held);
+    Object.assign(this.acts, Object.fromEntries(acts.map((a, i) => { const b = document.createElement('button'); b.className = 'hud offer'; b.id = 'act-' + a.id; b.textContent = a.label; b.hidden = !!a.hidden; b.style.bottom = 88 + 66 * i + (this.hands.touch ? 98 * buttons.length : 0) + 'px'; b.addEventListener('pointerdown', e => { e.preventDefault(); if (this.playing) a.press(); }); b.addEventListener('contextmenu', e => e.preventDefault()); $('rest').after(b); if (a.key) addEventListener('keydown', e => { if (e.code === a.key && !e.repeat && this.playing) a.press(); }); if (a.click) $('view').addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0 && this.playing && document.pointerLockElement) a.press(); }); return [a.id, b]; })));
     this.how = this.hands.touch ? touchHow : keysHow; $('keys').textContent = this.how;
     for (const g of extras) { // groups of buttons in the pause menu
       const d = document.createElement(g.fold ? 'details' : 'div'), p = document.createElement(g.fold ? 'summary' : 'p'); p.textContent = g.label; d.append(p); // fold: a long list, shut until asked for
@@ -46,5 +48,7 @@ export class Shell {
   get paused() { return !this.playing && !$('menu').hidden; }
   // Goes dark, does it, and comes back: for jumping somewhere else.
   blink(act) { const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; setTimeout(() => { act(); requestAnimationFrame(() => { f.style.transition = ''; f.style.opacity = 0; }); }, 60); }
+  // A button that is only there sometimes. label: what it says, or null for not now.
+  offer(id, label) { const b = this.acts[id]; if (b.hidden === !label && (!label || b.textContent === label)) return; b.hidden = !label; if (label) b.textContent = label; }
   hint(t, s = 7) { const h = $('hint'); h.textContent = t; h.style.opacity = 1; clearTimeout(this.ht); this.ht = setTimeout(() => h.style.opacity = 0, s * 1000); }
 }

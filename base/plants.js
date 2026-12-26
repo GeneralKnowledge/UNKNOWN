@@ -56,16 +56,17 @@ export function bush({ n = 11, layer = FINE, size = 0.85, seed = 0.4 }) {
 // One kind of plant over all the ground near the eye.
 // cell: side of a tile, which should divide 512; per: how many to a tile; reach: [none before, all from, fewer from, none after];
 // size: [least, most, width, lift]; grows: a line of shader that sets want (0..1), tall and tint from wood, wet, rock, ny, m, m2, W; petal: one that recolours.
+// head, uniforms: anything more that grows wants to know.
 export class Cover {
-  constructor(stage, { geometry, cell, per, reach, size, grows, petal = '', leaves = false, tell = 0.45, order = 3 }) {
+  constructor(stage, { geometry, cell, per, reach, size, grows, petal = '', leaves = false, tell = 0.45, order = 3, uniforms = {}, head = '' }) {
     this.stage = stage; this.cell = cell; this.per = per; this.reach = reach; this.amount = 1; this.max = 512; this.data = new Float32Array(this.max * 4); this.tex = new THREE.DataTexture(this.data, this.max, 1, THREE.RGBAFormat, THREE.FloatType);
-    const u = this.u = { uCell: { value: cell }, uPer: { value: per }, uReach: { value: new THREE.Vector4(...reach) }, uSize: { value: new THREE.Vector4(...size) }, uTell: { value: tell }, tTile: { value: this.tex } };
-    const m = stage.mat((leaves ? G.coverV : G.bladeV).replace('GROWS', grows), (leaves ? G.frondF : G.bladeF).replace('PETAL', petal), u, { side: THREE.DoubleSide, alphaToCoverage: false });
+    const u = this.u = { uCell: { value: cell }, uPer: { value: per }, uReach: { value: new THREE.Vector4(...reach) }, uSize: { value: new THREE.Vector4(...size) }, uTell: { value: tell }, tTile: { value: this.tex }, ...uniforms };
+    const m = stage.mat((leaves ? G.coverV : G.bladeV).replace('GROWS', grows).replace('void main(){', head + 'void main(){'), (leaves ? G.frondF : G.bladeF).replace('PETAL', petal), u, { side: THREE.DoubleSide, alphaToCoverage: false });
     this.g = geometry; this.mesh = new THREE.Mesh(geometry, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = order; stage.scene.add(this.mesh); stage.before.push(() => this.update()); this.box = new THREE.Box3();
   }
   update() {
     const { stage, cell, data, box } = this, { eye, frustum, clip } = stage, far = this.reach[3], n = Math.ceil(far / cell), cx = Math.floor(eye.x / cell), cz = Math.floor(eye.z / cell), per = Math.max(1, Math.round(this.per * this.amount)); let k = 0;
-    if (this.amount > 0) for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+    if (this.amount > 0 && !this.quiet) for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
       const x = (cx + i) * cell - eye.x, z = (cz + j) * cell - eye.z, d = Math.hypot(Math.max(x, -x - cell, 0), Math.max(z, -z - cell, 0)); if (d > far || k >= this.max) continue; if (Math.hypot(Math.max(Math.abs(x), Math.abs(x + cell)), Math.max(Math.abs(z), Math.abs(z + cell))) < this.reach[0]) continue;
       const y = clip.h((cx + i + 0.5) * cell, (cz + j + 0.5) * cell) - eye.y, e = cell * 0.7 + 2; box.min.set(x - 1, y - e, z - 1); box.max.set(x + cell + 1, y + e, z + cell + 1); if (!frustum.intersectsBox(box)) continue;
       data[k * 4] = x; data[k * 4 + 1] = z; data[k * 4 + 2] = cx + i; data[k * 4 + 3] = cz + j; k++;

@@ -18,7 +18,7 @@ import { Strider } from './strider.js';
 import { Riser } from './riser.js';
 import { Slabs } from './slabs.js';
 import { INSIDE } from './insides.js';
-import { Weather } from './weather.js';
+import { Weather } from 'base/weather.js';
 import { Bench, show } from 'base/bench.js';
 import { scenes } from './scenes.js';
 import { Tour } from 'base/tour.js';
@@ -27,7 +27,7 @@ import { tour } from './tour.js';
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 const DAY = 2400, START = { x: 27, z: 0, yaw: Math.PI / 2, pitch: 0.02, T: 0.055 }; // a day is forty minutes
 const st = { ...START, y: 60, walked: 0, played: 0, far: 0, seen: {}, night: null, stir: {}, open: {}, first: false, back: 7.5, high: 0 }; // first: through the traveller's own eyes; back, high: how far off the camera stands
-const stage = new Stage(document.getElementById('view'), { sample, out, wind: WIND }), { eye, U, sky } = stage, sound = new Sound(), body = new Walker(st), prints = new Prints(stage), scatter = new Scatter(stage, sample, out), weather = new Weather(stage, sound, body);
+const stage = new Stage(document.getElementById('view'), { sample, out, wind: WIND }), { eye, U, sky } = stage, sound = new Sound(), body = new Walker(st), prints = new Prints(stage), scatter = new Scatter(stage, sample, out), weather = new Weather(stage, sound, body, { wind: WIND, tall: (x, z) => builtNear(eye.x, eye.z, 1800).filter(b => ['needle', 'temple', 'ring', 'blades'].includes(b.type)).find(b => Math.hypot(b.x - x, b.z - z) < 700) });
 // How far the desert has gone from being only beautiful. Nothing at all for most of the first hour.
 const odd = () => Math.max(smooth(2700, 7200, st.played) * 0.8, smooth(3800, 11000, st.far)) * smooth(900, 2400, st.played);
 

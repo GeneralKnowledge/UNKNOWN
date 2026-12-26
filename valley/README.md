@@ -9,8 +9,11 @@ birds and quality settings are tried out. Serve the repository's root folder and
 | `js/grows.js` | What grows where, and the rule for one tree |
 | `js/waters.js` | River, falls, pools, brook, spray, clouds against the slopes, mist on the water |
 | `js/ruins.js` | The nine places, the smaller stones between them, and the great tree on the temple |
+| `js/folk.js` | The three settlements and factions, what they want, and how they speak. The rules they live by are `base/world.js` |
+| `js/homes.js` | What only this valley's towns have: crossings, the broken bridge, fields |
 | `js/scenes.js` | The views that the speed test and the picture tool use |
 | `js/main.js` | Puts it together: walking, birds, weather, sound, menu |
+| `tools/years.mjs [valleys] [years]` | Runs the world with nobody in it, looks for faults, and says how much changed |
 | `tools/walk.mjs` | Walks real routes and checks the camera, the feet, the birds and that nothing is left behind |
 
 Facts worth knowing:

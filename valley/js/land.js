@@ -58,8 +58,14 @@ function bare(x, z) {
   return { h, rock, wood, rx, dr, hw, R, floor };
 }
 const heights = new Map(); for (const s of sites) { const b = bare(s.x, s.z); s.y = s.lift === null ? b.h : Math.max(b.floor + s.lift, 0 * b.h); if (s.type === 'bridge') s.y = b.R; if (s.type === 'aqueduct') s.y = b.floor; heights.set(s.id, s.y); }
+// Where people live now, filled in by folk.js: level yards, the earth they have trodden bare or dug over, and their roads.
+export const lived = { homes: [], ford: null, road: () => 99 };
+const FIELD = 0.16, TROD = 0.24; // how bare: the shader draws the first as a field, the second as a path
 export function sample(x, z) {
-  const b = bare(x, z); let { h, rock, wood } = b; const { dr, hw, R } = b;
+  const b = bare(x, z); let { h, rock, wood } = b, worn = 0; const { dr, hw, R } = b;
+  for (const s of lived.homes) { const dx = x - s.x, dz = z - s.z, e = Math.hypot(dx, dz); if (e > 125) continue; const k = 1 - smooth(s.pad, s.pad + s.soft, e + 5 * noise(x / 14, z / 14, 30)); h = lerp(h, s.y, k * 0.88); rock *= 1 - k; const wild = s.wild; wood *= lerp(smooth(44, 86, e + 14 * noise(x / 23, z / 23, 41)), 1, wild * 0.8);
+    if (wild < 1) { const u = 6 * noise(x / 7, z / 7, 42); worn = Math.max(worn, TROD * smooth(24, 13, e + u) * (1 - wild)); for (const f of s.fields) { const a = (dx - f.x) * f.c - (dz - f.z) * f.s, q = (dx - f.x) * f.s + (dz - f.z) * f.c, i = Math.min(f.w - Math.abs(a), f.d - Math.abs(q)); if (i > -6) { wood *= smooth(0, -6, i); if (i > 0 && f.used) worn = Math.max(worn, FIELD * smooth(0, 1.2, i + 0.1 * u) * (1 - wild)); } } } }
+  { const q = lived.road(x, z); if (q < 7) { const n = noise(x / 5, z / 5, 43), k = smooth(2.1, 0.7, q + 0.7 * n) * (0.75 + 0.25 * noise(x / 19, z / 19, 44)); worn = Math.max(worn, TROD * k); h -= 0.07 * k; wood *= smooth(2.5, 6.5, q); } }
   for (const s of sites) { const e = Math.hypot(x - s.x, z - s.z); if (e > s.clear + 30) continue; if (s.pad) { const k = 1 - smooth(s.pad, s.pad + s.soft, e + 5 * noise(x / 14, z / 14, 30)); h = lerp(h, s.y - (s.dip ? 0.75 * (1 - smooth(s.pad * 0.30, s.pad * 0.62, e)) : 0), k); rock *= 1 - k; } wood *= smooth(s.clear * 0.75, s.clear + 24, e); }
   // small shapes
   h += 0.16 * noise(x / 6.1, z / 6.1, 31) * (1 + 2 * rock) + (rock > 0.05 ? rock * 1.6 * noise(x / 3.7, z / 3.7, 32) : 0);
@@ -71,10 +77,10 @@ export function sample(x, z) {
   }
   // the river
   if (dr < hw + 24) {
-    const bank = smooth(hw - 1, hw + 22, dr + 2.5 * noise(x / 11, z / 11, 34)); h = lerp(Math.min(h, R + 0.55), h, bank); const deep = smooth(hw + 0.8, hw * 0.35, dr + 1.6 * noise(x / 5, z / 5, 35)); if (deep > 0) h = lerp(h, R - 0.5 - 1.7 * deep, smooth(0, 0.35, deep)); wet = Math.max(wet, smooth(hw + 5, hw - 0.5, dr + 2 * noise(x / 7, z / 7, 36))); rock *= 1 - wet * 0.6;
+    const bank = smooth(hw - 1, hw + 22, dr + 2.5 * noise(x / 11, z / 11, 34)); h = lerp(Math.min(h, R + 0.55), h, bank); const deep = smooth(hw + 0.8, hw * 0.35, dr + 1.6 * noise(x / 5, z / 5, 35)); if (deep > 0) h = lerp(h, R - 0.5 - 1.7 * deep, smooth(0, 0.35, deep)); if (lived.ford !== null) { const k = Math.exp(-(((z - lived.ford) / 8) ** 2)); if (h < R - 0.4) h = lerp(h, R - 0.38 + 0.14 * noise(x / 3, z / 3, 45), k); } wet = Math.max(wet, smooth(hw + 5, hw - 0.5, dr + 2 * noise(x / 7, z / 7, 36))); rock *= 1 - wet * 0.6;
     for (const [f, d] of FALLS) if (d > 20 && Math.abs(z - lip(f, d, x - b.rx)) < 7) { rock = Math.max(rock, 0.9); wet = 0; }
   }
-  out.rock = rock > 0.02 && rock > wet ? rock : -wet; out.hue = Math.max(0, wood); return out.h = h;
+  worn *= 1 - wet; if (worn > rock) rock = worn; out.rock = rock > 0.02 && rock > wet ? rock : -wet; out.hue = Math.max(0, wood); return out.h = h;
 }
 // How high the water stands at a place, or -Infinity where there is none.
 export function water(x, z) {
