@@ -1,5 +1,5 @@
 // Draws a living thing from its recorded form. Every feature stands for something the genes hold: size, length, folds,
-// frame, wings, mouth, senses, armour, pigments, speed. How each of those looks is our choice, and so are the colours.
+// frame, wings, limbs, mouth, senses, armour, pigments, speed. How each of those looks is our choice, and so are the colours.
 const TAU = Math.PI * 2;
 const HYDROGEN = 0, SULPHATE = 1, OXYGEN = 2;          // rows of the acceptor table: CO2, sulphate, oxygen
 
@@ -119,26 +119,43 @@ function mover(c, form, b, col, random, px, t) {
     for (let k = 0; k <= ribs; k++) { const f = k / ribs; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + sail * 0.05 * (1 - f), y - up * 0.5 * (1 - 0.5 * f), tip[0] + (back[0] - tip[0]) * f, tip[1] + (back[1] - tip[1]) * f); c.stroke(); }
   };
   for (let i = 0; i < pairs; i++) wing(i, false);
-  const legs = land && !b.flies && p.frame > 0.004 ? 2 + Math.floor(random() * 5) : 0, legLong = fat * (1.1 + 0.9 * random()) + half * clamp(form.speed / b.length / 40, 0, 0.35);
-  const leg = (i, near) => {
-    const u = 0.2 + 0.6 * i / Math.max(1, legs - 1), x = at(u), y = mid(u) + wide(u) * 0.5, phase = t * beat + i * 2.1 + (near ? 0 : Math.PI);
-    const foot = x + Math.sin(phase) * legLong * 0.35 - (near ? 0 : fat * 0.1), lift = Math.max(0, Math.cos(phase)) * legLong * 0.22, ground = fat * 0.55 + legLong;
-    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo((x + foot) / 2 + legLong * 0.3, (y + ground) / 2 - legLong * 0.12, foot, ground - lift);
-    c.lineWidth = Math.max(1, fat * (near ? 0.22 : 0.17)); c.strokeStyle = near ? col.body : col.dark; c.lineCap = 'round'; c.stroke();
+  // Limbs, as the genes give them: how many, how long, how flat, how stiff, how much of the body. Half on each side.
+  const radius = half * form.size / b.length, reach = (long) => Math.min(long * radius, half * 1.7);
+  const limb = ([count, long, flat, stiff, amount], set, near) => {
+    const here = near ? Math.ceil(count / 2) : Math.floor(count / 2), size = reach(long), strut = stiff * (1 - flat), soft = (1 - stiff) * (1 - flat);
+    const thick = Math.max(1, radius * Math.sqrt(4.2 * amount / (count * long))) * (near ? 1 : 0.85), color = near ? col.body : col.dark;
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    for (let i = 0; i < here; i++) {
+      const f = here > 1 ? i / (here - 1) : 0.5, phase = t * beat + i * 2.1 + set + (near ? 0 : Math.PI);
+      const front = soft > strut && soft > flat, u = front ? 0.03 + 0.2 * f : 0.18 + 0.62 * f - set * 0.04, x = at(u) - (near ? 0 : fat * 0.12), y = mid(u) + wide(u) * (front ? 0.2 + 0.6 * f : 0.5);
+      c.beginPath();
+      if (flat > 0.5) {                                    // a blade
+        const w = Math.min(size * 0.5, thick * (1 + 3 * flat)), a = (land ? 1.2 : 1.9) + Math.sin(phase) * 0.35 + (near ? 0 : 0.2), tx = x + Math.cos(a) * size, ty = y + Math.sin(a) * size, nx = -Math.sin(a) * w, ny = Math.cos(a) * w;
+        c.moveTo(x - nx * 0.4, y - ny * 0.4); c.quadraticCurveTo((x + tx) / 2 - nx, (y + ty) / 2 - ny, tx, ty); c.quadraticCurveTo((x + tx) / 2 + nx * 1.3, (y + ty) / 2 + ny * 1.3, x + nx * 0.4, y + ny * 0.4); c.closePath();
+        c.fillStyle = hsl(col.hue + 14, 54, near ? 58 : 40, 0.88); c.fill(); c.strokeStyle = col.dark; c.lineWidth = Math.max(0.6, w * 0.08); c.stroke(); continue;
+      }
+      if (strut > 0.35) {                                  // a stiff leg with a knee
+        const swing = Math.sin(phase) * size * 0.28, lift = Math.max(0, Math.cos(phase)) * size * 0.16, foot = [x + swing + (f - 0.5) * -size * 0.5, y + size * (land ? 0.82 : 0.6) - (land ? lift : 0)], knee = [(x + foot[0]) / 2 + size * 0.22, (y + foot[1]) / 2 - size * 0.12];
+        c.moveTo(x, y); c.lineTo(...knee); c.strokeStyle = color; c.lineWidth = thick * 1.25; c.stroke();
+        c.beginPath(); c.moveTo(...knee); c.lineTo(...foot); c.lineWidth = thick * 0.8; c.stroke();
+        if (land) { c.beginPath(); c.moveTo(foot[0] - thick * 0.5, foot[1]); c.lineTo(foot[0] + thick * 1.1, foot[1]); c.stroke(); } continue;
+      }
+      // a soft arm, thinner towards its tip
+      const start = front ? 0.9 * (f - 0.5) : 1.4, steps = 9; let ax = x, ay = y;
+      for (let k = 1; k <= steps; k++) {
+        const v = k / steps, a = start + (land ? 0.9 * v : 0) + Math.sin(phase * 0.6 - v * 4) * (0.25 + 0.9 * v) * (1 - stiff * 0.7), bx = ax + Math.cos(a) * size / steps, by = ay + Math.sin(a) * size / steps;
+        c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.lineWidth = Math.max(0.7, thick * (1.5 - 1.2 * v)); c.strokeStyle = near && k > 4 ? col.pale : color; c.stroke(); ax = bx; ay = by;
+      }
+    }
   };
-  for (let i = 0; i < legs; i++) leg(i, false);
-  // Under water, a tail fin and flaps grow with the swimming gene.
+  const sets = form.limbs || [];
+  sets.forEach((one, set) => limb(one, set, false));
+  // Under water, a tail fin grows with the swimming gene.
   if (!land && p.swimmer > 1e-6) {
-    const fin = fat * clamp(0.7 + 0.35 * Math.log10(p.swimmer * 1e6), 0.7, 2.2), x = at(0.96), y = mid(0.96);
+    const fin = Math.min(half * 0.4, fat * clamp(0.6 + 0.12 * Math.log10(p.swimmer * 1e6), 0.6, 1.3)), x = at(0.96), y = mid(0.96);
     c.beginPath(); c.moveTo(x + fat * 0.4, y); c.quadraticCurveTo(x - fin * 0.5, y - fin * 0.2, x - fin, y - fin + Math.sin(t * beat) * fin * 0.2);
     c.quadraticCurveTo(x - fin * 0.5, y, x - fin, y + fin + Math.sin(t * beat) * fin * 0.2); c.quadraticCurveTo(x - fin * 0.5, y + fin * 0.2, x + fat * 0.4, y);
     c.fillStyle = hsl(col.hue + 14, 58, 60, 0.75); c.fill();
-    const flaps = 1 + Math.floor(random() * 6);
-    for (const side of [-1, 1]) for (let i = 0; i < flaps; i++) {
-      const u = 0.22 + 0.5 * (i + 0.5) / flaps, fx = at(u), fy = mid(u) + side * wide(u) * 0.86, s = fat * 0.75 * (1 - 0.4 * u), a = Math.sin(t * beat + i * 0.9) * 0.3;
-      c.beginPath(); c.moveTo(fx + s * 0.35, fy); c.quadraticCurveTo(fx + s * 0.1, fy + side * s * (1 + a), fx - s * 0.9, fy + side * s * (0.8 + a)); c.quadraticCurveTo(fx - s * 0.4, fy + side * s * 0.2, fx - s * 0.35, fy);
-      c.fillStyle = hsl(col.hue + 14, 54, 56, 0.6); c.fill();
-    }
   }
   // Folds show as gills under water. In air they have to stay moist, so only their openings show.
   const gills = p.folds ? clamp(Math.round(2 + p.folds * 30), 2, 11) : 0;
@@ -162,7 +179,7 @@ function mover(c, form, b, col, random, px, t) {
     const plates = parts || 7, thick = fat * clamp(0.1 + p.armour * 1.5, 0.1, 0.45);
     for (let i = 0; i < plates; i++) { const u = 0.08 + 0.84 * (i + 0.5) / plates, w = half * 0.95 / plates, x = at(u), y = mid(u) - wide(u) * 0.75; c.beginPath(); c.moveTo(x + w, y + thick * 0.4); c.quadraticCurveTo(x, y - thick * 1.5, x - w * 1.15, y + thick * 0.1); c.closePath(); c.fillStyle = hsl(col.hue + 22, 24, 74); c.fill(); c.strokeStyle = col.dark; c.lineWidth = Math.max(0.6, fat * 0.03); c.stroke(); }
   }
-  for (let i = 0; i < legs; i++) leg(i, true);
+  sets.forEach((one, set) => limb(one, set, true));
   for (let i = 0; i < pairs; i++) wing(i, true);
   if (p.mouth) {
     const m = fat * clamp(0.2 + p.mouth * 0.8, 0.2, 0.42), open = 0.5 + 0.5 * Math.sin(t * 1.5), x = at(0.03), y = mid(0) + fat * 0.12;
@@ -252,6 +269,7 @@ export function portrait(canvas, form, id, land, t = 0.6) {
     const tail = b.kind === 'cell' && form.parts.swimmer > 1e-6, share = b.kind === 'cell' ? (tail ? 0.42 : 0.62) : 0.7;
     c.translate(w * (tail ? 0.62 : 0.5), h * (b.kind === 'mover' && land ? 0.42 : 0.5));
     const slim = b.kind === 'cell' ? 1 / Math.min(4, form.long ** 0.7) : b.width / b.length;
-    paint(c, form, id, Math.min(w * share, h * 0.72 / Math.max(0.35, slim)), t, land);
+    const limbs = b.kind === 'mover' ? Math.max(0, ...(form.limbs || []).map((x) => Math.min(x[1] * form.size / 2 / b.length, 0.85))) : 0;     // room for them
+    paint(c, form, id, Math.min(w * share / (1 + limbs * 0.7), h * 0.72 / Math.max(0.35, slim + limbs * 1.1)), t, land);
   }
 }

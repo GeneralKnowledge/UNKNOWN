@@ -92,7 +92,8 @@ def form(one, sample):
         [p for p in genome["parts"] if p["kind"] == "light"], one["energy"][MAX_REACTIONS:])]
     main = main_reaction(one)
     winged = {"flies": short(flies(one, sample))} if measures["wings"] else {}
-    return winged | {
+    sets = [[p["count"], short(p["long"]), short(p["flat"], 2), short(p["stiff"], 2), short(p["amount"])] for p in genome["parts"] if p["kind"] == "limb"]
+    return winged | ({"limbs": sets} if sets else {}) | {
         "radius": short(genome["radius"]), "cells": short(measures["cells"]), "size": short(2 * measures["body_radius"]),
         "long": short(measures["long"]), "speed": short(measures["speed"]), "lights": lights,
         "suits": round(genome["suits"] - 273.15),

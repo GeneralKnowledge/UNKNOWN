@@ -14,7 +14,7 @@ from laboratory import discovery, scenarios  # noqa: E402
 from laboratory.universe import Universe  # noqa: E402
 from planetengine import planet, record  # noqa: E402
 
-TURNS = ["life", "light", "light 5", "oxygen", "hunters", "visible", "metre", "settles land", "land bodies", "settles high ground", "settles clouds", "flight", "back to sea", "life ends",
+TURNS = ["life", "light", "light 5", "oxygen", "hunters", "visible", "metre", "settles land", "land bodies", "settles high ground", "settles clouds", "flight", "legs", "arms", "back to sea", "life ends",
          "life again", "snowball", "snowball ends", "openings", "sealed", "frozen", "steam", "impact deadly", "strangers", "seeded", "takeover"]      # shown on the strips
 
 

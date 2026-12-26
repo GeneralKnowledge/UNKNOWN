@@ -54,7 +54,7 @@ def test_air_thins_and_cools_with_height():
 
 
 def flown(mass, gravity=9.82, thick=1.2, wings=0.02, speed=1.0, cells=1e9):
-    traits = np.zeros((1, 18))
+    traits = np.zeros((1, ecology.WIDTH))
     big = (mass / 4189.0) ** (1 / 3)
     traits[0, [0, 2, 5, 14, 17]] = big * cells ** (-1 / 3), big, speed, cells**-ecology.SLOWER, wings
     return ecology.aloft(traits, 0, gravity, thick)
@@ -86,14 +86,15 @@ def test_animals_rest_at_measured_rates():
 
 def test_a_small_animal_gains_by_flying():
     """The same body, with wings and without, where food is far apart."""
-    thin = {"volume": 3e14}
-    assert growth(beast(2e-3, 0.005, 0.03), **thin) > growth(beast(2e-3, speed=0.03), **thin)
+    def best(wings):
+        return max(growth(beast(5e-3, wings, speed), volume=3e15) for speed in (1e-4, 1e-3, 3e-3, 1e-2, 3e-2, 0.1))
+    assert best(0.005) > best(0.0)
 
 
 def test_only_what_flies_stays_among_the_clouds():
     sinks, flies = (growth(beast(5e-3, wings, 1.0), falls=2000.0) for wings in (0.0, 0.02))
     assert sinks < 10 * flies < 0
-    dust = np.zeros((1, 18))
+    dust = np.zeros((1, ecology.WIDTH))
     dust[0, 2] = 5e-7
     assert ecology.drop(dust, 0, 9.82, 1.2) < 1e-3                 # a microbe takes weeks to fall a kilometre
 

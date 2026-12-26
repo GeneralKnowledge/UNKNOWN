@@ -20,7 +20,7 @@ export const feeding = [
 // Turning points worth a chapter, with a short name. Those that never happened in a run are left out.
 const CHAPTERS = {
   life: 'First life', light: 'Feeding on light', 'light 5': 'Splitting water with light', 'settles rock': 'Into the rock', 'settles land': 'Onto the land', hunters: 'The first hunter',
-  bodies: 'Cells stay together', visible: 'Big enough to see', 'land bodies': 'A creature on land', 'large hunters': 'A large hunter', 'back to sea': 'Back to the water', 'settles high ground': 'Up into the mountains', 'settles clouds': 'Into the clouds', flight: 'The first to fly', 'never lands': 'It never lands',
+  bodies: 'Cells stay together', visible: 'Big enough to see', 'land bodies': 'A creature on land', 'large hunters': 'A large hunter', 'back to sea': 'Back to the water', 'settles high ground': 'Up into the mountains', 'settles clouds': 'Into the clouds', flight: 'The first to fly', legs: 'Up on legs', arms: 'Arms that hold', 'never lands': 'It never lands',
   strangers: 'Strangers from another world', seeded: 'Life from another world', takeover: 'Another tree of life leads',
   centimetre: 'A centimetre across', handful: 'Ten centimetres', metre: 'A metre across' };
 const BREATHED = { 'carbon dioxide': 'Breathing carbon dioxide', sulphate: 'Breathing sulphate', oxygen: 'Breathing oxygen' };
@@ -123,6 +123,10 @@ export function createLife(about, goTo, airAt) {
     rows.push(['Works best at', `${f.suits} °C`], ['Lived', `${years(s.born)} to ${s.died == null ? 'the end' : years(s.died)}`], ['Most alive at once', mass(s.peak)]);
     const words = { mouth: 'a mouth', sensor: 'senses', armour: 'armour', folds: s.home >= LAND || place >= LAND ? 'folds to breathe with' : 'gills', frame: 'a stiff frame', skin: 'a tight skin', rest: 'a way to sleep through the dark', swimmer: 'something to move with', intake: 'pores that take food in', wings: f.flies > 0.5 ? 'wings that carry it' : 'flaps that do not lift it' };
     const has = Object.keys(words).filter((k) => f.parts[k]).map((k) => words[k]);
+    for (const [n, , flat, stiff] of f.limbs || []) {
+      const what = flat > 0.5 ? 'flat fin' : stiff * (1 - flat) > 0.35 ? 'stiff leg' : 'soft arm';
+      has.push(`${n} ${what}${n > 1 ? 's' : ''}`);
+    }
     if (f.lights.length) has.unshift('pigments');
     const dl = el('dl');
     dl.append(...rows.map(([k, v]) => { const d = el('div'); d.append(el('dt', k[0].toUpperCase() + k.slice(1)), el('dd', v)); return d; }));

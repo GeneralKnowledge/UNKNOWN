@@ -208,6 +208,16 @@ Two scenarios use this: a planet warm without a star, and one that is thrown out
 
 **What happened.** In a first version microbes grew wings, because any small body could float and wings only had to hide it from hunters. That was a fault in the rule, not flight, and the last three conditions removed it. With them nothing flew: not in 8 runs of an Earth-like planet, nor in 16 of a small, rugged one with six bar of air, although life reached the high ground in 7 of the first 8. The reason lies in the engine. Its large animals live so slowly that they cover less than a few millimetres a second on average, a long way below real ones, and flight does not pay at that pace. That comes from the cost of living, which is set by starving microbes and scaled up by size.
 
+## Limbs
+
+A genome can hold sets of limbs. The gene gives five numbers: their share of the body, how many, how long, how flat and how stiff. Nothing says leg, fin or arm. What a limb is good for follows from its shape:
+
+- **Stiff struts carry a body over land.** Without them it creeps, which costs a slug 904 J for each kg and metre, 19 times what walking costs an animal of its weight ([Denny, 1980](https://scilit.com/publications/1b707f19964471c7accd9a26a3ae28fc)). Walking gets cheaper with leg length to the power 0.77, from ants to elephants ([Pontzer, 2007](https://cob.silverchair.com/jeb/article/210/10/1752/9479/Effective-limb-length-and-the-scaling-of-locomotor)). Legs that share too little tissue among too many or too long struts bend. Fewer than six feet need senses for balance.
+- **Flat blades push water** better than a plain body does; anything else that hangs from the body slows a swimmer.
+- **Soft arms reach further and hold prey** larger than the mouth alone could take. Long thin ones hold weakly.
+
+In trials that let mutation tune one animal in air with oxygen, food everywhere made limbs a waste. With sparse food a 20 cm animal without legs starved and one with six stiff legs lived, and swimmers grew soft arms unasked. How much limb is needed, how well arms hold and how badly limbs drag are assumed numbers.
+
 ## Ice with holes, and moons that are kneaded
 
 **Holes in the ice.** On a planet frozen from pole to pole, light normally reaches no water. Volcanoes change that. Holding ice to a metre thick takes as much heat as a metre of ice conducts, so the open share follows from the magma that comes up. The deeper the water, the more of that heat spreads out before it reaches the ice (an assumption: a third is left after 3 km at Earth's gravity). Ice that flows in from the sides is not counted, so the holes are more likely too large than too small. Isfell keeps about one part in 6,000 of its surface open, and life learned to use the light there in 5 of 13 runs.
@@ -286,8 +296,8 @@ The page can run the engine itself, for a planet that a visitor sets up. `browse
 
 In this order. Each piece has to work alone and in every scenario before the next one starts.
 
-1. **Livelier animals.** The cost of living measured on real animals, so that swimming, running and flying can pay.
-2. **Bodies with limbs.** Number, length and kind of limb, each with physical consequences: legs, fins, wings, grasping arms.
+1. **Livelier animals.** Done: the cost of living is that of measured animals.
+2. **Bodies with limbs.** Done, see "Limbs".
 3. **Start with a living planet.** Founders from germs to creatures of several metres. They are given, not evolved, and the record says so. Everything after the start is the simulation's own.
 4. **Regions.** Connected areas with their own climate and food, movement between them, and separated relatives drifting apart. Closed lakes under ice belong here.
 5. **Disasters and slow change.** Eruptions, extreme weather, ice ages and slow warming as options, with recovery measured.

@@ -74,6 +74,17 @@ OTHER_BLOCKS = 0.6              # the same when only some building blocks differ
 WALKS = 1.09, -0.316            # J to carry 1 kg over 1 m, as a share of its weight, and how that falls with mass (Taylor et al. 1982)
 FLIES = 0.37, -0.31             # the same on wings (Tucker 1973, Schmidt-Nielsen 1972: about a third of walking)
 LIGHTEST = 1e-6                 # kg; below this the two laws are not measured, and held where they are
+CREEPS = 19.0                   # times the cost of walking for its mass is what a slug pays to crawl, 904 J/kg/m (Denny 1980)
+CREEPING = 0.1                  # body lengths a second, about the best for a body without legs. Assumed
+STRIDE = 90.0, -0.77            # J/kg/m on legs 1 cm long, and how that falls with their length: ants to elephants (Pontzer 2007)
+ENOUGH = 0.02                   # share of the body in limbs that does half of what limbs can do. Assumed
+STRUT = 2e5                     # Pa, averaged over the leg, that it bears when a tenth of the load bends it. An elephant comes to 1e5
+STEADY = 6                      # feet that stand safely at every moment; fewer need balance, so senses
+BARE, FINNED = 0.5, 1.0         # share of muscle's work that pushes water without and with fins or an eel's shape. Assumed
+HOLDS = 2.0                     # arms let an eater take food this much larger, besides what its mouth allows. Assumed
+MUSCLE = 0.06                   # what limbs cost to keep, against gut and nerve (about 0.6 against 10 W/kg in people)
+WIDTH = 25                      # numbers kept for each species
+GLUE = 0.003                    # share of the body that holds it together, for each doubling of cells: a seventh of a large animal. Assumed
 FILM = 2e-4                     # m; smaller bodies move in the water that clings to the ground
 HEAVIEST_BIRD = 15.0            # kg, about the most that still flies by beating its wings on Earth
 BIRD_AIR, BIRD_GRAVITY = 1.2, 9.82      # what those birds fly in
@@ -94,7 +105,7 @@ def arrays(genomes):
     count = len(genomes)
     pairs = np.full((count, MAX_REACTIONS, 2), -1, dtype=np.int64)
     amounts = np.zeros((count, MAX_REACTIONS))
-    traits = np.zeros((count, 18))
+    traits = np.zeros((count, WIDTH))
     lights = np.zeros((count, MAX_LIGHT, 3))     # donor, stages, amount
     for i, genome in enumerate(genomes):
         slot = lit = 0
@@ -110,7 +121,8 @@ def arrays(genomes):
         traits[i] = (genome["radius"], genome["suits"], b["body_radius"], b["intake"], b["mouth"],
                      b["speed"], b["sensor"], b["armour"], b["glue"],
                      amounts[i].sum() + lights[i, :, 2].sum(), b["folds"], b["frame"], b["skin"], b["long"],
-                     b["cells"] ** -SLOWER, b["rest"], genome.get("make", 0.0), b["wings"])
+                     b["cells"] ** -SLOWER, b["rest"], genome.get("make", 0.0), b["wings"],
+                     b["legs"], b["leg"] * b["body_radius"], b["feet"], b["blades"], b["grip"], b["arm"], b["limbs"])
     return pairs, amounts, traits, lights
 
 
@@ -205,10 +217,31 @@ def drop(traits, i, weight, thick):
 
 
 @njit(cache=True)
+def stride(traits, i, weight):
+    """How a body gets about on land: its speed (m/s), and J to carry 1 kg over 1 m.
+
+    Without legs it creeps. Legs must be stiff and thick enough for what they carry; long ones are cheaper and faster."""
+    big, speed = traits[i, 2], traits[i, 5]
+    legs, leg, feet = traits[i, 18], traits[i, 19], traits[i, 20]
+    mass = max(LIGHTEST, 4189.0 * big**3)
+    creep = CREEPS * weight * WALKS[0] * mass ** WALKS[1]
+    top = CREEPING * 2 * big
+    if legs <= 0 or leg <= 0:
+        return speed * top / (speed + top + 1e-30), creep
+    # The more legs share a given amount of tissue, and the longer they are, the thinner they get and the easier they bend.
+    bends = 100.0 * weight * math.sqrt(max(1.0, feet) / (4.189 * big**3)) * leg**2.5 / legs**1.5
+    able = legs / (legs + ENOUGH) / (1 + (bends / STRUT) ** 4) / (1 + ORGANS * (traits[i, 0] / big) ** 3)
+    able /= 1 + 0.25 * max(0.0, STEADY - feet) / (1 + traits[i, 6] / 0.01)
+    walk = STRIDE[0] * (100 * leg) ** STRIDE[1] * weight / 9.82
+    top += 2 * able * math.sqrt(weight * leg)           # twice the speed at which walking turns to running
+    return speed * top / (speed + top + 1e-30), creep ** (1 - able) * walk**able
+
+
+@njit(cache=True)
 def upkeep(traits, i, thrift, weight, thick=0.0, falls=0.0):
     """kJ per mol of carbon per year to stay alive, and the share of the cell taken by extra machinery."""
-    r, _, big, intake, mouth, speed, sensor, armour, glue, engines, folds, frame, skin, long, slow, rest, _, wings = traits[i]
-    machinery = engines + intake + mouth + sensor + armour + 0.01 * glue + folds + frame + skin + rest + wings
+    r, _, big, intake, mouth, speed, sensor, armour, glue, engines, folds, frame, skin, long, slow, rest, _, wings, _, _, _, blades, _, _, limbs = traits[i]
+    machinery = engines + intake + mouth + sensor + armour + GLUE * glue + folds + frame + skin + rest + wings + limbs
     # The genome and its readers take the same room in any cell. Membrane and wall take room with the surface, which a long
     # shape has more of; in a body only the outer cells feel that shape.
     fixed = (1.0e-7 / r) ** 3 + 3 * WALL / r * (1 + (long ** (1 / 3) - 1) * r / big)
@@ -216,16 +249,22 @@ def upkeep(traits, i, thrift, weight, thick=0.0, falls=0.0):
         mass = max(LIGHTEST, 4189.0 * big**3)
         flies, pace = aloft(traits, i, weight, thick)
         film = 1 / (1 + (big / FILM) ** 4)
-        ground, air = weight * WALKS[0] * mass ** WALKS[1], weight * FLIES[0] * mass ** FLIES[1]
-        move = speed * ((1 - flies) * ground + flies * air) * 1000.0 / CARBON_DENSITY * (1 - film)
+        walks, ground = stride(traits, i, weight)
+        air = weight * FLIES[0] * mass ** FLIES[1]
+        move = ((1 - flies) * walks * ground + flies * speed * air) * 1000.0 / CARBON_DENSITY * (1 - film)
         move += film * DRAG * speed * speed / (big * big * CARBON_DENSITY) * long ** (1 / 3)
         if falls > 0:           # nothing to rest on: what flies does so all the time
             move += flies * max(0.0, pace - speed) * air * 1000.0 / CARBON_DENSITY
     else:                       # sticky water for the small, heavy water for the large
         move = DRAG * speed * speed / (big * big * CARBON_DENSITY) * long ** (1 / 3)
-        move += 0.5 * 1000.0 * 0.4 * speed**3 * 0.75 / (big * CARBON_DENSITY) / 0.25 * long ** (-2 / 3)
+        eel, fins = 1 - 1 / long, blades / (blades + ENOUGH)
+        pushes = 0.25 * (BARE + (FINNED - BARE) * max(eel, fins))
+        clumsy = 1 + 5 * (limbs - blades)               # what trails in the water slows it
+        move += 0.5 * 1000.0 * 0.4 * speed**3 * 0.75 / (big * CARBON_DENSITY) / pushes * clumsy * long ** (-2 / 3)
     height = big * long ** (2 / 3) * 1000.0 * weight / (JELLY + STIFF * frame * frame)      # against what it can bear
-    return slow * (thrift * (1 + 3 * machinery + fixed + height**4) + TISSUE * (mouth + sensor) / (1 + ORGANS * (r / big) ** 3)) + move * SECONDS / 1e3, machinery + fixed
+    # What it takes just not to die falls with the fourth root of the number of cells (Kleiber).
+    idle = thrift * (r / big) ** 0.75 * (1 + 3 * machinery + fixed + height**4)
+    return idle + slow * (TISSUE * (mouth + sensor + MUSCLE * (limbs + wings)) / (1 + ORGANS * (r / big) ** 3)) + move * SECONDS / 1e3, machinery + fixed
 
 
 @njit(cache=True)
@@ -293,11 +332,14 @@ def facts_of(pairs, traits, temperature, volume, death, dry, glare, weight, thri
     for i in range(L):
         big, mouth, speed, sensor, slow = traits[i, 2], traits[i, 4], traits[i, 5], traits[i, 6], traits[i, 14]
         cost, taken = upkeep(traits, i, thrift, weight, thick, falls)
-        lost = death * slow + harm(traits, i, dry, glare)
+        lost = death * (traits[i, 0] / big) ** 0.75 + harm(traits, i, dry, glare)
         if falls > 0:
             lost += (1 - flight[i]) * drop(traits, i, weight, thick) * SECONDS / falls
             _, pace = aloft(traits, i, weight, thick)
             speed = max(speed, flight[i] * pace)
+        elif weight > 2.0 and big > FILM:
+            walks, _ = stride(traits, i, weight)
+            speed = flight[i] * speed + (1 - flight[i]) * walks
         free = max(0.0, 1.0 - taken)
         speedup = warmth(temperature, traits[i, 1]) * slow
         asleep, hungry = in_the_dark(traits[i, 15], cost, spells)
@@ -310,14 +352,15 @@ def facts_of(pairs, traits, temperature, volume, death, dry, glare, weight, thri
                 burns = True
         if mouth <= 0 or not burns:
             continue
-        sweep = 0.75 * ((speed + DRIFT) * SECONDS) / (big * CARBON_DENSITY) * (1 + 20 * sensor)
+        grip = traits[i, 22] / (traits[i, 22] + ENOUGH) / (1 + ORGANS * (traits[i, 0] / big) ** 3)
+        sweep = 0.75 * ((speed + DRIFT) * SECONDS) / (big * CARBON_DENSITY) * (1 + 20 * sensor) * (1 + grip * traits[i, 23])
         for j in range(L):
             if j != i and traits[j, 2] < big:
                 use = 1.0
                 if traits[j, 16] != traits[i, 16]:
                     use = OTHER_BLOCKS if int(traits[j, 16]) == int(traits[i, 16]) else OTHER_HAND
                 use *= 1 - (1 - TAKES_OFF) * flight[j] * (1 - flight[i])
-                bites[i, j] = use * _bite(traits, j, big * traits[i, 13] ** (-1 / 3)) * sweep / volume     # a mouth is as wide as its body
+                bites[i, j] = use * _bite(traits, j, big * traits[i, 13] ** (-1 / 3) * (1 + HOLDS * grip)) * sweep / volume     # a mouth is as wide as its body
     return facts, bites
 
 

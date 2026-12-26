@@ -257,6 +257,10 @@ class Historian:
                     once("never lands", "A creature that lives in the air and never lands", one)
         if across < VISIBLE or shape["cells"] < 1000:
             return
+        if home in DRY and shape["legs"] > ecology.ENOUGH:
+            once("legs", "The first body carried by stiff legs", one)
+        if shape["grip"] > ecology.ENOUGH and one["hunting"] > sum(one["energy"]):
+            once("arms", "The first hunter that holds its food with soft arms", one)
         if home in DRY:
             once("land bodies", "The first body on land that is large enough to see", one)
         if one["hunting"] > sum(one["energy"]):
