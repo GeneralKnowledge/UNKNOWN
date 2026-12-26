@@ -15,8 +15,8 @@ const attr = (g, name, data, n) => g.setAttribute(name, new THREE.BufferAttribut
 export function geometry(quads, W = 1) {
   const p = [], n = [], uv = [], lm = [], mat = [], tint = [], ix = []; let k = 0;
   for (const q of quads) {
-    const A = Math.abs(q.n[1]) > 0.7 ? [0, 2] : Math.abs(q.n[0]) > 0.7 ? [2, 1] : [0, 1], L = [Math.hypot(...q.u), Math.hypot(...q.v)];
-    for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const P = [0, 1, 2].map(i => q.o[i] + q.u[i] * a + q.v[i] * b); p.push(...P); n.push(...q.n); if (q.uv) uv.push(q.uv[0] + q.uv[2] * a, q.uv[1] + q.uv[3] * b); else if (q.round) uv.push(q.u[1] ? b * L[1] : a * L[0], q.u[1] ? a * L[0] : b * L[1]); else uv.push(P[A[0]] / q.s, P[A[1]] / q.s); lm.push(((q.lx ?? 0) + 0.5 + a * ((q.lw ?? 1) - 1)) / W, ((q.ly ?? 0) + 0.5 + b * ((q.lh ?? 1) - 1)) / W); mat.push(q.m, q.way ?? 0, q.chalk ?? 0, q.back ?? 0); tint.push(...q.c); }
+    if (q.hidden) continue; const whole = q.of ?? q, F = q.part ?? [0, 1, 0, 1], A = Math.abs(q.n[1]) > 0.7 ? [0, 2] : Math.abs(q.n[0]) > 0.7 ? [2, 1] : [0, 1], L = [Math.hypot(...q.u), Math.hypot(...q.v)];
+    for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const P = [0, 1, 2].map(i => q.o[i] + q.u[i] * a + q.v[i] * b); p.push(...P); n.push(...q.n); if (q.uv) uv.push(q.uv[0] + q.uv[2] * a, q.uv[1] + q.uv[3] * b); else if (q.round) uv.push(q.u[1] ? b * L[1] : a * L[0], q.u[1] ? a * L[0] : b * L[1]); else uv.push(P[A[0]] / q.s, P[A[1]] / q.s); lm.push(((whole.lx ?? 0) + 0.5 + (a ? F[1] : F[0]) * ((whole.lw ?? 1) - 1)) / W, ((whole.ly ?? 0) + 0.5 + (b ? F[3] : F[2]) * ((whole.lh ?? 1) - 1)) / W); mat.push(q.m, q.way ?? 0, q.chalk ?? 0, q.back ?? 0); tint.push(...q.c); }
     ix.push(k, k + 1, k + 2, k, k + 2, k + 3); k += 4;
   }
   const g = new THREE.BufferGeometry(); attr(g, 'position', p, 3); attr(g, 'normal', n, 3); attr(g, 'aUV', uv, 2); attr(g, 'aLM', lm, 2); attr(g, 'aMat', mat, 4); attr(g, 'aTint', tint, 3); g.setIndex(ix); return g;
@@ -24,11 +24,14 @@ export function geometry(quads, W = 1) {
 // Lights rooms in the background, the one wanted most first.
 export class Bakery {
   constructor(n = Math.min(3, Math.max(1, (navigator.hardwareConcurrency ?? 4) - 2))) {
-    this.queue = []; this.busy = 0; this.done = new Map(); this.id = 0; this.free = [];
-    try { for (let i = 0; i < n; i++) { const w = new Worker(new URL('./bake.js', import.meta.url), { type: 'module' }); w.onmessage = e => { const f = this.done.get(e.data.id); this.done.delete(e.data.id); this.free.push(w); f(e.data); this.#next(); }; w.onerror = e => { e.preventDefault?.(); this.#lost(w); }; this.free.push(w); } } catch { this.free = null; }
+    this.queue = []; this.done = new Map(); this.id = 0; this.free = []; this.n = n; this.tries = 0; this.#hire(new URL('./bake.js', import.meta.url));
   }
-  // No helpers here (some browsers refuse them): do the sums on the spot, one room at a time.
-  #lost(w) { this.free = null; for (const [id, f] of this.done) { this.done.delete(id); this.queue.push({ job: f.job, f, rank: () => 0 }); } w.terminate(); this.#next(); }
+  #hire(url) { const team = this.team = []; try { for (let i = 0; i < this.n; i++) { const w = new Worker(url, { type: 'module' }); w.onmessage = e => { const f = this.done.get(e.data.id); this.done.delete(e.data.id); this.free.push(w); f(e.data); this.#next(); }; w.onerror = e => { e.preventDefault?.(); if (this.team === team) this.#lost(); }; team.push(w); this.free.push(w); } } catch { this.#lost(); } }
+  // Some pages may not start a helper from a file: try again from a copy in memory. Failing that, do the sums on the spot, one room at a time.
+  #lost() {
+    for (const w of this.team) w.terminate(); this.team = null; this.free = []; for (const [id, f] of this.done) { this.done.delete(id); this.queue.push({ job: f.job, f, rank: () => 0 }); } const alone = () => { this.free = null; this.#next(); }; if (this.tries++) return alone();
+    fetch(new URL('./bake.js', import.meta.url)).then(r => r.text()).then(t => { this.#hire(URL.createObjectURL(new Blob([t], { type: 'text/javascript' }))); this.#next(); }).catch(alone);
+  }
   light(job, rank, f) { f.job = job; this.queue.push({ job, rank, f }); this.#next(); }
   #next() {
     if (!this.queue.length || this.free && !this.free.length) return; this.queue.sort((a, b) => a.rank() - b.rank()); const { job, f } = this.queue.shift();
