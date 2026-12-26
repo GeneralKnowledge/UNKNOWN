@@ -9,7 +9,6 @@ button.quiet[aria-pressed=true]{background:#ff6a4530}
 #menu{background:#12211fe0}#menu h2{font-weight:900;letter-spacing:-.02em}summary{border-radius:4px}
 #hint{bottom:13%;font-weight:700;font-size:18px;text-wrap:balance;max-width:34em;margin:auto}
 .hud{background:#12211f99;opacity:.85;font-weight:400;color:var(--ink)}
-#rest{display:none}
 #mapgo{top:14px;left:14px}#mark{right:18px;bottom:22px;min-height:56px;border-radius:28px;padding:0 22px}#mark[hidden],#way[hidden]{display:none}
 #where{position:fixed;left:18px;top:70px;line-height:1.25;pointer-events:none;text-shadow:0 1px 6px #000c,0 0 2px #000a}#where b{display:block;font-size:19px}#where span{font-size:14px;opacity:.85}
 #way{position:fixed;left:50%;top:14px;translate:-50%;min-height:48px;display:flex;align-items:center;padding:3px 18px 0;background:#f1ead6;color:#1a2523;border-radius:4px;font-weight:700;pointer-events:none;text-align:center;line-height:1.15}

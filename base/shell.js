@@ -3,8 +3,8 @@ import { Hands } from './hands.js';
 const $ = id => document.getElementById(id);
 
 export class Shell {
-  // id: where the save is kept. how: the controls in words. play/pause: called when the game starts and stops.
-  constructor({ id, title, line, touchHow, keysHow, look, onPlay, onPause, report, extras = [] }) {
+  // rest: whether there is a button to sit down. id: where the save is kept. how: the controls in words. play/pause: called when the game starts and stops.
+  constructor({ id, title, line, touchHow, keysHow, look, onPlay, onPause, report, rest = true, extras = [] }) {
     this.id = id; this.marks = []; // buttons that show whether they are on
     this.prefs = { vol: 0.8, look: 1 }; this.playing = false; this.report = report;
     document.body.insertAdjacentHTML('beforeend', `<div id="fade"></div><div id="hint" role="status"></div><div id="stick"><i></i></div>
@@ -14,7 +14,7 @@ export class Shell {
 <label for="vol">Sound<input type="range" id="vol" min="0" max="1" step="0.01"></label><label for="look">Look speed<input type="range" id="look" min="0.3" max="2.5" step="0.05"></label>
 <p id="report"></p></section>`);
     $('title').querySelector('h1').textContent = title; $('title').querySelector('p').textContent = line;
-    this.onPlay = onPlay; this.onPause = onPause;
+    $('rest').hidden = !rest; this.onPlay = onPlay; this.onPause = onPause;
     this.hands = new Hands($('view'), { stick: $('stick'), rest: $('rest'), look, onPause: () => this.pause(), onResume: () => !$('menu').hidden && this.play() });
     this.how = this.hands.touch ? touchHow : keysHow; $('keys').textContent = this.how;
     for (const g of extras) { // groups of buttons in the pause menu
@@ -35,7 +35,7 @@ export class Shell {
     g.onclick = () => { onGo?.(); this.play(); }; $('again').onclick = () => { onAgain(); this.play(); }; $('home').textContent = home; $('home').onclick = () => { onHome(); this.play(); };
   }
   play() { $('title').hidden = $('menu').hidden = true; this.playing = true; document.body.classList.add('play'); this.hands.start(); this.onPlay?.(); }
-  pause() { if (!this.playing) return; this.playing = false; clearTimeout(this.ht); $('hint').style.opacity = 0; this.hands.stop(); document.body.classList.remove('play'); $('menu').hidden = false; for (const f of this.marks) f(); $('report').textContent = this.report?.() ?? ''; this.onPause?.(); this.save(); }
+  pause() { if (!this.playing) return; this.playing = false; clearTimeout(this.ht); $('hint').style.opacity = 0; this.hands.stop(); document.body.classList.remove('play'); $('menu').hidden = false; for (const f of this.marks) f(); $('report').textContent = [this.report?.(), document.querySelector('meta[name=base]') && 'Template ' + document.querySelector('meta[name=base]').content].filter(Boolean).join('. '); this.onPause?.(); this.save(); }
   get paused() { return !this.playing && !$('menu').hidden; }
   // Goes dark, does it, and comes back: for jumping somewhere else.
   blink(act) { const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; setTimeout(() => { act(); requestAnimationFrame(() => { f.style.transition = ''; f.style.opacity = 0; }); }, 60); }

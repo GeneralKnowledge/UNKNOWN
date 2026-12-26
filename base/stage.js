@@ -7,10 +7,10 @@ import { paintSurfaces } from './surfaces.js';
 import { hash, smooth } from './random.js';
 import { Mason } from './blocks.js';
 import { Meteors } from './storms.js';
-import { summary } from './bench.js';
+import { Frame, TOUCH } from './frame.js';
 import * as SH from './glsl.js';
 
-export const TOUCH = matchMedia('(pointer:coarse)').matches;
+export { TOUCH };
 
 function noiseTexture() {
   const n = 256, d = new Uint8Array(n * n * 4), f = s => {
@@ -28,13 +28,13 @@ function noiseTexture() {
 }
 const v4 = () => [new THREE.Vector4(), new THREE.Vector4()];
 
-export class Stage {
+export class Stage extends Frame {
   // sample(x, z, T): ground height; out: where it leaves rock and hue. T is time in days.
   // land: another { v, f } to draw the ground with. tall: how far the highest ground stands over the lowest. dust: the colour of what
   // hangs in the air. haze: how much of it there is. gain: brighter for dark ground such as woods. moss: built things are overgrown.
   constructor(canvas, { sample, out, wind = [1, 0], land = { v: SH.sandV, f: SH.sandF }, tall = 260, dust = [0.70, 0.45, 0.25], haze = 0.024, gain = 1, moss = false }) {
-    Object.assign(this, { landShader: land, tall, dust, gain, moss });
-    this.marks = {}; this.warm = new THREE.Scene(); this.mark('code');
+    super(); Object.assign(this, { landShader: land, tall, dust, gain, moss });
+    this.warm = new THREE.Scene(); this.mark('code');
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.autoClear = false; r.debug.checkShaderErrors = window.BASE_TEST === true; // asking makes the browser wait for each program in turn
     this.cam = new THREE.PerspectiveCamera(62, 1, 0.22, 26000); this.cam.rotation.order = 'YXZ';
@@ -42,7 +42,6 @@ export class Stage {
     this.sample = sample; this.clip = new Clip(sample, out); this.sky = new Sky(haze); this.shade = new THREE.Scene(); this.shadeFor = null;
     this.eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 }; this.placed = new Set();
     this.frame = 0; this.dark = 0; this.exposure = 1; this.overcast = 0; this.eclipse = 0; this.wide = [58, 72];
-    this.size = { w: 0, h: 0, px: 0, scale: 1, ms: 16 }; this.times = new Float32Array(240); this.timeN = 0;
     this.ceil = new THREE.WebGLArrayRenderTarget(256, 256, LEVELS, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
     this.ceil.texture.wrapS = this.ceil.texture.wrapT = THREE.RepeatWrapping;
     this.casc = [64, 400, 4200].map((R, i) => {
@@ -68,7 +67,6 @@ export class Stage {
     this.deepStone = this.mat(SH.builtV, SH.builtF, { uRoomA: { value: v4() }, uRoomB: { value: v4() }, uDoor: { value: v4() }, uSeen: { value: 1 }, uCarve: { value: 0 }, ...this.deepU }, { defines: { DEEP: 1 } }); this.rehearse(new THREE.Mesh(new Mason(0.5).block(0, 0, 0, 1, 1, 1).geometry(), this.deepStone));
     this.stone = this.stoneMat(); this.mark('textures');
   }
-  mark(name) { this.marks[name] = Math.round(performance.now()); } // when each part of starting up was done, ms after the page opened
   // Things that are not on stage yet but will be: their programs are built now, not in the middle of play.
   rehearse(...objects) { for (const o of objects) { o.frustumCulled = false; this.warm.add(o); } }
   async compile() {
@@ -194,22 +192,5 @@ export class Stage {
     this.warmed = true; const hid = [], few = [], { scene, warm, cam, renderer: r } = this;
     scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } const g = o.geometry; if (g?.isInstancedBufferGeometry && g.instanceCount === 0) { few.push(g); g.instanceCount = 1; } });
     r.clear(); r.render(scene, cam); r.render(warm, cam); for (const o of hid) o.visible = false; for (const g of few) g.instanceCount = 0;
-  }
-  // Runs step(dt) every frame, and draws a little coarser when the machine is struggling, finer when it is not.
-  // A step that returns false (paused, on the title) is not counted. hold, when set, takes the frames instead: the speed test.
-  run(step) {
-    let last = 0; const s = this.size;
-    const loop = t => {
-      requestAnimationFrame(loop); const raw = t - last; last = t;
-      if (this.hold) { s.since = 0; return this.hold(raw); }
-      const on = step(Math.min(0.05, raw / 1000)) !== false, counts = on && this.on && !document.hidden; this.on = on; if (!counts) return;
-      this.times[this.timeN++ % 240] = raw; s.ms += (raw - s.ms) * Math.min(0.5, raw / 550); s.since = (s.since ?? 0) + raw; if (s.since > 1000) { s.since = 0; if (s.ms > 21) s.scale = Math.max(0.55, s.scale * (s.ms > 33 ? 0.8 : 0.9)); else if (s.ms < 17.4 && s.scale < 1) s.scale = Math.min(1, s.scale * 1.04); }
-    };
-    requestAnimationFrame(t => { last = t; loop(t); });
-  }
-  // How it has been running over the last few seconds, in words.
-  report() {
-    const a = [...this.times.slice(0, Math.min(240, this.timeN))]; if (a.length < 30) return '';
-    const q = summary(a); return `${q.fps} frames a second, ${q.low} in the slowest hundredth, longest frame ${q.max} ms, sharpness ${Math.round(this.size.scale * 100)}%`;
   }
 }
