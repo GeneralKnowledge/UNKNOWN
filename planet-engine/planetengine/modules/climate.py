@@ -23,7 +23,7 @@ import math
 import numpy as np
 from numba import njit
 
-from .. import air as airs
+from .. import air as airs, heights
 from ..constants import GAS, MYR, YEAR
 from ..sky import light_by_place
 from .surface import Surface, frozen_out, vapour_pressure
@@ -212,8 +212,7 @@ class Climate:
         # Thick air and slow turning carry heat further (Williams & Kasting 1997), up to what a hardly turning planet reaches.
         turning = SLOW_TURNING if star["facing"] else min(SLOW_TURNING, (star["day"] / 24.0) ** 2)
         self.spreading = min(50.0, max(0.02, SPREADING_OF_HEAT * air / EARTH_AIR * turning))
-        # Mountains stand higher in low gravity, so land survives deeper water. Matched to Earth's 29%.
-        self.relief = 3.8e6 / (planet.gravity / 9.82)      # kg/m2 of water that would just cover the land
+        self.relief = heights.covers(planet)
 
     def start(self, state):
         state.co2 = self.planet.gases.get("carbon_dioxide", 0.0) * self.planet.gravity / 1e5

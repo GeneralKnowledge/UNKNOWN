@@ -110,28 +110,29 @@ class Ocean:
 
     def _air(self, state, years):
         """What reaches the air, and the dead matter that ends in rock. Rock keeps it until it is burned or cooked."""
-        lit, land = state.habitats[HABITATS.index("sunlit water")], state.habitats[HABITATS.index("land")]
+        lit, dry = state.habitats[HABITATS.index("sunlit water")], state.habitats[HABITATS.index("land"):]
         if lit["volume"] <= 0:
             state.oxygen = state.methane = state.buried = 0.0
             state.runoff = []
             return
         have, size = state.stocks[lit["name"]], [lit["volume"] + x for x in lit["air"]]
         state.oxygen, state.methane = (have[c] / size[c] / DISSOLVES[c] for c in (OXYGEN, METHANE))
-        state.buried = sum(state.rain.get(h["name"], 0.0) * h["buried"] for h in (lit, land)) + sum(
-            h["loss"][ORGANIC] * state.stocks[h["name"]][ORGANIC] for h in state.habitats if h is not land)
-        self._shore(state, land)
+        state.buried = sum(state.rain.get(h["name"], 0.0) * h["buried"] for h in [lit] + dry) + sum(
+            h["loss"][ORGANIC] * state.stocks[h["name"]][ORGANIC] for h in state.habitats if h not in dry)
+        self._shore(state, dry)
         share = state.returned / state.old_carbon if state.old_carbon else COOKED
         state.old_carbon = (state.old_carbon + state.buried * years) / (1 + share * years)
 
     @staticmethod
-    def _shore(state, land):
-        """What leaves the land for the sea and the air. Life there took its electrons from water, so for all that leaves
+    def _shore(state, places):
+        """What leaves the land and the clouds for the sea and the air. Life there took its electrons from water, so for all that leaves
         able to burn, oxygen was left over."""
-        if land["volume"] <= 0:
+        places = [h for h in places if h["volume"] > 0]
+        if not places:
             state.runoff = []
             return
-        gone = [rate * amount for rate, amount in zip(land["loss"], state.stocks["land"])]
-        spare = sum(ELECTRONS[c] * gone[c] for c in ELECTRONS) + 4 * state.rain.get("land", 0.0)
+        gone = [sum(h["loss"][c] * state.stocks[h["name"]][c] for h in places) for c in range(COUNT)]
+        spare = sum(ELECTRONS[c] * gone[c] for c in ELECTRONS) + 4 * sum(state.rain.get(h["name"], 0.0) for h in places)
         gone[OXYGEN], gone[CARBON_DIOXIDE] = spare / 4, 0.0            # the climate keeps count of CO2
         state.runoff = gone
 

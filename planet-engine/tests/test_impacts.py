@@ -39,12 +39,13 @@ def test_the_young_planet_is_hit_as_often_as_the_moon_says():
 
 def test_darkness_starves_what_lives_on_light_and_spares_what_does_not():
     from planetengine.modules.biosphere import Biosphere
+    from planetengine.life.habitat import Habitat
     life = Biosphere(planet.build(spec()))
     parts = [{"kind": "reaction", "donor": 0, "acceptor": 0, "amount": 0.05}, {"kind": "light", "donor": 5, "stages": 2, "amount": 0.05}]
     plant = {"genome": {"radius": 1e-6, "suits": 298, "long": 1.0, "parts": parts}, "energy": [0.0, 0.0, 0.0, 1.0, 0.0], "hunting": 0.0}
     eater = {**plant, "energy": [1.0, 0.0, 0.0, 0.0, 0.0]}
     sleeper = {**plant, "genome": {**plant["genome"], "parts": parts + [{"kind": "rest", "amount": 0.2}]}}
-    left = [life._after_dark(one, ecology.arrays([one["genome"]])[2], 0, 10.0, 0.3) for one in (plant, eater, sleeper)]
+    left = [life._after_dark(one, ecology.arrays([one["genome"]])[2], 0, 10.0, Habitat("sunlit water", 290.0, 1.0, 0.0, [0.0], [0.0], [0.0])) for one in (plant, eater, sleeper)]
     assert left[0] < 0.05 and left[1] == 1.0 and left[2] > 5 * left[0]
 
 

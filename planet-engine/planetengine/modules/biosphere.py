@@ -129,10 +129,10 @@ class Biosphere:
                 left[2] = SHELTER
             else:
                 left[3:4] /= 1 + (boiled / COOKED_DEPTH) ** 2
-                left[4:5] /= 1 + boiled / SCORCHED
+                left[4:] /= 1 + boiled / SCORCHED
             for h in range(3, len(habitats)):
                 for i, one in enumerate(state.lineages):
-                    left[h, i] *= self._after_dark(one, traits, i, rock["dark"], habitats[h].weight)
+                    left[h, i] *= self._after_dark(one, traits, i, rock["dark"], habitats[h])
             order.append(left)
         share = np.prod(order, axis=0)
         alive, dead = [], []
@@ -147,7 +147,7 @@ class Biosphere:
         state.struck_out += len(dead)
         state.lineages = alive
 
-    def _after_dark(self, one, traits, i, years, weight):
+    def _after_dark(self, one, traits, i, years, place):
         """Share of a species that lives through years without light, on what it laid by and then on itself."""
         energy = sum(max(0.0, x) for x in one["energy"]) + one["hunting"]
         if not energy:
@@ -157,7 +157,7 @@ class Biosphere:
                        if part["donor"] != ecology.FROM_THE_DEAD)
         depends = 1 - chemical / energy
         rest = genomes.total(one["genome"], "rest")
-        cost = ecology.upkeep(traits, i, self.upkeep, weight)[0] * ecology.RESTFUL / (rest + ecology.RESTFUL)
+        cost = ecology.upkeep(traits, i, self.upkeep, place.weight, place.thick, place.falls)[0] * ecology.RESTFUL / (rest + ecology.RESTFUL)
         starving = max(0.0, years - ecology.FUEL / max(cost, 1e-9)) * cost / ecology.BUILD_FROM_FOOD
         return 1 - depends + depends * math.exp(-min(starving, 700.0))
 

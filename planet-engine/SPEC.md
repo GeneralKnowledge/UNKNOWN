@@ -13,7 +13,7 @@ Underneath is the Planetary Evolution Engine: it takes one planet's starting con
 | Stellar systems | Stars, their light, their orbits | None to three stars, checked for orbits that last. A star can be lost. Close planets keep one face to it |
 | Planetary systems | Planets, moons, orbits, collisions | One planet or moon, or two planets of the same sun, on a round or an oval path. A giant planet kneads its moon |
 | Planet physics | Interior, surface, water, ice, air, climate | Built, first versions |
-| Habitats and chemistry | Five kinds of places, what reaches them, what reacts | Built. Air as a place to live and land with height *planned* |
+| Habitats and chemistry | Seven kinds of places, what reaches them, what reacts | Built. Lower land, high ground and clouds are the newest |
 | Biosphere | Origin, mutation, evolution, ecology, extinction | Built. More than one tree of life can share a planet |
 | Exchange between worlds | Impacts, thrown rock, stowaways, several trees of life | Runs, for two planets |
 | Experiment manager | Makes, schedules, pauses and resumes worlds | Built |
@@ -24,7 +24,7 @@ Each layer knows only the ones below it. The engine cannot tell that it is part 
 
 ## Scenarios
 
-A scenario is a file of circumstances with room to vary: "a planet without a star, 0.2 to 5 Earth masses, water 3 to 100 km deep". It never asks for a kind of life. Seventeen run today. One more, the mountain world, is written down with the physics it waits for. One of them, "Anything goes", draws as widely as the engine allows.
+A scenario is a file of circumstances with room to vary: "a planet without a star, 0.2 to 5 Earth masses, water 3 to 100 km deep". It never asks for a kind of life. Eighteen run today. One of them, "Anything goes", draws as widely as the engine allows.
 
 Every planet passes the engine's own physics check. A refused draw is kept with its reason and rolled again. A request in plain words works too (`python -m laboratory ask "..."`): fixed phrases stand for settings, and the answer lists what was assumed and what the engine cannot do yet.
 
@@ -112,7 +112,7 @@ Modules never call each other. They read and write one shared world state, and e
 | Biosphere | Origin of life, evolution, hunting, extinction | Built, first version |
 | Ocean | Mixes dissolved chemicals between places, applies what life takes and gives | Built |
 | Climate | Sunlight, temperature by latitude, ice cover, carbon dioxide, loss of water. Takes the place of Surface when there is a sun | Built, first version |
-| Regions | Separate seas and continents, land height | *Planned* |
+| Regions | Separate seas and continents. Land has height, but not places | *Planned* |
 
 A module is a class with four things: the fields it writes, `start`, `step`, and `limit`, the longest step it can safely take. To raise fidelity, swap one module for a better one that writes the same fields.
 
@@ -133,16 +133,16 @@ The dark planet has three: the open ocean, hot vents, and water in cracks of the
 
 ## Organisms
 
-- **A genome is a list of parts, not a list of upgrades.** Eleven kinds: a reaction, a pigment that catches light, an intake, a mouth, a swimmer, a sensor, armour, glue that keeps cells together, folds that add surface, a stiff frame, and a skin that holds water in. Three numbers belong to the whole creature: the size of its cells, the temperature it suits, and its shape, from round to thirty times longer than wide. Mutation changes their numbers, and copies, deletes, adds or rewires them.
+- **A genome is a list of parts, not a list of upgrades.** Thirteen kinds: a reaction, a pigment that catches light, an intake, a mouth, a swimmer, a sensor, armour, glue that keeps cells together, folds that add surface, a stiff frame, a skin that holds water in, a way to rest through the dark, and wings. Three numbers belong to the whole creature: the size of its cells, the temperature it suits, and its shape, from round to thirty times longer than wide. Mutation changes their numbers, and copies, deletes, adds or rewires them.
 - **A reaction is any of five electron givers with any of three takers.** With light, a sixth giver opens up: water, which leaves oxygen. One stage of pigments lifts an electron 0.9 V, so water takes two. Whether it pays follows from the concentrations around the cell. Nothing is named methanogen or predator; those are what the parts turn out to do.
-- **Every part costs** energy and room in the cell. Size limits how fast food arrives. Swimming costs follow from drag, walking from weight, and a tall body without a frame collapses. Large bodies live slower, by the fourth root of their number of cells. Nothing moves more than 50 of its own lengths a second.
+- **Every part costs** energy and room in the cell. Size limits how fast food arrives. Swimming costs follow from drag, walking and flying from weight and size, and a tall body without a frame collapses. Large bodies live slower, by the fourth root of their number of cells. Nothing moves more than 50 of its own lengths a second.
 - **There is no fitness score.** A variant spreads if it gathers more than it spends beside the species already there. A new plan of parts counts as a new species.
 - **Eating at a measured pace.** Small grazers reach a few times their own weight a day, set from flagellates that double about once a day ([table 2 of this study](https://pmc.ncbi.nlm.nih.gov/articles/PMC9303649)). A mouth takes what fits its width.
 - **Species, not individuals.** The engine follows up to 16 species at once and solves how they share food and light. A species below one mole of carbon on the whole planet falls back to sleeping cells, which can return within 100 million years; after that it is extinct.
 - **Matter balances.** Once a sunlit sea has settled, carbon, sulphur, phosphorus and electrons that enter and leave agree within 0.2%. In steps where life swings too fast to follow to the end, the engine extends the trend, never beyond what flows in.
 - **Origin of life is a dial, not an answer.** Seeds spread the odds over a factor of a hundred and more, and results are reported with that dial next to them. No new life starts while old life is there to eat it.
 
-**Turning points are noticed, not planned.** The record names the species behind each one: the first to feed on light, to breathe oxygen, to hunt, to be large enough to see, to live on land as a visible creature, and to go back to the water from there. None of these has to happen, and in most runs several never do.
+**Turning points are noticed, not planned.** The record names the species behind each one: the first to feed on light, to breathe oxygen, to hunt, to be large enough to see, to live on land as a visible creature, to fly, and to go back to the water from there. None of these has to happen, and in most runs several never do.
 
 **What the pictures show.** Size, shape, place, food and company are recorded. Each feature drawn stands for a part in the genome. How a part looks, how many eyes or legs there are, and every colour are drawing choices.
 
@@ -196,6 +196,18 @@ Volcanoes add carbon dioxide and weathering takes it out, faster when it is warm
 
 Two scenarios use this: a planet warm without a star, and one that is thrown out with its air and its life. Left out: hydrogen dissolved in magma, helium, and light absorbed by methane.
 
+## Land with height, clouds, and flight
+
+**Mountains.** Heights of land fall off exponentially, with Earth's mean of 840 m, up to the peak that rock can bear at its foot: 9 km at Earth's gravity, 24 km at that of Mars, where Olympus Mons stands about 22. Weaker gravity lets all land stand higher, so it also takes more water to cover it. A setting, `relief`, makes a planet flatter or up to three times more rugged. The highest fifth of the land is a place of its own, with thinner soil.
+
+**Air up there** thins with height by its weight and temperature, and cools by 6.5 °C a kilometre on Earth. Weak gravity stretches the air as much as the mountains, so a mountain twice as high there reaches into air just as thin. In air much thinner than Earth's, height hardly cools the ground. Not included: snow on the mountains does not change how much light the planet sends back, and rain does not differ between slopes.
+
+**Clouds** are a place to live too: droplets with sunlight, the gases of the air and a little phosphate from dust. They rain out once a week, dry up half the time and give no shelter from ultraviolet light, so only what grows very fast can stay. Heavy bodies fall out unless they fly. The rain-out time, the share of dust and the amount of water are assumptions, not checked against measurements.
+
+**Flight.** Wings are a part like any other. What a body needs to stay up grows with gravity and size and falls with thicker air and larger wings, tied to the heaviest birds that beat their wings, about 15 kg. By that rule a person could fly on Titan. Crossing the same distance costs a third of walking. Costs fall with body mass by the measured laws for walking and flying; the exponents are well known, the two factors (10.7 and 3.6 J per kg and metre at 1 kg) are quoted from memory. A flier also escapes most hunters without wings. It needs a thousand cells or more, a size of 0.14 mm or more, and must spend a thousandth of its time in the air, or it keeps no strength for it.
+
+**What happened.** In a first version microbes grew wings, because any small body could float and wings only had to hide it from hunters. That was a fault in the rule, not flight, and the last three conditions removed it. With them nothing flew: not in 8 runs of an Earth-like planet, nor in 16 of a small, rugged one with six bar of air, although life reached the high ground in 7 of the first 8. The reason lies in the engine. Its large animals live so slowly that they cover less than a few millimetres a second on average, a long way below real ones, and flight does not pay at that pace. That comes from the cost of living, which is set by starving microbes and scaled up by size.
+
 ## Ice with holes, and moons that are kneaded
 
 **Holes in the ice.** On a planet frozen from pole to pole, light normally reaches no water. Volcanoes change that. Holding ice to a metre thick takes as much heat as a metre of ice conducts, so the open share follows from the magma that comes up. The deeper the water, the more of that heat spreads out before it reaches the ice (an assumption: a third is left after 3 km at Earth's gravity). Ice that flows in from the sides is not counted, so the holes are more likely too large than too small. Isfell keeps about one part in 6,000 of its surface open, and life learned to use the light there in 5 of 13 runs.
@@ -210,7 +222,7 @@ Left out of the climate: temperatures through the seasons, and clouds that react
 | --- | --- | --- | --- |
 | A. The dark planet | Can life last billions of years on internal heat alone? | The energy supply agrees with published work, life in a habitat with no energy always dies, and results hold over hundreds of seeds | Built, first answer below |
 | B. The endless ocean | What lives without continents, and what does low gravity change? | Deep oceans seal off their floor where physics says so, and only gravity differs between paired runs | Started, see below |
-| C. The mountain planet | How far can flight evolve in low gravity? | Mountain height is limited by rock strength, thin air makes flight cost more, and reaching escape velocity is checked as energy per kilogram | *Planned* |
+| C. The mountain planet | How far can flight evolve in low gravity? | Mountain height is limited by rock strength, air thins with height, and flight needs power that follows from gravity, air and size. Reaching escape velocity is not modelled | First answer: nowhere yet, in 24 runs |
 
 **First answer to A.** For Nereid as specified, the ocean lasts about 3 billion years and loses contact with the rock at about 2. No run keeps an ocean for five. Life started in 104 of 200 runs, always at vents, and in every one of them something is still alive after five billion years, but only in the cracks of the rock: the vents close and the ocean freezes above it. Hunters appeared in 70 of those runs, bodies large enough to see in 72, and bodies of 10 cm or more in 22, all without any light.
 
@@ -268,8 +280,4 @@ The page can run the engine itself, for a planet that a visitor sets up. `browse
 
 ## Next
 
-New physics, in this order. Each step makes waiting scenarios run.
-
-1. **Land with height**, air as a place to live, and flight.
-
-Alongside: what the engine lacks for Earth's freezes and oxygen.
+All the scenarios asked for so far run. Next in line: livelier animals, because flight waits for them (see "Land with height"), and what the engine lacks for Earth's freezes and oxygen.

@@ -13,6 +13,7 @@ Parts:
   frame     stiff tissue that carries weight; amount
   skin      a seal against drying out and harsh light; amount
   rest      shuts the body down when the light stays away, and starts it again; amount
+  wings     broad surfaces that carry a body on air; amount
 Three numbers belong to the whole creature: the radius of its cells, the temperature its proteins suit, and how many
 times longer than wide it is. And every tree of life has its own `make`, fixed at its origin: the handedness of its molecules and
 which building blocks it uses. Those who are made differently digest each other badly.
@@ -22,9 +23,9 @@ import math
 
 from .chemicals import ACCEPTORS, DONORS, NAMES, WATER
 
-KINDS = ("reaction", "intake", "mouth", "swimmer", "sensor", "armour", "glue", "light", "folds", "frame", "skin", "rest")
+KINDS = ("reaction", "intake", "mouth", "swimmer", "sensor", "armour", "glue", "light", "folds", "frame", "skin", "rest", "wings")
 START_AMOUNT = {"reaction": 0.05, "intake": 0.02, "mouth": 0.05, "swimmer": 3e-6,
-                "sensor": 0.02, "armour": 0.05, "glue": 1.0, "light": 0.05, "folds": 0.02, "frame": 0.02, "skin": 0.01, "rest": 0.01}
+                "sensor": 0.02, "armour": 0.05, "glue": 1.0, "light": 0.05, "folds": 0.02, "frame": 0.02, "skin": 0.01, "rest": 0.01, "wings": 0.01}
 MAX_REACTIONS = 3
 MAX_LIGHT = 2
 SMALLEST_CELL = 1.5e-7  # m, room for the machinery of life
@@ -120,7 +121,7 @@ def body(genome):
             "intake": total(genome, "intake"), "mouth": total(genome, "mouth"),
             "speed": 1 / (1 / max(1e-12, total(genome, "swimmer")) + 1 / (FASTEST * 2 * genome["radius"] * cells ** (1 / 3) * long)), "sensor": total(genome, "sensor"),
             "armour": total(genome, "armour"), "glue": total(genome, "glue"), "folds": total(genome, "folds"),
-            "frame": total(genome, "frame"), "skin": total(genome, "skin"), "rest": total(genome, "rest"), "long": long}
+            "frame": total(genome, "frame"), "skin": total(genome, "skin"), "rest": total(genome, "rest"), "wings": total(genome, "wings"), "long": long}
 
 
 def donor_name(donor):

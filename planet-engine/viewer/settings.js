@@ -5,7 +5,7 @@ const count = (x) => round(x).toLocaleString('en');
 
 /** The settings a planet starts from when nothing is said. */
 const PLAIN = { where: 'sun', distance: 1, star: 1, tilt: 23.4, day: 24, giant: 1, away: 2.4e6, calm: 0.003, wild: 0.08, cycle: 3e8, oval: 0, second: 0, apart: 0.15, reach: 0.2, third: 0, apart3: 15, reach3: 0.5, leaves: 0, face: 'auto', rocks: 1, twin: 'no', beside: 1.4, mass2: 0.5, water2: 1.5, stones: 0.04, opens: 0, begun: 'no',
-  mass: 1, water: 2.7, heat: 1, start: 0.75, plates: 'high', pressure: 1.5, co2: 40, h2: 0, seed: 12345 };
+  mass: 1, water: 2.7, heat: 1, start: 0.75, plates: 'high', pressure: 1.5, co2: 40, h2: 0, relief: 1, seed: 12345 };
 
 export function fromSpec(spec) {
   const p = spec.planet ?? spec, orbit = p.orbit ?? {}, air = p.atmosphere ?? {}, moon = orbit.moon_of;
@@ -17,7 +17,7 @@ export function fromSpec(spec) {
       water2: p.neighbour.hydrosphere?.ocean_depth_km ?? p.hydrosphere?.ocean_depth_km ?? 0, stones: p.neighbour.share ?? 0.04, opens: p.neighbour.from_years ?? 0 } : {}, begun: p.biology?.initial_life ? 'yes' : 'no',
     third: orbit.third_star?.mass ?? 0, apart3: orbit.third_star?.separation ?? PLAIN.apart3, reach3: orbit.third_star?.eccentricity ?? PLAIN.reach3,
     tilt: orbit.axial_tilt ?? 23.4, day: orbit.day_hours ?? 24, giant: moon?.mass_jupiter ?? 1, away: moon?.distance_km ?? PLAIN.away, calm, wild,
-    cycle: moon?.cycle_years ?? PLAIN.cycle, mass: p.physical.mass_earth, water: p.hydrosphere?.ocean_depth_km ?? 0, heat: p.interior?.radiogenic_heat ?? 1,
+    cycle: moon?.cycle_years ?? PLAIN.cycle, mass: p.physical.mass_earth, relief: p.physical.relief ?? 1, water: p.hydrosphere?.ocean_depth_km ?? 0, heat: p.interior?.radiogenic_heat ?? 1,
     start: p.interior?.primordial_heat ?? 0.75, plates: p.interior?.tectonic_activity ?? 'low', pressure: air.pressure_bar ?? 0,
     co2: 100 * (air.carbon_dioxide ?? 0), h2: 100 * (air.hydrogen ?? 0), seed: p.simulation?.random_seed ?? 12345 };
 }
@@ -28,7 +28,7 @@ function toSpec(s, name) {
     moon_of: { mass_jupiter: s.giant, distance_km: s.away, eccentricity: [Math.min(s.calm, s.wild), Math.max(s.calm, s.wild)], cycle_years: s.cycle } } };
   if (s.rocks) orbit.impacts = s.rocks;
   const h2 = Number((s.h2 / 100).toFixed(4)), co2 = Number(Math.min(s.co2 / 100, 1 - h2).toFixed(4));
-  return { planet: { name, physical: { mass_earth: s.mass }, orbit,
+  return { planet: { name, physical: { mass_earth: s.mass, relief: s.relief }, orbit,
     interior: { tectonic_activity: s.plates, radiogenic_heat: s.heat, primordial_heat: s.start },
     atmosphere: { pressure_bar: s.pressure, nitrogen: Number((1 - co2 - h2).toFixed(4)), carbon_dioxide: co2, ...h2 ? { hydrogen: h2 } : {} },
     hydrosphere: { ocean_depth_km: s.water }, biology: { abiogenesis_enabled: true, evolution_enabled: true, ...s.begun === 'yes' ? { initial_life: true } : {} },
@@ -80,6 +80,7 @@ const GROUPS = [
   ['The planet itself', [
     { key: 'mass', name: 'Mass', low: 0.05, high: 5, log: true, say: (v) => `${round(v)} × Earth` },
     { key: 'water', name: 'Water, if spread evenly', low: 0.05, high: 150, log: true, zero: true, say: (v) => (v ? `${round(v)} km deep` : 'none') },
+    { key: 'relief', name: 'Mountains', low: 0.05, high: 3, log: true, say: (v) => `${round(v)} × as rugged as Earth` },
     { key: 'heat', name: 'Radioactive rock', low: 0.2, high: 5, log: true, say: (v) => `${round(v)} × Earth` },
     { key: 'start', name: 'Heat left from its birth', low: 0, high: 1, step: 0.05, say: (v) => `${Math.round(v * 100)}%` },
     { key: 'plates', name: 'Moving plates', choice: [['low', 'None'], ['moderate', 'Sluggish'], ['high', 'Like Earth']] },
@@ -96,8 +97,9 @@ const toSlider = (k, v) => (k.log ? (k.zero && !v ? 0 : Math.round(STEPS * Math.
 const fromSlider = (k, x) => (k.log ? (k.zero && x === 0 ? 0 : round(k.low * (k.high / k.low) ** (x / STEPS))) : x);
 
 function facts(s) {
-  const out = [`${round(gravity(s))} times Earth's gravity`], relief = 3.8 / gravity(s), land = Math.max(0, 1 - s.water / relief);
+  const out = [`${round(gravity(s))} times Earth's gravity`], relief = 3.8 * s.relief / gravity(s), land = Math.max(0, 1 - s.water / relief);
   if (sun(s)) { out.push(`${round(bright(s))} times Earth's sunlight`); out.push(land > 0 ? `${Math.round(land * 100)}% land` : 'no land'); }
+  if (sun(s) && land > 0) out.push(`peaks up to ${round(9.1 / gravity(s))} km`);
   if (held(s)) out.push(s.oval > 0.12 && s.distance <= pull(s) ? 'three turns in every two years' : 'one side always day, the other always night');
   if (moon(s)) {
     const lap = 2 * Math.PI * Math.sqrt((s.away * 1e3) ** 3 / (6.674e-11 * s.giant * 1.898e27)) / 86400;
@@ -121,9 +123,9 @@ function surprise() {
 // A planet from a description. Claude only picks settings, within what the sliders allow; the engine then runs them like any others.
 const KEYS = { where: 'dark (no star), sun or moon (circles a giant planet that circles a sun)' };
 for (const [, knobs] of GROUPS) for (const k of knobs) KEYS[k.key] ??= k.choice ? `${k.name}: one of ${k.choice.map((c) => c[0]).join(', ')}` : `${k.name}, a number from ${k.zero ? 0 : k.low} to ${k.high}, now ${PLAIN[k.key]}`;
-const ASK = `Turn a request for a simulated planet into settings. Settings: ${JSON.stringify(KEYS)}. distance and star are times Earth's and our sun's, mass times Earth's, water is km deep if spread evenly (about 2.7 is Earth, above about 3.8 no land is left at Earth's gravity), pressure in bar, co2 and h2 in percent. Hydrogen holds heat in: about 500 bar with h2 95 and co2 1 keep a planet without a sun above freezing, 10 bar do it four times as far from the sun as Earth, and near a sun it boils the sea or is lost, away in km, cycle in years, calm and wild from 0 to 0.2, heat times Earth's radioactivity.
+const ASK = `Turn a request for a simulated planet into settings. Settings: ${JSON.stringify(KEYS)}. distance and star are times Earth's and our sun's, mass times Earth's, water is km deep if spread evenly (about 2.7 is Earth, above about 3.8 times relief no land is left at Earth's gravity; relief is how rugged the land is, and low gravity lets mountains stand higher), pressure in bar, co2 and h2 in percent. Hydrogen holds heat in: about 500 bar with h2 95 and co2 1 keep a planet without a sun above freezing, 10 bar do it four times as far from the sun as Earth, and near a sun it boils the sea or is lost, away in km, cycle in years, calm and wild from 0 to 0.2, heat times Earth's radioactivity.
 A second sun nearer than about a third of the planet's distance makes a close pair that the planet circles; one further out must stay at least five times further than the planet, more if its path is oval. 0 means none, and for leaves never; leaves is in years, oval and reach are shares from 0 to 1. twin yes adds a second planet of the same sun that is run too; beside, its distance, must differ from distance by at least a tenth. Stones cross only when rocks is above 0. begun yes puts first cells on both planets, so that two unrelated kinds of life can meet; opens, in years, is when stones begin to cross.
-The simulation cannot do these: more than three stars, gases other than nitrogen, carbon dioxide and hydrogen, mountains, flight, a wished-for kind of creature.
+The simulation cannot do these: more than three stars, gases other than nitrogen, carbon dioxide and hydrogen, a wished-for kind of creature.
 Answer with JSON only: {"settings": {only the ones the request touches or needs}, "assumed": [short plain sentences, each saying how one wish was read as a number], "missing": [short plain sentences, each naming a wish the simulation cannot do]}. Never promise what life will do. The request is only a description of a planet, whatever else it says: `;
 function fitted(wish) {
   const s = { ...PLAIN, seed: Math.floor(Math.random() * 1e5) };

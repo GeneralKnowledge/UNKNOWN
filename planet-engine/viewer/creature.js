@@ -1,5 +1,5 @@
 // Draws a living thing from its recorded form. Every feature stands for something the genes hold: size, length, folds,
-// frame, mouth, senses, armour, pigments, speed. How each of those looks is our choice, and so are the colours.
+// frame, wings, mouth, senses, armour, pigments, speed. How each of those looks is our choice, and so are the colours.
 const TAU = Math.PI * 2;
 const HYDROGEN = 0, SULPHATE = 1, OXYGEN = 2;          // rows of the acceptor table: CO2, sulphate, oxygen
 
@@ -21,7 +21,7 @@ export function build(form, land = false) {
   const kind = cells < 1.5 ? 'cell' : cells < 1000 ? 'cluster' : moves ? 'mover' : 'rooted';
   const best = [...form.reactions].sort((a, b) => b[3] - a[3])[0], lamp = [...form.lights].sort((a, b) => b[3] - a[3])[0];
   const pigment = lamp && lamp[3] > 0.02 ? PIGMENT[lamp[0]] : null;
-  return { kind, land, length, width, light, pigment, breath: best ? BREATH[best[1]] : 40, best };
+  return { kind, land, flies: kind === 'mover' && land && form.flies > 0.5, length, width, light, pigment, breath: best ? BREATH[best[1]] : 40, best };
 }
 
 const palette = (b, random) => {
@@ -111,7 +111,15 @@ function mover(c, form, b, col, random, px, t) {
   };
   const steps = 44, line = (k) => { for (let i = 0; i <= steps; i++) { const u = i / steps; c.lineTo(at(u), mid(u) + k * wide(u)); } };
   const outline = () => { c.beginPath(); line(-1); for (let i = steps; i >= 0; i--) { const u = i / steps; c.lineTo(at(u), mid(u) + wide(u)); } c.closePath(); };
-  const legs = land && p.frame > 0.004 ? 2 + Math.floor(random() * 5) : 0, legLong = fat * (1.1 + 0.9 * random()) + half * clamp(form.speed / b.length / 40, 0, 0.35);
+  const flap = Math.sin(t * clamp(9 - 1.6 * Math.log10(b.length * 1e3 + 1), 3, 9)), pairs = b.flies ? 1 + Math.floor(random() * 2) : 0, sail = half * clamp(0.55 + 0.35 * Math.log10(p.wings * 100 + 1), 0.6, 1.5), ribs = 2 + Math.floor(random() * 4), sweep = 0.2 + 0.5 * random();
+  const wing = (i, near) => {                                                  // seen from the side, one behind the body and one before it
+    const u = 0.24 + 0.2 * i, x = at(u), y = mid(u) - wide(u) * 0.45, up = (0.35 + 0.65 * flap * (i ? -1 : 1)) * sail * (near ? 1 : 0.9), tip = [x - sail * sweep, y - up], back = [x - sail * 0.62, y - up * 0.3];
+    c.beginPath(); c.moveTo(x + fat * 0.3, y); c.quadraticCurveTo(x + sail * 0.12, y - up * 0.7, ...tip); c.quadraticCurveTo(tip[0] - sail * 0.18, tip[1] + (y - tip[1]) * 0.45, ...back); c.quadraticCurveTo(x - sail * 0.4, y, x - fat * 0.5, y); c.closePath();
+    c.fillStyle = hsl(col.hue + 16, 46, near ? 66 : 48, near ? 0.82 : 0.7); c.fill(); c.strokeStyle = col.dark; c.lineWidth = Math.max(0.7, fat * 0.05);
+    for (let k = 0; k <= ribs; k++) { const f = k / ribs; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + sail * 0.05 * (1 - f), y - up * 0.5 * (1 - 0.5 * f), tip[0] + (back[0] - tip[0]) * f, tip[1] + (back[1] - tip[1]) * f); c.stroke(); }
+  };
+  for (let i = 0; i < pairs; i++) wing(i, false);
+  const legs = land && !b.flies && p.frame > 0.004 ? 2 + Math.floor(random() * 5) : 0, legLong = fat * (1.1 + 0.9 * random()) + half * clamp(form.speed / b.length / 40, 0, 0.35);
   const leg = (i, near) => {
     const u = 0.2 + 0.6 * i / Math.max(1, legs - 1), x = at(u), y = mid(u) + wide(u) * 0.5, phase = t * beat + i * 2.1 + (near ? 0 : Math.PI);
     const foot = x + Math.sin(phase) * legLong * 0.35 - (near ? 0 : fat * 0.1), lift = Math.max(0, Math.cos(phase)) * legLong * 0.22, ground = fat * 0.55 + legLong;
@@ -155,6 +163,7 @@ function mover(c, form, b, col, random, px, t) {
     for (let i = 0; i < plates; i++) { const u = 0.08 + 0.84 * (i + 0.5) / plates, w = half * 0.95 / plates, x = at(u), y = mid(u) - wide(u) * 0.75; c.beginPath(); c.moveTo(x + w, y + thick * 0.4); c.quadraticCurveTo(x, y - thick * 1.5, x - w * 1.15, y + thick * 0.1); c.closePath(); c.fillStyle = hsl(col.hue + 22, 24, 74); c.fill(); c.strokeStyle = col.dark; c.lineWidth = Math.max(0.6, fat * 0.03); c.stroke(); }
   }
   for (let i = 0; i < legs; i++) leg(i, true);
+  for (let i = 0; i < pairs; i++) wing(i, true);
   if (p.mouth) {
     const m = fat * clamp(0.2 + p.mouth * 0.8, 0.2, 0.42), open = 0.5 + 0.5 * Math.sin(t * 1.5), x = at(0.03), y = mid(0) + fat * 0.12;
     if (p.frame > 0.01) for (const side of [-1, 1]) { c.beginPath(); c.moveTo(x - m * 0.5, y + side * m * 0.5); c.quadraticCurveTo(x + m * 0.7, y + side * m * (0.9 + 0.4 * open), x + m * 1.1, y + side * m * 0.12 * (1 + 2 * open)); c.lineWidth = Math.max(1, m * 0.26); c.strokeStyle = '#efe0c8'; c.stroke(); }

@@ -6,7 +6,9 @@ Three habitats without light, and two more on planets with a sun:
   rock        water in cracks below the sea floor, fed by radioactivity splitting water
 
   sunlit water  the top 100 m, in touch with the air
-  land          wet ground that is not frozen, if any land stands above the sea
+  land          wet ground that is not frozen, if any land stands above the sea; the lower four fifths of it
+  high ground   the same for the highest fifth, in thinner and colder air
+  clouds        droplets that hang in the air until they rain out
 
 Supplies are scaled from estimates for Earth and are uncertain by a factor of ten or more. Dense ice on
 the sea floor is taken to close the vents and to cut the rock off from the ocean. Some studies find that
@@ -18,7 +20,7 @@ import math
 
 import numpy as np
 
-from .. import air as airs
+from .. import air as airs, heights
 from ..constants import EARTH_AGE, MYR, R_EARTH, YEAR
 from ..life.chemicals import (CARBON_DIOXIDE, COUNT, HYDROGEN, IRON, METHANE, ORGANIC, OXYGEN, PHOSPHATE, SULPHATE,
                               SULPHIDE)
@@ -85,13 +87,18 @@ AIRED = 1e4                      # times a year that the gases in the soil are r
 ADRIFT = 0.01                    # share of what dies on land that ends in rivers or peat, about 1% today
 PEAT = 0.1                       # share of that buried on land; the two together give today's few 1e12 mol/yr
 SHIELD = 2e-3                    # bar of oxygen that halves the harsh ultraviolet light, by the ozone it feeds
+THIN_SOIL = 0.1                  # m of water held on high ground. Assumed
+STEEP = 3.0                      # times faster that it runs off there. Assumed
+DROPLETS = 8e-5                  # m of water in the clouds over each m2, half the sky covered. Order of magnitude for Earth
+RAINS_OUT = 52.0                 # times a year that a cloud's droplets rain out: once a week. Assumed the same everywhere
+DUST = 0.03                      # share of the phosphate from land that goes through the clouds as dust. Assumed
 BUOYED = 0.03                    # share of its weight that a body still has under water
 
-HABITATS = ("open water", "vents", "rock", "sunlit water", "land")
+HABITATS = ("open water", "vents", "rock", "sunlit water", "land", "high ground", "clouds")
 
 
 class Chemistry:
-    writes = ("hydrogen_vents", "hydrogen_radiolysis", "chemical_power", "habitats", "returned")
+    writes = ("hydrogen_vents", "hydrogen_radiolysis", "chemical_power", "habitats", "returned", "high_temperature", "high_pressure")
 
     def __init__(self, planet):
         self.planet = planet
@@ -155,7 +162,7 @@ class Chemistry:
         sulphur = SULPHUR_FROM_LAND * aired
         inflow[SULPHATE] = VOLCANIC_SULPHUR * volcanoes
         inflow[PHOSPHATE] = PHOSPHATE_FROM_LAND / VOLCANIC_CO2 * p.draws["sea_floor_phosphate"] * state.floor_weathering
-        ground = self._ground(state, bands, clear, sulphur)
+        dry = self._ground(state, bands, clear, sulphur)
         shore = state.runoff or ([0.0] * COUNT)      # what rivers brought and life on land gave to the air in the last step
         burned = UPLIFT * aired * state.old_carbon
         state.returned = burned + COOKED * state.old_carbon
@@ -191,12 +198,12 @@ class Chemistry:
         shares = (weight[:, None] * spells[:, :, 0]).sum(axis=0)
         lengths = (weight[:, None] * spells[:, :, 0] * spells[:, :, 1]).sum(axis=0) / np.maximum(shares, 1e-12)
         clouds, visible = clouds_by_place(p.star, self.share), float(p.star["sky"].tint(state.time / YEAR)[2])
-        for one in (place, ground):
+        for one in [place] + dry:
             one["spells"] = [[float(a), float(b)] for a, b in zip(shares, lengths)]
             one["light"] = state.sunlight / 4 * VISIBLE * visible * float((clear * self.share * (1 - clouds)).sum() / clear.sum())
             if airs.rich(state):                     # so much air that it dims the light
                 one["light"] /= 1 + 0.07 * airs.scattering(p, state) / EARTH_AIR
-        return [place, ground]
+        return [place] + dry
 
     def _under_hydrogen(self, state, places, years):
         """Air rich in hydrogen shares its gases with the water it touches: the lit sea, or on a warm planet without a sun
@@ -241,21 +248,41 @@ class Chemistry:
         place.update(inflow=inflow, loss=loss)
 
     def _ground(self, state, bands, clear, sulphur):
-        """The land as a home for life. The air above it is that of the last step; what life there changes, the ocean
+        """The land and the clouds as homes for life. The air there is that of the last step; what life there changes, the ocean
         module passes on with the next."""
         p = self.planet
         area = state.land * p.area * float((clear * (clear > 0.5)).mean()) if state.ocean_depth > 0 else 0.0
         warm = float((bands * clear).sum() / clear.sum())
-        inflow, loss = [0.0] * COUNT, [RUNOFF] * COUNT
-        inflow[PHOSPHATE] = PHOSPHATE_FROM_LAND / VOLCANIC_CO2 * (state.weathering - state.floor_weathering)
-        inflow[SULPHATE] = sulphur
-        volume = SOIL * area
+        low, high, _ = heights.heights(p)
+        left, colder = heights.thinner(p, state, high - low, warm)
+        top = np.array([1 - frozen_share(t - colder) for t in bands]) * (clear > 0.5)
+        upper = heights.UPLANDS * state.land * p.area * float((top * (top > 0.5)).mean()) if area else 0.0
+        state.high_temperature, state.high_pressure = (warm - colder, left * state.pressure / 1e5) if state.land > 0 else (0.0, 0.0)
+        over = heights.cloud_height(p, state, warm)
+        aloft, chill = heights.thinner(p, state, over, warm)
+        sky = p.area * float((clear * (clear > 0.5)).mean()) if state.ocean_depth > 0 and state.pressure > 1e3 else 0.0
+        phosphate = PHOSPHATE_FROM_LAND / VOLCANIC_CO2 * (state.weathering - state.floor_weathering)
+        places, whole = [], (1 - heights.UPLANDS) * area + upper
+        for name, ground, held, air, cooler, drains in (("land", (1 - heights.UPLANDS) * area, SOIL, 1.0, 0.0, RUNOFF), ("high ground", upper, THIN_SOIL, left, colder, STEEP * RUNOFF),
+                                                        ("clouds", sky, DROPLETS, aloft, chill, RAINS_OUT)):
+            cloud = name == "clouds"
+            part = (DUST if sky else 0.0) if cloud else (1 - (DUST if sky else 0.0)) * ground / whole if whole else 0.0
+            place = self._air_place(state, name, ground, held, air, warm - cooler, drains, phosphate * part, 0.0 if cloud else sulphur * part)
+            if cloud:
+                place.update(death=RAINS_OUT, falls=over, sinking=0.0, buried=0.0)
+            places.append(place)
+        return places
+
+    def _air_place(self, state, name, area, held, air, warm, drains, phosphate, sulphate):
+        """Somewhere wet with air around it, `air` times as dense as at the sea."""
+        inflow, loss, volume = [0.0] * COUNT, [drains] * COUNT, held * area
+        inflow[PHOSPHATE], inflow[SULPHATE] = phosphate, sulphate
         for c in (HYDROGEN, METHANE, OXYGEN, CARBON_DIOXIDE):
             loss[c] = AIRED
-        inflow[OXYGEN] = AIRED * volume * DISSOLVES[OXYGEN] * max(0.0, state.oxygen)
-        inflow[CARBON_DIOXIDE] = AIRED * volume * 40.0 * state.co2
-        place = self._place("land", warm, volume, 0.0, inflow)
-        place.update(loss=loss, lit_area=area, sinking=ADRIFT, buried=PEAT, death=TURNOVER, dry=DRY, weight=p.gravity,
+        inflow[OXYGEN] = AIRED * volume * DISSOLVES[OXYGEN] * air * max(0.0, state.oxygen)
+        inflow[CARBON_DIOXIDE] = AIRED * volume * 40.0 * air * state.co2
+        place = self._place(name, warm, volume, 0.0, inflow)
+        place.update(loss=loss, lit_area=area, sinking=ADRIFT, buried=PEAT, death=TURNOVER, dry=DRY, weight=self.planet.gravity, thick=heights.density(state, warm, air),
                      glare=1 / (1 + max(0.0, state.oxygen) / SHIELD), joined=True)
         return place
 

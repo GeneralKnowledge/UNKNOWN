@@ -72,6 +72,8 @@ class WorldState:
     co2: float = q("bar", "modelled", "Carbon dioxide in the air, with any that lies frozen")
     outgassing: float = q("mol/yr", "modelled", "Carbon dioxide from volcanoes")
     land: float = q("", "modelled", "Share of the surface above water")
+    high_temperature: float = q("K", "modelled", "Mean temperature of the high ground, the highest fifth of the land; 0 without land")
+    high_pressure: float = q("bar", "modelled", "Pressure of the air on the high ground")
     floor_weathering: float = q("mol/yr", "modelled", "The part of weathering done by the sea floor")
     weathering: float = q("mol/yr", "modelled", "Carbon dioxide turned into rock")
     oxygen: float = q("bar", "speculative", "Oxygen in the air")

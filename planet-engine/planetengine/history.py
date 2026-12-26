@@ -1,6 +1,7 @@
 """Planetary History: notices turning points by comparing the state before and after each step."""
 
 from .constants import MYR
+from .life import ecology
 from .life.genome import MAX_REACTIONS, body, light_text, reaction_text
 
 
@@ -16,6 +17,8 @@ SIZES = ((1e-3, "visible", "The first body large enough to see, a millimetre acr
          (0.1, "handful", "The first body ten centimetres across"), (1.0, "metre", "The first body a metre across"))
 VISIBLE = SIZES[0][0]
 LAND = 4          # index of the land among the habitats
+DRY = (LAND, 5)   # with the high ground
+CLOUDS = 6
 COMMON = 1e4      # mol of carbon, enough of a species or a habitat's life to be worth noting
 
 
@@ -207,7 +210,7 @@ class Historian:
         for one in new.lineages:
             if sum(one["biomass"]) < COMMON or not one["thrives"]:
                 continue
-            self._bodies(one, before.get(one["id"]) or before.get(one["parent"]), once)
+            self._bodies(one, before.get(one["id"]) or before.get(one["parent"]), once, new)
             light, pair = main_light(one), main_reaction(one)
             if light and one["hunting"] < sum(one["energy"]):
                 once("light", "The first species to live on sunlight", one)
@@ -224,10 +227,10 @@ class Historian:
         for index, place in enumerate(h["name"] for h in new.habitats):
             before, after = living_in(old, index), living_in(new, index)
             if after >= COMMON and "life" in self.seen and index != 1:
-                once(f"settles {place}", f"Life settles {'on' if index == LAND else 'in'} the {place}",
+                once(f"settles {place}", f"Life settles {'on' if index in DRY else 'in'} the {place}",
                      max(new.lineages, key=lambda one: one["biomass"][index]))
             if new.lineages and before > 0 and after == 0 and f"settles {place}" in self.seen | {"settles vents"}:
-                once(f"leaves {place}", f"Life dies out {'on' if index == LAND else 'in'} the {place}")
+                once(f"leaves {place}", f"Life dies out {'on' if index in DRY else 'in'} the {place}")
         if old.lineages and not new.lineages:
             home = max(range(len(old.habitats)), key=lambda index: living_in(old, index))
             out.append(("life ends", f"The last living things die in the {old.habitats[home]['name']}"))
@@ -236,7 +239,7 @@ class Historian:
             out.append(("life again", "Life starts again from a new first cell"))
 
     @staticmethod
-    def _bodies(one, earlier, once):
+    def _bodies(one, earlier, once, state):
         """Turning points in size, and large bodies that change between water and land."""
         shape, home = body(one["genome"]), home_of(one)
         across = 2 * shape["body_radius"]
@@ -245,11 +248,18 @@ class Historian:
         for size, kind, text in SIZES:
             if across >= size and shape["cells"] >= 1000:
                 once(kind, text, one)
+        place = state.habitats[home]
+        if across > 2 * ecology.FILM and shape["wings"] and place.get("thick"):
+            traits = ecology.arrays([one["genome"]])[2]
+            if ecology.aloft(traits, 0, place["weight"], place["thick"])[0] > 0.5:
+                once("flight", "The first body that flies", one)
+                if home == CLOUDS:
+                    once("never lands", "A creature that lives in the air and never lands", one)
         if across < VISIBLE or shape["cells"] < 1000:
             return
-        if home == LAND:
+        if home in DRY:
             once("land bodies", "The first body on land that is large enough to see", one)
         if one["hunting"] > sum(one["energy"]):
             once("large hunters", "The first hunter large enough to see", one)
-        if earlier and home_of(earlier) == LAND != home:
+        if earlier and home_of(earlier) in DRY and home < LAND:
             once("back to sea", "A land creature's descendants return to the water", one)

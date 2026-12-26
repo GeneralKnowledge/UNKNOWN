@@ -24,6 +24,8 @@ MEANS = [
     (r"desert|\bdry\b|little water|small seas", {"hydrosphere": {"ocean_depth_km": 0.5}}, "Dry is read as water 0.5 km deep if spread evenly"),
     (r"\bice\b|\bicy\b|frozen|cold", {"orbit": {"stellar_distance": 2.5}}, "Cold is read as 2.5 times Earth's distance from a sun like ours"),
     (r"\bhot\b(?! rock| interior)|scorch|close to (its|the|a) (sun|star)", {"orbit": {"stellar_distance": 0.85}}, "Hot is read as 0.85 of Earth's distance from its sun"),
+    (r"mountain|rugged|steep|\bpeaks?\b", {"physical": {"relief": 2.5}}, "Mountains are read as land 2.5 times as rugged as Earth's"),
+    (r"\bflat\b|\bplains?\b", {"physical": {"relief": 0.3}}, "Flat is read as land 0.3 times as rugged as Earth's"),
     (r"moon of|\bmoon\b|\btidal\b(?! lock)|kneaded", {"orbit": {"type": "star", "moon_of": {"mass_jupiter": 1.0, "distance_km": 1200000, "eccentricity": [0.003, 0.08], "cycle_years": 3e8}}},
      "A moon is read as one that circles a planet like Jupiter at 1.2 million km, on an orbit that is uneven by up to 8%"),
     (r"short.?lived star|bright star|heavy star", {"orbit": {"star_mass": 1.3, "stellar_distance": 1.8}}, "A bright star is read as 1.3 times our sun's mass"),
@@ -40,9 +42,6 @@ MEANS = [
     (r"loses? (its|the) (star|sun)|ejected|(star|sun) (is|gets) lost", {"orbit": {"star_leaves_after_years": 2.5e9}}, "The star is taken to be lost after 2.5 billion years"),
 ]
 # What is asked for now and then, and what it needs first.
-NOT_YET = [
-    (r"mountain|flying|flight", "mountain-world"),
-]
 # Air that keeps heat in by itself: without a star it takes hundreds of bar of hydrogen, with one far less.
 BLANKET = r"hydrogen|insulating"
 IN_THE_DARK = ({"atmosphere": {"pressure_bar": 500.0, "hydrogen": 0.95, "carbon_dioxide": 0.01}}, "Air that holds heat in without a star is read as 500 bar, nearly all hydrogen")
@@ -65,8 +64,8 @@ def understand(words):
         settings, note = IN_THE_DARK if spec["orbit"]["type"] == "rogue" else UNDER_A_SUN
         spec = scenarios.merged(spec, settings)
         assumed = [line for line in assumed if not line.startswith("Thick air")] + [note]
-    known = scenarios.load_all()
-    not_yet += [f"{known[name]['name']}: needs {known[name]['waits_for'][0].lower()}{known[name]['waits_for'][1:]}" for pattern, name in NOT_YET if re.search(pattern, said)]
+    if re.search(r"\bfly|flying|flight|wings", said):
+        assumed.append("Whether anything flies is up to evolution. Thick air and low gravity make it easier" + ("" if re.search(r"gravity|thick|dense", said) else "; this planet was not given either"))
     if not assumed:
         return {"spec": None, "assumed": [], "not_yet": not_yet, "refused": "none of these words match a setting; try sun, air, gravity, water, ice, moon or volcanoes"}
     if not re.search(r"land|water|ocean|sea|island|desert|dry", said):

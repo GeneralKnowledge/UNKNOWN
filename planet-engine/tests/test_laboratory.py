@@ -88,7 +88,8 @@ def test_a_request_in_words_becomes_a_planet_and_says_what_it_assumed():
     assert answer["spec"]["orbit"] == {"type": "rogue"} and answer["spec"]["atmosphere"]["pressure_bar"] == 500 and answer["refused"] is None
     assert answer["spec"]["atmosphere"]["hydrogen"] == 0.95 and not answer["not_yet"] and len(answer["assumed"]) >= 3
     assert request.understand("something purple")["spec"] is None
-    assert any("mountain" in line.lower() for line in request.understand("a mountain planet")["not_yet"])
+    peaks = request.understand("a mountain planet where things fly")
+    assert peaks["spec"]["physical"]["relief"] > 2 and any("up to evolution" in line for line in peaks["assumed"])
     twins = request.understand("two planets side by side with asteroid impacts")
     assert twins["refused"] is None and twins["spec"]["neighbour"] and twins["spec"]["orbit"]["impacts"]
     three = request.understand("a planet with three suns")

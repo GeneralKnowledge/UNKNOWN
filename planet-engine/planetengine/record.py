@@ -4,18 +4,19 @@ import copy
 
 import numpy as np
 
-from . import __version__, planet
+from . import __version__, heights, planet
 from .constants import YEAR
 from .engine import Simulation
 from .history import home_of, main_reaction
 from .life import chemicals
+from .life.ecology import aloft, arrays
 from .life.genome import KINDS, MAX_REACTIONS, body
 from .modules.chemistry import HABITATS
 from .state import describe
 
 FIELDS = ["ice_thickness", "ocean_depth", "deep_ice", "surface_temperature", "heat_flux",
           "mantle_temperature", "chemical_power", "ocean_temperature", "lithosphere", "melt_rate"]
-SUNLIT = ["sunlight", "ice_cover", "co2", "coldest", "warmest", "oxygen", "methane"]
+SUNLIT = ["sunlight", "ice_cover", "co2", "coldest", "warmest", "oxygen", "methane", "high_temperature", "high_pressure"]
 MOON = ["openings", "eccentricity", "tidal_flux"]
 SAMPLES = 300
 TREE = 40                 # species drawn in the family tree
@@ -59,7 +60,7 @@ def record(world, run):
         "mass": world.spec["physical"]["mass_earth"],
         "radius_km": round(world.radius / 1e3), "core_km": round(world.core_radius / 1e3),
         "gravity": round(world.gravity / 9.82, 2),
-        "land": short(max(0.0, 1 - world.water / (3.8e6 / (world.gravity / 9.82)))),
+        "land": short(max(0.0, 1 - world.water / heights.covers(world))), "heights": [round(x) for x in heights.heights(world)],
         "giant": giant(world), "sun_size": short(0.533 * world.star["mass"] ** 0.8 / world.star["distance"]) if world.star else None,
         "sky": {**world.star["sky"].describe(), "facing": world.star["facing"], "day": short(world.star["day"])} if world.star else None, "spec": world.spec,
         "events": [[short(years, 5), kind, text] for years, kind, text in run.events],
@@ -72,7 +73,13 @@ def species(one):
             "peak": short(one["peak"]), "home": one["home"] if "home" in one else home_of(one)}
 
 
-def form(one):
+def flies(one, sample):
+    """How well a species flies where it lives, from 0 to 1."""
+    place = sample["habitats"][one["home"] if "home" in one else home_of(one)]
+    return aloft(arrays([one["genome"]])[2], 0, place["weight"], place["thick"])[0] if place.get("thick") else 0.0
+
+
+def form(one, sample):
     """The body of a species as it is at one moment: what the viewer draws."""
     genome, measures = one["genome"], body(one["genome"])
     reactions = {}
@@ -84,7 +91,8 @@ def form(one):
     lights = [[p["donor"], p["stages"], short(p["amount"]), short(max(0.0, e) / gained)] for p, e in zip(
         [p for p in genome["parts"] if p["kind"] == "light"], one["energy"][MAX_REACTIONS:])]
     main = main_reaction(one)
-    return {
+    winged = {"flies": short(flies(one, sample))} if measures["wings"] else {}
+    return winged | {
         "radius": short(genome["radius"]), "cells": short(measures["cells"]), "size": short(2 * measures["body_radius"]),
         "long": short(measures["long"]), "speed": short(measures["speed"]), "lights": lights,
         "suits": round(genome["suits"] - 273.15),
@@ -102,9 +110,9 @@ def life(run):
     known, weight = {one["id"]: one for one in end["fossils"] + end["lineages"]}, {}
     forms = {}
 
-    def shape(one):
+    def shape(one, sample=end):
         """Number of this species' form, a new one when its parts or its size have changed."""
-        now, seen = form(one), forms.setdefault(one["id"], [])
+        now, seen = form(one, sample), forms.setdefault(one["id"], [])
         if not seen or set(now["parts"]) != set(seen[-1]["parts"]) or not 0.6 < now["size"] / seen[-1]["size"] < 1.6:
             seen.append(now)
         return len(seen) - 1
@@ -125,7 +133,7 @@ def life(run):
             large = max(here, key=lambda x: body(alive[x[1]]["genome"])["body_radius"], default=None)
             listed = here[:LISTED] + [large] * (large is not None and large not in here[:LISTED])
             moments[-1].append([short(sum(x for x, _ in here)), len(here),
-                                [[i, short(x, 2), shape(alive[i])] for x, i in listed],
+                                [[i, short(x, 2), shape(alive[i], sample)] for x, i in listed],
                                 short(stock[0] / sample["habitats"][index]["volume"])
                                 if sample["habitats"][index]["volume"] > 0 else None])
     # The species that made up most of the living matter somewhere for longest, the best hunters and bodies, and the living.
@@ -147,7 +155,7 @@ def life(run):
         turns[kind] = [one["id"], shape(one), HABITATS.index(place) if place in HABITATS else home_of(one)]
     listed = chosen | {one["id"] for one in run.actors.values()} | {i for moment in moments for place in moment for i, *_ in place[2]}
     return {"count": end["next_species"] - 1, "tree": [[i, parent[i]] for i in sorted(chosen)], "moments": moments,
-            "turns": turns, "species": {i: {**species(known[i]), "forms": forms.get(i) or [form(known[i])]} for i in sorted(listed)}}
+            "turns": turns, "species": {i: {**species(known[i]), "forms": forms.get(i) or [form(known[i], end)]} for i in sorted(listed)}}
 
 
 def about(world):

@@ -8,9 +8,9 @@ const nth = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd
 const label = (w) => `World ${String(w.id).padStart(2, '0')}`;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const TURNS = { life: 'Life starts', light: 'Feeds on light', 'light 5': 'Splits water', oxygen: 'Oxygen in the air', hunters: 'Hunters', visible: 'Large enough to see', metre: 'A metre across',
-  'settles land': 'Life on land', 'land bodies': 'Creatures on land', 'back to sea': 'Back to the water', 'life ends': 'Life dies out', 'life again': 'Life starts again', snowball: 'Freezes over',
+  'settles land': 'Life on land', 'land bodies': 'Creatures on land', 'settles high ground': 'Life in the mountains', 'settles clouds': 'Life in the clouds', flight: 'First flight', 'never lands': 'A creature that never lands', 'back to sea': 'Back to the water', 'life ends': 'Life dies out', 'life again': 'Life starts again', snowball: 'Freezes over',
   'snowball ends': 'Thaws', openings: 'Windows in the ice', sealed: 'Sea floor sealed by ice', frozen: 'Sea frozen solid', steam: 'Seas boil', 'impact deadly': 'A rock ends many species', strangers: 'Strangers from another world', seeded: 'Life from another world', takeover: 'Another tree of life leads' };
-const OF_LIFE = new Set(['life', 'light', 'light 5', 'oxygen', 'hunters', 'visible', 'metre', 'settles land', 'land bodies', 'back to sea', 'life again', 'strangers', 'seeded', 'takeover']);
+const OF_LIFE = new Set(['life', 'light', 'light 5', 'oxygen', 'hunters', 'visible', 'metre', 'settles land', 'land bodies', 'flight', 'settles clouds', 'back to sea', 'life again', 'strangers', 'seeded', 'takeover']);
 
 // A planet as seen from afar at one moment.
 function paint(canvas, world, t, px) {

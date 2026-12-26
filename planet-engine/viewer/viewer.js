@@ -127,6 +127,7 @@ async function start(place, mine = null, from = null) {
       ['Oxygen', gas(v('oxygen'))],
       [world.sky?.stars.length > 1 ? 'Light of all its stars, Earth now = 100' : 'Sunlight, Earth now = 100', lost ? 'none, the star is gone' : `${Math.round(v('sunlight') / 13.61)}`],
       ['Ocean', ocean < 1 ? (v('surface_temperature') > 360 ? 'boiled away' : 'none') : `${km(ocean)} deep`],
+      ...v('high_temperature') && world.heights ? [['Highest peaks', km(world.heights[2])], ['On its high ground', `${Math.round(v('high_temperature') - 273.15)} °C, ${gas(v('high_pressure'))} of air`]] : [],
       ['Heat from below', `${trim(v('heat_flux') * 1000, 0)} mW/m²`],
       ...v('ice_cover') > 0.99 ? [['Ice shell', km(ice)], ['Open to the light', v('openings') > 0 ? `1 part in ${Math.round(Number((1 / v('openings')).toPrecision(1))).toLocaleString('en')}` : 'nowhere']] : [],
       ...world.giant ? [['Unevenness of its orbit', `${(v('eccentricity') * 100).toFixed(1)}%`], ['Heat from being kneaded', `${trim(v('tidal_flux') * 1000, 0)} mW/m²`]] : [],
@@ -213,7 +214,7 @@ async function start(place, mine = null, from = null) {
   const suns = (sky) => sky?.stars.map((star, i) => ({ mass: star.mass, near: !!star.near, wide: 0.533 * star.mass ** 0.8 / (i === 0 || star.near ? sky.distance : star.separation) }));
   const airAt = (t) => {
     const v = at(t), temperature = v('surface_temperature');
-    return SUN && v('sunlight') > 0 ? { sun: true, suns: suns(world.sky), co2: v('co2'), oxygen: v('oxygen'), methane: v('methane'), temperature, cold: v('ice_cover') > 0.9, giant: world.giant?.wide, sun_size: world.sun_size } : { sun: false, co2: 0, oxygen: 0, methane: 0, temperature, cold: v('ice_thickness') > 1 };
+    return SUN && v('sunlight') > 0 ? { sun: true, high: F.high_temperature == null ? 300 : v('high_temperature'), suns: suns(world.sky), co2: v('co2'), oxygen: v('oxygen'), methane: v('methane'), temperature, cold: v('ice_cover') > 0.9, giant: world.giant?.wide, sun_size: world.sun_size } : { sun: false, co2: 0, oxygen: 0, methane: 0, temperature, cold: v('ice_thickness') > 1 };
   };
   const life = createLife(data, (t) => { stop(true); now = t; drawNow(); }, airAt);
   function drawColumn() {
@@ -387,7 +388,7 @@ async function start(place, mine = null, from = null) {
     const rows = [...SUN ? [['It learned to feed on light', e.light], ['It split water, which makes oxygen', e['light 5']], ['Oxygen passed 1% of ours', e.oxygen], ['It settled on land', e['settles land']]]
       : [['It spread into the rock', e['settles rock']], ['It lived in the open ocean', e['settles open water']]],
     ['Hunters appeared', e.hunters], ['Bodies of eight cells or more', e.bodies], ['Creatures large enough to see', e.visible], ['Large hunters', e['large hunters']],
-    ...SUN ? [['Creatures on land', e['land bodies']], ['Land creatures returned to the water', e['back to sea']]] : []];
+    ...SUN ? [['Creatures on land', e['land bodies']], ['Life settled the mountains', e['settles high ground']], ['Life settled the clouds', e['settles clouds']], ['The first to fly', e.flight], ['Land creatures returned to the water', e['back to sea']]] : []];
     $('lifeCounts').replaceChildren(...rows.map(([k, n]) => { const d = el('div'); d.append(el('dt', k), el('dd', share(n || 0))); return d; }));
     $('lifePull').append(...bars(Object.entries(s.life_influence).filter(([, v]) => Math.abs(v) > 2.6 / Math.sqrt(s.count)).map(([k, v]) => [PULLS[k], Math.abs(v)]).sort((a, b) => b[1] - a[1]).slice(0, 3)));
   }

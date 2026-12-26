@@ -20,7 +20,7 @@ export const feeding = [
 // Turning points worth a chapter, with a short name. Those that never happened in a run are left out.
 const CHAPTERS = {
   life: 'First life', light: 'Feeding on light', 'light 5': 'Splitting water with light', 'settles rock': 'Into the rock', 'settles land': 'Onto the land', hunters: 'The first hunter',
-  bodies: 'Cells stay together', visible: 'Big enough to see', 'land bodies': 'A creature on land', 'large hunters': 'A large hunter', 'back to sea': 'Back to the water',
+  bodies: 'Cells stay together', visible: 'Big enough to see', 'land bodies': 'A creature on land', 'large hunters': 'A large hunter', 'back to sea': 'Back to the water', 'settles high ground': 'Up into the mountains', 'settles clouds': 'Into the clouds', flight: 'The first to fly', 'never lands': 'It never lands',
   strangers: 'Strangers from another world', seeded: 'Life from another world', takeover: 'Another tree of life leads',
   centimetre: 'A centimetre across', handful: 'Ten centimetres', metre: 'A metre across' };
 const BREATHED = { 'carbon dioxide': 'Breathing carbon dioxide', sulphate: 'Breathing sulphate', oxygen: 'Breathing oxygen' };
@@ -91,7 +91,7 @@ export function createLife(about, goTo, airAt) {
     const words = [air.temperature > 360 ? 'far too hot' : `${Math.round(air.temperature - 273.15)} °C at the surface`];
     if (air.sun) { words.push(air.oxygen < 2e-6 ? 'no oxygen in the air' : air.oxygen < 1e-3 ? `${Math.round(air.oxygen * 1e6)} ppm of oxygen in the air` : `${Number(air.oxygen.toPrecision(2))} bar of oxygen in the air`); if (air.cold) words.push('ice everywhere'); } else words.push('no light');
     $('sceneText').replaceChildren(el('strong', `${PLACES[place]}, ${years(time)} years`), el('span', words.join(', ')));
-    $('sceneNote').textContent = lead ? `${(now[1] || list.length) === 1 ? 'One species lives' : `${now[1] || list.length} species live`} here${list.length > 1 ? '. All are drawn at their true size beside each other' : ''}.` : now[3] == null && place === 4 ? 'There is no bare ground at this moment.' : now[3] == null && place ? 'This place does not exist at this moment.' : 'Nothing lives here at this moment.';
+    $('sceneNote').textContent = lead ? `${(now[1] || list.length) === 1 ? 'One species lives' : `${now[1] || list.length} species live`} here${list.length > 1 ? '. All are drawn at their true size beside each other' : ''}.` : now[3] == null && place >= LAND && place < 6 ? 'There is no bare ground at this moment.' : now[3] == null && place ? 'This place does not exist at this moment.' : 'Nothing lives here at this moment.';
     $('spots').replaceChildren(...life.moments[moment].map((h, i) => {
       const b = el('button', PLACES[i]);
       b.append(el('i', h[1] ? `${h[1]} species` : 'empty'));
@@ -104,7 +104,7 @@ export function createLife(about, goTo, airAt) {
       b.append(c, el('span', length(reach(f))));
       b.setAttribute('aria-pressed', id === chosen); b.setAttribute('aria-label', `Species ${id}, ${length(reach(f))}`);
       b.onclick = () => { stop(); choose(id); };
-      requestAnimationFrame(() => portrait(c, f, id, place === LAND));
+      requestAnimationFrame(() => portrait(c, f, id, place >= LAND));
       return b;
     }));
   }
@@ -118,10 +118,10 @@ export function createLife(about, goTo, airAt) {
     if (f.hunting > 0.005) rows.push(['Swallowing others', share(f.hunting)]);
     rows.push(['Length', length(reach(f))], ['Cells', f.cells < 1.5 ? 'one' : count(f.cells)]);
     if (f.cells > 1.5) rows.push(['Each cell', `${length(f.radius * 2)} across`]);
-    if (f.speed > 1e-6) rows.push(['Speed', `${length(f.speed)} a second`]);
+    if (f.speed > 1e-6) rows.push(['Average speed', `${length(f.speed)} a second`]);
     if (s.tree && new Set(Object.values(life.species).map((x) => x.tree)).size > 1) rows.push(['Tree of life', s.tree]);
     rows.push(['Works best at', `${f.suits} °C`], ['Lived', `${years(s.born)} to ${s.died == null ? 'the end' : years(s.died)}`], ['Most alive at once', mass(s.peak)]);
-    const words = { mouth: 'a mouth', sensor: 'senses', armour: 'armour', folds: s.home === LAND || place === LAND ? 'folds to breathe with' : 'gills', frame: 'a stiff frame', skin: 'a tight skin', rest: 'a way to sleep through the dark', swimmer: 'something to move with', intake: 'pores that take food in' };
+    const words = { mouth: 'a mouth', sensor: 'senses', armour: 'armour', folds: s.home >= LAND || place >= LAND ? 'folds to breathe with' : 'gills', frame: 'a stiff frame', skin: 'a tight skin', rest: 'a way to sleep through the dark', swimmer: 'something to move with', intake: 'pores that take food in', wings: f.flies > 0.5 ? 'wings that carry it' : 'flaps that do not lift it' };
     const has = Object.keys(words).filter((k) => f.parts[k]).map((k) => words[k]);
     if (f.lights.length) has.unshift('pigments');
     const dl = el('dl');
@@ -174,7 +174,7 @@ export function createLife(about, goTo, airAt) {
         const b = el('button'), picture = el('canvas');
         b.append(picture, el('strong', c.title), el('span', `${years(c.t)} years`));
         b.onclick = () => { stop(); open(i); };
-        requestAnimationFrame(() => portrait(picture, life.species[c.id].forms[c.form], c.id, c.place === LAND));
+        requestAnimationFrame(() => portrait(picture, life.species[c.id].forms[c.form], c.id, c.place >= LAND));
         return b;
       }));
       $('tell').onclick = () => (story ? stop() : tell(chapter < 0 || chapter === chapters.length - 1 ? 0 : chapter));

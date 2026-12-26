@@ -6,10 +6,10 @@ Everything here is read from the record of the run. Nothing is judged: that need
 import copy
 import math
 
-from planetengine import planet, record
+from planetengine import heights, planet, record
 from planetengine.constants import YEAR
 from planetengine.engine import Simulation
-from planetengine.history import COMMON, LAND, home_of
+from planetengine.history import COMMON, DRY, home_of
 from planetengine.life import chemicals
 from planetengine.life.genome import KINDS, MAX_REACTIONS, body, donor_name, plan
 
@@ -17,7 +17,7 @@ VISIBLE = 1e-3          # m
 FEEDING = [f"{d}>{a}" for d in range(len(chemicals.DONORS)) for a in range(len(chemicals.ACCEPTORS))]
 LIGHT = [f"light {d}" for d in range(len(chemicals.DONORS))]
 WAYS = FEEDING + LIGHT + ["hunting"]
-PLACES = 5
+PLACES = 7
 
 
 def way_text(way):
@@ -102,7 +102,7 @@ def _has(kind):
 
 GAINS = {"catching light": _has("light"), "having a mouth": _has("mouth"), "having a skin": _has("skin"),
          "a body large enough to see": lambda one, home: 2 * body(one["genome"])["body_radius"] >= VISIBLE,
-         "life on land": lambda one, home: home == LAND}
+         "life on land": lambda one, home: home in DRY}
 
 
 def digest(world, run):
@@ -201,6 +201,7 @@ def facts(world, run, events, living):
         "no land": bool(world.star) and run.samples[0]["land"] <= 0, "mostly land": run.samples[0]["land"] > 0.6,
         "long ice": iced > 1.5e9, "many freezes": len(events.get("snowball", [])) >= 3, "boiled": has("steam"),
         "sea froze solid": has("frozen"), "sea cut off from rock": has("sealed"), "kneaded": has("kneaded"), "windows in the ice": has("openings"),
+        "towering mountains": heights.heights(world)[2] > 2e4 and world.relief > 1.5 and run.samples[0]["land"] > 0,
         "life": alive, "struck by a giant": has("impact deadly", "impact", "impact early") and any(s >= 300 for s in giants),
     }
     out["warm without a star"] = sum(b - a for a, b, s in zip(years, years[1:], run.samples) if s["sunlight"] == 0 and s["hydrogen"] and s["ocean_depth"] and not s["ice_mass"]) > 1e8
@@ -214,7 +215,7 @@ def facts(world, run, events, living):
             "two trees": together > 1e8, "strangers took over": has("strangers") and has("takeover"),
             "light": has("light"), "splits water": has("light 5"), "oxygen": has("oxygen"), "much oxygen": has("oxygen half"),
             "hunters": has("hunters"), "large hunters": has("large hunters"), "visible": has("visible"), "ten centimetres": has("handful"), "a metre": has("metre"),
-            "on land": has("settles land"), "bodies on land": has("land bodies"), "back to sea": has("back to sea"),
+            "on land": has("settles land"), "bodies on land": has("land bodies"), "back to sea": has("back to sea"), "high up": has("settles high ground"), "in the clouds": has("settles clouds"), "flies": has("flight"), "never lands": has("never lands"),
             "in the rock": has("settles rock"), "died out": has("life ends"), "started again": has("life again"), "alive at the end": living[-1] > 0,
             "few species": max(living) <= 4, "breathes oxygen": any(k.startswith("feeds ") and k.endswith("oxygen") for k in events),
         }

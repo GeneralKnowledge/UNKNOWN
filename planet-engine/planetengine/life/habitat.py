@@ -24,6 +24,8 @@ class Habitat:
     glare: float = 0.0       # harsh ultraviolet light, 1 with nothing in the air to stop it
     weight: float = 0.3      # m/s2, what is left of gravity after buoyancy
     spells: list = None      # rhythms of darkness: (share of the time that is dark, length of one dark spell in years)
+    thick: float = 0.0       # kg/m3 of the air around, 0 under water
+    falls: float = 0.0       # m of air below; 0 where there is ground or water to rest on
     joined: bool = False     # life can be carried here from open water although no water flows back
 
     def __post_init__(self):

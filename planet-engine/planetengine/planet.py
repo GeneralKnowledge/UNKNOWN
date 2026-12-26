@@ -13,7 +13,7 @@ from .sky import Impossible, Sky
 KNOWN = {
     "name": None,
     "description": None,
-    "physical": {"mass_earth", "radius_earth", "surface_gravity", "magnetic_field"},
+    "physical": {"mass_earth", "radius_earth", "surface_gravity", "relief", "magnetic_field"},
     "orbit": {"type", "stellar_distance", "orbital_period", "surface_temperature", "star_mass", "star_age",
               "axial_tilt", "day_hours", "moon_of", "eccentricity", "second_star", "third_star", "star_leaves_after_years",
               "one_face", "impacts"},
@@ -85,6 +85,7 @@ class Planet:
     life: dict
     star: dict | None = None
     host: dict | None = None
+    relief: float = 1.0              # how mountainous it is, times Earth; gravity comes on top of that
     impacts: float = 0.0             # rocks from space, times what Earth gets
     neighbour: object = None         # another planet that stones can reach, run side by side with this one
     link: dict | None = None         # how well stones pass between the two, and from when
@@ -210,6 +211,9 @@ def build(spec, seed="from file"):
     if claimed is not None and abs(claimed / gravity - 1) > 0.05:
         raise PlanetError(f"surface_gravity {claimed} does not fit: mass {mass} and radius {radius} "
                           f"give {gravity:.2f} times Earth's")
+    relief = float(physical.get("relief", 1.0))
+    if not 0.05 <= relief <= 3:
+        raise PlanetError("physical.relief must lie between 0.05 and 3 times Earth's")
     if not 0.85 < radius / expected < 1.15:
         raise PlanetError(f"a rock-and-iron planet of {mass} Earth masses has a radius near "
                           f"{expected:.2f} Earth radii, not {radius}")
@@ -284,6 +288,6 @@ def build(spec, seed="from file"):
         salinity=float(hydro.get("salinity", 35.0)),
         duration_years=float(simulation.get("duration_years", 4.5e9)),
         seed=chosen, luck=simulation.get("evolution_seed", chosen), draws=draws, star=star, host=host,
-        impacts=impacts, neighbour=neighbour, link=link,
+        relief=relief, impacts=impacts, neighbour=neighbour, link=link,
         life={"origin": bool(biology.get("abiogenesis_enabled")), "present": bool(biology.get("initial_life")),
               "evolves": bool(biology.get("evolution_enabled")), "several": bool(biology.get("several_origins"))}, notes=notes, spec=spec)

@@ -1,3 +1,8 @@
 name: The mountain world
 question: Low gravity, thick air and enormous mountains. How far does flight go?
-waits_for: Land with height, air as a place to live, and bodies that can fly
+planet:
+  physical: {mass_earth: {from: 0.12, to: 0.5, log: true}, relief: {from: 1.5, to: 3}}
+  orbit: {type: star, impacts: {from: 0.3, to: 10, log: true}, star_mass: {from: 0.7, to: 1.1}, stellar_distance: {from: 0.8, to: 1.25}, axial_tilt: {from: 0, to: 40}}
+  interior: {tectonic_activity: high, radiogenic_heat: {from: 0.8, to: 2.5, log: true}}
+  atmosphere: {pressure_bar: {from: 2, to: 12, log: true}, carbon_dioxide: {from: 0.05, to: 0.5}}
+  hydrosphere: {ocean_depth_km: {from: 3, to: 9}}

@@ -27,13 +27,13 @@ SIGNALS = {
 }
 PER_SIGNAL = 3          # finds to report for each signal
 ALIKE = 8               # planets to compare a planet with
-PLACE = ["the open water", "the vents", "the cracks in the rock", "the sunlit water", "the land"]
-IN = ["in the open water", "at the vents", "in cracks of the rock", "in the sunlit water", "on land"]
+PLACE = ["the open water", "the vents", "the cracks in the rock", "the sunlit water", "the land", "the high ground", "the clouds"]
+IN = ["in the open water", "at the vents", "in cracks of the rock", "in the sunlit water", "on land", "on high ground", "in the clouds"]
 
 # Facts in words: when true, when false. Those without a second text say nothing when they are absent.
 WORDS = {
     "no star": ("it has no star", None), "low gravity": ("gravity is low", None), "high gravity": ("gravity is high", None),
-    "no land": ("there is no land at all", None), "mostly land": ("most of it is dry land", None),
+    "no land": ("there is no land at all", None), "mostly land": ("most of it is dry land", None), "towering mountains": ("its mountains stand over 20 km high", None),
     "long ice": ("ice covered all of it for over 1.5 billion years", None), "many freezes": ("it froze over three times or more", None),
     "boiled": ("its seas boiled", None), "sea froze solid": ("its sea froze solid", None),
     "sea cut off from rock": ("dense ice cut its sea off from the rock", None), "kneaded": ("tides heat it more than radioactivity does", None),
@@ -48,15 +48,18 @@ WORDS = {
     "hunters": ("hunters appeared", "nothing ever hunted"), "large hunters": ("hunters grew large enough to see", None),
     "visible": ("bodies grew large enough to see", "nothing ever grew large enough to see"), "ten centimetres": ("a body reached ten centimetres", None),
     "a metre": ("a body reached a metre", None), "on land": ("life settled on land", None), "bodies on land": ("visible creatures lived on land", None),
+    "high up": ("life settled the high ground", None), "in the clouds": ("life settled the clouds", None),
+    "flies": ("bodies took to the air", None), "never lands": ("a creature lived in the air and never landed", None),
     "back to sea": ("land creatures went back to the water", None), "in the rock": (None, "nothing ever settled in the rock"),
     "died out": ("all life died out at some point", None), "started again": ("life started a second time from nothing", None), "alive at the end": ("something is alive at the end", None),
     "few species": ("there were never more than four species at once", None), "breathes oxygen": ("life learned to breathe oxygen", None),
 }
-PLANET = {"no star", "low gravity", "high gravity", "no land", "mostly land", "long ice", "many freezes", "boiled", "sea froze solid",
+PLANET = {"no star", "low gravity", "high gravity", "no land", "mostly land", "towering mountains", "long ice", "many freezes", "boiled", "sea froze solid",
           "sea cut off from rock", "kneaded", "windows in the ice", "struck by a giant", "warm without a star", "lost its hydrogen"}
 # The event behind a fact, so that a find can point at its moment.
 MOMENT = {"light": "light", "splits water": "light 5", "oxygen": "oxygen", "much oxygen": "oxygen half", "hunters": "hunters", "large hunters": "large hunters",
           "visible": "visible", "ten centimetres": "handful", "a metre": "metre", "on land": "settles land", "bodies on land": "land bodies",
+          "high up": "settles high ground", "in the clouds": "settles clouds", "flies": "flight", "never lands": "never lands",
           "back to sea": "back to sea", "died out": "life ends", "started again": "life again", "windows in the ice": "openings", "emptied by a rock": "impact deadly", "lost its hydrogen": "hydrogen gone", "ate its air": "hydrogen eaten", "life from next door": "seeded", "strangers": "strangers",
           "two trees": "strangers", "strangers took over": "takeover"}
 
