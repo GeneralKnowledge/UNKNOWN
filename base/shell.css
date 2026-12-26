@@ -33,3 +33,5 @@ body:not(.play) #hint,body:not(.play) .hud,.held .hud{display:none}
 #tour{position:fixed;inset:0;z-index:6;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:14px;touch-action:none}
 #tour p{padding:10px 14px;max-width:24em;font-size:16px;background:#1b1210d0;border-radius:2px;font-variant-numeric:tabular-nums}#tour button{background:#1b1210d0;flex:none}#tour.cover{background:#1b1210}
 #bench ul{margin:0;padding-left:1.2em;display:grid;gap:6px}#bench li{overflow-wrap:anywhere}#testing{opacity:.85}
+.act{right:18px;min-height:56px;border-radius:28px}.act[hidden]{display:none!important}
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,#3a060000 45%,#3a0600e0 105%)}
