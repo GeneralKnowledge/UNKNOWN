@@ -259,7 +259,7 @@ function drawAlive() {
 }
 function lifeInSeeds(s, bars) {
   const e = s.life_events, share = (n) => `${n} (${Math.round(n / s.began * 100)}%)`;
-  $('lifeTitle').textContent = `Life started in ${s.began} of the ${s.count} runs, and in ${s.alive_at_end} of them something is still alive at the end.`;
+  $('lifeTitle').textContent = `Life started in ${s.began} of the ${s.count} runs, and in ${s.alive_at_end === s.began ? 'all' : s.alive_at_end} of them something is still alive at the end.`;
   const rows = [['It spread into the rock', e['settles rock']], ['It lived in the open ocean', e['settles open water']],
     ['Something fed on dead matter', e['feeds dead matter with carbon dioxide']], ['Hunters appeared', e.hunters], ['Bodies of eight cells or more', e.bodies]];
   $('lifeCounts').replaceChildren(...rows.map(([k, n]) => { const d = el('div'); d.append(el('dt', k), el('dd', share(n || 0))); return d; }));
