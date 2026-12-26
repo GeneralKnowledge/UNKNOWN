@@ -271,6 +271,10 @@ Known weak points: Earth is a poor match for the real one. In most runs it never
 | Avida | LGPL, according to Wikipedia; its repository states none that GitHub recognises | Ideas only. Its organisms are programs, not chemistry |
 | MESA | LGPL 3 | Could supply tables of how a star brightens, phase 5 |
 | ROCKE-3D | Not checked | Scientific comparison only |
+| [VPLanet](https://github.com/RoryBarnes/vplanet) | MIT | Closest relative on the planet side: orbits, tides, stars, escape, ice. Could check ours |
+| [ALIEN](https://github.com/chrxh/alien) | BSD 3-Clause | Bodies of linked cells with genomes. Needs a recent graphics card. Ideas only |
+| DISHTINY, [Moreno and Ofria, 2022](https://www.frontiersin.org/articles/10.3389/fevo.2022.750837/full) | Article CC BY; no licence for the code found | Its rule for groups of cells is the model for the colonies planned below |
+| MODES, [Dolson and others](https://peerj.com/preprints/27249v2.html) | Method | Four measures of open-ended evolution: change, novelty, complexity, ecology |
 
 None of them is used so far. Copying GPL code in would put the whole engine under the GPL, so they should stay separate programs that exchange files with it.
 
@@ -280,4 +284,16 @@ The page can run the engine itself, for a planet that a visitor sets up. `browse
 
 ## Next
 
-All the scenarios asked for so far run. Next in line: livelier animals, because flight waits for them (see "Land with height"), and what the engine lacks for Earth's freezes and oxygen.
+In this order. Each piece has to work alone and in every scenario before the next one starts.
+
+1. **Livelier animals.** The cost of living measured on real animals, so that swimming, running and flying can pay.
+2. **Bodies with limbs.** Number, length and kind of limb, each with physical consequences: legs, fins, wings, grasping arms.
+3. **Start with a living planet.** Founders from germs to creatures of several metres. They are given, not evolved, and the record says so. Everything after the start is the simulation's own.
+4. **Regions.** Connected areas with their own climate and food, movement between them, and separated relatives drifting apart. Closed lakes under ice belong here.
+5. **Disasters and slow change.** Eruptions, extreme weather, ice ages and slow warming as options, with recovery measured.
+6. **Viruses and parasites.**
+7. **Colonies.** Cells that stay together, share food and divide the work. Possible, never certain.
+8. **Measures of open-ended evolution** in the spirit of MODES, next to the ten the laboratory has.
+9. **Open release.** Its own repository, a licence, a guide for adding features.
+
+Still missing besides: what the engine lacks for Earth's freezes and oxygen.
