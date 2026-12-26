@@ -117,3 +117,37 @@ figcaption strong{display:block;font-size:16px}
 .saved i{font-style:normal;font-weight:400;font-size:13px;color:var(--soft)}
 @media(max-width:900px){.knobs{grid-template-columns:minmax(0,1fr);gap:28px}}
 #make>h2{margin-bottom:20px}#alter{margin-top:14px}
+
+/* The universe */
+#universe .band{padding-block:clamp(26px,3vw,44px)}#universe h2+.quiet{margin-top:6px}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:18px 0 6px;padding:2px 2px 10px;scrollbar-color:var(--line) transparent}.chips button{flex:none}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.finds article{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:18px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
+.finds h3{font-size:18px;font-weight:500;line-height:1.35;max-width:68ch}.finds .kind{color:var(--hot);font-weight:600;font-size:15px}.finds .quiet{margin-top:3px}
+.map{background:var(--deep)}.when{margin-top:6px;font-size:18px;font-variant-numeric:tabular-nums}
+.field-of-worlds{position:relative;height:clamp(420px,46vw,560px);margin-top:14px}
+.field-of-worlds button{position:absolute;padding:0;min-height:0;border:0;background:none;border-radius:50%;line-height:0}
+.field-of-worlds button[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}
+.marks span{position:absolute;bottom:0;transform:translateX(-50%);font-size:14px;color:var(--soft);white-space:nowrap}
+.steer{display:flex;gap:18px;align-items:center;margin:10px 0}.steer button{flex:none;min-width:148px}
+button.main{background:var(--hot);border-color:var(--hot);color:#22100b;font-weight:600}
+.map .legend{margin-bottom:8px}
+select{font:500 16px/1.2 "Familjen Grotesk",system-ui,sans-serif;color:var(--ink);background:var(--lift);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 12px;max-width:100%}
+.world .ask{font-size:19px;line-height:1.4;margin-bottom:8px}
+.histories{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:28px clamp(24px,3vw,44px);margin:22px 0 16px}
+.strip{position:relative;height:34px;margin:12px 0;border-bottom:1px solid var(--line)}
+.strip b{position:absolute;bottom:0;height:9px;background:var(--feed-dead);opacity:.55}
+.strip i{position:absolute;bottom:0;width:2px;height:20px;background:var(--soft)}.strip i.alive{background:var(--feed-dead);height:30px}.strip i.end{background:var(--hot);height:30px}
+.profile div{display:grid;grid-template-columns:9.5em 1fr;gap:10px;align-items:center;font-size:14px;line-height:1.7}
+.profile div>span:first-child{color:var(--soft)}.profile b{display:block;height:8px;border-radius:0 3px 3px 0;background:#80688e}.profile b.high{background:var(--hot)}
+.acts2{display:flex;gap:8px;margin-top:14px}
+.duel{background:var(--deep)}.duel .split{margin-top:18px}.duel canvas{display:block;margin:16px 0}
+.duel dl div{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}.duel dt{color:var(--soft)}.duel dd{margin:0;text-align:right}
+.duel .split>div>button{margin-top:16px}
+.scenarios{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:22px clamp(24px,3vw,44px);margin:18px 0 34px}.scenarios p{margin-top:4px;font-size:15px}
+.why{margin-top:18px;border-left:0}.why button{display:block;width:100%;text-align:left;line-height:1.35;padding:11px 14px;margin-top:8px;font-weight:400;min-height:44px}.why strong{color:var(--hot);font-weight:600}
+.trail{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.trail button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(max-width:760px){.finds article{grid-template-columns:56px minmax(0,1fr)}.finds article>canvas{width:56px!important;height:56px!important}.finds article>button{grid-column:2;justify-self:start}.field-of-worlds{height:600px}.steer{gap:12px}.duel .split{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.duel dl div{display:block}.duel dd{text-align:left}.duel .profile div{grid-template-columns:1fr;gap:0;padding-bottom:5px}.duel select{width:100%}}
+.why button:disabled{opacity:1;color:var(--ink);cursor:default;background:none}.why button:disabled:hover{border-color:var(--line)}
+.wish{margin-bottom:34px;max-width:760px}.wish label{display:block;font-size:19px;font-weight:600;margin-bottom:8px}.wish button{margin:10px 0}.heard h3{margin-top:14px}.heard p{margin-top:4px}
+textarea{width:100%;font:400 17px/1.45 "Familjen Grotesk",system-ui,sans-serif;color:var(--ink);background:var(--lift);border:1px solid var(--line);border-radius:6px;padding:11px 13px;resize:vertical}textarea::placeholder{color:var(--soft)}

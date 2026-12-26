@@ -1,6 +1,77 @@
-# Planetary Evolution Engine: v1 specification
+# Worlds: a universal evolution laboratory
 
-One engine that takes a planet's starting conditions and works out what happens to it over billions of years. A new world is a new settings file, never new code. Six worlds are built: a dark planet, an endless ocean, islands, an ice world, a moon kneaded by its giant, and Earth as the check. A settings screen makes more. Everything marked *planned* below is a design, open to change.
+Not one planet to look at, but many to learn from. The laboratory makes worlds, runs each of them several times through billions of years, compares all the histories with each other, and points at the ones that turned out unusual. Nobody has to know beforehand what to look for.
+
+**The central rule: never try to create interesting aliens. Create interesting circumstances, let evolution respond, and find out what happens.**
+
+Underneath is the Planetary Evolution Engine: it takes one planet's starting conditions and works out what happens to it. A new world is a new settings file, never new code. Everything marked *planned* below is a design, open to change.
+
+## The layers
+
+| Layer | Does | Status |
+| --- | --- | --- |
+| Stellar systems | Stars, their light, their orbits | One star or none. Double and triple stars *planned* |
+| Planetary systems | Planets, moons, orbits, collisions | One planet or moon at a time. A giant planet kneads its moon |
+| Planet physics | Interior, surface, water, ice, air, climate | Built, first versions |
+| Habitats and chemistry | Five kinds of places, what reaches them, what reacts | Built. Air as a place to live and land with height *planned* |
+| Biosphere | Origin, mutation, evolution, ecology, extinction | Built, one tree of life on a planet |
+| Exchange between worlds | Impacts, thrown rock, stowaways, contamination | *Planned* |
+| Experiment manager | Makes, schedules, pauses and resumes worlds | Built |
+| Discovery engine | Compares histories and names the unusual | Built, first version |
+| Universe viewer | All worlds, the finds, two side by side, any history in full | Built, first version |
+
+Each layer knows only the ones below it. The engine cannot tell that it is part of an experiment.
+
+## Scenarios
+
+A scenario is a file of circumstances with room to vary: "a planet without a star, 0.2 to 5 Earth masses, water 3 to 100 km deep". It never asks for a kind of life. Nine run today. Six more are written down with the physics they wait for: the planet that loses its star, two suns, three suns, twin worlds, the collision of two kinds of life, and the mountain world. One of the nine, "Anything goes", draws as widely as the engine allows.
+
+Every planet passes the engine's own physics check. A refused draw is kept with its reason and rolled again. A request in plain words works too (`python -m laboratory ask "..."`): fixed phrases stand for settings, and the answer lists what was assumed and what the engine cannot do yet.
+
+**Three kinds of chance are kept apart.**
+
+| Seed | Decides |
+| --- | --- |
+| Experiment | Which circumstances are tried |
+| World | The fifteen numbers that science does not pin down, for this planet |
+| Evolution | Origins and mutations, all of life's luck |
+
+So a planet can be run again with other luck. If every history of it turns out strange, the planet invites it. If only one does, it was an accident.
+
+## Running many worlds
+
+1. **First look, cheap.** Four times as many candidates as needed get a quick run without life. It shows how the planet itself fares.
+2. **Choosing.** 30% of the worlds are taken blindly. The rest are chosen for being unlike the others, never for looking promising, because a rare turn may come late.
+3. **Full histories.** Each world runs several times with different luck.
+4. **Closer study.** Any world can get more histories. Rerunning the most interesting ones with better models is *planned*; there are no better models yet.
+5. **Replay.** Any history opens in the viewer at the moment that made it stand out.
+
+Every history is saved about every 20 seconds, can be paused, and carries on exactly as if it had never stopped; a test compares the two number by number. Each keeps its specification, its seeds, a fingerprint of the source code and its complete state, so new questions need no new run.
+
+## Discovery
+
+There is no score for a world. Ten signals are measured apart, and each history gets its rank among all living histories in each.
+
+| Signal | Measured as |
+| --- | --- |
+| Novelty | How far its strangest species lies from the nearest likeness on every other world, in size, parts, feeding and place |
+| Persistence | How much longer life lasted than on the eight planets most like it |
+| Complexity | Kinds of parts in one body, weighed with its number of cells |
+| Ecological change | The largest swing in what life as a whole feeds on, and how often that turns over |
+| Convergence | How often separate lines gained the same part or habit, against what is usual |
+| Divergence | How different two close relatives became in a short time |
+| Migration | Lines that changed habitat, and along how many routes |
+| Resilience | The deepest collapse that life recovered from |
+| Rarity | Facts, and pairs of facts, that occur together in few histories. All pairs are counted, so nobody lists beforehand which to look for |
+| Emergence | Combinations of place, size and feeding that no other world has |
+
+Every find names its moment and rests on the record. Its sentence is filled in from measured values, never made up.
+
+What this cannot see: anything the engine does not record, and behaviour, which the engine does not have. Rank depends on company: a history that stands out among fifty worlds may be ordinary among a thousand. With ten signals and many histories, some will lead by luck alone, which is why the other histories of the same planet are shown beside each find.
+
+## The first universe
+
+UNIVERSERESULT
 
 ## Three rules
 
@@ -8,7 +79,7 @@ One engine that takes a planet's starting conditions and works out what happens 
 2. **Nothing is scripted.** Events are noticed after the fact by comparing the world before and after each step. Any story told about a run must come from its record.
 3. **Say how far to trust each number.** Every value is labelled calculated, modelled or speculative, and the label travels with it to the viewer.
 
-## How the parts fit
+## How the parts of a planet fit
 
 Modules never call each other. They read and write one shared world state, and each field has exactly one module that writes it. The engine refuses to start if two modules claim the same field.
 
@@ -28,7 +99,7 @@ A module is a class with four things: the fields it writes, `start`, `step`, and
 
 **Time.** Each step is as long as the most impatient module allows: a thousand years while the first ice forms, ten million once the planet is quiet, one million while anything is alive. Runs can be saved and resumed from checkpoints with an identical result.
 
-**Chance.** Fifteen poorly known numbers, such as the stiffness of warm ice or how often life starts, are drawn from the seed. The same specification, seed and engine version give the same history. Conclusions come from many seeds, not one.
+**Chance.** Fifteen poorly known numbers, such as the stiffness of warm ice or how often life starts, are drawn from the world seed. The same specification, seeds and engine version give the same history.
 
 ## The border between planet and life
 
@@ -136,5 +207,11 @@ The page can run the engine itself, for a planet that a visitor sets up. `browse
 
 ## Next
 
-1. **Paired runs for experiment B** in which only gravity differs, then the mountain planet.
-2. **Earth's freezes and oxygen**, to find out what the engine lacks.
+New physics, in this order. Each step makes waiting scenarios run.
+
+1. **Double and triple stars**, with orbits checked for stability, and starlight that changes within a year and over ages. Then a star that is lost.
+2. **Planets that keep one face to their star.**
+3. **Impacts and transfer between worlds**, and with it several trees of life on one planet.
+4. **Richer air and ground:** hydrogen that holds heat in, land with height, and air as a place to live.
+
+Alongside: what the engine lacks for Earth's freezes and oxygen.

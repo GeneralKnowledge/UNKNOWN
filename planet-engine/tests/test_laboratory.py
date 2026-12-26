@@ -2,9 +2,7 @@
 
 import json
 
-import pytest
-
-from laboratory import discovery, scenarios, universe
+from laboratory import discovery, request, scenarios, universe
 from laboratory.universe import Universe
 from planetengine import planet
 
@@ -82,3 +80,11 @@ def test_a_rare_pair_of_facts_is_found_without_asking_for_it():
     found = discovery._rarity(many, range(40))
     assert max(found, key=lambda i: found[i]["value"]) == 6
     assert found[6]["text"].startswith("A body reached a metre, although nothing ever fed on light")
+
+
+def test_a_request_in_words_becomes_a_planet_and_says_what_it_assumed():
+    answer = request.understand("Give me a planet where life has to survive without sunlight, with a thick insulating atmosphere and substantial geothermal activity.")
+    assert answer["spec"]["orbit"] == {"type": "rogue"} and answer["spec"]["atmosphere"]["pressure_bar"] == 15 and answer["refused"] is None
+    assert any("hydrogen" in line for line in answer["not_yet"]) and len(answer["assumed"]) >= 3
+    assert request.understand("something purple")["spec"] is None
+    assert any("Three suns" in line for line in request.understand("a cold planet with three suns")["not_yet"])

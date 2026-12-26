@@ -2,6 +2,7 @@
 const $ = (id) => document.getElementById(id);
 import { createLife, feeding } from './life.js';
 import { fromSpec, settings } from './settings.js';
+import { showUniverse } from './universe.js';
 const COLOURS = { ice: 'var(--ice)', ocean: 'var(--ocean)', deep: 'var(--deepice)' };
 const JUMPS = [['Start', 0], ['1 million', 1e6], ['100 million', 1e8], ['500 million', 5e8], ['1 billion', 1e9], ['4 billion', 4e9]];
 const PULLS = { burial: 'How much dead matter gets buried', iron_trap: 'Phosphate caught by iron', cooked_gas: 'Gas from buried old life', sea_floor_phosphate: 'Phosphate from the sea floor',
@@ -27,6 +28,7 @@ const node = (tag, attrs, text) => {
 
 const load = async (name) => { const r = await fetch(`data/${name}.json`); if (!r.ok) throw new Error(name); return r.json(); };
 const PLACES = {
+  universe: { tab: 'Universe', what: 'Many worlds at once', title: 'Worlds', start: 4.5e9 },
   nereid: { tab: 'Nereid', what: 'No sun at all', title: 'Nereid, a planet without a sun', start: 1.2e9 },
   thalassa: { tab: 'Thalassa', what: 'Endless ocean', title: 'Thalassa, an endless ocean', start: 3.6e9 },
   skerra: { tab: 'Skerra', what: 'Only islands', title: 'Skerra, a world of islands', start: 2.5e9 },
@@ -51,6 +53,25 @@ async function start(place, mine = null, from = null) {
   const go = (id, ...more) => { leave(); start(id, ...more).then(() => { scrollTo(0, 0); $('worlds').querySelector('[aria-current]').focus({ preventScroll: true }); }); };
   let leave = () => {};
   $('trust').hidden = place === 'own' && !mine;
+  if (place === 'universe') {
+    if (!mine) {
+      for (const id of ['stage', 'life', 'climate', 'time', 'treeBox', 'past', 'luck']) $(id).hidden = true;
+      document.body.classList.remove('sunlit');
+      $('universe').hidden = false;
+      $('name').textContent = PLACES.universe.title; $('lede').textContent = 'Opening the universe.';
+      const visit = async (w, number, when) => {
+        const { about, runs } = await load(`universe/${w.id}`), run = runs[w.histories.filter((h) => h.status === 'done').findIndex((h) => h.number === number)];
+        go('universe', { name: `World ${String(w.id).padStart(2, '0')}, history ${number}`, about, run, world: w, number, when, visit, finds: seen.index.finds.filter((f) => f.world === w.id && f.number === number) });
+      };
+      const seen = await showUniverse($('universe'), load, visit);
+      $('lede').textContent = `${seen.worlds} planets nobody designed, each run ${seen.histories / seen.worlds} times. ${seen.done < seen.histories ? `${seen.done} of ${seen.histories} histories are finished so far. ` : ''}Life started in ${seen.alive} of ${seen.done} histories. The laboratory compared them all and picked out what was unusual.`;
+      return;
+    }
+    const trail = el('div', null, 'trail'), back = el('button', 'Back to all worlds');
+    back.onclick = () => go('universe');
+    trail.append(back, ...mine.world.histories.filter((h) => h.status === 'done').map((h) => { const b = el('button', `History ${h.number}`); b.setAttribute('aria-pressed', h.number === mine.number); b.onclick = () => { if (h.number !== mine.number) leave(), mine.visit(mine.world, h.number); }; return b; }));
+    $('lede').after(trail);
+  }
   if (place === 'own') {
     $('make').hidden = false;
     settings($('make'), mine ? fromSpec(mine.run.spec) : from, (one) => go('own', one));
@@ -289,7 +310,7 @@ async function start(place, mine = null, from = null) {
     });
   }
 
-  $('alter').onclick = () => (mine ? $('make').scrollIntoView({ behavior: 'smooth' }) : go('own', null, fromSpec(world.spec)));
+  $('alter').onclick = () => (mine && place === 'own' ? $('make').scrollIntoView({ behavior: 'smooth' }) : go('own', null, fromSpec(world.spec)));
   $('luckRuns').hidden = !!mine;
 
   // The same planet with other seeds
@@ -364,12 +385,21 @@ async function start(place, mine = null, from = null) {
     if (data.life) lifeInSeeds(s, bars);
   }
 
-  now = Math.min(END, PLACES[place].start);
+  now = Math.min(END, mine?.when ?? PLACES[place].start);
   for (const part of document.querySelectorAll('[data-for]')) part.hidden = part.dataset.for !== (SUN ? 'sun' : 'dark');
   $('life').hidden = $('treeBox').hidden = !data.life;
   $('climate').hidden = !SUN;
   show(own, own.years);
-  life.best();
+  if (mine?.when == null) life.best();
+  if (mine?.finds?.length) {
+    const why = el('div', null, 'why');
+    why.append(el('h2', 'Why this history stood out'), ...mine.finds.map((f) => {
+      const b = el('button'); b.append(el('strong', `${f.signal[0].toUpperCase()}${f.signal.slice(1)}. `), `${f.text}.`);
+      if (f.years) b.onclick = () => { stop(); now = f.years; drawNow(); }; else b.disabled = true;
+      return b;
+    }));
+    $('lede').parentElement.append(why);
+  }
   const resized = new ResizeObserver(() => { drawColumn(); drawAlive(); });
   resized.observe($('column')); resized.observe($('climate')); resized.observe($('tree')); resized.observe($('alive'));
   try {
@@ -381,4 +411,4 @@ async function start(place, mine = null, from = null) {
   }
 }
 
-await start(location.hash.slice(1) in PLACES ? location.hash.slice(1) : 'skerra');
+await start(location.hash.slice(1) in PLACES ? location.hash.slice(1) : 'universe');
