@@ -8,7 +8,7 @@ uniform vec3 uBounce; // the colour and strength of sunlight coming back up off 
 vec3 lit(vec3 alb,vec3 n,vec3 face,vec3 p,float soft){
   float sh=softSand(p.xz,p.y+uCam.y);if(sh>0.)sh*=builtShadow(p,face);float nl=dot(n,uLight);
   vec3 c=alb*uLightCol*sh*(sat(nl)*.33+soft*sat(-nl)*.05);c+=alb*mix(uAmbSide,uAmbUp,sat(n.y*.5+.5))*.40+alb*flash(n)+alb*uLightCol*max(uLight.y,0.)*uBounce*(1.-.45*n.y);
-  vec3 q=uFire.xyz-p;float r2=dot(q,q);vec3 w=alb*vec3(1.,.42,.12)*uFire.w*(.25+.75*sat(dot(n,q/sqrt(r2+.01))))/(1.+r2*.16);float a=dot(w,vec3(1.));gBlue*=1.-a/(a+dot(c,vec3(1.))+1e-6);return c+w;
+  vec3 q=uFire.xyz-p;float r2=dot(q,q);vec3 w=alb*vec3(1.,.42,.12)*uFire.w*(.25+.75*sat(dot(n,q/sqrt(r2+.01))))/(1.+r2*.16)*exp(-r2*.004);float a=dot(w,vec3(1.));gBlue*=1.-a/(a+dot(c,vec3(1.))+1e-6);return c+w;
 }`;
 // Things built by hand from Mason blocks. The stuff: 0 field stone, 1 daub, 2 timber, 3 thatch, 4 burnt wood, 5 a lit window or a fire, 6 straw, 7 iron, 8 earth, 9 stone dressed by the old builders, 10 and up cloth in the colours of a people.
 export const homeV = /* glsl */`
