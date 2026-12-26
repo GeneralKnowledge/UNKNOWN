@@ -17,9 +17,10 @@ class Ears {
 export class Tour {
   // stops: a function giving [{ name, set(), and if wanted: each(dt), end(), go: 'walk' | 'jog' | 'stay', seconds,
   //   flash: the light may jump there, cover: hide the picture from whoever is watching }]
-  // keep() returns a function that puts the player back. wrong() says what is not right with where the player is, or nothing.
+  // keep() returns a function that puts the player back, which may take its time. wrong() says what is not right with where the player is, or nothing.
   // more() adds a game's own figures to each row. at() is where the player is, [x, z].
-  constructor({ game, shell, stage, bench, update, draw, stops, keep, wrong = () => '', at = () => [0, 0], more = () => ({}) }) {
+  // Whatever isn't given is taken from the speed test, so a new game has this test from its first day.
+  constructor({ game, shell, bench, stage = bench.stage, update = bench.update, draw = bench.draw, keep = bench.keep, stops = () => bench.scenes.map(s => { let t = 0; return { ...s, each: s.each && (dt => s.each(t += dt)) }; }), wrong = () => '', at = () => [0, 0], more = () => ({}) }) {
     Object.assign(this, { game, shell, stage, bench, update, draw, stops, keep, wrong, at, more, key: `tour-${game}` });
     this.eyes = Object.assign(document.createElement('canvas'), { width: SIGHT[0], height: SIGHT[1] }).getContext('2d', { willReadFrequently: true });
   }
@@ -50,7 +51,7 @@ export class Tour {
     await this.#frames((raw, w, d) => {
       if (this.away) { this.away = false; skip = 3; } const now = this.#state(); if (skip-- > 0) { was = now; return false; } t += raw / 1000; lived += Math.min(0.05, raw / 1000); times.push(raw); work.push(w); drew.push(d);
       if (raw > 34 && raw > 1.7 * median(times.slice(-60))) spikes.push({ at: r1(t), ms: Math.round(raw), work: Math.round(w), why: this.#why(was, now, raw, w, d) }); was = now;
-      const bad = this.wrong(); if (bad) fault(bad); s.each?.(raw / 1000);
+      const bad = this.at().every(Number.isFinite) ? this.wrong() : 'where the player is has stopped being a number'; if (bad) fault(bad); s.each?.(raw / 1000);
       if (turned < 6.28318 || go === 'stay') { const to = Math.min(6.28318, t / (go === 'stay' ? seconds : LOOK) * 6.28318); hands.turn(turned - to, 0.12 * Math.cos(t * 2.2) * raw / 1000, 1 / hands.speed); turned = to; } // once round, up and down a little
       else {
         if (!begun) { begun = this.at(); from = begun; since = lived; } Object.assign(hands.stick, { x: 0, y: -1 }); hands.pushed = go === 'jog' ? 99 : 0.9; const p = this.at(); far = Math.max(far, Math.hypot(p[0] - begun[0], p[1] - begun[1]));
@@ -94,7 +95,7 @@ export class Tour {
       if (!this.stopped) this.#compare(result);
     } finally {
       stage.watch = stage.hold = null; delete stage.draw; document.removeEventListener('visibilitychange', hide); view.removeEventListener('webglcontextlost', lost); Object.assign(hands.stick, { x: 0, y: 0 }); hands.pushed = 0; this.wake?.release?.().catch(() => {}); this.wake = null; if (this.dead) result.faults.push(`the phone took the graphics away during "${result.doing}"`); if (this.left) result.faults.push(`the page was left, or the screen went off, ${this.left} time(s)`);
-      result.stopped = this.stopped; result.done = !this.stopped; result.minutes = r1((performance.now() - started) / 60000); if (!this.dead) try { back(); } catch (e) { result.faults.push(`going back: ${e.message}`); } ears.end(); shell.busy = false; shell.ready = ready; this.on = false; this.#note(null);
+      result.stopped = this.stopped; result.done = !this.stopped; result.minutes = r1((performance.now() - started) / 60000); stage.hold = () => {}; if (!this.dead) try { await back(); } catch (e) { result.faults.push(`going back: ${e.message}`); } stage.hold = null; /* nothing moves while it is put back */ ears.end(); shell.busy = false; shell.ready = ready; this.on = false; this.#note(null);
     }
     shell.pause(); line.textContent = 'Sending the results'; stop.hidden = true; const sent = await store.end(id, result, this.sheet.canvas); d.remove(); await this.#tell(result, sent); return result;
   }
