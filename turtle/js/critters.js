@@ -39,14 +39,14 @@ if(k>10&&k<20&&float(k-10)!=hat){gl_Position=vec4(0.,0.,2.,1.);p=vec3(0.);at.w=0
 if(k>=1&&k<=4){
   float s=k==1||k==3?-1.:1.,front=k<=2?1.:0.;vec3 o=aPart.yzw;p-=o;
   float t=ph+(s*(front*2.-1.)>0.?0.:3.1416);float sw=sin(t)*go*(1.-wa),up=max(0.,cos(t))*go*(1.-wa);
-  float beat=sin(ph)*wa,fl=mad*sin(uTime*31.+s*1.3+front);
-  ry(p,s*(-sw*(front>0.?.75:.45)+wa*(.25-.35*cos(ph))*front+fl*.5));ry(n,s*-sw*.6);
-  rz(p,s*(up*.42-.10*(1.-wa)+beat*.85*front+fl*.7+dig*.3));p*=mix(1.,.55,dig);p+=o;
+  float beat=(sin(ph)+.18*sin(ph*2.))*wa*mix(.35,1.,go),fl=mad*sin(uTime*31.+s*1.3+front);
+  if(front>0.)rx(p,-cos(ph)*.62*wa*go);ry(p,s*(-sw*(front>0.?.75:.45)+wa*(.12-.42*cos(ph)*go)*front+wa*(1.-front)*(-.55+.12*sin(ph))+fl*.5));ry(n,s*-sw*.6);
+  rz(p,s*(up*.42-.10*(1.-wa)+beat*(front>0.?1.05:.16)+fl*.7+dig*.3));p*=mix(1.,.55,dig);p+=o;
 }
 if(k>=5){vec3 o=vec3(0.,.16,-.34);
   if(k==6){float bl=step(.965,fract(uTime*.23+aTint.x*7.+aAt.w*13.))+.55*step(.2,mad)*0.;vec3 e=aPart.yzw;p.y=e.y+(p.y-e.y)*mix(1.+.25*mad,.12,bl);p.xz=e.xz+(p.xz-e.xz)*(1.+.2*mad);}
-  p-=o;ry(p,(sin(ph*.5)*.16*go+.22*sin(uTime*.7+aTint.y*20.)*(1.-go))*(1.-mad)+mad*sin(uTime*23.)*.2);rx(p,.10*sin(ph)*go+.16*wa+.12*sin(uTime*1.1+aTint.z*9.)*(1.-go)+.35*mad);p.z+=dig*.18;p+=o;}
-rz(p,sin(ph)*.13*go*(1.-wa));rz(n,sin(ph)*.13*go*(1.-wa));p.y+=abs(cos(ph))*.045*go*(1.-wa)-dig*.17;p.z+=sin(ph*2.)*.02*go;`;
+  p-=o;ry(p,(sin(ph*.5)*.16*go+.5*(smoothstep(.2,.5,sin(uTime*.9+aTint.y*20.))-smoothstep(.2,.5,-sin(uTime*.63+aTint.x*31.)))*(1.-go))*(1.-mad)+mad*sin(uTime*23.)*.2);rx(p,.10*sin(ph)*go*(1.-wa)+(.10-.09*sin(ph-.8)*go)*wa+(.14+.12*sin(uTime*1.1+aTint.z*9.))*(1.-go)*(1.-wa)*(1.-dig)+.35*mad);p.z+=dig*.18;p+=o;}
+rz(p,sin(ph)*.13*go*(1.-wa));rz(n,sin(ph)*.13*go*(1.-wa));p.y+=abs(cos(ph))*.045*go*(1.-wa)-dig*.17;p.z+=sin(ph*2.)*.02*go;p.y-=(sin(ph)*.055*go+sin(uTime*1.3+aTint.y*11.)*.03)*wa;rx(p,sin(ph-.6)*.09*go*wa+sin(ph*2.)*.05*go*(1.-wa));`;
 const TURTLESKIN = /* glsl */`
 int kd=int(vW.z+.5);float pat=mod(vT.w,4.);vec4 nn=texture2D(tN,vL.xz*2.3+vT.xy*3.);
 if(kd==1){ // the plates of the shell, and the player's pattern on them
@@ -79,12 +79,12 @@ function gull() {
 const GULL = /* glsl */`
 int k=int(aPart.x+.5);float s=k==1?-1.:1.;
 if(k==1||k==2){float u=aPart.y,b=sin(aHow.w)*.75*aTint.w+.10,b2=sin(aHow.w-.95)*.62*aTint.w-.20,m=min(u,.45)*12.,o=max(0.,u-.45)*12.;
-  vec3 w=p;w.x=s*(.9+m*cos(b)+o*cos(b+b2));w.y=p.y+m*sin(b)+o*sin(b+b2);w.z+=.8*max(0.,-cos(aHow.w))*u*aTint.w;
+  float tip=smoothstep(.72,1.,u);b2+=tip*(.22-.38*cos(aHow.w-.5)*aTint.w);vec3 w=p;w.x=s*(.9+m*cos(b)+o*cos(b+b2));w.y=p.y+m*sin(b)+o*sin(b+b2);w.z+=.8*max(0.,-cos(aHow.w))*u*aTint.w;
   float v=aPart.z;vec3 f=vec3(s*(1.45-.55*u+.35*sin(v*3.)),1.05-.55*v-.35*u*(1.-v)+.2*u,-1.5+u*7.6+v*(1.6-1.9*u));
   n=normalize(mix(vec3(-sin(b+b2*step(.45,u))*s,cos(b+b2*step(.45,u)),0.),vec3(s,.45,0.),aDo.x));p=mix(w,f,aDo.x);}
-if(k==3){vec3 o=vec3(aPart.y,-1.,.9);p-=o;rx(p,(1.-aDo.y)*1.45);p.y+=(1.-aDo.y)*.5;p+=o;}
-if(k==4||k==5){if(k==5){p.yz-=vec2(.7,-5.2);rx(p,-.55*aDo.w);p.yz+=vec2(.7,-5.2);}vec3 o=vec3(0.,.4,-3.4);p-=o;rx(p,-1.0*aDo.z);p.y+=aDo.x*(1.-aDo.z)*1.6;p.z+=aDo.x*(1.-aDo.z)*.9;p+=o;}
-if(k==0){float a=smoothstep(-2.4,-4.4,p.z)*aDo.x*(1.-aDo.z);p.y+=a*1.5;p.z+=a*.8;p.y-=smoothstep(-2.4,-4.4,p.z)*aDo.z*1.6;}`;
+if(k==3){vec3 o=vec3(aPart.y,-1.,.9);float st=sin(aTint.y+(aPart.y>0.?0.:3.1416));p-=o;rx(p,(1.-aDo.y)*(1.45+.05*sin(uTime*2.+aPart.y))+st*.5*aDo.y*aTint.z);p.y+=max(0.,st)*.5*aDo.y*aTint.z;p.y+=(1.-aDo.y)*.5;p+=o;}
+if(k==4||k==5){if(k==5){p.yz-=vec2(.7,-5.2);rx(p,-.55*aDo.w);p.yz+=vec2(.7,-5.2);}vec3 o=vec3(0.,.4,-3.4);p-=o;ry(p,aTint.x*(1.-.7*aDo.z));ry(n,aTint.x*(1.-.7*aDo.z));rz(p,-aTint.x*.25);rx(p,-1.0*aDo.z);p.y+=aDo.x*(1.-aDo.z)*1.6;p.z+=aDo.x*(1.-aDo.z)*.9;p+=o;}
+if(k==0){float a=smoothstep(-2.4,-4.4,p.z)*aDo.x*(1.-aDo.z);p.y+=a*1.5;p.z+=a*.8;p.y-=smoothstep(-2.4,-4.4,p.z)*aDo.z*1.6;float tl=smoothstep(4.1,6.6,p.z);p.x*=1.+tl*(.55*aDo.y*(1.-aDo.x)+.12*sin(uTime*1.1+aTint.y));p.y+=tl*(.5*sin(uTime*1.7)*(1.-aDo.x)*.4-.9*aDo.y*(1.-aDo.x));p.xy*=1.+.05*aDo.x*pow(sat(sin(uTime*.8)),12.)*sin(uTime*46.);}`;
 const GULLSKIN = /* glsl */`
 int kd=int(vW.z+.5);vec4 nn=texture2D(tN,vW.xy*vec2(3.,.6)+.2);
 if(kd==1){float ft=texture2D(tN,vW.xy*vec2(5.,1.3)).x;alb*=.84+.28*ft;alb*=1.-.13*smoothstep(.86,1.,abs(sin(vW.x*62.)))*step(.3,vW.y);n=normalize(n+vec3(nn.z-.5,nn.w-.5,nn.z-.5)*.35);thin=.55;wet=.05;}
@@ -100,23 +100,31 @@ function crab() {
     c.tube([[s * 1.45, 1.15, -1.45, 0.15, 0.15], [s * 1.5, 1.2, -1.9, 0.36 * big, 0.44 * big], [s * 1.35, 1.3, -2.45, 0.22 * big, 0.26 * big], [s * 1.05, 1.42, -2.95, 0.02, 0.03]], 8, 8, (u, v) => v > 0.75 ? [0.85, 0.72, 0.55, 0] : A, P, 2); c.tube([[s * 1.3, 0.98, -2.05, 0.16, 0.16], [s * 1.12, 0.95, -2.5, 0.12, 0.12], [s * 0.98, 1.15, -2.9, 0.02, 0.02]], 6, 5, [0.85, 0.72, 0.55, 0], [P[0] + 4, ...P.slice(1)], 2);
   } return c;
 }
-// aDo: scuttling 0..1, claws up 0..1, holding 0..1
+// aDo: scuttling 0..1, claws up 0..1, holding 0..1, waving its big claw 0..1
 const CRAB = /* glsl */`
 int k=int(aPart.x+.5);float ph=aHow.w;
-if(k==1||k==2){float t=ph+aPart.y*2.1+(k==1?0.:1.6),far=smoothstep(1.,2.5,abs(p.x));p.y+=max(0.,sin(t))*.55*far*aDo.x;p.x+=cos(t)*.32*far*aDo.x;}
-if(k==3||k==4||k==7||k==8){vec3 o=aPart.yzw;p-=o;rx(p,(.75*aDo.y+.12*sin(uTime*2.+o.x))*(1.-aDo.z*.6));if(k>6)p.y-=(.10+.22*max(0.,sin(uTime*(3.+9.*aDo.y))))*(1.-aDo.z)*smoothstep(-1.2,-2.2,p.z);p+=o;}
-if(k==6)p.x+=.08*sin(uTime*1.7+aPart.y);p.y+=.10*abs(sin(ph))*aDo.x;`;
+if(k==1||k==2){float t=ph+aPart.y*3.1416+(k==1?0.:1.6)+aPart.y*.35,far=smoothstep(1.,2.5,abs(p.x));p.y+=max(0.,sin(t))*.75*far*aDo.x+far*.25*aDo.y*max(0.,sin(uTime*7.+aPart.y*1.9))*(1.-aDo.x);p.x+=cos(t)*.46*far*aDo.x;p.z+=cos(t)*.10*far*aDo.x*(aPart.y-1.5);}
+if(k==3||k==4||k==7||k==8){vec3 o=aPart.yzw;p-=o;float big=k==3||k==7?1.:0.,wv=aDo.w*big;rx(p,(.75*aDo.y+.12*sin(uTime*2.+o.x))*(1.-aDo.z*.6)+wv*(.75+.65*sin(uTime*4.6)));ry(p,(o.x>0.?1.:-1.)*(wv*.5*cos(uTime*4.6)-.32*aDo.y*(1.-aDo.z)*sin(uTime*5.+o.x)-.12));rz(p,aDo.z*.10*sin(uTime*13.+o.x));if(k>6)p.y-=(.10+.22*max(0.,sin(uTime*(3.+9.*aDo.y))))*(1.-aDo.z)*smoothstep(-1.2,-2.2,p.z);p+=o;}
+if(k==6){float h=max(0.,p.y-1.2),bl=smoothstep(.93,.97,sin(uTime*.9+aPart.y*.6));p.x+=h*(.22*sin(uTime*1.7+aPart.y)+.1*aPart.y*aDo.y);p.z-=h*.25*sin(uTime*1.1+aPart.y*2.);p.y-=h*.75*bl;}
+if(k!=1&&k!=2){p.y+=.13*abs(sin(ph))*aDo.x+.28*aDo.y+.03*sin(uTime*2.3);rx(p,.20*aDo.y);rz(p,.09*sin(ph)*aDo.x);rx(n,.20*aDo.y);}`;
 const CRABSKIN = /* glsl */`int kd=int(vW.z+.5);vec4 nn=texture2D(tN,vL.xz*.45+.3);if(kd==1){alb*=.65+.75*nn.x;n=normalize(n+vec3(nn.z-.5,0.,nn.w-.5)*.9);}wet=kd==3?2.:.45;`;
 
 function seal() {
   const c = new Clay(), D = [0.17, 0.175, 0.18, 0], L = [0.40, 0.39, 0.36, 0], col = (u, v, p) => p[1] < -0.7 ? L : D;
   c.tube([[0, 0, 9.5, 0.1, 0.1], [0, 0, 8, 0.8, 0.6], [0, 0, 5, 1.8, 1.6], [0, 0, 0, 2.7, 2.5], [0, 0.1, -4, 2.2, 2.1], [0, 0.5, -6.6, 1.45, 1.45], [0, 0.75, -8.2, 1.35, 1.3], [0, 0.55, -9.4, 0.85, 0.7], [0, 0.5, -9.95, 0.05, 0.05]], 16, 26, col, [0, 0, 0, 0], 1);
   c.ball([0, 0.72, -9.75], [0.3, 0.2, 0.22], 8, [0.02, 0.02, 0.02, 0], [0, 0, 0, 0], 3);
-  for (const s of [-1, 1]) { c.ball([s * 0.85, 1.3, -8.7], [0.3, 0.33, 0.33], 10, [0.012, 0.01, 0.01, 0], [0, 0, 0, 0], 3); c.sheet(6, 4, (u, v) => [s * (2 + 3 * u), -1 - 0.7 * u, -2.6 + 2.2 * u + (v - 0.5) * 1.9 * (1 - 0.55 * u)], D, [1, s, 0, 0], 1); c.sheet(5, 4, (u, v) => [s * (0.3 + 1.7 * u * (0.4 + v)), 0, 8.8 + 2.6 * u - 0.6 * v], D, [0, 0, 0, 0], 1);
+  for (const s of [-1, 1]) { c.ball([s * 0.85, 1.3, -8.7], [0.3, 0.33, 0.33], 10, [0.012, 0.01, 0.01, 0], [0, 0, 0, 0], 3); c.sheet(6, 4, (u, v) => [s * (2 + 3 * u), -1 - 0.7 * u, -2.6 + 2.2 * u + (v - 0.5) * 1.9 * (1 - 0.55 * u)], D, [1, s, 0, 0], 1); c.sheet(7, 5, (u, v) => [s * (0.10 + (0.35 + 1.5 * v) * (0.35 + 0.9 * u)), 0.10 * Math.sin(u * 3), 8.4 + 3.3 * u - 0.9 * u * v * v], D, [2, s, 0, 0], 1);
     for (let i = 0; i < 4; i++) c.tube([[s * 0.5, 0.45 - i * 0.12, -9.6, 0.025, 0.025], [s * 1.5, 0.3 - i * 0.25, -9.9 + i * 0.1, 0.012, 0.012]], 3, 2, [0.75, 0.72, 0.65, 0], [0, 0, 0, 0], 3); } return c;
 }
-const SEAL = /* glsl */`float w=sin(aHow.w-p.z*.28);p.y+=w*.035*max(0.,p.z+6.)*(.5+aDo.x);p.x+=cos(aHow.w-p.z*.2)*.02*max(0.,p.z);if(int(aPart.x+.5)==1)p.y+=sin(aHow.w)*.3*abs(p.x-aPart.y*2.);`;
-const SEALSKIN = /* glsl */`int kd=int(vW.z+.5);vec4 nn=texture2D(tN,vL.xz*.12+.3);if(kd==1){alb*=.75+.5*smoothstep(.42,.62,nn.x);n=normalize(n+vec3(nn.z-.5,0.,nn.w-.5)*.2);}wet=1.3;`;
+// aDo: how hard it swims 0..1, something in its teeth 0..1, how sharply it turns -1..1, mouth and fore flippers out 0..1.
+// It swims as true seals do: the hind end and its two fans sweep from side to side, the fore flippers steer and lie flat at speed.
+const SEAL = /* glsl */`int k=int(aPart.x+.5);float ph=aHow.w,z0=p.z,b=max(0.,z0+2.)/11.,am=b*b*(.55+1.75*aDo.x),sw=sin(ph-z0*.26)*am;
+if(k==1){vec3 o=vec3(aPart.y*2.,-1.,-2.6);p-=o;float tuck=(1.-aDo.w)*(.55+.45*aDo.x);rz(p,aPart.y*(-.55*tuck+.30*sin(ph*.5)*(1.-tuck)-.35*aDo.w));ry(p,-aPart.y*(.75*tuck)+aDo.z*.5);p+=o;}
+if(k==2){float f=sin(ph-z0*.26-.9);p.x*=.75+.35*abs(f);p.y+=(aPart.y*f)*.28*(p.z-8.4);}
+float fw=max(0.,-z0-4.)/6.;p.x+=sw-aDo.z*(b*b*3.2+fw*fw*2.2)-sin(ph+.6)*.28*fw*aDo.x;ry(n,-cos(ph-z0*.26)*.35*b*aDo.x);p.y+=sin(ph*.5)*.12*b;
+if(z0<-4.){vec3 o=vec3(0.,.3,-4.5);p-=o;ry(p,sin(uTime*17.)*.13*aDo.y+sin(uTime*.7)*.16*(1.-aDo.x));rx(p,.22*aDo.y+.10*sin(uTime*.9)*(1.-aDo.x));rz(p,sin(uTime*17.+.8)*.25*aDo.y);p+=o;}
+p.xy*=1.+.02*sin(uTime*1.4)*(1.-b);`;
+const SEALSKIN = /* glsl */`int kd=int(vW.z+.5);vec4 nn=texture2D(tN,vL.xz*.12+.3);if(kd==1){alb*=.75+.5*smoothstep(.42,.62,nn.x);alb=mix(alb,alb*.45,smoothstep(.60,.68,texture2D(tN,vL.xz*.31+vL.y*.2).y));n=normalize(n+vec3(nn.z-.5,0.,nn.w-.5)*.2);}wet=1.3;`;
 
 // An egg waiting in the sand, and the half that is left. aDo.x: how wildly it rocks.
 function egg() { const c = new Clay(); c.sheet(14, 10, (u, v) => { const a = u * 6.2832, b = v * 3.1416; return [0.62 * Math.sin(b) * Math.sin(a), 0.62 * Math.cos(b), -0.62 * Math.sin(b) * Math.cos(a)]; }, [0.86, 0.83, 0.75, 0]); return c; }

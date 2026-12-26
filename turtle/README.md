@@ -20,6 +20,8 @@ That is the practice version, and the only kind a private claude.ai link can be:
 ## How it is put together
 
 - `js/shared/`: the game itself: beach, movement, gull, crabs, seals, rounds. The server and the page both run it. No drawing here.
+- In the sea a turtle swims in three dimensions: `rise` in its input steers it up or down, taken from where the player looks. `js/deep.js`
+  is what there is to see down there, `uUnder` (base) is the look of the water, and `dip()` in `js/main.js` decides when the eye goes under.
 - `server/`: runs one `Room` 30 times a second and gives out the page.
 - `../base/net/`: numbered input, prediction, interpolation, who is near, voice, and the web host. Shared with every game; knows nothing of turtles.
 - `js/`: what only the page needs: drawing, sound, the words on screen.

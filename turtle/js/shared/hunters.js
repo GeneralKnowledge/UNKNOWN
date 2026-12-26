@@ -1,5 +1,5 @@
 // Those who eat hatchlings. Only the server runs this. world is the Room: its turtles, its clock, its news.
-import { ground, sea, covered, beat, SIDE } from './beach.js';
+import { ground, sea, covered, beat, inKelp, SIDE } from './beach.js';
 import { LAND, SWIM, AIR, STUN, HELD, launch } from './move.js';
 const TAU = Math.PI * 2, wrap = a => a - TAU * Math.round(a / TAU), R = (a, b) => a + (b - a) * Math.random(), hyp = Math.hypot;
 export const SOAR = 0, LINE = 1, DIVEAT = 2, CARRY = 3, EAT = 4, STUCK = 5, CLIMB = 6, SQUABBLE = 7; // gulls
@@ -77,18 +77,19 @@ export class Crab {
   loose() { this.prey = null; this.state = 2; this.t = 4; }
 }
 
-// A seal keeps to a stretch of water, sees what swims near the top, and tires of a long chase.
+// A seal keeps to a stretch of water and hunts through all of it, top to bottom. It loses sight of what hides in the kelp, turns
+// wider than a hatchling can, tires of a long chase, and goes up for air now and then.
 export class Seal {
-  constructor(world, id, x, z) { Object.assign(this, { world, id, seal: true, hx: x, hz: z, x, z, y: -2, yaw: 0, state: 0, t: 3, a: R(0, TAU), prey: null, v: 0 }); }
+  constructor(world, id, x, z) { Object.assign(this, { world, id, seal: true, hx: x, hz: z, x, z, y: -5, yaw: 0, state: 0, t: 3, a: R(0, TAU), prey: null, v: 0, vy: 0, air: R(6, 20) }); }
   step(dt) {
-    const w = this.world, top = sea(this.x, this.z, beat(w.now)); this.t -= dt; const go = (x, z, sp, turn) => { const want = Math.atan2(-(x - this.x), -(z - this.z)); this.yaw = wrap(this.yaw + Math.max(-turn * dt, Math.min(turn * dt, wrap(want - this.yaw)))); this.v += (sp - this.v) * Math.min(1, dt * 2); const nx = this.x - Math.sin(this.yaw) * this.v * dt, nz = this.z - Math.cos(this.yaw) * this.v * dt; if (nx > 32) this.x = nx; else this.yaw += dt * 3; this.z = Math.max(-SIDE, Math.min(SIDE, nz)); };
-    let depth = 1.6;
-    if (this.state === 3) { const p = this.prey; go(this.x - Math.sin(this.yaw) * 9, this.z - Math.cos(this.yaw) * 9 + Math.sin(w.now) * 6, 4, 1.5); depth = -0.2; if (!p) { this.state = 2; this.t = 4; } else { Object.assign(p, { x: this.x - Math.sin(this.yaw) * 8.2, z: this.z - Math.cos(this.yaw) * 8.2, y: top + 1.6 + Math.sin(w.now * 9) * 0.5, vx: 0, vz: 0 }); if (this.t < 0) { this.prey = null; w.die(p, 'seal'); this.state = 2; this.t = 7; } } }
+    const w = this.world, top = sea(this.x, this.z, beat(w.now)), low = ground(this.x, this.z) + 3; this.t -= dt; const go = (x, z, sp, turn) => { const want = Math.atan2(-(x - this.x), -(z - this.z)); this.yaw = wrap(this.yaw + Math.max(-turn * dt, Math.min(turn * dt, wrap(want - this.yaw)))); this.v += (sp - this.v) * Math.min(1, dt * 2); const nx = this.x - Math.sin(this.yaw) * this.v * dt, nz = this.z - Math.cos(this.yaw) * this.v * dt; if (nx > 50) this.x = nx; else this.yaw += dt * 3; this.z = Math.max(-SIDE, Math.min(SIDE, nz)); };
+    let y = (top - 1.5 + low) / 2 + (top - 1.5 - low) * 0.5 * Math.sin(w.now * 0.31 + this.id * 2), quick = 3;
+    if (this.state === 3) { const p = this.prey; go(this.x - Math.sin(this.yaw) * 9, this.z - Math.cos(this.yaw) * 9 + Math.sin(w.now) * 6, 4, 1.5); y = top - 0.2; quick = 6; if (!p) { this.state = 2; this.t = 4; } else { Object.assign(p, { x: this.x - Math.sin(this.yaw) * 8.8, z: this.z - Math.cos(this.yaw) * 8.8, y: this.y + 0.9 + Math.sin(w.now * 9) * 0.5, vx: 0, vz: 0 }); if (this.t < 0) { this.prey = null; w.die(p, 'seal'); this.state = 2; this.t = 7; } } }
     else {
-      let near = 1e9, t = null; if (this.state !== 2) for (const o of w.around(this.x, this.z, 34)) if (o.state === SWIM && o.x > 34) { const d = hyp(o.x - this.x, o.z - this.z); if (d < (o.under > 0.6 ? 7 : 25) && d < near) { near = d; t = o; } }
-      if (t) { if (this.state !== 1) { this.state = 1; this.t = 6; w.news({ t: 'seal', id: this.id, who: t.id }); } depth = near < 16 ? 0.4 : 1.2; go(t.x + t.vx * 0.5, t.z + t.vz * 0.5, 7.8, 1.2); if (hyp(t.x - this.x + Math.sin(this.yaw) * 6, t.z - this.z + Math.cos(this.yaw) * 6) < 3) { this.prey = t; this.state = 3; this.t = 6; w.hold(t, this, 'seal'); } else if (this.t < 0) { this.state = 2; this.t = 9; } }
-      else { if (this.state === 1) this.state = 0; if (this.state === 2 && this.t < 0) this.state = 0; this.a += dt * 0.16; go(this.hx + Math.cos(this.a) * 22, this.hz + Math.sin(this.a) * 34, 4.6, 1); depth = 0.7 + Math.sin(w.now * 0.5 + this.id) * 1.1; }
-    } this.y += (top - depth - this.y) * Math.min(1, dt * 2);
+      let near = 1e9, t = null; if (this.state !== 2) for (const o of w.around(this.x, this.z, 30)) if (o.state === SWIM && o.x > 46) { const d = hyp(o.x - this.x, o.y - this.y, o.z - this.z); if (d < (inKelp(o.x, o.z) ? 7 : 27) && d < near) { near = d; t = o; } }
+      if (t) { if (this.state !== 1) { this.state = 1; this.t = 6; w.news({ t: 'seal', id: this.id, who: t.id }); } y = t.y - 0.4; quick = 5.5; go(t.x + t.vx * 0.5, t.z + t.vz * 0.5, 7.8, 1.2); if (hyp(t.x - this.x + Math.sin(this.yaw) * 7, t.z - this.z + Math.cos(this.yaw) * 7) < 3 && Math.abs(t.y - this.y) < 2.8) { this.prey = t; this.state = 3; this.t = 6; w.hold(t, this, 'seal'); } else if (this.t < 0) { this.state = 2; this.t = 9; } }
+      else { if (this.state === 1) this.state = 0; if (this.state === 2 && this.t < 0) this.state = 0; this.a += dt * 0.16; go(this.hx + Math.cos(this.a) * 22, this.hz + Math.sin(this.a) * 34, 5, 1); if ((this.air -= dt) < 0) { y = top - 0.6; if (this.air < -5) this.air = R(14, 26); } }
+    } const want = Math.max(-quick, Math.min(quick, (y - this.y) * 1.6)); this.vy += (want - this.vy) * Math.min(1, dt * 3); this.y = Math.max(low, Math.min(top - 0.2, this.y + this.vy * dt)); if (low > top - 0.2) this.y = top - 0.2;
   }
   loose() { this.prey = null; this.state = 2; this.t = 5; }
 }

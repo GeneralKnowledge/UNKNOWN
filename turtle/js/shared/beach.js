@@ -19,7 +19,7 @@ function craters(x, z) {
 }
 // Pools the tide left behind.
 export const POOLS = [{ x: -92, z: -48, r: 15 }, { x: -70, z: 92, r: 19 }, { x: -138, z: 138, r: 12 }, { x: -118, z: -142, r: 17 }, { x: -58, z: 14, r: 10 }];
-const plain = x => x < 0 ? 0.042 * Math.min(-x, 150) + 8.5 * smooth(120, 300, -x) + 26 * smooth(305, 430, -x) : -0.05 * Math.min(x, 90) - 9 * smooth(80, 230, x) - 18 * smooth(230, 600, x);
+const plain = x => x < 0 ? 0.042 * Math.min(-x, 150) + 8.5 * smooth(120, 300, -x) + 26 * smooth(305, 430, -x) : -0.05 * Math.min(x, 16) - 15 * smooth(8, 112, x) - 5 * smooth(110, 230, x) - 14 * smooth(230, 600, x);
 for (const p of POOLS) p.y = plain(p.x) - 0.45;
 
 export const out = { h: 0, rock: 0, hue: 0.05 };
@@ -76,6 +76,9 @@ export const THINGS = (() => {
   const from = (t, x, z) => { const vx = t.bx - t.ax, vz = t.bz - t.az, l = vx * vx + vz * vz, k = l ? Math.max(0, Math.min(1, ((x - t.ax) * vx + (z - t.az) * vz) / l)) : 0; return Math.hypot(x - t.ax - vx * k, z - t.az - vz * k) - t.r; };
   return L.filter(q => q.kind !== 'rock' || L.every(t => t === q || t.kind === 'weed' || t.kind === 'shell' || t.kind === 'rock' && L.indexOf(t) > L.indexOf(q) || Math.min(from(t, q.ax, q.az), from(t, q.x, q.z), from(t, q.bx, q.bz)) - q.r > 2.5));
 })();
+// Kelp stands in the sea in clumps. Whoever keeps inside one is hard for a seal to see.
+export const KELP = [[58, -64, 13], [64, 26, 12], [84, 88, 15], [92, -26, 14], [96, -124, 15], [118, 46, 14], [124, -84, 13], [142, 4, 13], [150, 96, 15], [156, -46, 12]].map(([x, z, r]) => ({ x, z, r }));
+export const inKelp = (x, z) => { for (const k of KELP) if ((x - k.x) ** 2 + (z - k.z) ** 2 < k.r * k.r) return true; return false; };
 const CELL = 24, grid = new Map(), key = (i, j) => i * 4096 + j;
 for (const t of THINGS) { const m = t.r + 5; for (let i = Math.floor((Math.min(t.ax, t.bx) - m) / CELL); i <= Math.floor((Math.max(t.ax, t.bx) + m) / CELL); i++) for (let j = Math.floor((Math.min(t.az, t.bz) - m) / CELL); j <= Math.floor((Math.max(t.az, t.bz) + m) / CELL); j++) { const k = key(i, j); grid.has(k) ? grid.get(k).push(t) : grid.set(k, [t]); } }
 const NONE = [];

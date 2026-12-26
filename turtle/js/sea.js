@@ -34,6 +34,15 @@ void main(){
   {float e=.8;g=normalize(vec3(-(seaAt(W+vec2(e,0.))-seaAt(W-vec2(e,0.)))/(2.*e),1.,-(seaAt(W+vec2(0.,e))-seaAt(W-vec2(0.,e)))/(2.*e)));g=normalize(mix(vec3(0.,1.,0.),g,mid));}
   #endif
   vec3 n=normalize(g+vec3(bp.x,0.,bp.y));float nv=max(dot(n,V),.03),fr=.022+.978*pow(1.-nv,5.);vec3 r=reflect(-V,n);r.y=abs(r.y)+.01;
+  if(uUnder.x>0.){ // from below: a round window of sky, wobbling, and past its edge the water sees itself
+    vec3 v=-V,m=-normalize(g*vec3(1.6,1.,1.6)+vec3(bp.x,0.,bp.y)*1.25);if(dot(m,v)>-.02)m=normalize(m-v*(dot(m,v)+.02));vec3 t=refract(v,m,1.333),b=reflect(v,m);b.y=-abs(b.y);
+    float k=dot(t,t)>.5?1.-(.03+.97*pow(1.-sat(dot(t,-m)),4.)):0.;vec3 c=waterCol(normalize(b*vec3(1.,.35,1.)))*1.15;
+    if(k>0.){t=normalize(vec3(t.x,abs(t.y)+.02,t.z));c=mix(c,skyAt(t)*vec3(.62,.95,.98)+uLightCol*(pow(sat(dot(t,uLight)),420.)*7.+pow(sat(dot(t,uLight)),24.)*.10),k);}
+    #ifndef POOL
+    float q=texture2D(tN,w/16.+bp*.06).x,fz=vK.z*smoothstep(-.12,-.02,vK.y)*(1.-smoothstep(.05,.3,vK.y))*smoothstep(.2,.9,vK.x);c=mix(c,uAmbUp*.8+uLightCol*.10,fz*smoothstep(.35,.7,q)*.8);
+    #endif
+    gl_FragColor=vec4(film(air(c,vP)),1.);return;
+  }
   float s=softSand(rel,y);if(s>0.)s*=builtShadow(vP,g);
   // the bed under it, bright with sun, going green then blue as it deepens
   float thick=max(dep,0.)/max(nv,.3);vec3 tr=exp(-thick*vec3(.42,.10,.085));vec2 bw=w+V.xz/max(V.y,.2)*min(dep,4.)*.5;vec4 bn=texture2D(tN,bw/8.);
@@ -71,8 +80,8 @@ export class Sea {
 const swap = (s, a, b) => { if (!s.includes(a)) throw Error(`base sand has changed: ${a}`); return s.replace(a, () => b); };
 export function beachF() {
   let s = sandF; s = swap(s, 'varying vec3 vP;', 'varying vec3 vP;uniform float uBeat;');
-  s = swap(s, 'vec3 sand=mix(vec3(.565,.335,.170),vec3(.61,.41,.245),smoothstep(.45,.05,hue));', 'float gy=vP.y+uCam.y,wx=uCam.x+rel.x,wet=smoothstep(-54.,-40.,wx)*(1.-smoothstep(.95,1.5,gy+(n2.x-.5)*.35+(n1.x-.5)*.5));vec3 sand=mix(vec3(.50,.36,.215),vec3(.62,.485,.325),smoothstep(.0,.12,hue+.06*n1.y));');
-  s = swap(s, '*calm+rd*cos(sk2)', '*calm*(1.-wet)*.8+rd*cos(sk2)'); s = swap(s, 'vec3 alb=sand;', 'sand*=mix(vec3(1.),vec3(.50,.46,.44),wet);bump*=1.-.72*wet;vec3 alb=sand;');
+  s = swap(s, 'vec3 sand=mix(vec3(.565,.335,.170),vec3(.61,.41,.245),smoothstep(.45,.05,hue));', 'float gy=vP.y+uCam.y,wx=uCam.x+rel.x,wet=(1.-uUnder.x)*smoothstep(-54.,-40.,wx)*(1.-smoothstep(.95,1.5,gy+(n2.x-.5)*.35+(n1.x-.5)*.5));vec3 sand=mix(vec3(.50,.36,.215),vec3(.62,.485,.325),smoothstep(.0,.12,hue+.06*n1.y));');
+  s = swap(s, '*calm+rd*cos(sk2)', '*calm*(1.-max(wet,uUnder.x))*.8+rd*(1.-.8*uUnder.x)*cos(sk2)'); s = swap(s, 'vec3 alb=sand;', 'sand*=mix(vec3(1.),vec3(.50,.46,.44),wet);bump*=1.-.72*wet;vec3 alb=sand;');
   s = swap(s, 'float cover=smoothstep(', 'float cover=(1.-0.*wet)*smoothstep('); s = swap(s, 'vec3(.25,.165,.115),vec3(.56,.40,.28)', 'vec3(.13,.115,.105),vec3(.40,.355,.31)');
   // a film of water left by the last wave mirrors the sky
   return swap(s, '// grains that catch the light', 'if(wet>0.){float g1=fract(uBeat+.10*sin((uCam.z+rel.y)*.021)+.05*sin((uCam.z+rel.y)*.052+1.)),film1=wet*(.35+.65*smoothstep(.25,.4,g1)*(1.-smoothstep(.75,1.,g1)))*(1.-cover);vec3 rr=reflect(-V,normalize(mix(n,vec3(0.,1.,0.),.8)));rr.y=abs(rr.y)+.01;c=mix(c,skyAt(normalize(rr)),film1*(.03+.80*pow(1.-nv,4.)));c+=uLightCol*sh*film1*pow(sat(dot(rr,L)),180.)*1.2;}\n  // grains that catch the light');

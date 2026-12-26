@@ -41,7 +41,7 @@ export class Hud {
     for (const [id, t] of this.tags) if (!seen.has(id)) { t.e.remove(); this.tags.delete(id); }
   }
   help(on, word) { if ($('help').hidden === on) $('help').hidden = !on; if (on && this.touch && $('help').textContent !== word) $('help').textContent = word; }
-  dig(word) { if (this.touch && $('dig').textContent !== word) $('dig').textContent = word; }
+  dig(word) { if (!this.touch) word = `Space  ${word.toLowerCase()}`; if ($('dig').textContent !== word) $('dig').textContent = word; }
   over(m) { // the end of a round
     const e = $('end'), A = m.awards, L = [], how = { gull: 'by the gull', crab: 'by a crab', seal: 'by a seal' }; e.querySelector('h2').textContent = m.home ? `${m.home} of ${m.of} reached the deep water` : `None of the ${m.of} made it`;
     if (m.first) L.push(['First to safety', `${m.first.name}, ${Math.floor(m.first.s / 60)}:${String(m.first.s % 60).padStart(2, '0')}`]); if (A.breakfast) L.push(['First to be eaten', `${A.breakfast.name}, ${how[A.breakfast.how]}`]); if (A.helper) L.push(['Best friend', `${A.helper.name}, ${A.helper.n} saved`]); if (A.flown) L.push(['Furthest flown', `${A.flown.name}, ${(A.flown.n * 0.05).toFixed(1)} m`]); if (A.hunted) L.push(['Most wanted by the gull', `${A.hunted.name}, ${A.hunted.n} dives`]); if (A.blown) L.push(['Worst luck with eggs', `${A.blown.name}, ${A.blown.n} blasts`]);
