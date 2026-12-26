@@ -22,9 +22,11 @@ import { tour } from './tour.js';
 import { Ruins } from './ruins.js';
 import { Waters } from './waters.js';
 import { World, YEAR } from 'base/world.js';
+import { Fight } from 'base/fight.js';
+import { FRAG } from 'base/glsl.js';
 import { setting, homes as places } from './folk.js';
 import { Homes } from './homes.js';
-import { People } from './people.js';
+import { People } from 'base/people.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853), DAY = 1800, START = { yaw: 0.25, pitch: 0.03, T: 0.10 };
 const st = { x: 0, y: 0, z: 0, ...START, walked: 0, played: 0, era: 0, first: false, back: 6.5, high: 0 };
@@ -35,10 +37,13 @@ U.uTurf.value.x = grove.far * 0.92;
 const shafts = new Shafts(stage, (x, z) => { sample(x, z); return out.rock < 0.2 ? out.hue : 0; }), motes = new Motes(stage);
 const one = new Traveller(stage), camera = new Follow(eye); stage.body = one.mesh; stage.put(one.mesh, st);
 
-const ruins = new Ruins(stage), homes = new Homes(stage), people = new People(stage, homes);
+const ruins = new Ruins(stage), homes = new Homes(stage), people = new People(stage, homes, { up, clear: (x, z) => Math.abs(x - river(z)) > half(z) + 3, posts: setting.roads.filter(r => r.crossing).map(r => { const g = r.gate, side = g[0] > river(g[1]) ? 1 : -1; return { world: () => world, road: r.id, at: i => ({ x: g[0] + side * (2.5 + 1.4 * i), z: g[1] + (i % 2 ? -2.4 : 2.6), yaw: side * -Math.PI / 2 + i * 0.5 }) }; }) }, { day: DAY });
+const fight = new Fight(stage, people, st, one, { frag: FRAG, sound, onOut: o => shell.blink(() => { st.T += 0.4; catchUp(); fight.wake(); if (st.sword && Math.random() < 0.5) st.sword = 0; const h = places.reduce((a, b) => Math.hypot(b.x - st.x, b.z - st.z) < Math.hypot(a.x - st.x, a.z - st.z) ? b : a), a = Math.atan2(st.x - h.x, st.z - h.z); Object.assign(st, { x: h.x + Math.sin(a) * 58, z: h.z + Math.cos(a) * 58 }); visit({ x: st.x, z: st.z, yaw: a + Math.PI, pitch: 0 }); shell.hint('You wake at the edge of the fields. Somebody dragged you out here.', 7); }) });
+const span = sites.find(q => q.id === 'bridge'), hw = half(span.z) + 9; function up(x, z) { let y = stage.clip.h(x, z); if (Math.abs(z - span.z) < 9 && Math.abs(x - span.x) < hw + 16) { const e = Math.abs(x - span.x); y = Math.max(y, span.y + (e < hw ? 1.1 + 3.6 * Math.cos(e / hw * 1.45) : (1.1 + 3.6 * Math.cos(1.45)) * (1 - (e - hw) / 16))); } return y; } // the bridge counts as ground
+const take = w => { world = w; for (const h of places) h.world = w; };
 // The people of the valley and all that befalls them go on whether or not anyone is there: base/world.js. era: the world's day when T was 0.
 let world = null, looking = 0; const BEGIN = YEAR * 3 + 30, date = () => st.era + st.T;
-function newWorld(seed = window.BASE_TEST ? 10 : Math.floor(Math.random() * 1e6)) { world = new World(setting, seed); st.era = BEGIN - Math.floor(st.T); }
+function newWorld(seed = window.BASE_TEST ? 10 : Math.floor(Math.random() * 1e6)) { take(new World(setting, seed)); st.era = BEGIN - Math.floor(st.T); }
 people.onSay = (line, s) => shell.hint(`“${line}”`, s);
 // Birds sit in the tree tops and on whatever is left standing.
 const ledges = []; const birds = new Birds(stage, { max: TOUCH ? 130 : 220, ground: (x, z) => Math.max(stage.clip.h(x, z), water(x, z)), perches: (x, z, r, n) => { const near = ledges.filter(p => Math.hypot(p.x - x, p.z - z) < r * 1.6); if (near.length > 3 && Math.random() < 0.7) return Array.from({ length: n }, () => near[Math.floor(Math.random() * near.length)]); return grove.tops(x, z, r, n); },
@@ -71,7 +76,7 @@ function figure(dt) {
   one.update(dt, st, body, { under: (x, z, y) => body.under(x, z, y, ground, near), sit: look.sit, air, slope, wind: [w.x * blow, w.y * blow], gaze: Math.abs(wrap(st.yaw - one.yaw)) < 2 ? wrap(st.yaw - one.yaw) : 0, onPlant: null });
   sample(st.x, st.z); wood = out.hue; const shade = body.shade * (1 - 0.45 * smooth(0.15, 0.6, out.hue)); one.uShade.value += (shade - one.uShade.value) * (1 - Math.exp(-dt * 4));
   if (st.first) stage.bodySeen = false; else { camera.far = st.back; camera.height = st.high; stage.bodySeen = camera.update(dt, st, st.yaw, st.pitch, (x, z) => Math.max(sample(x, z), water(x, z) + 0.15), near.filter(e => !e.tree)) > 0.8; }
-  one.mesh.visible = stage.bodySeen; U.uMan.value.set(st.x - eye.x, st.y - eye.y, st.z - eye.z, air ? 0 : 1);
+  one.mesh.visible = stage.bodySeen; fight.update(dt); U.uMan.value.set(st.x - eye.x, st.y - eye.y, st.z - eye.z, air ? 0 : 1);
 }
 const look = { inside: 0, sit: 0 }; let clock = 0, rate = 1, under = 0, wood = 0;
 function update(dt) {
@@ -86,10 +91,10 @@ function update(dt) {
 }
 // The world moves on, and what can be seen of it with it. Things that would be seen to jump wait until nobody is near.
 function live(dt, playing, all) {
-  world.advance(date()); if ((looking -= dt) <= 0 || all) { looking = 1; homes.tend(world, st, all); const y = date() % YEAR / YEAR * 4; U.uTurf.value.y = 900 - 640 * smooth(2.7, 3.2, y) * (1 - smooth(3.75, 4, y)); }
-  people.update(dt, world, date(), st, playing); homes.update(dt, world, date(), people.carts, people.camps, { x: U.uBreeze.value.x, y: U.uBreeze.value.y }); if (playing) leaving();
+  world.advance(date()); if ((looking -= dt) <= 0 || all) { looking = 1; homes.tend(st, all); const y = date() % YEAR / YEAR * 4; U.uTurf.value.y = 900 - 640 * smooth(2.7, 3.2, y) * (1 - smooth(3.75, 4, y)); }
+  people.update(dt, date(), st, playing); homes.update(dt, date(), people.carts, people.camps, { x: U.uBreeze.value.x, y: U.uBreeze.value.y }); if (playing) leaving();
 }
-function catchUp() { world.advance(date()); if (homes.ground(world)) for (const h of places) grove.renew(h.x, h.z, 95); }
+function catchUp() { world.advance(date()); if (homes.ground()) for (const h of places) grove.renew(h.x, h.z, 95); }
 // Going away and coming back. days: whole ones, so that it is the same hour.
 function away(days) { st.T += days; const m = setting.places.mouth.at; catchUp(); Object.assign(st, { x: m[0] - 4, z: m[1] - 62, yaw: 0.12, pitch: 0.02 }); warned = true; visit({ x: st.x, z: st.z, yaw: st.yaw, pitch: st.pitch }); live(0, false, true); draw(true); }
 let warned = false; const EDGE = 958; // where the road leaves the valley
@@ -104,7 +109,7 @@ const STOPS = [['The gate', () => null], ['The bridge', () => ({ x: river(352) +
 let fresh = false;
 function visit(p) { if (!p) { home(); return settle(); } Object.assign(st, p); st.y = sample(st.x, st.z); Object.assign(body, { vx: 0, vz: 0, vy: 0, ground: true, bob: 0, dip: 0 }); settle(); for (const e of around(3)) st.y = Math.max(st.y, body.under(st.x, st.z, st.y + 2, { h: () => -1e9 }, [e])); one.yaw = st.yaw; one.place(st, st.yaw); camera.snap(); draw(true); }
 const shell = new Shell({ id: 'valley-1', title: 'Verdure', line: 'A valley that has had a long time to itself.', touchHow: 'Left thumb walks, and further out goes faster. Right thumb looks. Tap the left side twice to keep walking. Hold Rest and time passes.', keysHow: 'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks. The wheel moves the camera nearer or further, and V changes the view. Hold R to rest while time passes. Escape pauses.',
-  look: (dx, dy) => { looked = 0; st.yaw -= dx; st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy)); }, onPlay: () => { sound.vol = shell.prefs.vol; sound.start(); }, onPause: () => sound.mute(true), report: () => stage.report(), test: () => tester,
+  look: (dx, dy) => { looked = 0; st.yaw -= dx; st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy)); }, onPlay: () => { sound.vol = shell.prefs.vol; sound.start(); }, onPause: () => sound.mute(true), report: () => stage.report(), test: () => tester, acts: [{ id: 'strike', label: 'Strike', key: 'KeyE', click: true, press: () => fight.strike() }],
   extras: [{ label: 'The view', buttons: [['Behind the traveller', () => view(false), () => !st.first], ["Through the traveller's eyes", () => view(true), () => st.first]], sliders: [['How far back', 3, 16, () => st.back, v => st.back = v], ['How high', -2, 6, () => st.high, v => st.high = v]] },
     { label: 'Go to', fold: true, buttons: STOPS.map(([n, f]) => [n, () => shell.blink(() => visit(f()))]) },
     { label: 'Leave the valley, and come back after', buttons: [['A season', YEAR / 4], ['A year', YEAR], ['Five years', YEAR * 5]].map(([n, d]) => [n, () => shell.blink(() => away(d))]) },
@@ -117,14 +122,14 @@ addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && shell.p
 function view(first) { st.first = first; shell.hands.runAt = PACE[+first].runAt; camera.snap(); one.lastYaw = undefined; if (!first) one.yaw = st.yaw; }
 shell.onVolume = v => sound.setVolume(v); shell.state = () => ({ ...st, world: world?.save() });
 async function begin() {
-  const s = shell.load(), saved = s && typeof s.x === 'number' && s.played > 20; home(); if (saved) for (const k of Object.keys(st)) st[k] = s[k] ?? st[k]; view(st.first); eye.x = st.x; eye.z = st.z; try { if (saved && s.world) world = new World(setting, 0, JSON.parse(s.world)); } catch { world = null; } if (!world) newWorld(); for (let d = world.day; d < date(); d += 12) { world.advance(Math.min(d, date())); if (d % 48 < 12) await new Promise(r => setTimeout(r)); } world.advance(date()); homes.ground(world); const programs = stage.compile();
+  const s = shell.load(), saved = s && typeof s.x === 'number' && s.played > 20; home(); if (saved) for (const k of Object.keys(st)) st[k] = s[k] ?? st[k]; view(st.first); eye.x = st.x; eye.z = st.z; try { if (saved && s.world) take(new World(setting, 0, JSON.parse(s.world))); } catch { world = null; } if (!world) newWorld(); for (let d = world.day; d < date(); d += 12) { world.advance(Math.min(d, date())); if (d % 48 < 12) await new Promise(r => setTimeout(r)); } world.advance(date()); homes.ground(); const programs = stage.compile();
   for (let l = stage.clip.lv.length - 1; l >= 0; l--) { stage.settle(0, l); await new Promise(r => setTimeout(r)); } stage.mark('ground'); for (const _ of ruins.build()) await new Promise(r => setTimeout(r)); hatch(); quality.push(); stage.mark('ruins'); await programs; stage.mark('programs'); stage.frame = 0; settle(true); stage.mark('first picture');
   shell.open({ saved, go: 'Walk', home: 'Back to the gate', onAgain: () => { home(); newWorld(); world.advance(date()); catchUp(); settle(); }, onHome: () => { home(); settle(); } }); if (!window.BASE_TEST) stage.run(dt => { if (!shell.paused) { update(dt); draw(false); } return shell.playing; });
 }
-function keep() { const was = { ...st }, ready = shell.ready, auto = quality.auto, sky0 = { ...skies.now }, folk = world.save(), kind = skies.kind, held = skies.held; quality.auto = false; shell.ready = false; shell.playing = true; document.body.classList.remove('play'); return () => { Object.assign(st, was); world = new World(setting, 0, JSON.parse(folk)); homes.ground(world); quality.auto = auto; Object.assign(skies.now, sky0); skies.kind = kind; skies.held = held; settle(); shell.ready = ready; document.body.classList.add('play'); }; }
+function keep() { const was = { ...st }, ready = shell.ready, auto = quality.auto, sky0 = { ...skies.now }, folk = world.save(), kind = skies.kind, held = skies.held; quality.auto = false; shell.ready = false; shell.playing = true; document.body.classList.remove('play'); return () => { Object.assign(st, was); take(new World(setting, 0, JSON.parse(folk))); homes.ground(); quality.auto = auto; Object.assign(skies.now, sky0); skies.kind = kind; skies.held = held; settle(); shell.ready = ready; document.body.classList.add('play'); }; }
 const bench = new Bench({ stage, update, draw, keep, scenes: scenes({ st, body, skies, STOPS, visit, one, camera }) });
 const tester = new Tour({ game: 'verdure', shell, stage, bench, update, draw, at: () => [st.x, st.z], more: () => ({ plants: +quality.now('plants').toFixed(2), shadows: +quality.now('shadows').toFixed(2), clouds: +quality.now('clouds').toFixed(2) }),
   keep() { const { auto, name } = quality, set = { ...quality.set }, cut = { ...quality.cut }, back = keep(); quality.auto = auto; return () => { back(); view(st.first); quality.name = name; Object.assign(quality.set, set); quality.cut = cut; quality.auto = auto; quality.push(); }; },
   stops: () => tour({ st, skies, quality, STOPS, visit, view, update, hands: () => shell.hands }), wrong: () => !Number.isFinite(st.x + st.y + st.z + st.yaw + st.pitch) ? 'where the traveller is has stopped being a number' : st.y < sample(st.x, st.z) - 1.2 && 'under the ground' });
-window.game = { get world() { return world; }, set world(w) { world = w; }, homes, people, away, live, places, tester, birds, quality, bench, visit, STOPS, sound,  st, stage, U, sky, eye, body, shell, plants, grove, waters, skies, shafts, motes, ruins, one, camera, view, walk, update, draw, settle, sample, out, water, level, river, sites, set: o => { Object.assign(st, o); if (o.y === undefined) st.y = sample(st.x, st.z); one.yaw = st.yaw; settle(); } };
+window.game = { get world() { return world; }, set world(w) { take(w); }, homes, people, away, live, places, fight, tester, birds, quality, bench, visit, STOPS, sound,  st, stage, U, sky, eye, body, shell, plants, grove, waters, skies, shafts, motes, ruins, one, camera, view, walk, update, draw, settle, sample, out, water, level, river, sites, set: o => { Object.assign(st, o); if (o.y === undefined) st.y = sample(st.x, st.z); one.yaw = st.yaw; settle(); } };
 begin();

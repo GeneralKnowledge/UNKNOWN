@@ -97,6 +97,7 @@ export class Traveller {
     S.arms = [-1, 1].map(s => {
       const sh = add(add(S.neck, cr, s * 0.178), Up, -0.075), sw = -q * s * lerp(0.42, 0.75, fast) + 0.06 * fast, el = lerp(0.28, 1.35, fast) * go + 0.22 * (1 - go) + 0.35 * Math.max(0, sw) * go, out = 0.13 + 0.05 * fast; let ua = unit(add(add(Up.map(v => -v * Math.cos(sw)), cf, Math.sin(sw)), cr, s * out)), fa = unit(add(add(Up.map(v => -v * Math.cos(sw + el)), cf, Math.sin(sw + el)), cr, s * (out - 0.28 * el)));
       if (sit > 0) { ua = unit(mix(ua, add(Up.map(v => -v), cf, 0.45), sit)); fa = unit(mix(fa, add(add(Up.map(v => -v * 0.45), cf, 0.9), cr, -s * 0.2), sit)); } if (this.air > 0) { const w = 0.35 * Math.sin(this.clock * 3.1 + s * 1.3); ua = unit(mix(ua, add(cr.map(v => v * s), Up, 0.35 + w), this.air)); fa = unit(mix(fa, add(add(cr.map(v => v * s), Up, 0.8 + w), cf, 0.4), this.air)); }
+      if (s > 0 && this.swing > 0) { const t = this.swing, up = t < 0.4 ? t / 0.4 : Math.max(0, 1 - (t - 0.4) / 0.25), w = Math.min(1, t * 6, (1 - t) * 4), a = lerp(0.5, 2.7, up), side = lerp(-0.45, 0.35, up); ua = unit(mix(ua, add(add(Up.map(v => -v * Math.cos(a)), cf, Math.sin(a)), cr, side), w)); fa = unit(mix(fa, add(add(Up.map(v => -v * Math.cos(a + 0.5)), cf, Math.sin(a + 0.5)), cr, side), w)); } // striking: up over the shoulder and down across
       const e = add(sh, ua, 0.27), h = add(e, fa, 0.25); return [sh, e, h, add(h, fa, 0.13), fa];
     });
   }

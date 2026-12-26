@@ -54,6 +54,12 @@ export class Sound {
   }
   thud(v = 1) { const c = this.ctx; if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(78, t); o.frequency.exponentialRampToValueAtTime(31, t + 0.5); g.gain.setValueAtTime(0.9 * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.1); o.connect(g); g.connect(this.out); g.connect(this.verb); o.start(t); o.stop(t + 1.2); }
   // kind: sand, gravel or stone. loud: 1 is an ordinary step.
+  // Iron on iron, or on something softer: loud 0..1.
+  clang(loud, pan = 0) {
+    const c = this.ctx; if (!c || loud < 0.02) return; const t = c.currentTime + 0.01, g = c.createGain(), p = c.createStereoPanner(), k = 0.85 + 0.3 * Math.random(); p.pan.value = pan; g.gain.setValueAtTime(0.16 * loud, t); g.gain.exponentialRampToValueAtTime(0.0004, t + 0.5); g.connect(p).connect(this.out); for (const f of [1130, 1870, 2960]) { const o = c.createOscillator(), h = c.createGain(); o.type = 'triangle'; o.frequency.value = f * k; h.gain.value = 0.3; o.connect(h).connect(g); o.start(t); o.stop(t + 0.52); }
+    const s = c.createBufferSource(), n = c.createGain(); s.buffer = this.noise; s.playbackRate.value = 0.5; n.gain.setValueAtTime(0.5 * loud, t); n.gain.exponentialRampToValueAtTime(0.0004, t + 0.09); s.connect(n).connect(p); s.start(t, Math.random() * 5); s.stop(t + 0.1);
+  }
+  swish() { const c = this.ctx; if (!c) return; const t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = 1.6; f.frequency.setValueAtTime(500, t + 0.1); f.frequency.exponentialRampToValueAtTime(1900, t + 0.3); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.11, t + 0.24); g.gain.linearRampToValueAtTime(0.0001, t + 0.42); s.connect(f).connect(g).connect(this.out); s.start(t, Math.random() * 5); s.stop(t + 0.45); }
   step(kind, loud, how) { this.steps?.play(kind, loud, how); }
   pluck(freq, when, v, pan = 0) { // one string
     const c = this.ctx, t = c.currentTime + when, p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (p.pan) p.pan.value = pan;
