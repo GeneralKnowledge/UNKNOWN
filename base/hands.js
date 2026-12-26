@@ -27,7 +27,8 @@ export class Hands {
     const lift = e => { if (e.pointerType === 'mouse') dragging = false; if (e.pointerId === s.id) { s.id = null; s.x = s.y = 0; this.pushed = 0; stick.style.display = 'none'; } if (e.pointerId === l.id) l.id = null; };
     addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
     canvas.addEventListener('wheel', e => { if (this.on) this.wheel?.(Math.sign(e.deltaY)); }, { passive: true });
-    this.turn = turn; document.addEventListener('pointerlockchange', () => { document.body.classList.toggle('held', !!document.pointerLockElement); if (!document.pointerLockElement && this.on && !this.touch) onPause(); });
+    this.turn = turn; document.addEventListener('pointerlockchange', () => { // the browser tells of a change some time after it was asked for, when the game may have moved on
+      const held = !!document.pointerLockElement; document.body.classList.toggle('held', held); if (held) { if (!this.on) this.#free(); return; } if (!this.on || this.touch) return; if (performance.now() - this.freed < 600) this.hold(); else onPause(); });
     for (const t of ['touchstart', 'touchmove', 'contextmenu', 'gesturestart']) canvas.addEventListener(t, e => e.preventDefault(), { passive: false });
     if (rest) { rest.addEventListener('pointerdown', e => { e.preventDefault(); this.resting = true; rest.setPointerCapture(e.pointerId); }); for (const t of ['pointerup', 'pointercancel']) rest.addEventListener(t, () => this.resting = false); rest.addEventListener('contextmenu', e => e.preventDefault()); }
   }
@@ -39,7 +40,8 @@ export class Hands {
   }
   hold() { if (!this.touch) try { this.canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* dragging still turns the view */ } }
   start() { this.on = true; this.hold(); }
-  stop() { this.on = this.resting = this.auto = false; this.keys.clear(); this.stick.x = this.stick.y = 0; this.stick.id = this.lookT.id = null; this.stickEl.style.display = 'none'; document.exitPointerLock?.(); }
+  stop() { this.on = this.resting = this.auto = false; this.keys.clear(); this.stick.x = this.stick.y = 0; this.stick.id = this.lookT.id = null; this.stickEl.style.display = 'none'; this.#free(); }
+  #free() { if (document.pointerLockElement) { this.freed = performance.now(); document.exitPointerLock(); } }
   // Which way the walker wants to go: right and back are positive. jog when hurrying.
   want() {
     const k = c => this.keys.has(c) ? 1 : 0; let x = Math.min(1, k('KeyD') + k('ArrowRight')) - Math.min(1, k('KeyA') + k('ArrowLeft')) + this.stick.x + (this.pad?.x ?? 0), z = Math.min(1, k('KeyS') + k('ArrowDown')) - Math.min(1, k('KeyW') + k('ArrowUp')) + this.stick.y + (this.pad?.y ?? 0);
