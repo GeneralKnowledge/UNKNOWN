@@ -19,9 +19,9 @@ export function createGlobe(box) {
 
   const shared = {
     core: { value: 0.55 }, rock: { value: 0.9 }, bed: { value: 0.92 }, sea: { value: 0.95 },
-    lid: { value: 0.03 }, heat: { value: 1 }, melt: { value: 0 }, frost: { value: 1 }, time: { value: 0 }, cover: { value: 1 }, land: { value: 0 },
+    lid: { value: 0.03 }, heat: { value: 1 }, melt: { value: 0 }, frost: { value: 1 }, time: { value: 0 }, cover: { value: 1 }, land: { value: 0 }, steam: { value: 0 },
   };
-  const names = 'uniform float core,rock,bed,sea,lid,heat,melt,frost,time,cover,land;varying vec3 at;varying vec3 facing;';
+  const names = 'uniform float core,rock,bed,sea,lid,heat,melt,frost,time,cover,land,steam;varying vec3 at;varying vec3 facing;';
   const vertexShader = `varying vec3 at;varying vec3 facing;void main(){at=position;facing=normalize(mat3(modelMatrix)*normal);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 
@@ -44,6 +44,7 @@ export function createGlobe(box) {
       col=mix(col,ice,max(step(.999,cover),smoothstep(edge-.02,edge+.02,abs(normalize(at).y))*step(.001,cover)));
       float cloud=smoothstep(.50,.72,fbm(vec3(p.x*2.6,p.y*6.,p.z*2.6)+fine*.8+time*.004));
       col=mix(col,vec3(.93,.94,.95),cloud*.75*(1.-frost));
+      col=mix(col,mix(vec3(.80,.72,.60),vec3(.96,.92,.84),fbm(vec3(p.x*1.6,p.y*7.,p.z*1.6)+fine*.4)),steam);
       float light=max(0.,dot(facing,normalize(vec3(-.55,.6,.65))));
       col*=.10+1.0*pow(light,.85);
       gl_FragColor=vec4(pow(col,vec3(.95)),1.);}`,

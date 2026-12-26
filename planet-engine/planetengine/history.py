@@ -43,11 +43,14 @@ class Historian:
 
         if old is None:
             once("start", f"The crust is solid and water covers it, {_km(new.ocean_depth)} deep"
-                 if new.ocean_depth else "The crust is solid and dry")
+                 if new.ocean_depth else "The crust is solid" if new.surface_temperature > 647
+                 else "The crust is solid and dry")
             if new.melt_rate > 0:
                 once("volcanoes", "Volcanoes are active")
             if new.deep_ice > 0:
                 once("sealed", "Dense ice already covers the sea floor and keeps the ocean off the rock")
+            if new.surface_temperature > 647:
+                once("steam", "It is so hot that all the water is steam")
         frozen = [gas for gas, column in new.frosts.items()
                   if column > 0.5 * (column + new.gases[gas]) and f"frost {gas}" not in self.seen]
         if frozen:
@@ -90,9 +93,9 @@ class Historian:
                                          f"{warmth}"))
         if old.ice_cover < 0.01 <= new.ice_cover < 0.999:
             once("ice caps", f"Ice settles at the poles, {warmth}")
-        if old.surface_temperature < 330 <= new.surface_temperature:
-            once("steam", f"The air fills with steam and heat can no longer get out, {warmth}")
-        if old.ocean_depth > 0 and new.ocean_depth == 0 and new.ice_mass == 0:
+        if old.surface_temperature < 647 < new.surface_temperature:
+            once("steam", "The oceans boil. The air fills with steam and heat can no longer get out")
+        if new.surface_temperature > 647 and new.water_lost == old.water_lost > 0:
             once("dry", "The last water is lost to space")
 
     def _life(self, old, new, once, out):

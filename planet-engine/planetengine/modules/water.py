@@ -86,6 +86,10 @@ class Water:
         flux, lid = state.heat_flux, state.ice_lid
         if self.planet.star and state.ice_cover < 0.999:
             state.ice_mass, state.ice_convecting = 0.0, False      # open water somewhere; sea ice is thin
+            if state.surface_temperature > 647.0:                  # above this no liquid water exists at any pressure
+                state.ice_thickness = state.ocean_depth = state.deep_ice = 0.0
+                state.seafloor_pressure = total * self.planet.gravity
+                return
         elif dt > 0:
             before = state.ice_mass / ICE_DENSITY
             # Freezing gives off heat that must also get out. Find the outflow where both agree.

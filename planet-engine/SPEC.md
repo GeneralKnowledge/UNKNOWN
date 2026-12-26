@@ -77,13 +77,13 @@ How solid is that? Whether life starts is mostly our own dial. That it lasts lea
 | Europa, stiff part of the ice shell | 23 km | 29 ± 10 km (Juno); heat flow taken from the same paper |
 | Earth, total heat flow today | 40 TW | 46 TW; the plate rule was matched to Earth, so this is a weak check |
 | Hydrogen left over by microbes that eat it with CO₂ | 1 to 100 nM | About the energy limit seen in nature; not matched on purpose |
-| Early Earth under a sun 30% fainter | Stays liquid for 4.5 billion years | Rocks show liquid water for almost all of that time |
+| Early Earth under a sun 30% fainter | Stays liquid for 4.5 billion years in 199 of 200 runs; ends at 9 to 21 °C in nine out of ten | Rocks show liquid water for almost all of that time |
 | Warming from doubled CO₂ | 3.1 °C | 2.5 to 4 likely (IPCC, 2021) |
 | Distance beyond which a frozen Earth can never thaw | between 1.25 and 1.3 times Earth's | about 1.27 ([Turbet and others, 2017](https://arxiv.org/abs/1703.04624)) |
 | Sunlight that turns Earth to steam | 1.08 to 1.10 times today's | about 1.10 ([Leconte and others, 2013](https://arxiv.org/abs/1312.3337)); chosen to agree |
 | No energy supply | Life always dies | It must |
 
-Known weak points: Earth never freezes over in these runs, although rocks say it did at least twice. Above about 70 °C the climate only says "too hot". The ocean's lifetime depends most on how stiff warm ice is, which is poorly known. Dense ice is taken to seal the sea floor, though salts may pass through it slowly (Hernandez and others, 2022). Supplies of hydrogen, CO₂ and sulphate are scaled from Earth and may be off by ten or more. Most cells live near the smallest size the engine allows, so that limit matters. Freezing of dense ice releases heat that is not counted. "Moderate" tectonics is a halfway blend, not a physical theory.
+Known weak points: Earth froze over in only 1 of 200 runs, although rocks say it did at least twice. Once a planet's oceans boil, its temperature is no longer worked out: everything is taken to be steam over glowing rock, with no way back. The ocean's lifetime depends most on how stiff warm ice is, which is poorly known. Dense ice is taken to seal the sea floor, though salts may pass through it slowly (Hernandez and others, 2022). Supplies of hydrogen, CO₂ and sulphate are scaled from Earth and may be off by ten or more. Most cells live near the smallest size the engine allows, so that limit matters. Freezing of dense ice releases heat that is not counted. "Moderate" tectonics is a halfway blend, not a physical theory.
 
 ## The projects suggested in the brief
 

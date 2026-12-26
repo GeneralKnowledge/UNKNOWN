@@ -49,7 +49,7 @@ class Chemistry:
 
     def step(self, state, dt):
         p = self.planet
-        wet = p.water > 0
+        wet = p.water > 0 and state.surface_temperature < 400.0     # under steam the rock below bakes dry too
         touching = state.ocean_depth > 0 and state.deep_ice == 0
         crust = state.melt_rate * YEAR * p.draws["vent_efficiency"] / EARTH_CRUST if touching else 0.0
         decay = radiogenic_per_kg(state.time) * p.radiogenic / radiogenic_per_kg(EARTH_AGE)

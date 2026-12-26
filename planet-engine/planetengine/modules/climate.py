@@ -39,6 +39,8 @@ CO2_MOLAR = 0.044
 WET_LIMIT = 340.0              # K, water vapour reaches the top of the air (Kasting 1988)
 SUBSTEP = 0.5 * MYR
 TOP = 350.0                    # K, end of the fit below
+RUNAWAY = 330.0                # K; no planet settles between here and glowing hot, the oceans boil first
+STEAM = 1500.0                 # K, stands for "all water is steam over glowing rock"; not worked out
 
 # Heat radiated to space for clear, moist air with 1 bar of nitrogen: Kadoya & Tajika (2019), as printed in
 # Graham (2021, arXiv 2104.01224). Good to 3.3 W/m2 for 1e-5 to 10 bar of CO2 and 150 to 350 K.
@@ -218,6 +220,11 @@ class Climate:
     def _substep(self, state, dt):
         years = dt / YEAR
         source = self.outgassing(state)
+        if state.surface_temperature > RUNAWAY:
+            # A steam atmosphere holds its heat even if the sun were to dim a little, so there is no way back.
+            state.co2 += source * years * CO2_MOLAR * self.planet.gravity / self.planet.area / 1e5
+            self._update(state, dt, np.full(BANDS, STEAM))
+            return
         have = self._carbon(state, state.co2)
 
         def surplus(co2):
@@ -241,6 +248,8 @@ class Climate:
         self._update(state, dt, self._settle(state, state.co2))
 
     def _update(self, state, dt, temperatures):
+        if temperatures.mean() > RUNAWAY:
+            temperatures = np.full(BANDS, STEAM)
         p, frozen_before = self.planet, state.ice_cover >= 0.999
         state.band_temperatures = [float(t) for t in temperatures]
         state.surface_temperature = float(temperatures.mean())

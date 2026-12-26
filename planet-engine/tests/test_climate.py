@@ -101,7 +101,7 @@ def test_planet_too_close_loses_its_water():
     spec = yaml.safe_load((WORLDS / "earth.yaml").read_text())
     spec["planet"]["orbit"]["stellar_distance"] = 0.72
     end = Simulation(planets.build(spec, None)).run(samples=20).final
-    assert end.ocean_depth == 0 and end.surface_temperature > 330
+    assert end.ocean_depth == 0 and end.water_lost == pytest.approx(2.7e6)
 
 
 def test_star_must_outlive_the_run():
@@ -109,3 +109,12 @@ def test_star_must_outlive_the_run():
     spec["planet"]["orbit"]["star_mass"] = 1.4
     with pytest.raises(planets.PlanetError):
         planets.build(spec, None)
+
+
+def test_boiling_oceans_kill_everything():
+    world = planets.load(WORLDS / "thalassa.yaml", 1)
+    world.draws["origin_rate"], world.draws["mutation_tempo"] = 1e-7, 0.5      # life sure to start, few variants
+    run = Simulation(world).run(samples=60)
+    kinds = [kind for _, kind, _ in run.events]
+    assert "life" in kinds and kinds.index("steam") < kinds.index("life ends")
+    assert not run.final.lineages
