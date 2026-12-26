@@ -53,7 +53,21 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `shell.js`, `shell.css` | Title, pause menu, hints, saving |
 | `sound.js`, `steps.js` | Wind, notes, thunder; footsteps on sand, gravel and stone |
 | `bench.js` | The speed test: a game lists scenes, the test plays and times them |
+| `tour.js` | The automatic test: one button plays through every place and effect, times it, looks for faults and sends what it found |
 | `random.js` | Seeded noise |
+
+## The automatic test
+
+One press on the title or in the pause menu, and nobody has to hold the phone. A game lists its stops in `js/tour.js`
+(see `desert/js/tour.js`), makes a `Tour` of them and gives it to the shell with `test: () => tester`. A stop is
+`{ name, set() }`, and if wanted `go` (`walk`, `jog`, `stay`), `seconds`, `each(dt)`, `end()`, `flash` (the light may jump there) and
+`cover` (hide the picture, to keep a secret). At each stop it looks round, walks, and notes frame times, what was going on in each slow
+frame, page errors, black or flickering pictures, and being stuck. The first stop is played again last, to see heat.
+
+A published game sends its results if its page declares `{"db":{"rules":[{"path":"runs","read":"admin","write":"admin"}]},"assets":{},"ui":{"claims":"all"}}`.
+They are in the document `runs/<time it began>`: `device`, `rows` (one a stop), `faults`, `done`, `doing` (where it was, if the page closed half
+way) and `sheet`, the id of an uploaded picture of every stop. Anywhere else there is a button that copies them.
+`node base/tools/tour.mjs game [from to]` plays it here, with a stand-in for where results go.
 
 Tools (most need Playwright): `tools/check.mjs` and `tools/release.mjs` as above; `tools/shot.mjs` takes stills of any game;
 `tools/pack.mjs game out-folder` puts a game and the parts of the base it uses in one folder that can be shared.
