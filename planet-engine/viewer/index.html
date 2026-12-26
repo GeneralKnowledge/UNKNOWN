@@ -24,6 +24,27 @@
   </div>
 </section>
 
+<section class="band" id="life" aria-label="Life">
+  <div class="head"><h2>Watch life unfold</h2><p id="lifeNow" class="quiet"></p></div>
+  <div id="story">
+    <div class="telling"><button id="tell">Play the story</button><p id="chapterText" aria-live="polite"></p></div>
+    <div id="chapters" aria-label="Turning points of life in this run"></div>
+    <div class="look">
+      <div>
+        <div id="spots" aria-label="Places to look at"></div>
+        <figure><canvas id="scene" role="img" aria-label="What lives in this place at this moment"></canvas><figcaption id="sceneText"></figcaption></figure>
+        <p id="sceneNote" class="quiet"></p>
+        <div id="others" aria-label="Species living here"></div>
+      </div>
+      <div id="card"></div>
+    </div>
+    <p class="quiet">Who lives, where, how large they are and what they live on comes from the simulation. Each feature you see stands for a gene the creature has. How a gene looks, and every colour, is our choice.</p>
+  </div>
+  <h3 class="again">The same planet, other luck</h3>
+  <p class="quiet" id="runsNote">Every number starts a separate run. The first is the one in the planet's file, the rest are seeds 1 to 12, not picked by result.</p>
+  <div id="runs"></div>
+</section>
+
 <section class="band" id="climate" aria-label="Climate" hidden>
   <div class="split">
     <div><h2>Temperature</h2><p class="quiet">Line: average. Band: coldest to warmest belt. Once the oceans boil it runs off the top.</p><div id="warmth" class="plot"><svg role="img" aria-label="Average temperature through time"></svg><div class="tip" hidden></div></div></div>
@@ -40,19 +61,9 @@
   </div>
 </section>
 
-<section class="band" id="life" aria-label="Life">
-  <div class="head"><h2>What lives there</h2><p id="lifeNow" class="quiet"></p></div>
-  <div id="places"></div>
-  <div class="split tree">
-    <div>
-      <div class="head"><h3 id="treeTitle">Family tree</h3><div id="treeLegend" class="legend"></div></div>
-      <div id="tree"><svg role="img"></svg><div class="tip" hidden></div></div>
-    </div>
-    <div id="card"></div>
-  </div>
-  <h3 class="again">The same planet, other luck</h3>
-  <p class="quiet" id="runsNote">Every number starts a separate run. The first is the one in the planet's file, the rest are seeds 1 to 12, not picked by result.</p>
-  <div id="runs"></div>
+<section class="band" id="treeBox" aria-label="Family tree">
+  <div class="head"><h2 id="treeTitle">Family tree</h2><div id="treeLegend" class="legend"></div></div>
+  <div id="tree"><svg role="img"></svg><div class="tip" hidden></div></div>
 </section>
 
 <section class="band split past">

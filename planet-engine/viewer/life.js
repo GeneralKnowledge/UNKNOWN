@@ -1,4 +1,6 @@
-// Shows recorded life: who lives where, the family tree, and bodies drawn from their parts.
+// Shows recorded life: the story, the place you look at, the species you follow, and the family tree.
+import { portrait } from './creature.js';
+import { createScene, length, PLACES } from './scene.js';
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
 const node = (tag, attrs, text) => {
@@ -8,141 +10,205 @@ const node = (tag, attrs, text) => {
   return e;
 };
 const el = (tag, text, className) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (className) e.className = className; return e; };
-const HYDROGEN = 0, SULPHATE = 3, ORGANIC = 5;
+const HYDROGEN = 0, SULPHATE = 3, ORGANIC = 5, LAND = 4;
 
 export const feeding = [
   { text: 'Hydrogen and CO₂', colour: '#338ced' }, { text: 'Hydrogen and sulphate', colour: '#e76624' },
-  { text: 'Dead matter', colour: '#00a888' }, { text: 'Sulphide or methane', colour: '#d28e05' },
-  { text: 'Mostly other cells', colour: '#e24d8b' }];
+  { text: 'Dead matter', colour: '#00a888' }, { text: 'Sulphide, methane or iron', colour: '#d28e05' },
+  { text: 'Mostly other living things', colour: '#e24d8b' }, { text: 'Sunlight', colour: '#9a7bf0' }];
+
+// Turning points worth a chapter, with a short name. Those that never happened in a run are left out.
+const CHAPTERS = {
+  life: 'First life', light: 'Feeding on light', 'light 5': 'Splitting water with light', 'settles rock': 'Into the rock', 'settles land': 'Onto the land', hunters: 'The first hunter',
+  bodies: 'Cells stay together', visible: 'Big enough to see', 'land bodies': 'A creature on land', 'large hunters': 'A large hunter', 'back to sea': 'Back to the water',
+  centimetre: 'A centimetre across', handful: 'Ten centimetres', metre: 'A metre across' };
+const BREATHED = { 'carbon dioxide': 'Breathing carbon dioxide', sulphate: 'Breathing sulphate', oxygen: 'Breathing oxygen' };
 
 const years = (y) => (y >= 1e9 ? `${(y / 1e9).toFixed(2)} billion` : `${Math.round(y / 1e6)} million`);
 // Living matter is counted in mol of carbon, 12 g each.
 const mass = (mol) => {
   const kg = mol * 0.012;
-  const [value, unit] = kg >= 1e9 ? [kg / 1e9, 'million tonnes'] : kg >= 1e6 ? [kg / 1e6, 'thousand tonnes'] : kg >= 1e3 ? [kg / 1e3, 'tonnes'] : [kg, 'kg'];
-  return `${Number(value.toPrecision(2))} ${unit} of carbon`;
+  const [value, unit] = kg >= 1e12 ? [kg / 1e12, 'billion tonnes'] : kg >= 1e9 ? [kg / 1e9, 'million tonnes'] : kg >= 1e6 ? [kg / 1e6, 'thousand tonnes'] : kg >= 1e3 ? [kg / 1e3, 'tonnes'] : [kg, 'kg'];
+  return `${Number(value.toPrecision(2)).toLocaleString('en')} ${unit} of carbon`;
 };
-const size = (m) => (m * 2e6 < 1 ? `${(m * 2e6).toFixed(2)} µm` : m < 5e-4 ? `${(m * 2e6).toPrecision(2)} µm` : `${(m * 2e3).toPrecision(2)} mm`);
+const count = (n) => (n < 1e4 ? Math.round(n).toLocaleString('en') : n < 1e6 ? `${Math.round(n / 1e3)} thousand` : n < 1e9 ? `${(n / 1e6).toPrecision(2) * 1} million` : n < 1e12 ? `${(n / 1e9).toPrecision(2) * 1} billion` : `${(n / 1e12).toPrecision(2) * 1} trillion`);
+const reach = (f) => f.size * f.long ** (2 / 3);        // from end to end
 
-export function createLife(about, goTo) {
+export function createLife(about, goTo, airAt) {
   const donor = (r) => about.donors[r[0]], acceptor = (r) => about.acceptors[r[1]];
   const colourOf = (r) => (donor(r) === HYDROGEN ? (acceptor(r) === SULPHATE ? 1 : 0) : donor(r) === ORGANIC ? 2 : 3);
-  let life = null, run = null, moment = 0, chosen = null, pinned = false, axis = null;
+  let life = null, run = null, moment = -1, chosen = null, form = null, place = 1, pinned = false, axis = null, scene = null, chapters = [], chapter = -1, story = 0, changed = 0, time = 0;
 
-  const kind = (s) => {
-    if (s.hunting > 0.5) return 4;
-    const best = s.reactions.reduce((a, b) => (a && a[3] >= b[3] ? a : b), null);
+  const last = (id) => life.species[id].forms.at(-1);
+  const kind = (f) => {
+    if (f.hunting > 0.5) return 4;
+    if (f.lights.reduce((sum, x) => sum + x[3], 0) > 0.5) return 5;
+    const best = f.reactions.reduce((a, b) => (a && a[3] >= b[3] ? a : b), null);
     return best ? colourOf(best) : 3;
   };
+  const here = () => life.moments[moment][place] ?? [0, 0, [], null];
 
-  // A body from its parts. Every mark stands for a part the genome has, sized by its amount.
-  function draw(id, big) {
-    const s = life.species[id], p = s.parts, svg = node('svg', { viewBox: '-100 -90 200 180', 'aria-hidden': 'true' });
-    let seed = Number(id) * 7919 % 233280;
-    const random = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-    const count = Math.max(1, Math.min(big ? 90 : 40, Math.round(s.cells)));
-    const r = count === 1 ? 44 : Math.min(30, 62 / Math.sqrt(count)), tint = feeding[kind(s)].colour;
-    const total = s.reactions.reduce((sum, x) => sum + x[2], 0) || 1;
-    if (p.swimmer) {
-      const reach = Math.min(46, 16 + 7 * Math.log10(1 + p.swimmer * 1e7)), from = count === 1 ? -r : -62;
-      svg.append(node('path', { d: `M${from},0q${-reach / 4},-14 ${-reach / 2},0t${-reach / 2},0`, fill: 'none', stroke: '#bfb0c2', 'stroke-width': 2.5, 'stroke-linecap': 'round' }));
+  // Which chapters this run has. Firsts that the same species reached at the same moment become one chapter.
+  function plot() {
+    const out = [], breaths = new Set();
+    for (const [t, key, text] of run.events) {
+      const turn = life.turns[key];
+      if (!turn) continue;
+      let title = CHAPTERS[key];
+      const breath = key.startsWith('feeds ') && Object.keys(BREATHED).find((b) => key.endsWith(` with ${b}`));
+      if (key === 'life') for (const b in BREATHED) if (text.endsWith(` with ${b}`)) breaths.add(b);
+      if (breath && !breaths.has(breath)) { breaths.add(breath); title = BREATHED[breath]; }
+      if (!title) continue;
+      const before = out.at(-1);
+      if (before && before.key !== 'life' && before.id === turn[0] && t - before.t < 2e7) { before.title = title; if (!before.text.includes(text)) before.text += `. ${text}`; continue; }
+      out.push({ t, key, title, text, id: turn[0], form: turn[1], place: turn[2] });
     }
-    for (let i = count - 1; i >= 0; i--) {
-      const far = count === 1 ? 0 : r * 1.72 * Math.sqrt(i + 0.3), turn = i * 2.39996;
-      const g = node('g', { transform: `translate(${far * Math.cos(turn)},${far * Math.sin(turn)}) rotate(${count === 1 ? 0 : random() * 360})` });
-      const wide = r * (count === 1 ? 1.18 : 1), hairs = Math.min(44, Math.round(6 + (p.intake || 0) * 150));
-      if (p.intake) for (let h = 0; h < hairs; h++) {
-        const a = h / hairs * Math.PI * 2, x = Math.cos(a), y = Math.sin(a);
-        g.append(node('line', { x1: wide * x, y1: r * y, x2: (wide + r * 0.2) * x, y2: (r + r * 0.2) * y, stroke: tint, 'stroke-width': Math.max(0.7, r / 26), opacity: 0.8 }));
-      }
-      g.append(node('ellipse', { rx: wide, ry: r, fill: tint, 'fill-opacity': 0.2, stroke: p.armour ? '#f3edf1' : tint, 'stroke-width': p.armour ? r * Math.min(0.2, 0.05 + p.armour * 0.4) : Math.max(1, r / 20) }));
-      if (count <= 20) for (const reaction of s.reactions) {
-        const grains = Math.max(1, Math.round(reaction[2] / total * 9));
-        for (let k = 0; k < grains; k++) {
-          const a = random() * 6.283, d = Math.sqrt(random()) * 0.72;
-          g.append(node('circle', { cx: wide * d * Math.cos(a), cy: r * d * Math.sin(a), r: r * 0.085, fill: feeding[colourOf(reaction)].colour }));
-        }
-      }
-      if (p.mouth) { const m = r * Math.min(0.75, 0.25 + p.mouth * 3); g.append(node('path', { d: `M${wide + r * 0.12},${-m}Q${wide - m * 1.5},0 ${wide + r * 0.12},${m}Z`, fill: 'var(--bg)', stroke: tint, 'stroke-width': Math.max(1, r / 20) })); }
-      if (p.sensor) g.append(node('circle', { cx: wide * 0.62, cy: -r * 0.48, r: r * Math.min(0.2, 0.09 + p.sensor), fill: '#f3edf1' }));
-      svg.append(g);
-    }
-    return svg;
+    return out;
   }
 
   function choose(id, pin = true) {
-    chosen = String(id); pinned = pin;
-    card(); places(); mark();
+    chosen = Number(id); pinned = pin; form = null; changed = performance.now();
+    const spot = life.moments[moment].findIndex((h) => h[2].some((x) => x[0] === chosen));
+    if (spot >= 0 && !here()[2].some((x) => x[0] === chosen)) place = spot;
+    stage(); card(); mark();
+  }
+
+  // The living scene, its caption, the places to look at and who else is there.
+  function stage() {
+    const now = here(), list = now[2].map(([id, share, n]) => ({ id, share, form: life.species[id].forms[n] })), air = airAt(time);
+    const at = chapters[chapter];
+    if (at && at.place === place && Math.abs(at.t - time) < 1) {
+      const lead = list.find((x) => x.id === at.id), own = life.species[at.id].forms[at.form];
+      if (lead) lead.form = own; else list.push({ id: at.id, share: list[0]?.share ?? 1, form: own });
+    }
+    if (!pinned && !list.some((x) => x.id === chosen)) chosen = list.reduce((a, b) => (a && reach(a.form) >= reach(b.form) ? a : b), null)?.id ?? null;
+    const lead = list.find((x) => x.id === chosen) ?? list.reduce((a, b) => (a && reach(a.form) >= reach(b.form) ? a : b), null);
+    form = list.find((x) => x.id === chosen)?.form ?? null;
+    scene.show({ place, list, focus: lead?.id ?? null, air });
+    const words = [air.temperature > 360 ? 'far too hot' : `${Math.round(air.temperature - 273.15)} °C at the surface`];
+    if (air.sun) { words.push(air.oxygen < 2e-6 ? 'no oxygen in the air' : air.oxygen < 1e-3 ? `${Math.round(air.oxygen * 1e6)} ppm of oxygen in the air` : `${Number(air.oxygen.toPrecision(2))} bar of oxygen in the air`); if (air.cold) words.push('ice everywhere'); } else words.push('no light');
+    $('sceneText').replaceChildren(el('strong', `${PLACES[place]}, ${years(time)} years`), el('span', words.join(', ')));
+    $('sceneNote').textContent = lead ? `${now[1] || list.length} species live here. All are drawn at their true size beside each other.` : now[3] == null && place ? 'This place does not exist at this moment.' : 'Nothing lives here at this moment.';
+    $('spots').replaceChildren(...life.moments[moment].map((h, i) => {
+      const b = el('button', PLACES[i]);
+      b.append(el('i', h[1] ? `${h[1]} species` : 'empty'));
+      b.setAttribute('aria-pressed', i === place);
+      b.onclick = () => { place = i; pinned = false; chosen = null; chapter = -1; stop(); stage(); card(); mark(); };
+      return b;
+    }));
+    $('others').replaceChildren(...list.map(({ id, form: f }) => {
+      const b = el('button'), c = el('canvas');
+      b.append(c, el('span', length(reach(f))));
+      b.setAttribute('aria-pressed', id === chosen); b.setAttribute('aria-label', `Species ${id}, ${length(reach(f))}`);
+      b.onclick = () => { stop(); choose(id); };
+      requestAnimationFrame(() => portrait(c, f, id, place === LAND));
+      return b;
+    }));
   }
 
   function card() {
     const box = $('card'), s = life.species[chosen];
-    if (!s) return box.replaceChildren();
-    const rows = [['Lived', `${years(s.born)} to ${s.died == null ? 'the end' : years(s.died)}`], ['Cell', `${size(s.radius)} across`]];
-    if (s.cells >= 1.5) rows.push(['Cells that stay together', s.cells > 1e4 ? s.cells.toExponential(0) : String(Math.round(s.cells))]);
-    rows.push(['Works best at', `${s.suits} °C`]);
-    for (const r of [...s.reactions].sort((a, b) => b[3] - a[3])) if (r[3] > 0.005) rows.push([`${about.chemicals[donor(r)]} with ${about.chemicals[acceptor(r)]}`, `${Math.round(r[3] * 100)}% of its energy`]);
-    if (s.hunting > 0.005) rows.push(['Swallowed cells', `${Math.round(s.hunting * 100)}% of that energy`]);
-    const parts = { intake: 'hairs that pull food in', mouth: 'a mouth', swimmer: 'a tail to swim', sensor: 'a sensor', armour: 'a tough wall', glue: 'glue between cells' };
-    const has = Object.keys(s.parts).filter((k) => parts[k]).map((k) => parts[k]);
-    rows.push(['Most alive at once', mass(s.peak)]);
+    if (!s) return box.replaceChildren(el('p', 'Choose another place or moment to meet what lives there.', 'quiet'));
+    const f = form ?? last(chosen), rows = [], share = (x) => `${Math.round(x * 100)}% of its energy`;
+    for (const [d, , , e] of [...f.lights].sort((a, b) => b[3] - a[3])) if (e > 0.005) rows.push([`Sunlight, electrons from ${about.donors[d] < 0 ? 'water' : about.chemicals[about.donors[d]]}`, share(e)]);
+    for (const r of [...f.reactions].sort((a, b) => b[3] - a[3])) if (r[3] > 0.005) rows.push([`${about.chemicals[donor(r)]} with ${about.chemicals[acceptor(r)]}`, share(r[3])]);
+    if (f.hunting > 0.005) rows.push(['Swallowing others', share(f.hunting)]);
+    rows.push(['Length', length(reach(f))], ['Cells', f.cells < 1.5 ? 'one' : count(f.cells)]);
+    if (f.cells > 1.5) rows.push(['Each cell', `${length(f.radius * 2)} across`]);
+    if (f.speed > 1e-6) rows.push(['Speed', `${length(f.speed)} a second`]);
+    rows.push(['Works best at', `${f.suits} °C`], ['Lived', `${years(s.born)} to ${s.died == null ? 'the end' : years(s.died)}`], ['Most alive at once', mass(s.peak)]);
+    const words = { mouth: 'a mouth', sensor: 'senses', armour: 'armour', folds: s.home === LAND || place === LAND ? 'folds to breathe with' : 'gills', frame: 'a stiff frame', skin: 'a tight skin', swimmer: 'something to move with', intake: 'pores that take food in' };
+    const has = Object.keys(words).filter((k) => f.parts[k]).map((k) => words[k]);
+    if (f.lights.length) has.unshift('pigments');
     const dl = el('dl');
     dl.append(...rows.map(([k, v]) => { const d = el('div'); d.append(el('dt', k[0].toUpperCase() + k.slice(1)), el('dd', v)); return d; }));
-    box.replaceChildren(el('h3', `Species ${chosen}`), draw(chosen, true),
-      el('p', `Drawn from its parts: ${[`${s.reactions.length === 1 ? 'one reaction' : `${s.reactions.length} reactions`} as coloured grains`, ...has].join(', ').replace(/, ([^,]*)$/, ' and $1')}. Colours and shape are ours.`, 'quiet'), dl);
-  }
-
-  function places() {
-    if (!life) return;
-    const texts = ['Open ocean', 'Hot vents', 'Cracks in the rock'];
-    $('places').replaceChildren(...life.moments[moment].map(([amount, count, list, hydrogen], i) => {
-      const box = el('div', null, 'place'), cells = el('div', null, 'cells');
-      const closed = hydrogen == null;
-      box.append(el('h3', texts[i]), el('p', closed ? (i ? 'Closed. Ice covers the sea floor or the volcanoes are out.' : 'Frozen solid, or gone.')
-        : count ? `${count} ${count === 1 ? 'species' : 'species'}, ${mass(amount)}.` : i ? 'Empty.' : 'Empty. The food is spread too thin here.'));
-      cells.append(...list.filter(([, x], n) => n === 0 || x > 1e-3 * list[0][1]).slice(0, 4).map(([id]) => {
-        const b = el('button');
-        b.append(draw(id, false), el('span', `Species ${id}`));
-        b.setAttribute('aria-pressed', String(id) === chosen);
-        b.onclick = () => choose(id);
-        return b;
-      }));
-      box.append(cells);
-      return box;
-    }));
+    const tag = el('p', feeding[kind(f)].text, 'tag'), dot = el('i');
+    dot.style.background = feeding[kind(f)].colour; tag.prepend(dot);
+    box.replaceChildren(el('h3', `Species ${chosen}`), tag, dl, el('p', `Its genes give it ${has.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`, 'quiet'));
   }
 
   function mark() {
+    if (chapter < 0) $('chapterText').textContent = '';
+    $('chapters').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', i === chapter));
     if (!axis) return;
-    for (const [id, line] of axis.lines) line.setAttribute('stroke-width', id === chosen ? 7 : 4);
-    axis.ring.setAttribute('visibility', axis.rows.has(chosen) ? 'visible' : 'hidden');
-    if (axis.rows.has(chosen)) axis.ring.setAttribute('y', axis.y(axis.rows.get(chosen)) - 6);
+    const id = String(chosen);
+    for (const [other, line] of axis.lines) line.setAttribute('stroke-width', other === id ? 7 : 4);
+    axis.ring.setAttribute('visibility', axis.rows.has(id) ? 'visible' : 'hidden');
+    if (axis.rows.has(id)) axis.ring.setAttribute('y', axis.y(axis.rows.get(id)) - 6);
+  }
+
+  function open(i) {
+    const c = chapters[i];
+    chapter = i; place = c.place; chosen = c.id; pinned = true;
+    goTo(c.t, true);
+    changed = performance.now();
+    stage(); card(); mark();
+    $('chapterText').textContent = `${c.text}.`;
+    const strip = $('chapters'), b = strip.children[i];
+    strip.scrollTo({ left: b.offsetLeft - strip.clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' });
+  }
+  function stop() { clearTimeout(story); story = 0; $('tell').textContent = 'Play the story'; }
+  function tell(i) {
+    if (i >= chapters.length) return stop();
+    open(i);
+    $('tell').textContent = 'Pause the story';
+    story = setTimeout(() => ($('tell').isConnected ? tell(i + 1) : 0), 6000);
   }
 
   return {
+    stop: () => { if (story) stop(); },
     show(next) {
-      run = next; life = next.life || null; pinned = false; chosen = null; moment = -1; axis = null;
-      $('places').hidden = !life;
-      document.querySelector('.split.tree').hidden = !life;
+      run = next; life = next.life || null; pinned = false; chosen = null; moment = -1; axis = null; chapter = -1; form = null;
+      stop();
+      for (const id of ['story', 'treeBox']) $(id).hidden = !life;
       $('lifeNow').textContent = '';
-      if (life) $('treeTitle').textContent = `Family tree: ${life.tree.length} of ${life.count.toLocaleString('en')} species`;
+      if (!life) return;
+      scene ??= createScene($('scene'));
+      $('treeTitle').textContent = `Family tree: ${life.tree.length} of ${life.count.toLocaleString('en')} species`;
+      chapters = plot();
+      $('chapters').replaceChildren(...chapters.map((c, i) => {
+        const b = el('button'), picture = el('canvas');
+        b.append(picture, el('strong', c.title), el('span', `${years(c.t)} years`));
+        b.onclick = () => { stop(); open(i); };
+        requestAnimationFrame(() => portrait(picture, life.species[c.id].forms[c.form], c.id, c.place === LAND));
+        return b;
+      }));
+      $('tell').onclick = () => (story ? stop() : tell(chapter < 0 || chapter === chapters.length - 1 ? 0 : chapter));
+      $('scene').onclick = (e) => { const box = $('scene').getBoundingClientRect(), id = scene.pick(e.clientX - box.left, e.clientY - box.top); if (id != null) { stop(); choose(id); } };
+    },
+
+    // Opens the chapter with the largest creature, the best first look at a world.
+    best() {
+      if (!life || !chapters.length) return false;
+      const size = (c) => reach(life.species[c.id].forms[c.form]);
+      open(chapters.reduce((a, c, i) => (size(c) > size(chapters[a]) ? i : a), 0));
+      return true;
     },
 
     now(t) {
+      time = t;
       if (!life) { $('lifeNow').textContent = run?.seed == null ? 'Life is not calculated for changed planets yet.' : 'Nothing ever lives in this run. Try another seed below.'; return; }
       if (axis) { axis.cursor.setAttribute('x1', axis.x(t)); axis.cursor.setAttribute('x2', axis.x(t)); }
+      // The first record at or after this moment, so that what has just appeared is in it.
+      const first = run.events.find((e) => e[1] === 'life')[0];
       let i = 0;
-      while (i < run.years.length - 1 && run.years[i + 1] <= t) i++;
-      if (i === moment) return;
+      while (i < run.years.length - 1 && run.years[i] < t) i++;
+      if (t < first && i) i--;
+      const jumped = chapter >= 0 && Math.abs(chapters[chapter].t - t) > 1;
+      if (i === moment && !jumped) return;
       moment = i;
-      const here = life.moments[i], total = here.reduce((sum, h) => sum + h[0], 0);
-      $('lifeNow').textContent = total ? `${mass(total)} is alive at ${years(run.years[i])} years.` : t < run.events.find((e) => e[1] === 'life')[0] ? 'Nothing is alive yet.' : 'Nothing is alive.';
-      if (!pinned || !chosen) {
-        const top = here.flatMap((h) => h[2]).sort((a, b) => b[1] - a[1])[0];
-        if (top) chosen = String(top[0]); else chosen ??= String(life.tree[0][0]);
-        card(); mark();
+      const total = life.moments[i].reduce((sum, h) => sum + h[0], 0);
+      $('lifeNow').textContent = total ? `${mass(total)} is alive ${years(t)} years after the planet formed.` : t < first ? 'Nothing is alive yet.' : 'Nothing is alive.';
+      if (jumped) { chapter = -1; pinned = false; }
+      // Follow whoever is largest anywhere, but give the eye time while the years rush by.
+      const there = (id) => life.moments[i].some((h) => h[2].some((x) => x[0] === id));
+      if (chapter < 0 && !(pinned && there(chosen)) && (performance.now() - changed > 2500 || !there(chosen))) {
+        const all = life.moments[i].flatMap((h, p) => h[2].map(([id, x, n]) => [reach(life.species[id].forms[n]), x, id, p]));
+        const top = all.sort((a, b) => (Math.max(a[0], b[0]) > 1e-4 ? b[0] - a[0] : b[1] - a[1]))[0];
+        pinned = false;
+        if (top) { if (chosen !== top[2]) changed = performance.now(); chosen = top[2]; place = top[3]; } else chosen = null;
       }
-      places();
+      stage(); card(); mark();
     },
 
     tree() {
@@ -173,7 +239,7 @@ export function createLife(about, goTo) {
       }
       for (const [id] of life.tree) {
         const s = life.species[id], row = y(rows.get(String(id))), a = x(s.born), b = Math.max(a + 3, x(s.died ?? end));
-        const line = node('line', { x1: a, x2: b, y1: row, y2: row, stroke: feeding[kind(s)].colour, 'stroke-width': 4 });
+        const line = node('line', { x1: a, x2: b, y1: row, y2: row, stroke: feeding[kind(last(id))].colour, 'stroke-width': 4 });
         lines.set(String(id), line);
         svg.append(line);
       }
@@ -188,13 +254,13 @@ export function createLife(about, goTo) {
       svg.onpointermove = (e) => {
         const id = pick(e), s = life.species[id];
         tip.hidden = false;
-        tip.replaceChildren(el('strong', `Species ${id}`), document.createElement('br'), `${feeding[kind(s)].text}, ${years(s.born)} to ${s.died == null ? 'the end' : years(s.died)}`);
+        tip.replaceChildren(el('strong', `Species ${id}`), document.createElement('br'), `${feeding[kind(last(id))].text}, ${years(s.born)} to ${s.died == null ? 'the end' : years(s.died)}`);
         const px = e.clientX - svg.getBoundingClientRect().left;
         tip.style.left = `${Math.max(4, Math.min(w - tip.offsetWidth - 4, px + 14))}px`;
         tip.style.top = `${Math.max(0, y(rows.get(id)) - 62)}px`;
       };
       svg.onpointerleave = () => { tip.hidden = true; };
-      svg.onclick = (e) => { const id = pick(e); choose(id); const s = life.species[id]; goTo((s.born + (s.died ?? end)) / 2); };
+      svg.onclick = (e) => { const id = pick(e), s = life.species[id]; stop(); chapter = -1; goTo((s.born + (s.died ?? end)) / 2, true); choose(id); };
       mark();
     },
   };

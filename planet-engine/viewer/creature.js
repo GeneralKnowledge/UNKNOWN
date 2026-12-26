@@ -82,10 +82,10 @@ function cluster(c, form, b, col, random, px, t) {
     spots.push([Math.cos(turn) * d * deep, z * deep, Math.sin(turn) * d * deep]);
   }
   spots.sort((a, b) => a[2] - b[2]);
-  const r = n <= 8 ? half / (0.9 * n + 0.4) : clamp(1.55 * Math.sqrt(half * tall / n), 1.5, tall);
+  const r = n <= 8 ? 2 * half / (1.7 * (n - 1) + 2) : clamp(1.55 * Math.sqrt(half * tall / n), 1.5, tall);
   for (const [x, y, z] of spots) {
     c.save(); c.globalAlpha = 0.72 + 0.28 * z;
-    c.translate(x * (half - r * 0.8), y * (n <= 8 ? r : Math.max(0, tall - r * 0.8)) + Math.sin(t * 1.4 + x * 5) * r * 0.06); c.rotate(random() * TAU);
+    c.translate(x * (half - r * (n <= 8 ? 1 : 0.8)), y * (n <= 8 ? r : Math.max(0, tall - r * 0.8)) + Math.sin(t * 1.4 + x * 5) * r * 0.06); c.rotate(random() * TAU);
     cell(c, form, b, col, random, r, t, false); c.restore();
   }
 }
@@ -107,7 +107,7 @@ function mover(c, form, b, col, random, px, t) {
   const wide = (u) => {                                                        // half the thickness along the body
     const shape = Math.sin(Math.PI * clamp(u * 0.93 + 0.05, 0, 1)) ** 0.6 * (1 - 0.55 * u ** taper) * (1 + 0.22 * Math.sin(u * 7 + hump * 9) * hump);
     const nose = u < 0.2 ? head * 0.25 * (1 - u / 0.2) : 0;
-    return fat * (shape * 0.92 + nose) * (parts ? 1 + 0.05 * Math.sin(u * parts * TAU) : 1);
+    return Math.sqrt(1 - (1 - clamp(u / 0.13, 0, 1)) ** 2) * fat * (shape * 0.92 + nose) * (parts ? 1 + 0.05 * Math.sin(u * parts * TAU) : 1);
   };
   const steps = 44, line = (k) => { for (let i = 0; i <= steps; i++) { const u = i / steps; c.lineTo(at(u), mid(u) + k * wide(u)); } };
   const outline = () => { c.beginPath(); line(-1); for (let i = steps; i >= 0; i--) { const u = i / steps; c.lineTo(at(u), mid(u) + wide(u)); } c.closePath(); };
@@ -156,7 +156,7 @@ function mover(c, form, b, col, random, px, t) {
   }
   for (let i = 0; i < legs; i++) leg(i, true);
   if (p.mouth) {
-    const m = fat * clamp(0.22 + p.mouth * 1.1, 0.22, 0.6), open = 0.5 + 0.5 * Math.sin(t * 1.5), x = at(0.01), y = mid(0) + fat * 0.08;
+    const m = fat * clamp(0.2 + p.mouth * 0.8, 0.2, 0.42), open = 0.5 + 0.5 * Math.sin(t * 1.5), x = at(0.03), y = mid(0) + fat * 0.12;
     if (p.frame > 0.01) for (const side of [-1, 1]) { c.beginPath(); c.moveTo(x - m * 0.5, y + side * m * 0.5); c.quadraticCurveTo(x + m * 0.7, y + side * m * (0.9 + 0.4 * open), x + m * 1.1, y + side * m * 0.12 * (1 + 2 * open)); c.lineWidth = Math.max(1, m * 0.26); c.strokeStyle = '#efe0c8'; c.stroke(); }
     else for (let i = 0, n = 5 + Math.floor(random() * 5); i < n; i++) { const a = (i / (n - 1) - 0.5) * 1.7; c.beginPath(); c.moveTo(x - m * 0.2, y + a * m * 0.6); c.quadraticCurveTo(x + m * 0.7, y + a * m, x + m * 1.5, y + a * m * 1.4 + Math.sin(t * 2.4 + i) * m * 0.3); c.lineWidth = Math.max(0.8, m * 0.15); c.strokeStyle = col.pale; c.stroke(); }
     c.beginPath(); c.ellipse(x - m * 0.12, y, m * 0.35, m * (0.3 + 0.25 * open), 0, 0, TAU); c.fillStyle = '#1a0a14'; c.fill();
@@ -164,7 +164,7 @@ function mover(c, form, b, col, random, px, t) {
   if (p.sensor) {
     const eyes = 1 + Math.floor(random() * 4), size = fat * clamp(0.08 + p.sensor * 0.8, 0.08, 0.24);
     for (let i = 0; i < eyes; i++) {
-      const u = 0.09 + i * 0.045, x = at(u), y = mid(u) - wide(u) * (0.5 - 0.12 * i), r = size * (1 - i * 0.16);
+      const u = 0.12 + i * 0.045, x = at(u), y = mid(u) - wide(u) * (0.5 - 0.12 * i), r = size * (1 - i * 0.16);
       c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = '#f6ecd2'; c.fill(); c.beginPath(); c.arc(x + r * 0.25, y, r * 0.55, 0, TAU); c.fillStyle = '#140a16'; c.fill();
       c.beginPath(); c.arc(x + r * 0.42, y - r * 0.25, r * 0.16, 0, TAU); c.fillStyle = '#fff'; c.fill();
     }

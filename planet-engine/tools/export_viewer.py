@@ -28,7 +28,7 @@ from planetengine.state import describe  # noqa: E402
 
 FIELDS = ["ice_thickness", "ocean_depth", "deep_ice", "surface_temperature", "heat_flux",
           "mantle_temperature", "chemical_power", "ocean_temperature", "lithosphere", "melt_rate"]
-SUNLIT = ["sunlight", "ice_cover", "co2", "coldest", "warmest"]
+SUNLIT = ["sunlight", "ice_cover", "co2", "coldest", "warmest", "oxygen", "methane"]
 SHOWN = range(1, 13)      # full runs to look into, besides the seed in the world file; not chosen by result
 SAMPLES, GRID_SAMPLES = 300, 60
 TREE = 40                 # species drawn in the family tree

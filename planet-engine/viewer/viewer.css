@@ -59,16 +59,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);cursor
 @media(max-width:760px){.stage,.split,.three{grid-template-columns:minmax(0,1fr)}.stage{gap:0}#globe{height:min(88vw,400px)}#column svg{height:240px}#pull div{grid-template-columns:9.5em 1fr 2.6em}}
 #life{--feed-h:#338ced;--feed-hs:#e76624;--feed-dead:#00a888;--feed-other:#d28e05;--feed-hunt:#e24d8b}
 :root{--feed-dead:#00a888}
-#places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-bottom:32px}
-.place{border-top:1px solid var(--line);padding-top:12px}
-.place p{color:var(--soft);font-size:15px;min-height:1.6em}
-.cells{display:flex;flex-wrap:wrap;gap:4px;min-height:112px;align-items:flex-start;margin-top:8px}
-.cells button{background:none;border-color:transparent;padding:4px;width:92px;height:auto;display:grid;justify-items:center;gap:2px;font-weight:400;font-size:13px;color:var(--soft)}
-.cells button:hover,.cells button[aria-pressed=true]{border-color:var(--line);background:var(--lift)}
-.cells svg{width:80px;height:74px}
-.split.tree{grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr)}
 #tree{position:relative}#tree svg{display:block;width:100%;height:430px;cursor:pointer}
-#card svg{display:block;width:100%;max-width:300px;height:210px;margin:4px auto 8px}
 #card dl{margin-top:10px}#card dl div,#lifeCounts div{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
 #card dt,#lifeCounts dt{color:var(--soft)}#card dd,#lifeCounts dd{margin:0;text-align:right}
 #lifeCounts{margin-top:12px}#lifePull{margin:12px 0}
@@ -80,10 +71,36 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);cursor
 #runs i{font-style:normal;font-weight:400;font-size:13px;color:var(--soft)}
 #runs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}#runs button[aria-pressed=true] i{color:inherit}
 .past{background:var(--deep)}.luck{background:var(--bg)}
-@media(max-width:760px){#places,.split.tree{grid-template-columns:minmax(0,1fr)}.place p{min-height:0}.cells{min-height:0}#lifePull div{grid-template-columns:9.5em 1fr 2.6em}}
+@media(max-width:760px){#lifePull div{grid-template-columns:9.5em 1fr 2.6em}}
 [hidden]{display:none!important}
 #worlds{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
 #worlds button{font-weight:600;padding:8px 14px;line-height:1.25;text-align:left;background:none}
 #worlds button span{display:block;font-weight:400;font-size:13px;color:var(--soft)}
 #worlds button:hover{border-color:var(--soft)}#worlds button[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}#worlds button[aria-current] span{color:inherit}
 .plot{position:relative;touch-action:pan-y;cursor:ew-resize}.plot svg{display:block;width:100%;height:220px;margin-top:10px}
+
+.telling{display:flex;gap:16px;align-items:center;min-height:52px}
+#tell{background:var(--hot);border-color:var(--hot);color:#22100b;font-weight:600;flex:none}
+#chapterText{font-size:17px;line-height:1.4}
+#chapters{display:flex;gap:10px;overflow-x:auto;padding:12px 2px 14px;position:relative;scrollbar-color:var(--line) transparent}
+#chapters button{flex:none;width:148px;height:auto;padding:8px 10px 11px;display:grid;gap:5px;text-align:left;line-height:1.25;background:var(--deep)}
+#chapters canvas{width:126px;height:84px}
+#chapters span{font-weight:400;font-size:13px;color:var(--soft)}
+#chapters button[aria-pressed=true]{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot);background:var(--lift)}
+.look{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(270px,1fr);gap:24px clamp(24px,3vw,44px);margin:10px 0 18px}
+#spots{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+#spots button{display:grid;gap:3px;align-content:center;justify-items:start;min-height:50px}
+#spots i{font-style:normal;font-weight:400;font-size:13px;color:var(--soft)}
+#spots button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}#spots button[aria-pressed=true] i{color:inherit}
+figure{margin:0;position:relative;border-radius:8px;overflow:hidden}
+#scene{display:block;width:100%;aspect-ratio:16/9;cursor:pointer}
+figcaption{position:absolute;left:12px;top:10px;padding:7px 11px;border-radius:6px;background:rgb(10 6 14/.6);font-size:14px;line-height:1.35;pointer-events:none}
+figcaption strong{display:block;font-size:16px}
+#sceneNote{margin-top:10px}
+#others{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#others button{height:auto;padding:4px;display:grid;justify-items:center;gap:2px;background:none;border-color:transparent;font-weight:400;font-size:13px;color:var(--soft)}
+#others canvas{width:88px;height:60px}
+#others button:hover,#others button[aria-pressed=true]{border-color:var(--line);background:var(--lift)}
+.tag{margin-top:4px}.tag i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+#card .quiet{margin-top:12px}
+@media(max-width:760px){.look{grid-template-columns:minmax(0,1fr)}#scene{aspect-ratio:1/1}#chapters button{width:136px}#chapters canvas{width:114px;height:76px}#others canvas{width:72px;height:54px}.telling{align-items:flex-start;flex-direction:column;gap:10px}}

@@ -72,6 +72,7 @@ async function start(place) {
       ['Coldest and warmest belt', v('coldest') > 360 ? 'no difference' : `${Math.round(v('coldest') - 273.15)} and ${celsius(v('warmest'))}`],
       ['Under ice', `${Math.round(v('ice_cover') * 100)}%`],
       ['Carbon dioxide', gas(v('co2'))],
+      ['Oxygen', gas(v('oxygen'))],
       ['Sunlight, Earth now = 100', `${Math.round(v('sunlight') / 13.61)}`],
       ['Ocean', ocean < 1 ? (v('surface_temperature') > 360 ? 'boiled away' : 'none') : `${km(ocean)} deep`],
       ['Heat from below', `${trim(v('heat_flux') * 1000, 0)} mW/m²`],
@@ -152,7 +153,11 @@ async function start(place) {
     b.svg.append(node('path', { d: b.line(levels), fill: 'none', stroke: 'var(--ocean)', 'stroke-width': 2.5 }), b.cursor);
   }
 
-  const life = createLife(data, (t) => { stop(); now = t; drawNow(); });
+  const airAt = (t) => {
+    const v = at(t), temperature = v('surface_temperature');
+    return SUN ? { sun: true, co2: v('co2'), oxygen: v('oxygen'), methane: v('methane'), temperature, cold: v('ice_cover') > 0.9 } : { sun: false, co2: 0, oxygen: 0, methane: 0, temperature, cold: true };
+  };
+  const life = createLife(data, (t) => { stop(true); now = t; drawNow(); }, airAt);
   function drawColumn() {
     const svg = $('column').firstElementChild, w = svg.clientWidth, h = svg.clientHeight;
     if (!w) return;
@@ -228,7 +233,7 @@ async function start(place) {
     drawColumn();
   }
 
-  function stop() { cancelAnimationFrame(playing); playing = 0; $('play').textContent = 'Play'; }
+  function stop(told) { if (told !== true) life.stop(); cancelAnimationFrame(playing); playing = 0; $('play').textContent = 'Play'; }
   $('play').onclick = () => {
     if (playing) return stop();
     if (now >= END) now = 0;
@@ -237,6 +242,7 @@ async function start(place) {
     const tick = (t) => {
       now = Math.min(END, now + (t - last) / 25000 * END);
       last = t;
+      life.stop();
       drawNow();
       if (now >= END) stop(); else playing = requestAnimationFrame(tick);
     };
@@ -321,6 +327,7 @@ async function start(place) {
       Object.assign(choice, data.own);
       controls();
       show(shown, shown.years);
+      life.best();
     };
     return b;
   }));
@@ -353,8 +360,10 @@ async function start(place) {
   function lifeInSeeds(s, bars) {
     const e = s.life_events, share = (n) => `${n} (${Math.round(n / s.began * 100)}%)`;
     $('lifeTitle').textContent = `Life started in ${s.began} of the ${s.count} runs, and in ${s.alive_at_end === s.began ? 'all' : s.alive_at_end || 'none'} of them something is still alive at the end.`.replace('in none of them something is still', 'in none of them is anything');
-    const rows = [['It spread into the rock', e['settles rock']], ['It lived in the open ocean', e['settles open water']],
-      ['Something fed on dead matter', e['feeds dead matter with carbon dioxide']], ['Hunters appeared', e.hunters], ['Bodies of eight cells or more', e.bodies]];
+    const rows = [...SUN ? [['It learned to feed on light', e.light], ['It split water, which makes oxygen', e['light 5']], ['Oxygen passed 1% of ours', e.oxygen], ['It settled on land', e['settles land']]]
+      : [['It spread into the rock', e['settles rock']], ['It lived in the open ocean', e['settles open water']]],
+    ['Hunters appeared', e.hunters], ['Bodies of eight cells or more', e.bodies], ['Creatures large enough to see', e.visible], ['Large hunters', e['large hunters']],
+    ...SUN ? [['Creatures on land', e['land bodies']], ['Land creatures returned to the water', e['back to sea']]] : []];
     $('lifeCounts').replaceChildren(...rows.map(([k, n]) => { const d = el('div'); d.append(el('dt', k), el('dd', share(n || 0))); return d; }));
     $('lifePull').append(...bars(Object.entries(s.life_influence).map(([k, v]) => [PULLS[k], Math.abs(v)]).sort((a, b) => b[1] - a[1]).slice(0, 3)));
   }
@@ -382,9 +391,10 @@ async function start(place) {
   controls();
   now = PLACES[place].start;
   for (const part of document.querySelectorAll('[data-for]')) part.hidden = part.dataset.for !== (SUN ? 'sun' : 'dark');
-  $('life').hidden = !data.life;
+  $('life').hidden = $('treeBox').hidden = !data.life;
   $('climate').hidden = !SUN;
   show(own, own.years);
+  life.best();
   const resized = new ResizeObserver(() => { drawColumn(); drawAlive(); });
   resized.observe($('column')); resized.observe($('climate')); resized.observe($('tree')); resized.observe($('alive'));
   try {
