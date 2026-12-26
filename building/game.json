@@ -2,7 +2,7 @@
   "title": "Adjoining",
   "link": "https://claude.ai/artifact/WaX3EgvYihfTGgzaRNMfhi",
   "slug": "ef8713d4-bebe-4602-930e-3e1253a24ac1",
-  "live": "181e227",
+  "live": "5b5bf3d",
   "hold": "waiting for Reuben to try it",
   "checks": [
     "node building/tools/topology.mjs",
