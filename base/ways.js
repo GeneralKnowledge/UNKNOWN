@@ -14,7 +14,7 @@ void main(){`).replace('  // swept ground, paved with stones', `
       float lip=(-2.*s1*r1/.12*sign(a)*m-2.*s2*r2/.11*sign(b))*.045*trod*(1.-smoothstep(12.,45.,d));vec2 side=vec2(-wv.y,wv.x);bump=bump*(1.-.92*trod)+side*lip;bump+=(g3.zw-.5)*.8*trod*exp(-s0*s0)*far1;
       sand=mix(sand,sand*vec3(.60,.545,.50)*(.76+.40*n3.x)*(.88+.30*g3.x)*(.85+.3*n1.x),trod*.92);sand*=1.-.40*rut;}}
   rock=max(rock-.2*trod,0.);
-  // swept ground, paved with stones`).replace('  gl_FragColor=vec4(film(air(c,vP)),1.);\n}', `  if(uFire.w>0.){vec3 q=uFire.xyz-vP;float r2=dot(q,q);vec3 g=alb*vec3(1.,.42,.12)*uFire.w*(.25+.75*sat(dot(n,q/sqrt(r2+.01))))/(1.+r2*.16);float a=dot(g,vec3(1.));gBlue*=1.-a/(a+dot(c,vec3(1.))+1e-6);c+=g;}
+  // swept ground, paved with stones`).replace('  gl_FragColor=vec4(film(air(c,vP)),1.);\n}', `  if(uFire.w>0.){vec3 q=uFire.xyz-vP;float r2=dot(q,q);vec3 g=alb*vec3(1.,.42,.12)*uFire.w*(.25+.75*sat(dot(n,q/sqrt(r2+.01))))/(1.+r2*.16)*exp(-r2*.004);float a=dot(g,vec3(1.));gBlue*=1.-a/(a+dot(c,vec3(1.))+1e-6);c+=g;}
   gl_FragColor=vec4(film(air(c,vP)),1.);
 }`) });
 export class Ways {
