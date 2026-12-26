@@ -14,13 +14,13 @@ const attr = (g, name, data, n) => g.setAttribute(name, new THREE.BufferAttribut
 
 // Faces from a Draft, as one mesh.
 export function geometry(quads, W = 1) {
-  const p = [], n = [], uv = [], lm = [], mat = [], tint = [], ix = []; let k = 0;
+  const p = [], n = [], uv = [], lm = [], mat = [], tint = [], ix = [], first = []; let k = 0;
   for (const q of quads) {
-    if (q.hidden) continue; const whole = q.of ?? q, F = q.part ?? [0, 1, 0, 1], A = Math.abs(q.n[1]) > 0.7 ? [0, 2] : Math.abs(q.n[0]) > 0.7 ? [2, 1] : [0, 1], L = [Math.hypot(...q.u), Math.hypot(...q.v)];
+    first.push(ix.length); if (q.hidden) continue; const whole = q.of ?? q, F = q.part ?? [0, 1, 0, 1], A = Math.abs(q.n[1]) > 0.7 ? [0, 2] : Math.abs(q.n[0]) > 0.7 ? [2, 1] : [0, 1], L = [Math.hypot(...q.u), Math.hypot(...q.v)];
     for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const P = [0, 1, 2].map(i => q.o[i] + q.u[i] * a + q.v[i] * b); p.push(...P); n.push(...q.n); if (q.uv) uv.push(q.uv[0] + q.uv[2] * a, q.uv[1] + q.uv[3] * b); else if (q.round) uv.push(q.u[1] ? b * L[1] : a * L[0], q.u[1] ? a * L[0] : b * L[1]); else uv.push(P[A[0]] / q.s, P[A[1]] / q.s); lm.push(((whole.lx ?? 0) + 0.5 + (a ? F[1] : F[0]) * ((whole.lw ?? 1) - 1)) / W, ((whole.ly ?? 0) + 0.5 + (b ? F[3] : F[2]) * ((whole.lh ?? 1) - 1)) / W); mat.push(q.m, q.way ?? 0, q.chalk ?? 0, q.back ?? 0); tint.push(...q.c); }
     ix.push(k, k + 1, k + 2, k, k + 2, k + 3); k += 4;
   }
-  const g = new THREE.BufferGeometry(); attr(g, 'position', p, 3); attr(g, 'normal', n, 3); attr(g, 'aUV', uv, 2); attr(g, 'aLM', lm, 2); attr(g, 'aMat', mat, 4); attr(g, 'aTint', tint, 3); g.setIndex(ix); return g;
+  const g = new THREE.BufferGeometry(); attr(g, 'position', p, 3); attr(g, 'normal', n, 3); attr(g, 'aUV', uv, 2); attr(g, 'aLM', lm, 2); attr(g, 'aMat', mat, 4); attr(g, 'aTint', tint, 3); g.setIndex(ix); first.push(ix.length); g.userData.first = first; return g;
 }
 // Lights rooms in the background, the one wanted most first.
 export class Bakery {
@@ -48,20 +48,23 @@ export class Indoors extends Frame {
     for (let l = 0; l < LAYERS; l++) { m.uniforms.uL.value = l; m.uniformsNeedUpdate = true; this.renderer.setRenderTarget(rt, l); this.renderer.render(q, c); } this.renderer.setRenderTarget(null); m.dispose(); return rt.texture;
   }
   #material(extra) { return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: roomV, fragmentShader: roomF, defines: { LAMPS }, uniforms: { ...this.U, ...extra }, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc }); }
+  #sheet(canvas) { const t = new THREE.CanvasTexture(canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
   #mesh(g, m) { const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; o.frustumCulled = false; return o; }
-  // Something that moves inside a room: a door leaf, a person. It is lit all over alike.
-  mover(quads) { const m = this.#material({ tL: u(null), tS: u(null), uFlat: u(new THREE.Vector3()), uBack: u(new THREE.Vector3()), uFog: u(new THREE.Vector3()), uThick: u(0), uOn: u(1), uWay: u(0), uSwing: u(new THREE.Matrix4()), uLa: u(this.dark ??= Array.from({ length: LAMPS }, () => new THREE.Vector4())), uLb: u(this.dark) }), o = this.#mesh(geometry(quads), m); o.swing = m.uniforms.uSwing.value; return o; }
+  // Something that moves inside a room: a door leaf, a person. It is lit all over alike. signs: a canvas for what is written on it.
+  mover(quads, signs = null) { const m = this.#material({ tL: u(null), tS: u(signs && this.#sheet(signs)), uFlat: u(new THREE.Vector3()), uBack: u(new THREE.Vector3()), uFog: u(new THREE.Vector3()), uThick: u(0), uOn: u(1), uWay: u(0), uSwing: u(new THREE.Matrix4()), uLa: u(this.dark ??= Array.from({ length: LAMPS }, () => new THREE.Vector4())), uLb: u(this.dark) }), o = this.#mesh(geometry(quads), m); o.swing = m.uniforms.uSwing.value; return o; }
   // built: a finished room (quads, lights, doors, look). light: what the Bakery gave back. signs: a canvas for its plates.
   room(built, W, light, signs, { fog, thick }) {
-    const tL = new THREE.DataTexture(light.map, W, W, THREE.RGBAFormat, THREE.HalfFloatType); tL.minFilter = tL.magFilter = THREE.LinearFilter; tL.needsUpdate = true; const tS = new THREE.CanvasTexture(signs); tS.colorSpace = THREE.SRGBColorSpace; tS.anisotropy = 4;
+    const tL = new THREE.DataTexture(light.map, W, W, THREE.RGBAFormat, THREE.HalfFloatType); tL.minFilter = tL.magFilter = THREE.LinearFilter; tL.needsUpdate = true; const tS = this.#sheet(signs);
     const down = built.lights.filter(l => l.n && l.n[1] < 0).sort((a, b) => Math.max(...b.rgb) * b.h[0] * b.h[2] - Math.max(...a.rgb) * a.h[0] * a.h[2]).slice(0, LAMPS), four = f => Array.from({ length: LAMPS }, (_, i) => down[i] ? f(down[i]) : new THREE.Vector4());
     const m = this.#material({ tL: u(tL), tS: u(tS), uFlat: u(new THREE.Vector3(-1, 0, 0)), uBack: u(new THREE.Vector3()), uFog: u(new THREE.Vector3(...fog)), uThick: u(thick), uOn: u(1), uWay: u(0), uSwing: u(HOME), uLa: u(four(l => new THREE.Vector4(...l.c, l.h[0]))), uLb: u(four(l => new THREE.Vector4(...l.rgb.map(v => v / 3.14), l.h[2]))) });
-    const scene = new THREE.Scene(); scene.matrixWorldAutoUpdate = false; scene.add(this.#mesh(geometry(built.quads, W), m));
+    const scene = new THREE.Scene(), walls = this.#mesh(geometry(built.quads, W), m); scene.matrixWorldAutoUpdate = false; scene.add(walls);
     const doors = built.doors.map(d => { const f = new THREE.Matrix4().makeRotationY(d.yaw).setPosition(d.x, d.y, d.z); return { d, f, back: f.clone().invert(), open: 0, to: null }; });
-    return { scene, m, tL, tS, doors, fog, thick, on: 1 };
+    return { scene, m, walls, tL, tS, doors, fog, thick, on: 1 };
   }
   put(cell, mover) { cell.scene.add(mover); const U = mover.material.uniforms; U.uFog.value.set(...cell.fog); U.uThick.value = cell.thick; }
-  drop(cell) { cell.scene.traverse(o => { if (o.isMesh && !o.shared) { o.geometry.dispose(); o.material.dispose(); } }); cell.tL.dispose(); cell.tS.dispose(); }
+  // Stops drawing the faces from one place in the room's list to another, until the room is made again without them.
+  hide(cell, from, to) { const { index, userData: { first } } = cell.walls.geometry; index.array.fill(0, first[from], first[to]); index.needsUpdate = true; }
+  drop(cell) { cell.scene.traverse(o => { if (o.isMesh && !o.shared) { o.geometry.dispose(); o.material.uniforms.tS.value?.dispose(); o.material.dispose(); } }); cell.tL.dispose(); cell.tS.dispose(); }
   #fit() { const f = this.fixed, w = f?.w ?? innerWidth, h = f?.h ?? innerHeight, s = this.size, best = Math.min(devicePixelRatio || 1, TOUCH ? 2 : 1.75), px = f ? f.px ?? best : best * s.scale; if (w === s.w && h === s.h && Math.abs(px - s.px) < 0.01) return; Object.assign(s, { w, h, px }); this.renderer.setPixelRatio(px); this.renderer.setSize(w, h, false); for (const c of this.cams) { c.aspect = w / h; c.fov = this.wide[w > h ? 0 : 1]; } }
   // eye: where, in cell's own space, and which way.
   draw(eye, cell) {
