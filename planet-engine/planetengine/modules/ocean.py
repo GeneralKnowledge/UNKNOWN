@@ -6,13 +6,15 @@ Where there is life, the amounts left at the end of a step come from the biosphe
 import numpy as np
 
 from .. import air as airs
-from ..constants import YEAR
+from ..constants import R_EARTH, YEAR
 from ..life.chemicals import CARBON_DIOXIDE, COUNT, HYDROGEN, IRON, METHANE, ORGANIC, OXYGEN, PHOSPHATE, SULPHATE, SULPHIDE
-from .chemistry import COOKED, DISSOLVES, HABITATS
+from .chemistry import COOKED, DISSOLVES, HABITATS, OXYGEN_NOW
 
 ELECTRONS = {HYDROGEN: 2, METHANE: 8, SULPHIDE: 8, ORGANIC: 4, IRON: 1}      # that each mol can give to oxygen
 
 # mol/m3 in the first ocean. Assumed: carbon like today's sea, sulphate scarce as on the early Earth.
+SULPHATE_NOW = 28.0              # mol/m3 in the sea today
+CARBON_IN_ROCK = 1.0e21          # mol of old dead matter in rock today, about 15e21 g (order of magnitude well known)
 FIRST_OCEAN = {CARBON_DIOXIDE: 2.0, SULPHATE: 0.05, PHOSPHATE: 1e-3}
 
 
@@ -49,7 +51,12 @@ class Ocean:
 
     def start(self, state):
         first = [FIRST_OCEAN.get(c, 0.0) for c in range(COUNT)]
-        state.stocks = {h["name"]: [x * h["volume"] for x in first] for h in state.habitats}
+        bar = self.planet.first_oxygen
+        if bar:                              # a planet that life has long since changed, in the state such air implies
+            first[OXYGEN], first[SULPHATE] = DISSOLVES[OXYGEN] * bar, SULPHATE_NOW * min(1.0, bar / OXYGEN_NOW)
+            state.oxygen = bar
+            state.old_carbon = CARBON_IN_ROCK * bar / OXYGEN_NOW * self.planet.area / (4 * np.pi * R_EARTH**2)
+        state.stocks = {h["name"]: [x * (h["volume"] + (h["air"][c] if c == OXYGEN else 0.0)) for c, x in enumerate(first)] for h in state.habitats}
         if airs.rich(state):
             state.hydrogen_moles = self.planet.gases["hydrogen"] / airs.WEIGHT["hydrogen"]
             state.methane_moles = self.planet.gases.get("methane", 0.0) / airs.WEIGHT["methane"]

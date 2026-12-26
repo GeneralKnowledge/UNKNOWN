@@ -64,6 +64,9 @@ BURIED_IN_AIR = 0.15             # burial with oxygen compared with without (0.3
 PHOSPHATE_FROM_LAND = 1.0e11     # mol/yr that life can use (10 to 15e10, as compiled by Hao et al. 2020)
 PHOSPHATE_LOSS = 1.5e-5          # share taken up by minerals each year; gives today's stay of about 30,000 years
 SULPHATE_LOSS = 4e-8
+PYRITE = 1 / 7.5                 # mol of sulphur that ends in rock as sulphide with each mol of dead matter (Berner 1982: carbon to
+                                 # sulphur 2.8 by weight). Life has turned it from sulphate, which leaves two O2 for each
+LITTLE_SULPHATE = 1.0            # mol/m3 below which sulphate runs short in the mud. Order of magnitude (Habicht et al. 2002: 0.2)
 VOLCANIC_HYDROGEN = 2.4e12       # mol/yr, 1.7 to 2.9e12 (Catling & Kasting)
 VOLCANIC_SULPHUR = 1e11          # mol/yr that ends as sulphate without oxygen. Order of magnitude
 SULPHUR_FROM_LAND = 1.5e12       # mol/yr freed from old rock by today's oxygen
@@ -112,7 +115,7 @@ class Chemistry:
         wet = p.water > 0 and state.surface_temperature < 400.0     # under steam the rock below bakes dry too
         touching = state.ocean_depth > 0 and state.deep_ice == 0
         crust = state.melt_rate * YEAR * p.draws["vent_efficiency"] / EARTH_CRUST if touching else 0.0
-        decay = radiogenic_per_kg(state.time) * p.radiogenic / radiogenic_per_kg(EARTH_AGE)
+        decay = radiogenic_per_kg(state.time + p.past * YEAR) * p.radiogenic / radiogenic_per_kg(EARTH_AGE)
         state.hydrogen_vents = EARTH_VENTS[HYDROGEN] * crust
         state.hydrogen_radiolysis = EARTH_RADIOLYSIS * decay * (p.radius / R_EARTH) ** 2 if wet else 0.0
         state.chemical_power = (state.hydrogen_vents + state.hydrogen_radiolysis) / YEAR * JOULES_PER_HYDROGEN
@@ -172,9 +175,14 @@ class Chemistry:
         loss[HYDROGEN] = ESCAPE * size / whole_air
         loss[METHANE] = 0.5 * loss[HYDROGEN]                          # two H2 for each, four needed to lose its carbon
         deep_oxygen = state.stocks.get("open water", [0.0] * COUNT)[OXYGEN] / max(deep["volume"], 1.0)
+        sulphate = state.stocks.get("open water", [0.0] * COUNT)[SULPHATE] / max(deep["volume"], 1.0)
         rising = MIXING * opening * p.area / max(deep["volume"], 1.0)
         loss[SULPHATE], loss[IRON] = SULPHATE_LOSS, IRON_LOSS
-        loss[PHOSPHATE] = PHOSPHATE_LOSS + p.draws["iron_trap"] * rising / (1 + deep_oxygen / AIRLESS)
+        loss[PHOSPHATE] = PHOSPHATE_LOSS + p.draws["iron_trap"] * rising / (1 + deep_oxygen / AIRLESS) / (1 + sulphate / LITTLE_SULPHATE)
+        # Where sulphate is plentiful, the sulphide made from it takes the iron before phosphate can stick to it.
+        pyrite = PYRITE * state.buried * sulphate / (sulphate + LITTLE_SULPHATE)
+        loss[SULPHATE] += pyrite / max(1.0, sulphate * (deep["volume"] + volume))
+        inflow[OXYGEN] += 2 * pyrite
         loss[OXYGEN] = min(1.0, (burned + 2 * sulphur) / max(1.0, state.oxygen * air_moles)) if state.oxygen > 0 else 0.0
         # The air and the climate decide how much CO2 the sea holds.
         carbon = 2.0 * math.sqrt(max(state.co2, 1e-9) / CO2_EARTH) + 40.0 * state.co2

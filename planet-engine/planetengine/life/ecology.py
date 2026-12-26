@@ -23,6 +23,9 @@ DIFFUSION = 1e-9 * 3.156e7      # m2/yr
 TOP_SPEED_OF_REACTIONS = 2e4    # mol electrons per mol carbon per year for each unit of amount, 298 K
 SLOWER = 0.11                   # how the pace of life falls with the number of cells. At rest protozoa use 7.5 W/kg, insects 2.9,
                                 # sea animals without a spine 1.3, fish and reptiles 0.36 (Makarieva et al. 2008, 25 C)
+EATS_SLOWER = 0.07              # the same for the most it can eat: a tenth of its own carbon a day in sheep, a twentieth in elephants, about
+                                # a third in insects. What burns the food does not slow down: a millilitre of mitochondria uses
+                                # 3 to 5 mL of oxygen a minute in mice and cattle alike (Hoppeler and Weibel)
 TISSUE = 100.0 * 2630.0         # kJ per mol of carbon per year that each unit of gut and nerve costs, used or not. The first number
                                 # is W/kg before the slowing; a body with 0.15 of both then rests at 2 W/kg if insect-sized and at
                                 # 0.7 if fish-sized, within the measured rates
@@ -33,10 +36,22 @@ SAVED = 0.4                     # share of reaction energy a cell can keep
 LEAST_USEFUL = 1.5              # kJ per mol of electrons, below this nothing can be stored
 BUILD_FROM_CO2 = 300.0          # kJ per mol of carbon
 BUILD_FROM_FOOD = 40.0
+FEWER_DEATHS = 0.6              # deaths fall with the radius of a body, counted in cells, to this power: from 12 a year for cells in the
+                                # sun to one or two in a hundred for trees and large animals
+CARRIED_OFF = 0.08              # of the deaths among cells in water, the share that spares no size: carried out of the light, sunk or
+                                # washed ashore. About one a year in lit water, as for floating seaweed. Order of magnitude
+AGAINST = 0.05                  # m/s of swimming that halves this, the pace of slow currents. Assumed
+OUTSIDE = 1e-3                  # m/s at which half of a body's folds must lie inside it, where light does not reach. Assumed
 DEATH = 0.05                    # per year, the pace at which populations are taken to settle
 DRAG = 4.5 * 1.8e-3 / 0.01      # Stokes drag at 1% efficiency; W per molC = DRAG v^2 / (R^2 density)
 SECONDS = 3.156e7
+TOUGH = 40.0                    # how much a stiff frame spoils a plant as food, for each unit. Assumed, like armour
 GAPE = 3.0                      # food this many times narrower than the eater goes down half the time
+FLEES = 20.0                    # as fast as its hunter and with keen senses, food gets away 20 times for each time it is caught. Assumed
+SLIPS = 500.0                   # food this many times narrower than the eater slips through it half the time. Assumed
+SIEVE = 10.0                    # times finer the food that folded gills hold back in water, at most, as in whale sharks. Assumed
+PIECES = 6                      # sizes of food that each species offers: the young and the grown, or leaves and stems
+YOUNG = 30.0                    # times narrower than the grown body that the young of an animal set out. Assumed
 DRIFT = 5e-7                    # m/s, stirring of the water that brings cells together without swimming
 HIDDEN = 0.2                    # share of new growth out of reach of eaters, in cracks too narrow for them
 GONE = 1.0                      # mol of carbon on the whole planet; fewer counts as extinct
@@ -310,10 +325,36 @@ def exchange_of(traits, i):
 
 
 @njit(cache=True)
-def _bite(traits, j, big):
-    """How easily j is swallowed once met: it must fit; armour resists; senses and speed help it flee."""
-    fits = 1.0 / (1 + (GAPE * traits[j, 2] / big) ** 4)
-    return fits / ((1 + 40 * traits[j, 7]) * (1 + 10 * traits[j, 6] * traits[j, 5] / 1e-5))
+def shade_of(traits, i):
+    """m2 of light that each mol of carbon can catch: the shadow of the body, or of its finest branches if it holds them out.
+
+    What moves about has to fold its gills and lungs inside, where light does not reach."""
+    r, big, folds, speed = traits[i, 0], traits[i, 2], traits[i, 10], traits[i, 5]
+    branched = 0.9 * folds / (folds + THINNEST) / (1 + speed / OUTSIDE)
+    return 0.75 / (big ** (1 - branched) * r**branched * CARBON_DENSITY) * traits[i, 13] ** (1 / 3)
+
+
+@njit(cache=True)
+def _piece(traits, j, k):
+    """Radius of the k-th size of food that a species offers. Its growth is shared evenly among them.
+
+    An animal has to grow up, so it passes through every size from its young to the full body. A plant or a mat is
+    grazed bit by bit, from its finest branches to the whole; the finer it branches, the smaller the bits."""
+    big, cell = traits[j, 2], traits[j, 0]
+    if traits[j, 4] <= 0:
+        branched = 0.9 * traits[j, 10] / (traits[j, 10] + THINNEST)
+        least_ = big ** (1 - branched) * cell**branched
+    else:
+        least_ = min(big, max(cell, big / YOUNG))
+    return least_ * (big / least_) ** (k / (PIECES - 1))
+
+
+@njit(cache=True)
+def _bite(traits, j, big, piece, faster, slips):
+    """How easily a piece of j is swallowed once met: it must fit; armour resists; and what sees the eater coming flees, the better
+    the `faster` it is than the eater."""
+    fits = 1.0 / (1 + (GAPE * piece / big) ** 8) / (1 + (big / (slips * piece)) ** 4)
+    return fits / ((1 + 40 * traits[j, 7] + TOUGH * traits[j, 11] * (traits[j, 4] <= 0)) * (1 + FLEES * traits[j, 6] / (traits[j, 6] + ENOUGH) * faster))
 
 
 @njit(cache=True)
@@ -321,10 +362,12 @@ def facts_of(pairs, traits, temperature, volume, death, dry, glare, weight, thri
     """All that depends on the genomes and the place but not on how much there is of anything, worked out once.
 
     Per species: cost of living, room left in the cell, exchange with the water, speed of its chemistry, share lost each
-    year, most that it can swallow, share of the time awake, share hungry in the dark. And for each pair, the share of its food an eater meets for each mol of it.
+    year, most that it can swallow (carbon per carbon per year), share of the time awake, share hungry in the dark, height (m),
+    and the area it can hold up to the light (m2 per mol of carbon). And for each pair and size of food, the share of it that an eater meets for each mol of eater.
     """
     L = len(traits)
-    facts, bites, flight = np.zeros((L, 8)), np.zeros((L, L)), np.zeros(L)
+    facts, bites, flight = np.zeros((L, 10)), np.zeros((L, L, PIECES)), np.zeros(L)
+    moves = traits[:, 5].copy()
     if thick > 0:
         for i in range(L):
             flies, _ = aloft(traits, i, weight, thick)
@@ -332,7 +375,9 @@ def facts_of(pairs, traits, temperature, volume, death, dry, glare, weight, thri
     for i in range(L):
         big, mouth, speed, sensor, slow = traits[i, 2], traits[i, 4], traits[i, 5], traits[i, 6], traits[i, 14]
         cost, taken = upkeep(traits, i, thrift, weight, thick, falls)
-        lost = death * (traits[i, 0] / big) ** 0.75 + harm(traits, i, dry, glare)
+        lost = death * (traits[i, 0] / big) ** FEWER_DEATHS + harm(traits, i, dry, glare)
+        if weight <= 2.0:
+            lost += CARRIED_OFF * death / (1 + speed / AGAINST)
         if falls > 0:
             lost += (1 - flight[i]) * drop(traits, i, weight, thick) * SECONDS / falls
             _, pace = aloft(traits, i, weight, thick)
@@ -340,12 +385,13 @@ def facts_of(pairs, traits, temperature, volume, death, dry, glare, weight, thri
         elif weight > 2.0 and big > FILM:
             walks, _ = stride(traits, i, weight)
             speed = flight[i] * speed + (1 - flight[i]) * walks
+        moves[i] = speed
         free = max(0.0, 1.0 - taken)
-        speedup = warmth(temperature, traits[i, 1]) * slow
+        speedup = warmth(temperature, traits[i, 1])
         asleep, hungry = in_the_dark(traits[i, 15], cost, spells)
         awake = 1 - asleep
         facts[i] = np.array([cost * awake, free, exchange_of(traits, i) * awake, speedup, lost * awake,
-                             TOP_SPEED_OF_EATING * mouth * speedup * free * awake, awake, hungry])      # swallowed carbon per carbon per year
+                             TOP_SPEED_OF_EATING * mouth * speedup * slow ** (EATS_SLOWER / SLOWER) * free * awake, awake, hungry, big * traits[i, 13] ** (2 / 3), shade_of(traits, i)])
         burns = False
         for k in range(pairs.shape[1]):
             if pairs[i, k, 0] >= 0 and int(_DONOR[pairs[i, k, 0], 0]) == ORGANIC:
@@ -354,13 +400,15 @@ def facts_of(pairs, traits, temperature, volume, death, dry, glare, weight, thri
             continue
         grip = traits[i, 22] / (traits[i, 22] + ENOUGH) / (1 + ORGANS * (traits[i, 0] / big) ** 3)
         sweep = 0.75 * ((speed + DRIFT) * SECONDS) / (big * CARBON_DENSITY) * (1 + 20 * sensor) * (1 + grip * traits[i, 23])
-        for j in range(L):
-            if j != i and traits[j, 2] < big:
-                use = 1.0
-                if traits[j, 16] != traits[i, 16]:
-                    use = OTHER_BLOCKS if int(traits[j, 16]) == int(traits[i, 16]) else OTHER_HAND
-                use *= 1 - (1 - TAKES_OFF) * flight[j] * (1 - flight[i])
-                bites[i, j] = use * _bite(traits, j, big * traits[i, 13] ** (-1 / 3) * (1 + HOLDS * grip)) * sweep / volume     # a mouth is as wide as its body
+        for j in range(i):              # those that cannot swallow come first, then the smaller ones
+            use = 1.0
+            if traits[j, 16] != traits[i, 16]:
+                use = OTHER_BLOCKS if int(traits[j, 16]) == int(traits[i, 16]) else OTHER_HAND
+            use *= 1 - (1 - TAKES_OFF) * flight[j] * (1 - flight[i])
+            slips = SLIPS * (1 + SIEVE * traits[i, 10] / (traits[i, 10] + THINNEST) * (weight <= 2.0))
+            gape = big * traits[i, 13] ** (-1 / 3) * (1 + HOLDS * grip)         # a mouth is as wide as its body
+            for k in range(PIECES):
+                bites[i, j, k] = use * _bite(traits, j, gape, _piece(traits, j, k), moves[j] / (speed + DRIFT), slips) * sweep / volume / PIECES
     return facts, bites
 
 
@@ -371,19 +419,22 @@ def _hunger(biomass, facts, bites):
     Food met = water swept; food that is big, armoured or good at fleeing spoils the catch.
     """
     L = len(biomass)
-    appetite, wanted = np.zeros((L, L)), np.zeros(L)
+    appetite, wanted = np.zeros((L, L, PIECES)), np.zeros((L, PIECES))
     for i in range(L):
         if facts[i, 5] <= 0 or biomass[i] <= 0:
             continue
         met = 0.0
-        for j in range(L):
-            met += bites[i, j] * biomass[j]
+        for j in range(i):
+            if biomass[j] > 0:
+                for k in range(PIECES):
+                    met += bites[i, j, k] * biomass[j]
         if met > 0:
             each = facts[i, 5] / (facts[i, 5] + met) * biomass[i]
-            for j in range(L):
-                if bites[i, j] > 0:
-                    appetite[i, j] = bites[i, j] * biomass[j] * each
-                    wanted[j] += appetite[i, j]
+            for j in range(i):
+                for k in range(PIECES):
+                    if bites[i, j, k] > 0:
+                        appetite[i, j, k] = bites[i, j, k] * biomass[j] * each
+                        wanted[j, k] += appetite[i, j, k]
     return wanted, appetite
 
 
@@ -398,22 +449,32 @@ def rates(biomass, stock, pairs, amounts, lights, facts, bites, temperature, vol
     L, K, t = len(biomass), pairs.shape[1], temperature
     net[:] = 0.0
     rain = 0.0
-    eaten, share = np.zeros(L), np.ones(L)
+    eaten, share = np.zeros(L), np.ones((L, PIECES))
     wanted, appetite = _hunger(biomass, facts, bites)
     shines = np.zeros(L)
     if light > 0:
         # Pigments shade each other: with more of them than light, each gets its share. On land the tallest come first.
         bright = light / (light + HALF_BRIGHT)
         arriving = light * lit_area * SECONDS / 1e3 / PHOTON
-        asked = np.zeros(L)
+        asked, shaded = np.zeros(L), np.ones(L)
         for i in range(L):
-            asked[i] = biomass[i] * (lights[i, 0, 2] + lights[i, 1, 2]) * facts[i, 1] * TOP_SPEED_OF_REACTIONS * facts[i, 3] * bright
+            pigment = (lights[i, 0, 2] + lights[i, 1, 2]) * facts[i, 1] * TOP_SPEED_OF_REACTIONS * facts[i, 3] * bright
+            caught = facts[i, 9] * light * SECONDS / 1e3 / PHOTON       # no more than falls on it
+            shaded[i] = caught / (caught + pigment)
+            asked[i] = biomass[i] * pigment * shaded[i]
         if dry > 0:
-            for i in range(L - 1, -1, -1):
-                shines[i] = bright * arriving / (arriving + asked[i] + 1e-30)
-                arriving -= asked[i] * shines[i] / bright
+            done = np.zeros(L)
+            for _ in range(L):
+                i, tall = 0, -1.0
+                for j in range(L):
+                    if done[j] == 0.0 and facts[j, 8] > tall:
+                        i, tall = j, facts[j, 8]
+                done[i] = 1.0
+                part = arriving / (arriving + asked[i] + 1e-30)
+                shines[i] = bright * shaded[i] * part
+                arriving -= asked[i] * part
         else:
-            shines[:] = bright * arriving / (arriving + asked.sum())
+            shines[:] = bright * shaded * (arriving / (arriving + asked.sum()))
     near = stock.copy()             # what is there to be taken in: in air, gases come faster
     if dry > 0:
         near[GASES] *= IN_AIR
@@ -429,7 +490,7 @@ def rates(biomass, stock, pairs, amounts, lights, facts, bites, temperature, vol
     # faster than it grows.
     for i in range(L):
         b = biomass[i]
-        cost, free, reach, speedup, lost, _, awake, hungry = facts[i]
+        cost, free, reach, speedup, lost, _, awake, hungry, _, spread = facts[i]
         shine = shines[i]
         power, food, best, burn = 0.0, 0.0, 0.0, 0.0
         drawn, breathed = np.zeros(K), np.zeros(K)     # how much each reaction counts for building, for burning prey
@@ -487,11 +548,12 @@ def rates(biomass, stock, pairs, amounts, lights, facts, bites, temperature, vol
 
         catch = 0.0
         if best > 0 and b > 0:
-            for j in range(L):
-                if appetite[i, j] > 0:
-                    piece = appetite[i, j] * share[j]
-                    catch += piece / b
-                    eaten[j] += piece
+            for j in range(i):
+                for k in range(PIECES):
+                    if appetite[i, j, k] > 0:
+                        piece = appetite[i, j, k] * share[j, k]
+                        catch += piece / b
+                        eaten[j] += piece
 
         # What is swallowed is partly burned, with this lineage's own reactions, partly built in.
         gain = 0.0
@@ -534,6 +596,8 @@ def rates(biomass, stock, pairs, amounts, lights, facts, bites, temperature, vol
                 limit = reach * near[cd] * _DONOR[d, 2] / 4
                 made = made * limit / (made + limit + 1e-30)
                 net[cd] -= made * 4 / _DONOR[d, 2] * b
+                if cd == ORGANIC:           # its phosphate is set free
+                    net[PHOSPHATE] += made * 4 / _DONOR[d, 2] * b / CARBON_PER_PHOSPHORUS
             if _DONOR[d, 1] >= 0:
                 net[int(_DONOR[d, 1])] += made * 4 / _DONOR[d, 2] * b
             net[CARBON_DIOXIDE] -= made * b
@@ -573,8 +637,9 @@ def rates(biomass, stock, pairs, amounts, lights, facts, bites, temperature, vol
         net[PHOSPHATE] -= fresh * b / CARBON_PER_PHOSPHORUS
         shrink = left / BUILD_FROM_FOOD         # starving cells burn themselves
         growth[i] = gain + shrink - lost
-        if wanted[i] > 0:
-            share[i] = least(1.0, (1 - HIDDEN) * gain * b / wanted[i])
+        for k in range(PIECES):
+            if wanted[i, k] > 0:
+                share[i, k] = least(1.0, (1 - HIDDEN) * gain * b / PIECES / wanted[i, k])
         net[ORGANIC] += gain * b       # in balance, as much dies as is built; the eaten part comes off below
         rain += sinking * gain * b
     for i in range(L):
@@ -646,7 +711,7 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
     rain, rained, usual = np.zeros(H), np.zeros(H), np.zeros((H, COUNT))
     n = L + COUNT
     mark, marked, fallen = stock.copy(), 0.0, np.zeros(H)
-    facts, bites = np.zeros((H, L, 8)), np.zeros((H, L, L))
+    facts, bites = np.zeros((H, L, 10)), np.zeros((H, L, L, PIECES))
     for h in range(H):
         facts[h], bites[h] = facts_of(pairs, traits, temperature[h], volume[h], death[h], dry[h], glare[h], weight[h], thrift, spells[h], _DONOR, thick[h], falls[h])
     while done < dt and steps < MOST_STEPS:
@@ -680,10 +745,11 @@ def solve(biomass, stock, pairs, amounts, traits, lights, temperature, volume, r
                 m = count[h]
                 mine = who[h, :m]
                 P, A, G, F = pairs[mine], amounts[mine], lights[mine], facts[h][mine]
-                E = np.zeros((m, m))
+                E = np.zeros((m, m, PIECES))
                 for q in range(m):
                     for v in range(m):
-                        E[q, v] = bites[h, mine[q], mine[v]]
+                        for k in range(PIECES):
+                            E[q, v, k] = bites[h, mine[q], mine[v], k]
                 growth, net, fed, hunted = np.zeros(m), np.zeros(COUNT), np.zeros((m, K)), np.zeros(m)
                 first, first_rain = np.zeros(m + COUNT), 0.0
                 for v in range(-1, m + COUNT):
@@ -859,7 +925,7 @@ def _columns(genomes, biomass, habitats):
         return np.array([getattr(h, name) for h in habitats], dtype=np.float64)
 
     packed = arrays(genomes)
-    order = np.argsort(packed[2][:, 2], kind="stable")          # smallest first
+    order = np.lexsort((packed[2][:, 2], packed[2][:, 4] > 0))      # what cannot swallow first, then smallest first
     volume = column("volume")
     return (np.array(biomass, dtype=np.float64).reshape(len(habitats), len(genomes))[:, order],
             np.array([h.stock for h in habitats], dtype=np.float64), tuple(part[order] for part in packed),

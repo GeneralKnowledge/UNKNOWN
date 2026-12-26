@@ -15,12 +15,16 @@ import random
 import numpy as np
 
 from ..constants import MYR, YEAR
-from ..life import ecology, genome as genomes
+from ..life import ecology, founders, genome as genomes
 from ..life.chemicals import COUNT, HYDROGEN
 from ..life.habitat import Habitat
 
 STEP = 1.0 * MYR
 MOST_SPECIES = 16
+MANY_SPECIES = 28      # on a planet that begins with many
+HANDFUL = 1e12         # mol of carbon that a founding species starts with, a fifth of what is in all people
+PATIENCE = 1e6         # years that a given creature is tried out until what it eats has settled in
+AT_ONCE = 3            # given eaters that join in one step, the smallest first
 MOST_NEW = 6           # variants that may take hold in one step, the fastest growing ones
 REMEMBERED = 5e6        # years a species must last to enter the fossil record
 SETTLER = 10 * ecology.GONE
@@ -41,11 +45,12 @@ def fewest(genome):
 
 
 class Biosphere:
-    writes = ("settled", "rain", "lineages", "sleeping", "fossils", "next_species", "ancestry", "failed_origins", "arrivals", "landed", "struck_out", "origins")
+    writes = ("settled", "rain", "lineages", "sleeping", "fossils", "next_species", "ancestry", "failed_origins", "arrivals", "landed", "struck_out", "origins", "waiting", "turned_away")
 
     def __init__(self, planet):
         self.planet = planet
         self.upkeep = planet.draws["upkeep"]
+        self.most = MANY_SPECIES if planet.life["founders"] else MOST_SPECIES
 
     def start(self, state):
         pass
@@ -54,6 +59,10 @@ class Biosphere:
         years = dt / (MYR / 1e6)
         if years == 0:
             return
+        if self.planet.life["founders"] and state.next_species == 1:
+            self._begin(state)
+        elif state.waiting:
+            self._join(state)
         # Life that is given to a planet arrives as soon as the vents have something to live on.
         if self.planet.life["present"] and state.next_species == 1 and self._open(state, 1) and state.stocks["vents"][HYDROGEN] > 0:
             self._first(state, random.Random(f"{self.planet.luck}:first"), tries=1000)
@@ -178,6 +187,43 @@ class Biosphere:
         state.arrivals = []
         return out
 
+    def _begin(self, state):
+        """The creatures this planet is given at the start, each at home in the warmth it finds there."""
+        places = {h["name"]: i for i, h in enumerate(state.habitats) if h["volume"] > 0}
+        waiting = []
+        for one in self.planet.life["founders"]:
+            home = places.get(one.get("lives", "sunlit water"))
+            if home is None:
+                state.turned_away = state.turned_away + [one["name"]]
+                continue
+            waiting.append({"name": one["name"], "home": home, "genome": founders.genome(one, state.habitats[home]["temperature"])})
+        eats = lambda one: genomes.total(one["genome"], "mouth") > 0
+        for one in waiting:
+            if not eats(one):
+                self._give(state, one)
+        state.waiting = sorted((one for one in waiting if eats(one)), key=lambda one: genomes.body(one["genome"])["body_radius"])
+
+    def _give(self, state, one):
+        self._found(state, one["genome"], self.planet.name, one["home"])
+        state.lineages[-1].update(given=one["name"], biomass=[
+            max(100 * fewest(one["genome"]), HANDFUL) if h == one["home"] else 0.0 for h in range(len(state.habitats))])
+
+    def _join(self, state):
+        """Eaters come once there is a living for them here, small ones first; those that never find one are left out."""
+        habitats, old = self._habitats(state), [one["genome"] for one in state.lineages]
+        amounts = np.array([[one["biomass"][h] for one in state.lineages] + [1e-3] for h in range(len(habitats))])
+        still, came = [], 0
+        for one in state.waiting:
+            home = one["home"]
+            if came < AT_ONCE and self._growth(old + [one["genome"]], amounts, habitats)[home, -1] > BETTER * habitats[home].death:
+                self._give(state, one)
+                came += 1
+            else:
+                still.append(one)
+        if state.time / (MYR / 1e6) > PATIENCE:
+            state.turned_away, still = state.turned_away + [one["name"] for one in still], []
+        state.waiting = still
+
     @staticmethod
     def _found(state, genome, tree, home):
         """A species that has no parent here."""
@@ -189,7 +235,7 @@ class Biosphere:
 
     @staticmethod
     def _fossil(one, died, home):
-        return {k: one[k] for k in ("id", "parent", "tree", "since", "born", "peak", "genome", "energy", "hunting")} | {"died": died, "home": home}
+        return {k: one[k] for k in ("id", "parent", "tree", "since", "born", "peak", "genome", "energy", "hunting", "given") if k in one} | {"died": died, "home": home}
 
     def _growth(self, plans, biomass, habitats):
         """Growth of each genome in each habitat as things stand, nothing moved."""
@@ -269,7 +315,7 @@ class Biosphere:
             if place["volume"] <= 0:
                 biomass[h] = 0.0
         totals = biomass.sum(axis=0)
-        ranked = sorted(range(len(living)), key=lambda i: -totals[i])[:MOST_SPECIES]
+        ranked = sorted(range(len(living)), key=lambda i: -totals[i])[:self.most]
         keep = {i for i in ranked if totals[i] >= fewest(living[i]["genome"])}
         after, asleep, now = [], [], state.time
         for i, one in enumerate(living):

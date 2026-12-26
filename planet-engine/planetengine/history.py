@@ -9,6 +9,10 @@ def _km(metres):
     return f"{metres / 1000:.3g} km"
 
 
+def _metres(size):
+    return f"{size:.2g} m" if size >= 1 else f"{100 * size:.2g} cm" if size >= 0.01 else f"{1000 * size:.2g} mm"
+
+
 def _percent(share):
     return "less than 1%" if share < 0.01 else f"{share:.0%}"
 
@@ -205,7 +209,34 @@ class Historian:
         if new.lineages and new.methane >= 1e-4 > old.methane or old.methane >= 1e-4 and new.lineages and not old.lineages:
             once("methane", "Methane from life builds up in the air and helps to keep the planet warm")
 
+    def _given(self, new, out):
+        """A planet that begins with creatures: whatever they can already do is nobody's first."""
+        first = [one["genome"] | {"home": home_of(one)} for one in new.lineages] + [one["genome"] | {"home": one["home"]} for one in new.waiting]
+        shapes = [body(one) for one in first]
+        widest = 2 * max(shape["body_radius"] for shape in shapes)
+        out.append(("given", f"This planet is given {len(first)} species to start with, from germs to a creature {_metres(widest)} across. They did "
+                             "not evolve here; what becomes of them is up to the simulation"))
+        self.seen |= {"given", "life"}
+        for one, shape in zip(first, shapes):
+            across, dry = 2 * shape["body_radius"], one["home"] in DRY
+            self.seen.add(f"settles {new.habitats[one['home']]['name']}")
+            for part in one["parts"]:
+                if part["kind"] == "reaction":
+                    self.seen.add(f"feeds {reaction_text(part['donor'], part['acceptor'])}")
+                elif part["kind"] == "light":
+                    self.seen |= {"light", f"light {part['donor']}"}
+            self.seen |= {kind for size, kind, _ in SIZES if across >= size}
+            able = {"bodies": shape["cells"] >= 8, "hunters": shape["mouth"] > 0, "land bodies": dry and across >= VISIBLE,
+                    "large hunters": shape["mouth"] > 0 and across >= VISIBLE, "legs": dry and shape["legs"] > ecology.ENOUGH,
+                    "arms": shape["grip"] > ecology.ENOUGH, "flight": dry and shape["wings"] > 0}
+            self.seen |= {kind for kind, true in able.items() if true}
+
     def _life(self, old, new, once, out):
+        if "given" not in self.seen and any("given" in one for one in new.lineages):
+            self._given(new, out)
+        if new.turned_away and old.waiting and not new.waiting:
+            away = new.turned_away
+            out.append(("turned away", f"{len(away)} of the given creatures found no living here: {', '.join(away)}"))
         before = {one["id"]: one for one in old.lineages}
         for one in new.lineages:
             if sum(one["biomass"]) < COMMON or not one["thrives"]:

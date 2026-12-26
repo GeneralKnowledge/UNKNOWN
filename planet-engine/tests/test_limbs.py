@@ -46,7 +46,7 @@ def test_blades_push_water_and_arms_hold():
     prey = beast(0.06)
     def bite(eater):
         pairs, _, traits, _ = ecology.arrays([prey, eater])
-        return ecology.facts_of(pairs, traits, 298.0, 1.0, 1.0, 0.0, 0.0, 0.3, 40.0, ecology.np.zeros((3, 2)), ecology._DONOR)[1][1, 0]
+        return ecology.facts_of(pairs, traits, 298.0, 1.0, 1.0, 0.0, 0.0, 0.3, 40.0, ecology.np.zeros((3, 2)), ecology._DONOR)[1][1, 0].sum()
     assert bite(with_limbs(0.1, 8, 3, 0, 0)) > 3 * bite(beast(0.1))
 
 

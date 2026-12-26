@@ -115,6 +115,10 @@ class WorldState:
         "unit": "mol/yr", "trust": "speculative", "text": "Dead matter that sinks out of each habitat"})
     lineages: list = field(default_factory=list, metadata={
         "unit": "", "trust": "speculative", "text": "Every living species, its genome and where it lives"})
+    waiting: list = field(default_factory=list, metadata={
+        "unit": "", "trust": "speculative", "text": "Creatures given to this planet that have not found a living yet"})
+    turned_away: list = field(default_factory=list, metadata={
+        "unit": "", "trust": "speculative", "text": "Creatures given to this planet that never found a living"})
     sleeping: list = field(default_factory=list, metadata={
         "unit": "", "trust": "speculative", "text": "Species with no living cells left but some that sleep in mud"})
     fossils: list = field(default_factory=list, metadata={

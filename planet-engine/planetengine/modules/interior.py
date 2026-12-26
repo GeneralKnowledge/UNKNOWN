@@ -138,7 +138,7 @@ class Interior:
         state.volcanic_flux = min(carried, flux + magma)
         state.interior_power = (flux + magma) * p.area
         state.heat_flux = flux + magma + p.tidal_flux
-        state.radiogenic_power = radiogenic_per_kg(state.time) * p.radiogenic * p.mantle_mass
+        state.radiogenic_power = radiogenic_per_kg(state.time + p.past * YEAR) * p.radiogenic * p.mantle_mass
 
         base = self._mantle_base(state.mantle_temperature)
         drop = state.core_temperature - base

@@ -70,7 +70,7 @@ def record(world, run):
 def species(one):
     """What the viewer needs to describe a species, besides its form."""
     return {"tree": one["tree"], "since": short(one["since"] / YEAR, 6), "born": short(one["born"] / YEAR, 6), "died": short(one["died"] / YEAR, 6) if "died" in one else None,
-            "peak": short(one["peak"]), "home": one["home"] if "home" in one else home_of(one)}
+            "peak": short(one["peak"]), "home": one["home"] if "home" in one else home_of(one)} | ({"given": one["given"]} if "given" in one else {})
 
 
 def flies(one, sample):

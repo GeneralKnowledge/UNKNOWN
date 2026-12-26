@@ -8,6 +8,7 @@ import yaml
 
 from .constants import AU, CORE_DENSITY_RATIO, CORE_MASS_FRACTION, G, M_EARTH, M_JUPITER, M_SUN, R_EARTH
 from .air import RICH as air_rich, columns as air_columns
+from .life.founders import FOUNDERS, Unfit, genome
 from .sky import Impossible, Sky
 
 KNOWN = {
@@ -19,11 +20,11 @@ KNOWN = {
               "one_face", "impacts"},
     "interior": {"composition", "primordial_heat", "initial_mantle_temperature", "radiogenic_heat",
                  "core_state", "tectonic_activity", "tidal_flux", "constant_heat_flux"},
-    "atmosphere": {"pressure_bar", "nitrogen", "hydrogen", "carbon_dioxide", "methane", "other"},
+    "atmosphere": {"pressure_bar", "nitrogen", "oxygen", "hydrogen", "carbon_dioxide", "methane", "other"},
     "hydrosphere": {"surface_water", "subsurface_ocean", "ice_coverage", "ocean_depth_km", "salinity"},
-    "biology": {"abiogenesis_enabled", "initial_life", "evolution_enabled", "intelligence_enabled", "several_origins"},
+    "biology": {"abiogenesis_enabled", "initial_life", "evolution_enabled", "intelligence_enabled", "several_origins", "founders"},
     "neighbour": None,
-    "simulation": {"duration_years", "random_seed", "evolution_seed"},
+    "simulation": {"duration_years", "random_seed", "evolution_seed", "begins_at_age_years"},
 }
 
 # Accepted so that specifications stay valid as the engine grows, but nothing reads them yet.
@@ -59,8 +60,30 @@ UNCERTAIN = {
 }
 
 
+GROWN = 4.5e9                    # years; the age of a planet that begins with large creatures, unless given
+COOLED = 1620.0                  # K, potential temperature of Earth's mantle now
+
+
 class PlanetError(ValueError):
     """The specification contradicts itself or physics."""
+
+
+def _founders(wanted):
+    """The creatures a planet starts with: none, all of our own list, some of them by name, or the reader's own."""
+    if not wanted:
+        return []
+    ours = {one["name"]: one for one in FOUNDERS}
+    chosen = list(ours.values()) if wanted is True else []
+    for one in [] if wanted is True else wanted:
+        if isinstance(one, str) and one not in ours:
+            raise PlanetError(f"no founder is called '{one}'; there are {', '.join(ours)}")
+        chosen.append(ours[one] if isinstance(one, str) else one)
+    for one in chosen:
+        try:
+            genome(one, 290.0)
+        except (Unfit, KeyError, TypeError, ValueError) as problem:
+            raise PlanetError(f"founder {one.get('name', '')}: {problem}") from None
+    return chosen
 
 
 @dataclass
@@ -87,6 +110,8 @@ class Planet:
     host: dict | None = None
     relief: float = 1.0              # how mountainous it is, times Earth; gravity comes on top of that
     impacts: float = 0.0             # rocks from space, times what Earth gets
+    past: float = 0.0                # years between the birth of the planet and the start of the run
+    first_oxygen: float = 0.0        # bar in the air at the start
     neighbour: object = None         # another planet that stones can reach, run side by side with this one
     link: dict | None = None         # how well stones pass between the two, and from when
     notes: list = field(default_factory=list)
@@ -227,6 +252,12 @@ def build(spec, seed="from file"):
     if kind == "prescribed" and not orbit.get("surface_temperature"):
         raise PlanetError("orbit type 'prescribed' needs a surface_temperature in K")
 
+    founders = _founders(spec.get("biology", {}).get("founders"))
+    past = float(spec.get("simulation", {}).get("begins_at_age_years", GROWN if founders else 0.0))
+    if not 0 <= past <= 2e10:
+        raise PlanetError("simulation.begins_at_age_years must lie between 0 and 20 billion")
+    if past and kind == "star" and "star_age" not in orbit:
+        orbit = {**orbit, "star_age": past}
     star = _star(orbit, float(spec.get("simulation", {}).get("duration_years", 4.5e9))) if kind == "star" else None
 
     if star and star["facing"]:
@@ -265,9 +296,14 @@ def build(spec, seed="from file"):
     gases = {name: share * total / g for name, share in air.items() if share > 0}
     if air.get("hydrogen", 0) * total >= air_rich * 1e5:          # so light a gas makes a mol of air much lighter
         gases = air_columns({name: share for name, share in air.items() if share > 0}, total, g)
-    elif gases.pop("hydrogen", None):
+    elif gases.get("hydrogen"):
+        gases.pop("hydrogen")
         notes.append("less than 0.01 bar of hydrogen has no effect of its own")
 
+    first_oxygen = air.get("oxygen", 0) * total / 1e5         # life and rock change it, so the ocean module keeps count of it
+    gases.pop("oxygen", None)
+    if first_oxygen and kind != "star":
+        raise PlanetError("oxygen in the air needs orbit type 'star': without light nothing would keep it there")
     impacts = float(orbit.get("impacts", 0.0))
     if not 0 <= impacts <= 1000:
         raise PlanetError("orbit.impacts must lie between 0 and 1000 times what Earth gets")
@@ -276,11 +312,12 @@ def build(spec, seed="from file"):
     start = interior.get("initial_mantle_temperature")
     if start is None:
         start = 1600 + 400 * float(interior.get("primordial_heat", 0.75))
+        start = COOLED + (start - COOLED) * math.exp(-past / 2e9)
     constant = interior.get("constant_heat_flux")
     return Planet(
         name=spec["name"], mass=mass * M_EARTH, radius=radius * R_EARTH,
         orbit=kind, fixed_surface_temperature=orbit.get("surface_temperature"),
-        mantle_temperature=start + draws["initial_temperature_shift"],
+        mantle_temperature=start + draws["initial_temperature_shift"] * math.exp(-past / 2e9),    # old planets forget how hot they began
         radiogenic=float(interior.get("radiogenic_heat", 1.0)) * draws["radiogenic_factor"],
         plates=TECTONICS[tectonics], tidal_flux=float(interior.get("tidal_flux", 0.0)),
         constant_heat_flux=constant, gases=gases,
@@ -288,6 +325,6 @@ def build(spec, seed="from file"):
         salinity=float(hydro.get("salinity", 35.0)),
         duration_years=float(simulation.get("duration_years", 4.5e9)),
         seed=chosen, luck=simulation.get("evolution_seed", chosen), draws=draws, star=star, host=host,
-        relief=relief, impacts=impacts, neighbour=neighbour, link=link,
+        relief=relief, impacts=impacts, past=past, first_oxygen=first_oxygen, neighbour=neighbour, link=link,
         life={"origin": bool(biology.get("abiogenesis_enabled")), "present": bool(biology.get("initial_life")),
-              "evolves": bool(biology.get("evolution_enabled")), "several": bool(biology.get("several_origins"))}, notes=notes, spec=spec)
+              "evolves": bool(biology.get("evolution_enabled")), "several": bool(biology.get("several_origins")), "founders": founders}, notes=notes, spec=spec)

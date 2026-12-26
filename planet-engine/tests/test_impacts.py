@@ -55,7 +55,7 @@ def test_strangers_are_hard_to_digest():
     import numpy as np
     def bite(make):
         pairs, _, traits, _ = ecology.arrays([{**small, "make": make}, big])
-        return ecology.facts_of(pairs, traits, 298.0, 1.0, 1.0, 0.0, 0.0, 0.3, 40.0, np.zeros((3, 2)), ecology._DONOR)[1][1, 0]
+        return ecology.facts_of(pairs, traits, 298.0, 1.0, 1.0, 0.0, 0.0, 0.3, 40.0, np.zeros((3, 2)), ecology._DONOR)[1][1, 0].sum()
     assert bite(1.3) < bite(0.5) < bite(0.3)
     assert genome.mutate(big, __import__("random").Random(1))[0]["make"] == 0.3
 

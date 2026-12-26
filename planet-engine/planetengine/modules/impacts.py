@@ -54,7 +54,7 @@ class Impacts:
         if self.rate == 0 or years == 0:
             return
         chance = random.Random(f"{self.planet.name}:{self.planet.seed}:{self.planet.luck}:rocks:{state.time:.9e}")
-        middle = past(now + 0.5 * years)
+        middle = past(now + self.planet.past + 0.5 * years)
         many = _poisson(self.rate * middle * years, chance)
         sizes = sorted((min(LARGEST, SMALLEST * (1 - chance.random()) ** (-1 / SLOPE)) for _ in range(many)), reverse=True)[:MOST_AT_ONCE]
         state.strikes = [self.effect(size, self._speed(chance)) for size in sizes]
