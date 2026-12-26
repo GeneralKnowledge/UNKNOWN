@@ -3,11 +3,12 @@
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853), R = 0.36; // R: how much room the lens needs
 
 export class Follow {
-  constructor(eye) { Object.assign(this, { eye, far: 7.5, height: 0, at: null, yaw: 0, out: 7.5, rise: 0 }); }
+  // far: how far behind. head: how high above the feet it looks, less for something small.
+  constructor(eye, { far = 7.5, head = 1.5 } = {}) { Object.assign(this, { eye, far, head, height: 0, at: null, yaw: 0, out: far, rise: 0 }); }
   snap() { this.at = null; }
   // p: the feet. yaw, pitch: the look. ground(x, z); things: [{ d: { x, y, z, yaw }, solids, gates }] near by.
   update(dt, p, yaw, pitch, ground, things) {
-    const { eye } = this, head = 1.5 + this.height * 0.25, fresh = !this.at || Math.hypot(p.x - this.at.x, p.z - this.at.z) > 5 || Math.abs(p.y - this.at.y) > 5, ease = k => fresh ? 1 : 1 - Math.exp(-dt * k);
+    const { eye } = this, head = this.head + this.height * 0.25, fresh = !this.at || Math.hypot(p.x - this.at.x, p.z - this.at.z) > 5 || Math.abs(p.y - this.at.y) > 5, ease = k => fresh ? 1 : 1 - Math.exp(-dt * k);
     if (fresh) { this.at = { x: p.x, y: p.y, z: p.z }; this.yaw = yaw; } const a = this.at; a.x += (p.x - a.x) * ease(7); a.z += (p.z - a.z) * ease(7); a.y += (p.y - a.y) * ease(6); this.yaw += wrap(yaw - this.yaw) * ease(13);
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), low = Math.max(-0.10, Math.min(1.35, 0.13 + this.height * 0.09 - pitch)); let need = low; const y0 = a.y + head;
     // up over the ground behind
@@ -17,7 +18,7 @@ export class Follow {
     const from = [p.x, p.y + head, p.z], to = [a.x + dir[0] * this.far, y0 + dir[1] * this.far, a.z + dir[2] * this.far], t = this.clear(from, to, things), want = this.far * t; this.out = fresh || want < this.out ? want : this.out + (want - this.out) * ease(1.7);
     const k = this.out / this.far; eye.x = from[0] + (to[0] - from[0]) * k; eye.y = from[1] + (to[1] - from[1]) * k; eye.z = from[2] + (to[2] - from[2]) * k;
     const g = ground(eye.x, eye.z) + 0.32; if (eye.y < g) eye.y = g; eye.yaw = this.yaw; eye.pitch = Math.max(-1.5, pitch - this.rise * 0.9);
-    return this.near = Math.hypot(eye.x - p.x, eye.z - p.z, eye.y - p.y - 1.2);
+    return this.near = Math.hypot(eye.x - p.x, eye.z - p.z, eye.y - p.y - this.head * 0.8);
   }
   // How far along from a to b (0..1) a ball of radius R gets before it meets anything built.
   clear(a, b, things) {

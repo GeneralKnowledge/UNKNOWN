@@ -53,9 +53,10 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `prints.js`, `scatter.js` | Footprints; stones and tufts around the walker |
 | `walker.js`, `hands.js` | Walking; keys, mouse and thumbs. `hands.held('Space', 'jump', 'pad0')` asks for a key, a button or a gamepad alike |
 | `shell.js`, `shell.css` | Title, pause menu, hints, saving. `buttons: [['jump', 'Jump']]` puts thumb buttons on a touchscreen |
-| `sound.js`, `steps.js` | Wind, notes, thunder; footsteps on sand, gravel and stone |
+| `sound.js`, `steps.js` | Wind, notes, thunder, `muffle(k)` for ears under water; footsteps on sand, gravel and stone |
 | `effects.js` | Short game sounds made on the spot: jump, coin, hit, won, lost |
 | `bench.js` | The speed test: a game lists scenes, the test plays and times them |
+| `net/` | Many players on one server: the page kept in step, others drawn smoothly, who is near, voices nearby. See below |
 | `random.js` | Seeded noise |
 
 Tools (most need Playwright): `tools/check.mjs` and `tools/release.mjs` as above; `tools/shot.mjs` takes stills of any game;
@@ -64,6 +65,16 @@ Tools (most need Playwright): `tools/check.mjs` and `tools/release.mjs` as above
 Before and after any change to how things are drawn: `tools/look.mjs game out` pictures every scene, `tools/ab.mjs game old-root new-root` compares
 the cost of a frame old against new, turn by turn, and `tools/bench.mjs game` times every scene. The cloud has no graphics card, so only
 old against new means anything there. For real frame rates open the game with `?bench` on the device.
+
+## Many players
+
+`net/` holds what a game with a server needs and knows nothing of any game: `link.js` (the line, or the same thing inside the page),
+`predict.js` (your own body moved at once and put right later, others drawn smoothly), `near.js` (who is told of whom), `voice.js` and
+`mic.js` (voices nearby, passed through the server), and `host.js` (the server's side, for Node only). `turtle/` is the example.
+
+- A game must start and be playable alone when no server answers. Put the rules in files that both the server and the page can run.
+- Private claude.ai links block connections to other hosts, so there a game can only be played alone.
+- Tested with two browsers on one server and with up to 300 simulated players. Not yet with real people or on real phones.
 
 ## Rooms away from the world
 
