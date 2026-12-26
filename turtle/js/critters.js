@@ -125,6 +125,6 @@ const EGG = `rz(p,sin(uTime*21.+aTint.w*9.)*.12*aDo.x);rx(p,cos(uTime*17.+aTint.
 
 export const bodies = (stage, most, close) => ({
   near: new Herd(stage, { clay: turtle(1), max: close, bend: TURTLE, skin: TURTLESKIN }), far: new Herd(stage, { clay: turtle(0.42), max: most, bend: TURTLE, skin: TURTLESKIN, shadow: false }),
-  gulls: new Herd(stage, { clay: gull(), max: 6, bend: GULL, skin: GULLSKIN, shadow: 1 }), crabs: new Herd(stage, { clay: crab(), max: 16, bend: CRAB, skin: CRABSKIN }), seals: new Herd(stage, { clay: seal(), max: 5, bend: SEAL, skin: SEALSKIN, shadow: false }),
+  gulls: new Herd(stage, { clay: gull(), max: 6, bend: GULL, skin: GULLSKIN, shadow: 1 }), crabs: new Herd(stage, { clay: crab(), max: 20, bend: CRAB, skin: CRABSKIN }), seals: new Herd(stage, { clay: seal(), max: 10, bend: SEAL, skin: SEALSKIN, shadow: false }),
   eggs: new Herd(stage, { clay: egg(), max: most, bend: EGG, skin: EGGSKIN }), cups: new Herd(stage, { clay: cup(), max: most, skin: EGGSKIN }),
 });

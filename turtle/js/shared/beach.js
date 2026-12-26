@@ -3,7 +3,7 @@
 // The sea is towards +x, where the sun comes up. The waterline is x = 0, nests are inland, safety is out at x = HOME.
 import { noise, rng, smooth, lerp } from 'base/random.js';
 
-export const HOME = 230, SIDE = 196, NESTS = [-292, -246], BACK = -318;
+export const HOME = 180, SIDE = 196, NESTS = [-292, -246], BACK = -318;
 const TAU = Math.PI * 2;
 
 // Someone walked here yesterday. To a hatchling each step is a crater.
@@ -56,8 +56,8 @@ export function waterAt(x, z, b) { if (x > -46) return sea(x, z, b); for (const 
 // How the water carries a small body: out.x is towards the sea.
 export function flow(x, z, b, under, o) {
   o.x = o.z = 0; if (x < -46) return o;
-  if (x < 24) { const e = 0.02, v = (swash(z, b + e) - swash(z, b - e)) / (2 * e * PERIOD); o.x -= v * (v > 0 ? 14 : 24) * (1 - smooth(4, 24, x)); }
-  if (x > 4) { crest(x, z, b); const c = swell.c; if (c > -0.16 && c < 0.1) o.x -= (under ? 0.8 : 10.5) * swell.k * smooth(4, 20, x) * (1 - smooth(66, 95, x)); o.z += 1.1 * Math.sin(x / 37 + 2 * Math.sin(z / 60)) * smooth(20, 60, x); }
+  if (x < 24) { const e = 0.02, v = (swash(z, b + e) - swash(z, b - e)) / (2 * e * PERIOD); o.x -= v * (v > 0 ? 6 : 24) * (1 - smooth(4, 24, x)); }
+  if (x > 4) { crest(x, z, b); const c = swell.c; if (c > -0.16 && c < 0.1) o.x -= (under ? 0.5 : 4.4) * swell.k * smooth(4, 20, x) * (1 - smooth(66, 95, x)); o.z += 1.1 * Math.sin(x / 37 + 2 * Math.sin(z / 60)) * smooth(20, 60, x); }
   return o;
 }
 
@@ -68,11 +68,13 @@ export const THINGS = (() => {
   put('castle', -168, -28, 0.4, 0, 9.5, 9); put('bucket', -152, -13, 0.7, 5.5, 2.6, 5); put('sandal', -196, 52, 2.1, 4.2, 1.6, 1.2); put('sandal', -186, 61, 0.5, 4.2, 1.6, 1.2); put('ball', -108, 62, 1, 0, 4.4, 9); put('bottle', -128, -100, 1.9, 4.6, 0.95, 1.9); put('bottle', -72, -120, 0.3, 4.6, 0.95, 1.9);
   const some = (kind, n, x0, x1, gap, f) => { for (let i = 0, t = 0; i < n && t < 400; t++) { const x = lerp(x0, x1, r()), z = lerp(-SIDE + 14, SIDE - 14, r()); if (!far(x, z, gap)) continue; f(kind, x, z, r() * TAU); i++; } };
   some('log', 9, -225, -52, 34, (k, x, z, a) => { const q = r(); put(k, x, z, a, 18 + 24 * q, 1.5 + 1.3 * q, 3.4 + 2 * q); });
-  some('rock', 13, -235, -30, 20, (k, x, z, a) => { const q = 2.4 + 4.6 * r() ** 2; put(k, x, z, a, q * 0.7, q, q * 1.25); });
-  some('rock', 9, 14, 170, 26, (k, x, z, a) => { const q = 4 + 5 * r(); put(k, x, z, a, q * 0.7, q, q * 1.4); });
+  some('rock', 13, -235, -30, 20, (k, x, z, a) => { const q = 2.4 + 4.6 * r() ** 2; put(k, x, z, a, q * 0.7, q * 1.25, q * 1.35); });
+  some('rock', 9, 14, 170, 26, (k, x, z, a) => { const q = 4 + 5 * r(); put(k, x, z, a, q * 0.7, q * 1.25, q * 1.45); });
   some('shell', 26, -230, -14, 11, (k, x, z, a) => put(k, x, z, a, 0, 0.9 + 0.9 * r(), 1.1));
   some('weed', 20, -80, -20, 9, (k, x, z, a) => put(k, x, z, a, 5, 1.8, 0));
-  return L;
+  // No pockets: a rock that leaves too narrow a way past something else is taken off the beach.
+  const from = (t, x, z) => { const vx = t.bx - t.ax, vz = t.bz - t.az, l = vx * vx + vz * vz, k = l ? Math.max(0, Math.min(1, ((x - t.ax) * vx + (z - t.az) * vz) / l)) : 0; return Math.hypot(x - t.ax - vx * k, z - t.az - vz * k) - t.r; };
+  return L.filter(q => q.kind !== 'rock' || L.every(t => t === q || t.kind === 'weed' || t.kind === 'shell' || t.kind === 'rock' && L.indexOf(t) > L.indexOf(q) || Math.min(from(t, q.ax, q.az), from(t, q.x, q.z), from(t, q.bx, q.bz)) - q.r > 2.5));
 })();
 const CELL = 24, grid = new Map(), key = (i, j) => i * 4096 + j;
 for (const t of THINGS) { const m = t.r + 5; for (let i = Math.floor((Math.min(t.ax, t.bx) - m) / CELL); i <= Math.floor((Math.max(t.ax, t.bx) + m) / CELL); i++) for (let j = Math.floor((Math.min(t.az, t.bz) - m) / CELL); j <= Math.floor((Math.max(t.az, t.bz) + m) / CELL); j++) { const k = key(i, j); grid.has(k) ? grid.get(k).push(t) : grid.set(k, [t]); } }
@@ -84,4 +86,4 @@ export function away(t, x, z) { const vx = t.bx - t.ax, vz = t.bz - t.az, l = vx
 // Close in beside something tall enough: a gull cannot get at you.
 export function covered(x, z) { for (const t of thingsAt(x, z)) if (t.h > 1.8 && away(t, x, z) < 1.7) return true; return false; }
 // Nest i of n, in rows along the top of the beach.
-export function nest(i) { const r = rng(0.31 + (i % 997) * 0.000977); return { x: lerp(NESTS[0], NESTS[1], r()), z: (((i * 0.6180339 + 0.5) % 1) - 0.5) * 2 * 150 + (r() - 0.5) * 8, yaw: -Math.PI / 2 + (r() - 0.5) * 2.4 }; }
+export function nest(i) { const r = rng(0.31 + (i % 997) * 0.000977); return { x: lerp(NESTS[0], NESTS[1], r()), z: (((i * 0.6180339 + 0.5) % 1) - 0.5) * 2 * 62 + (r() - 0.5) * 8, yaw: -Math.PI / 2 + (r() - 0.5) * 2.4 }; }

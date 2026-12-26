@@ -1,13 +1,14 @@
 # Turtle Day
 
 Hatchling turtles, played by real people, crawl from the nest to the open sea past a clever gull, crabs, rotten eggs, waves and
-seals. A round is about seven minutes. Those near you can be heard; so can you, by the gull too.
+seals. A round lasts seven minutes at most. Those near you can be heard; so can you, by the gull too.
 
 ## Run it
 
     cd turtle/server && npm install && npm start      # then open http://localhost:8080
 
-Needs Node 22.15 or later. Everybody who opens that address is on the same beach. `PORT`, `BIND`, `MOST` (players, 300) and
+Needs Node 22.15 or later. Everybody who opens that address is on the same beach. While there are fewer than `FILL` people (200), turtles led by the
+computer make up the numbers; they leave as people arrive. `FILL=0` is people only. `PORT`, `BIND`, `MOST` (players, 300), `EACH` (players from one address, 30) and
 `ORIGINS` (other sites whose pages may connect) are read from the environment. Set `PROXIED=1` only behind Cloudflare or another
 proxy: it makes the server believe the address the proxy gives for each player. `/status` says how it is doing.
 
@@ -41,10 +42,11 @@ The server owns everything. A page sends what its player wants, never where the 
 
 ## Checks
 
+    node turtle/tools/stuck.mjs                # pushed straight at the sea from everywhere, every turtle must get there (3 s)
     node turtle/tools/two.mjs                  # two real browsers on one server: walking, voice, mute, a cut line (30 s)
     node turtle/tools/load.mjs 50 12 8         # simulated players, seconds, how many talk; add a ws:// address for a server elsewhere
 
-Both need `npm install` in `turtle/server` first. Measured 2026-12-26 on a four-core cloud machine, server and simulated players side
+All need `npm install` in `turtle/server` first. Measured 2026-12-26 on a four-core cloud machine, server and simulated players side
 by side. These are programs, not people:
 
 | players | talking | lost | snapshots each second | one core | out, all together |
@@ -52,6 +54,8 @@ by side. These are programs, not people:
 | 50 | 8 | 0 | 10 | 7% | 2.3 Mbit/s |
 | 100 | 12 | 0 | 10 | 12% | 7.4 Mbit/s |
 | 300 | 20 | 0 | 10 | 63% | 35 Mbit/s |
+| 50, with 150 led by the computer | 8 | 0 | 10 | 26% | 4.7 Mbit/s |
+| 100, with 100 led by the computer | 12 | 0 | 10 | 38% | 10.9 Mbit/s |
 
 ## Not known yet
 
