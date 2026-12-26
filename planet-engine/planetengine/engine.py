@@ -19,6 +19,7 @@ class Run:
     planet: object
     samples: list = field(default_factory=list)      # WorldState as dicts, about evenly spread
     events: list = field(default_factory=list)       # (years, kind, text)
+    actors: dict = field(default_factory=dict)       # species behind the turning points of life, by kind of event
     checkpoints: list = field(default_factory=list)  # everything needed to carry on from a moment
     steps: int = 0
 
@@ -48,6 +49,7 @@ class Simulation:
         `longest` caps the step in seconds, to check that results do not hang on step length.
         """
         run, historian = Run(self.planet), Historian()
+        run.actors = historian.actors
         end = self.planet.duration_years * YEAR
         marks = sample_times(end, samples)
         keep = {round((i + 1) * (len(marks) - 1) / checkpoints) for i in range(checkpoints)} - {0}

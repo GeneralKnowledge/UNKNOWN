@@ -20,9 +20,9 @@ import yaml  # noqa: E402
 from planetengine import __version__, ensemble, planet  # noqa: E402
 from planetengine.constants import YEAR  # noqa: E402
 from planetengine.engine import Simulation, sample_times  # noqa: E402
-from planetengine.history import main_reaction  # noqa: E402
+from planetengine.history import home_of, main_reaction  # noqa: E402
 from planetengine.life import chemicals  # noqa: E402
-from planetengine.life.genome import KINDS, body  # noqa: E402
+from planetengine.life.genome import KINDS, MAX_REACTIONS, body  # noqa: E402
 from planetengine.modules.chemistry import HABITATS  # noqa: E402
 from planetengine.state import describe  # noqa: E402
 
@@ -32,19 +32,19 @@ SUNLIT = ["sunlight", "ice_cover", "co2", "coldest", "warmest"]
 SHOWN = range(1, 13)      # full runs to look into, besides the seed in the world file; not chosen by result
 SAMPLES, GRID_SAMPLES = 300, 60
 TREE = 40                 # species drawn in the family tree
-LISTED = 6                # species listed for each habitat at each moment
-LIFE_EVENTS = ("life", "settles rock", "settles open water", "feeds dead matter with carbon dioxide", "hunters",
-               "bodies")
+LISTED = 5                # species listed for each habitat at each moment
+LIFE_EVENTS = ("life", "settles rock", "settles open water", "settles land", "light", "light 5", "oxygen", "hunters", "bodies", "visible",
+               "handful", "land bodies", "large hunters", "back to sea", "snowball")
 
 # For each world: how many seeds, the event that ends its good years, the settings the page lets you change
 # (first the values, then where each one goes in the world file).
 WORLDS = {
-    "nereid": {"seeds": 400, "end": "ocean_ends", "options": {
+    "nereid": {"seeds": 200, "end": "ocean_ends", "options": {
         "mass": [0.1, 0.2, 0.35, 0.6, 1.0, 2.0, 3.5], "depth": [3, 10, 20, 40, 80, 150], "heat": [0.4, 0.7, 1.0, 2.0],
         "tectonics": ["low", "moderate", "high"]}},
-    "thalassa": {"seeds": 200, "end": "steam", "options": {
+    "thalassa": {"seeds": 100, "end": "steam", "options": {
         "distance": [0.8, 0.9, 0.95, 1.0, 1.1, 1.25, 1.4, 1.6], "mass": [0.35, 0.5, 1.0, 2.0], "depth": [3, 12, 50]}},
-    "earth": {"seeds": 200, "end": "steam", "options": {
+    "earth": {"seeds": 100, "end": "steam", "options": {
         "distance": [0.72, 0.85, 0.95, 1.0, 1.1, 1.25, 1.4, 1.52, 1.7], "mass": [0.35, 1.0, 2.0],
         "depth": [0.5, 2.7, 10]}},
 }
@@ -99,21 +99,29 @@ def variation(job):
 
 
 def species(one):
-    """What the viewer needs to draw and describe a species."""
+    """What the viewer needs to describe a species, besides its form."""
+    return {"born": short(one["born"] / YEAR, 6), "died": short(one["died"] / YEAR, 6) if "died" in one else None,
+            "peak": short(one["peak"]), "home": one["home"] if "home" in one else home_of(one)}
+
+
+def form(one):
+    """The body of a species as it is at one moment: what the viewer draws."""
     genome, measures = one["genome"], body(one["genome"])
     reactions = {}
     for part, energy in zip([p for p in genome["parts"] if p["kind"] == "reaction"], one["energy"]):
         pair = (part["donor"], part["acceptor"])
         amount, gained = reactions.get(pair, (0.0, 0.0))
         reactions[pair] = (amount + part["amount"], gained + energy)
-    gained = sum(one["energy"]) or 1.0
+    gained = sum(one["energy"]) + one["hunting"] or 1.0
+    lights = [[p["donor"], p["stages"], short(p["amount"]), short(max(0.0, e) / gained)] for p, e in zip(
+        [p for p in genome["parts"] if p["kind"] == "light"], one["energy"][MAX_REACTIONS:])]
     main = main_reaction(one)
     return {
-        "born": short(one["born"] / YEAR, 6), "died": short(one["died"] / YEAR, 6) if "died" in one else None,
-        "peak": short(one["peak"]), "radius": short(genome["radius"]), "cells": short(measures["cells"]),
+        "radius": short(genome["radius"]), "cells": short(measures["cells"]), "size": short(2 * measures["body_radius"]),
+        "long": short(measures["long"]), "speed": short(measures["speed"]), "lights": lights,
         "suits": round(genome["suits"] - 273.15),
         "eats": None if main is None else chemicals.DONORS[main[0]][0],
-        "hunting": short(min(1.0, one["hunting"] / gained)),
+        "hunting": short(one["hunting"] / gained),
         "reactions": [[d, a, short(amount), short(max(0.0, e) / gained)] for (d, a), (amount, e) in reactions.items()],
         "parts": {kind: short(sum(p["amount"] for p in genome["parts"] if p["kind"] == kind))
                   for kind in KINDS[1:] if any(p["kind"] == kind for p in genome["parts"])},
@@ -124,19 +132,32 @@ def life(run):
     """Species worth drawing, who lived where at each sample, and the family tree."""
     end = run.samples[-1]
     known, weight = {one["id"]: one for one in end["fossils"] + end["lineages"]}, {}
+    forms = {}
+
+    def shape(one):
+        """Number of this species' form, a new one when its parts or its size have changed."""
+        now, seen = form(one), forms.setdefault(one["id"], [])
+        if not seen or set(now["parts"]) != set(seen[-1]["parts"]) or not 0.6 < now["size"] / seen[-1]["size"] < 1.6:
+            seen.append(now)
+        return len(seen) - 1
+
     moments = []
     for sample in run.samples:
-        totals = [sum(one["biomass"][h] for one in sample["lineages"]) or 1.0 for h in range(len(HABITATS))]
+        totals = [sum(one["biomass"][h] for one in sample["lineages"]) or 1.0 for h in range(len(sample["habitats"]))]
         for one in sample["lineages"]:
             known.setdefault(one["id"], one)
             weight[one["id"]] = weight.get(one["id"], 0.0) + max(x / t for x, t in zip(one["biomass"], totals))
+        alive = {one["id"]: one for one in sample["lineages"]}
         moments.append([])
-        for index in range(len(HABITATS)):
+        for index in range(len(sample["habitats"])):
             here = sorted(((one["biomass"][index], one["id"]) for one in sample["lineages"]
                            if one["biomass"][index] >= 1), reverse=True)
             stock = sample["stocks"][HABITATS[index]]
+            # The most common ones, and the largest body.
+            large = max(here, key=lambda x: body(alive[x[1]]["genome"])["body_radius"], default=None)
+            listed = here[:LISTED] + [large] * (large is not None and large not in here[:LISTED])
             moments[-1].append([short(sum(x for x, _ in here)), len(here),
-                                [[i, short(x, 2)] for x, i in here[:LISTED]],
+                                [[i, short(x, 2), shape(alive[i])] for x, i in listed],
                                 short(stock[0] / sample["habitats"][index]["volume"])
                                 if sample["habitats"][index]["volume"] > 0 else None])
     # The species that made up most of the living matter somewhere for longest, the best hunters and bodies, and the living.
@@ -151,9 +172,14 @@ def life(run):
         while up and up not in chosen:
             up = end["ancestry"][up - 1]
         parent[i] = up
-    listed = chosen | {i for moment in moments for place in moment for i, _ in place[2]}
+    turns = {}
+    for kind, one in run.actors.items():
+        known.setdefault(one["id"], one)
+        place = kind.removeprefix("settles ")
+        turns[kind] = [one["id"], shape(one), HABITATS.index(place) if place in HABITATS else home_of(one)]
+    listed = chosen | {one["id"] for one in run.actors.values()} | {i for moment in moments for place in moment for i, *_ in place[2]}
     return {"count": end["next_species"] - 1, "tree": [[i, parent[i]] for i in sorted(chosen)], "moments": moments,
-            "species": {i: species(known[i]) for i in sorted(listed)}}
+            "turns": turns, "species": {i: {**species(known[i]), "forms": forms.get(i) or [form(known[i])]} for i in sorted(listed)}}
 
 
 def defaults(base):

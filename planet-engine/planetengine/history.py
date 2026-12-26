@@ -11,11 +11,20 @@ def _percent(share):
     return "less than 1%" if share < 0.01 else f"{share:.0%}"
 
 
+SIZES = ((1e-3, "visible", "The first body large enough to see, a millimetre across"), (1e-2, "centimetre", "The first body a centimetre across"),
+         (0.1, "handful", "The first body ten centimetres across"), (1.0, "metre", "The first body a metre across"))
+VISIBLE = SIZES[0][0]
+LAND = 4          # index of the land among the habitats
 COMMON = 1e4      # mol of carbon, enough of a species or a habitat's life to be worth noting
 
 
 def living_in(state, index):
     return sum(one["biomass"][index] for one in state.lineages)
+
+
+def home_of(one):
+    """Index of the habitat where most of this species lives."""
+    return max(range(len(one["biomass"])), key=one["biomass"].__getitem__)
 
 
 def main_light(one):
@@ -40,15 +49,18 @@ class Historian:
 
     def __init__(self):
         self.seen = set()
+        self.actors = {}        # for turning points of life: the species that made it happen, as it was then
 
     def look(self, old, new):
         """Events between two states, as (kind, text)."""
         out = []
 
-        def once(kind, text):
+        def once(kind, text, one=None):
             if kind not in self.seen:
                 self.seen.add(kind)
                 out.append((kind, text))
+                if one:
+                    self.actors[kind] = dict(one)
 
         if old is None:
             once("start", f"The crust is solid and water covers it, {_km(new.ocean_depth)} deep"
@@ -119,33 +131,53 @@ class Historian:
             once("methane", "Methane from life builds up in the air and helps to keep the planet warm")
 
     def _life(self, old, new, once, out):
+        before = {one["id"]: one for one in old.lineages}
         for one in new.lineages:
             if sum(one["biomass"]) < COMMON or not one["thrives"]:
                 continue
+            self._bodies(one, before.get(one["id"]) or before.get(one["parent"]), once)
             light, pair = main_light(one), main_reaction(one)
             if light and one["hunting"] < sum(one["energy"]):
-                once("light", "The first species to live on sunlight")
-                once(f"light {light[0]}", f"A species begins to live on {light_text(light[0])}")
+                once("light", "The first species to live on sunlight", one)
+                once(f"light {light[0]}", f"A species begins to live on {light_text(light[0])}", one)
                 continue
             if pair and one["hunting"] < sum(one["energy"]):
                 text = reaction_text(*pair)
                 if "life" not in self.seen:
                     self.seen.add(f"feeds {text}")
-                    once("life", f"The first living cells appear at the vents. They live on {text}")
-                once(f"feeds {text}", f"A species begins to live on {text}")
+                    once("life", f"The first living cells appear at the vents. They live on {text}", one)
+                once(f"feeds {text}", f"A species begins to live on {text}", one)
             if one["hunting"] > 0.5 * sum(one["energy"]):
-                once("hunters", "A species begins to live mostly by swallowing others")
-            if body(one["genome"])["cells"] >= 8:
-                once("bodies", "Cells that stay together after dividing: the first bodies of eight or more")
+                once("hunters", "A species begins to live mostly by swallowing others", one)
         for index, place in enumerate(h["name"] for h in new.habitats):
             before, after = living_in(old, index), living_in(new, index)
             if after >= COMMON and "life" in self.seen and index != 1:
-                once(f"settles {place}", f"Life settles in the {place}")
+                once(f"settles {place}", f"Life settles {'on' if index == LAND else 'in'} the {place}",
+                     max(new.lineages, key=lambda one: one["biomass"][index]))
             if new.lineages and before > 0 and after == 0 and f"settles {place}" in self.seen | {"settles vents"}:
-                once(f"leaves {place}", f"Life dies out in the {place}")
+                once(f"leaves {place}", f"Life dies out {'on' if index == LAND else 'in'} the {place}")
         if old.lineages and not new.lineages:
             home = max(range(len(old.habitats)), key=lambda index: living_in(old, index))
             out.append(("life ends", f"The last living things die in the {old.habitats[home]['name']}"))
             self.seen.add("life ends")
         if new.lineages and not old.lineages and "life ends" in self.seen:
             out.append(("life again", "Life starts again from a new first cell"))
+
+    @staticmethod
+    def _bodies(one, earlier, once):
+        """Turning points in size, and large bodies that change between water and land."""
+        shape, home = body(one["genome"]), home_of(one)
+        across = 2 * shape["body_radius"]
+        if shape["cells"] >= 8:
+            once("bodies", "Cells that stay together after dividing: the first bodies of eight or more", one)
+        for size, kind, text in SIZES:
+            if across >= size and shape["cells"] >= 1000:
+                once(kind, text, one)
+        if across < VISIBLE or shape["cells"] < 1000:
+            return
+        if home == LAND:
+            once("land bodies", "The first body on land that is large enough to see", one)
+        if one["hunting"] > sum(one["energy"]):
+            once("large hunters", "The first hunter large enough to see", one)
+        if earlier and home_of(earlier) == LAND != home:
+            once("back to sea", "A land creature's descendants return to the water", one)

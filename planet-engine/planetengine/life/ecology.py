@@ -55,6 +55,7 @@ SHEAR = 0.1                     # per second, how fast turbulent water slides pa
 SPREAD_IN_WATER = 1e-9          # m2/s, the same diffusion in seconds
 THINNEST = 0.05                 # amount of folds that brings a body's exchange halfway to that of its single cells
 IN_AIR = 100.0                  # gases reach a body in air at least this much faster than one in water
+WALL = 8e-9                     # m, thickness of a membrane with a thin wall
 JELLY, STIFF = 100.0, 2e6       # Pa, weight per area that soft tissue bears, and tissue full of frame squared
 DRYING, BURNING = 50.0, 100.0   # per year, deaths of bare cells in dry air and in raw ultraviolet. Assumed
 SEAL = 0.003                    # amount of skin that halves both
@@ -157,7 +158,9 @@ def upkeep(traits, i, thrift, weight):
     """kJ per mol of carbon per year to stay alive, and the share of the cell taken by extra machinery."""
     r, _, big, intake, mouth, speed, sensor, armour, glue, engines, folds, frame, skin, long, slow = traits[i]
     machinery = engines + intake + mouth + sensor + armour + 0.01 * glue + folds + frame + skin
-    fixed = (1.0e-7 / r) ** 3   # the genome and its readers take the same room in any cell
+    # The genome and its readers take the same room in any cell. Membrane and wall take room with the surface, which a long
+    # shape has more of; in a body only the outer cells feel that shape. (slow is cells^-0.25)
+    fixed = (1.0e-7 / r) ** 3 + 3 * WALL / r * (1 + (long ** (1 / 3) - 1) * slow ** (4 / 3))
     if weight > 2.0:            # out of water: walking costs about half the weight times the distance
         move = 0.5 * speed * weight * 1000.0 / CARBON_DENSITY
     else:                       # sticky water for the small, heavy water for the large
@@ -175,13 +178,22 @@ def harm(traits, i, dry, glare):
 
 
 @njit(cache=True)
+def stretch(long):
+    """How much faster diffusion reaches a body `long` times longer than wide than a ball of the same size (a spheroid)."""
+    if long < 1.01:
+        return 1.0
+    root = math.sqrt(long * long - 1)
+    return root / (long ** (1 / 3) * math.log(long + root))
+
+
+@njit(cache=True)
 def exchange_of(traits, i):
     """m3 of water a year that each mol of carbon can empty: diffusion, helped by motion, shape and folds."""
     r, big, intake, speed, folds, long = traits[i, 0], traits[i, 2], traits[i, 3], traits[i, 5], traits[i, 10], traits[i, 13]
     branched = 0.9 * folds / (folds + THINNEST)         # between the whole body (0) and every cell on its own (1)
     scale = big ** (1 - branched) * r**branched
     swept = 0.4 * ((speed + SHEAR * big) * big / SPREAD_IN_WATER) ** (1 / 3)
-    return 3 * DIFFUSION * (1 + swept) / (scale * scale * CARBON_DENSITY) * intake / (intake + 0.02) * long ** (1 / 3)
+    return 3 * DIFFUSION * (1 + swept) / (scale * scale * CARBON_DENSITY) * intake / (intake + 0.02) * stretch(long)
 
 
 @njit(cache=True)
@@ -216,7 +228,7 @@ def facts_of(pairs, traits, temperature, volume, death, dry, glare, weight, thri
         sweep = 0.75 * ((speed + DRIFT) * SECONDS) / (big * CARBON_DENSITY) * (1 + 20 * sensor)
         for j in range(L):
             if j != i and traits[j, 2] < big:
-                bites[i, j] = _bite(traits, j, big) * sweep / volume
+                bites[i, j] = _bite(traits, j, big * traits[i, 13] ** (-1 / 3)) * sweep / volume     # a mouth is as wide as its body
     return facts, bites
 
 
