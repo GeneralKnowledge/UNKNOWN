@@ -41,7 +41,9 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `toys.js` | Small bright things built from simple shapes and painted by corner: a car, a bird, a coin, a tree |
 | `flat.js` | The 2D stage: a camera, sky, far ridges, glow and tint on a plain canvas |
 | `forms.js` | Bodies melted together from simple shapes |
-| `ground.js` | Endless ground from one function, `sample(x, z)` |
+| `ground.js` | Endless ground from one function, `sample(x, z)`. When the land itself changes, call `stage.clip.stale()`: it is made again in the background. `stage.settle()` does it at once and stops the picture for a moment |
+| `fly.js` | Flying over the land to see how it lies: `Flight` moves the traveller, `Signs` puts names over places. Call `stage.rise(height)` every frame, `stage.rise(0, true)` after landing. Not switched on unless a game makes one |
+| `chart.js` | A map to drag, zoom and tap, painted from the same rule as the ground, however far it goes. Open it with `shell.aside(chart)` |
 | `sky.js` | Sky light, sun, moon, stars |
 | `glsl.js`, `surfaces.js` | Every shader, and the sand, stone, cliff and gravel textures painted at the start |
 | `roomlight.js` | Light in rooms made of blocks, worked out once as the room opens: soft shadows, dark corners, colour off the walls |
@@ -66,7 +68,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `quality.js` | Gives up plants, shadows and clouds bit by bit when a phone falls behind |
 | `prints.js`, `scatter.js` | Footprints; stones and tufts around the walker |
 | `walker.js`, `hands.js` | Walking; keys, mouse and thumbs. `hands.held('Space', 'jump', 'pad0')` asks for a key, a button or a gamepad alike |
-| `shell.js`, `shell.css` | Title, pause menu, hints, saving. `buttons: [['jump', 'Jump']]` puts thumb buttons on a touchscreen |
+| `shell.js`, `shell.css` | Title, pause menu, hints, saving. `buttons: [['jump', 'Jump']]` puts thumb buttons on a touchscreen. `aside(sheet)` opens something that fills the screen, `{ el, start(), stop() }`, and the game waits |
 | `sound.js`, `steps.js` | Wind, notes, thunder, `muffle(k)` for ears under water; footsteps on sand, gravel and stone |
 | `effects.js` | Short game sounds made on the spot: jump, coin, hit, won, lost |
 | `bench.js` | The speed test: a game lists scenes, the test plays and times them |

@@ -86,7 +86,7 @@ export class Grove {
   #send(row) { this.tex.addUpdateRange?.(row * SLOTS * 8, SLOTS * 8); this.tex.needsUpdate = true; }
   // Cells come and go as the eye moves, a few milliseconds at a time. The nearest are planted first.
   #tend(all) {
-    const { eye } = this.stage, ci = Math.floor(eye.x / CELL), cj = Math.floor(eye.z / CELL); if (this.ci !== ci || this.cj !== cj) {
+    if (this.stage.lift > this.far) return; const { eye } = this.stage, ci = Math.floor(eye.x / CELL), cj = Math.floor(eye.z / CELL); if (this.ci !== ci || this.cj !== cj) {
       this.ci = ci; this.cj = cj; const n = Math.ceil(this.far / CELL), R = this.far / CELL + 0.8; for (const [k, c] of this.cells) if (Math.hypot(c.i - ci, c.j - cj) > R + 0.6) { this.free.push(c.row); this.cells.delete(k); }
       if (Math.hypot(eye.x - this.base.x, eye.z - this.base.z) > 6000) { this.base = { x: eye.x, y: 0, z: eye.z }; for (const c of this.cells.values()) this.free.push(c.row); this.cells.clear(); } // keep the numbers small
       this.queue = []; for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { const d = Math.hypot(a, b); if (d < R && !this.cells.has((ci + a) * 100000 + cj + b)) this.queue.push([d, ci + a, cj + b]); } this.queue.sort((p, q) => q[0] - p[0]);
@@ -96,11 +96,11 @@ export class Grove {
   #put(g, t, z, w) { const n = g.instanceCount; if (n >= g.most) return; const a = g.at.array, h = g.how.array, b = this.base, k = n * 4; a[k] = t.x - b.x; a[k + 1] = t.y - b.y; a[k + 2] = t.z - b.z; a[k + 3] = t.s; h[k] = t.yaw; h[k + 1] = t.tone; h[k + 2] = z; h[k + 3] = w; g.instanceCount++; }
   update(all) {
     const { stage, base, near, mid, box, kinds } = this, { eye, frustum } = stage; this.#tend(all); this.from.value.set(base.x - eye.x, base.y - eye.y, base.z - eye.z); for (const g of [...this.A, ...this.B]) g.instanceCount = 0;
-    const lists = this.fars.map(() => 0);
+    const lists = this.fars.map(() => 0), high = stage.lift > 0 ? 1 : 0; if (stage.lift > this.far) { for (const f of this.fars) f.mesh.visible = false; return; } // from higher up a forest is only its canopy, which the ground draws
     for (const c of this.cells.values()) {
       if (!c.list.length) continue; const x = c.i * CELL - eye.x, z = c.j * CELL - eye.z; box.min.set(x - 9, c.lo - eye.y - 1, z - 9); box.max.set(x + CELL + 9, c.hi - eye.y + 42, z + CELL + 9); const seen = frustum.intersectsBox(box); if (!seen) continue;
-      const d0 = Math.hypot(Math.max(x, -x - CELL, 0), Math.max(z, -z - CELL, 0)), d1 = Math.hypot(Math.max(Math.abs(x), Math.abs(x + CELL)), Math.max(Math.abs(z), Math.abs(z + CELL)));
-      if (d0 < mid) for (const t of c.list) { const dx = t.x - eye.x, dz = t.z - eye.z, d = Math.hypot(dx, dz); if (d > mid) continue; const r = this.shape[t.kind].x * t.s, h = kinds[t.kind].high * t.s; box.min.set(dx - r, t.y - eye.y - 1, dz - r); box.max.set(dx + r, t.y - eye.y + h + 2, dz + r); if (d > r && !frustum.intersectsBox(box)) continue; if (d < near) this.#put(this.A[t.kind], t, 0, near); if (d > near - 6) this.#put(this.B[t.kind], t, near - 6, mid); }
+      const up = high * Math.max(0, eye.y - c.hi), d0 = Math.hypot(Math.max(x, -x - CELL, 0), Math.max(z, -z - CELL, 0), up), d1 = Math.hypot(Math.max(Math.abs(x), Math.abs(x + CELL)), Math.max(Math.abs(z), Math.abs(z + CELL)), high * Math.max(0, eye.y - c.lo));
+      if (d0 < mid) for (const t of c.list) { const dx = t.x - eye.x, dz = t.z - eye.z, d = Math.hypot(dx, dz, high * (eye.y - t.y)); if (d > mid) continue; const r = this.shape[t.kind].x * t.s, h = kinds[t.kind].high * t.s; box.min.set(dx - r, t.y - eye.y - 1, dz - r); box.max.set(dx + r, t.y - eye.y + h + 2, dz + r); if (d > r && !frustum.intersectsBox(box)) continue; if (d < near) this.#put(this.A[t.kind], t, 0, near); if (d > near - 6) this.#put(this.B[t.kind], t, near - 6, mid); }
       if (d1 > mid - 6 && d0 < this.far) { const w = d0 > 620 ? 1 : 0, f = this.fars[w]; f.rows[lists[w]++ * 2] = c.row; }
     }
     this.fars.forEach((f, i) => { const per = i ? Math.round(SLOTS * 0.62 * this.amount) : Math.round(SLOTS * Math.max(0.7, this.amount)); f.u.uPer.value = per; f.u.uGone.value.set(mid - 6, this.far); f.g.instanceCount = lists[i] * per; f.tex.needsUpdate = true; f.mesh.visible = lists[i] > 0; });
@@ -108,7 +108,7 @@ export class Grove {
   }
   // What throws shadows: near by, plain trees; beyond, their photographs turned to the sun.
   #shade(i) {
-    const { eye } = this.stage; for (const g of this.S) g.instanceCount = 0; const S = this.shadows, R = [78, 560, this.far][i]; let n = 0;
+    const { eye, lift } = this.stage, most = lift ? Math.sqrt(Math.max(0, (this.far * 0.85) ** 2 - lift * lift)) : 1e9; for (const g of this.S) g.instanceCount = 0; const S = this.shadows, R = Math.min([78, 560, this.far][i], most); let n = 0;
     for (const c of this.cells.values()) { const d0 = Math.hypot(Math.max(c.i * CELL - eye.x, eye.x - (c.i + 1) * CELL, 0), Math.max(c.j * CELL - eye.z, eye.z - (c.j + 1) * CELL, 0)); if (d0 > R || !c.list.length) continue; if (i) S.rows[n++ * 2] = c.row; else for (const t of c.list) if (Math.hypot(t.x - eye.x, t.z - eye.z) < R) this.#put(this.S[t.kind], t, 0, 1e9); }
     const per = i > 1 ? Math.round(SLOTS * 0.62) : SLOTS; S.u.uPer.value = per; S.g.instanceCount = n * per; S.tex.needsUpdate = true; S.mesh.visible = i > 0; for (const g of this.S) g.at.needsUpdate = g.how.needsUpdate = true;
   }

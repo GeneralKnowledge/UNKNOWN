@@ -1,7 +1,7 @@
 // The stage every game stands on: open ground, sky, light, shadows, haze, and a
 // steady frame rate. A game gives it a height function and tells it where the eye is.
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Clip, LEVELS, S0 } from './ground.js';
+import { Clip, LEVELS, WALK, S0 } from './ground.js';
 import { Sky, makeStars } from './sky.js';
 import { paintSurfaces } from './surfaces.js';
 import { hash, smooth } from './random.js';
@@ -45,7 +45,7 @@ export class Stage extends Frame {
     this.scene = new THREE.Scene(); this.solid = new THREE.Group(); this.scene.add(this.solid); // everything in solid casts shadows
     this.sample = sample; this.clip = new Clip(sample, out); this.sky = new Sky(haze); this.shade = new THREE.Scene(); this.shadeFor = null;
     this.eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 }; this.placed = new Set();
-    this.frame = 0; this.dark = 0; this.exposure = 1; this.overcast = 0; this.eclipse = 0; this.wide = [58, 72];
+    this.frame = 0; this.dark = 0; this.exposure = 1; this.overcast = 0; this.eclipse = 0; this.wide = [58, 72]; this.lift = 0;
     this.ceil = new THREE.WebGLArrayRenderTarget(256, 256, LEVELS, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
     this.ceil.texture.wrapS = this.ceil.texture.wrapT = THREE.RepeatWrapping;
     this.casc = [64, 400, 4200].map((R, i) => {
@@ -58,7 +58,7 @@ export class Stage extends Frame {
       tH: u(clip.tH), tA: u(clip.tA), tC: u(this.ceil.texture), tSky: u(sky.tex), tN: u(noiseTexture()), tM: u(paintSurfaces(r, window.BASE_DETAIL ?? 1024)),
       tS0: u(C[0].rt.depthTexture), tS1: u(C[1].rt.depthTexture), tS2: u(C[2].rt.depthTexture),
       uSM: u(C.map(c => c.m)), uSO: u(C.map(() => new THREE.Vector3())), uSR: u(new THREE.Vector3(...C.map(c => c.R))),
-      uO: u(Array.from({ length: LEVELS }, () => new THREE.Vector2())), uCamMod: u(new THREE.Vector2()), uCam: u(new THREE.Vector3()),
+      uO: u(Array.from({ length: LEVELS }, () => new THREE.Vector2())), uLod: u(new THREE.Vector3(0, WALK - 1, 0)), uCamMod: u(new THREE.Vector2()), uCam: u(new THREE.Vector3()),
       uSun: u(sky.sun), uLight: u(sky.light), uLightCol: u(sky.lightCol), uAmbUp: u(sky.ambUp), uAmbSide: u(sky.ambSide), uSunDisc: u(sky.sunDisc),
       uDustCol: col(), uExp: u(1), uHaze: u(1 / 9000), uStorm: u(0), uTime: u(0), uNight: u(0), uFrost: u(0), uHeat: u(0), uGust: u(0.3), uWind: u(new THREE.Vector2(...wind)), uHorizon: u(0),
       uWall: u(new THREE.Vector4(0, 1, 1, 0)), uFlash: u(new THREE.Vector4(0, 1, 0, 0)), uFlashCol: col(0.7, 0.82, 1.25), uDim: u(new THREE.Vector3(1, 1, 1)), uMan: u(new THREE.Vector4()), uUnder: u(new THREE.Vector4(0, 0, 26, 1)), uCover: u(new THREE.Vector4(0, 1400, 0, 0)), uMist: u(new THREE.Vector4(0, 0, 20, 0.2)), uCloud: u(0), uStormy: u(0), uDusk: u(0),
@@ -66,7 +66,7 @@ export class Stage extends Frame {
     Object.assign(this.U, uniforms); this.before = []; // called once a frame when the eye is set and before anything is drawn
     this.#ground(); this.#heavens();
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.flat = new THREE.Camera();
-    this.ceilMat = new THREE.ShaderMaterial({ vertexShader: SH.ceilV, fragmentShader: SH.ceilF, uniforms: { tH: this.U.tH, uO: this.U.uO, uLight: this.U.uLight, uL: u(0), uHard: u(0.12), uTall: u(tall) }, depthTest: false, depthWrite: false });
+    this.ceilMat = new THREE.ShaderMaterial({ vertexShader: SH.ceilV, fragmentShader: SH.ceilF, uniforms: { tH: this.U.tH, uO: this.U.uO, uLod: this.U.uLod, uLight: this.U.uLight, uL: u(0), uHard: u(0.12), uTall: u(tall) }, depthTest: false, depthWrite: false });
     this.depthMat = new THREE.ShaderMaterial({ vertexShader: SH.depthV, fragmentShader: SH.depthF, side: THREE.DoubleSide });
     this.deepU = { uDeepAmb: u(new THREE.Vector3()), uDeepFog: u(new THREE.Vector4()), uLampP: u([0, 1, 2].map(() => new THREE.Vector3())), uLampC: u([0, 1, 2].map(() => new THREE.Vector4())),
       tLit: u(this.unlit = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1)), tBack: u(this.unlit), uBakeAt: u(new THREE.Vector3()), uBakeSize: u(new THREE.Vector3(1, 1, 1)), uBake: u(new THREE.Vector3()) }; this.unlit.needsUpdate = true;
@@ -109,7 +109,7 @@ export class Stage extends Frame {
   #layGround() {
     let n = 0, pX = 0, pZ = 0, pE = -1; const a = this.blocks.array, { x: ex, y: ey, z: ez } = this.eye, { bx, cam } = this;
     this.frustum.setFromProjectionMatrix(this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    for (let l = 0; l < LEVELS; l++) {
+    for (let l = this.clip.low; l < this.clip.top; l++) {
       const B = 32 * S0 * 2 ** l, cx = Math.round(ex / (2 * B)) * 2 * B, cz = Math.round(ez / (2 * B)) * 2 * B;
       for (let i = -4; i < 4; i++) for (let j = -4; j < 4; j++) {
         const x = cx + i * B, z = cz + j * B;
@@ -155,9 +155,11 @@ export class Stage extends Frame {
     const { casc, eye, sky, scene, solid, renderer: r } = this;
     casc.forEach((c, i) => {
       const moved = Math.hypot(c.at.x - eye.x, c.at.y - eye.y, c.at.z - eye.z) / c.R, turned = c.light.distanceTo(sky.light);
-      if (!(force || this.fresh || i === 0 || moved > 0.2 || this.frame % 7 === i && (c.dirty || moved > 0.13 || turned > (i === 1 ? 0.0022 : 0.006)))) return; // the two wide ones never in the same frame, if it can be helped
+      if (this.lift > c.R * 1.2) return c.at.x = 1e9; // too high for this one to reach the ground: nothing is asked of it
+       if (!(force || this.fresh || i === 0 || moved > 0.2 || this.frame % 7 === i && (c.dirty || moved > 0.13 || turned > (i === 1 ? 0.0022 : 0.006)))) return; // the two wide ones never in the same frame, if it can be helped
       c.dirty = false; c.at.set(eye.x, eye.y, eye.z); c.light.copy(sky.light);
-      c.cam.position.copy(sky.light).multiplyScalar(6000); c.cam.up.set(0, 1, 0); c.cam.lookAt(0, 0, 0); c.cam.updateMatrixWorld(); c.cam.updateProjectionMatrix();
+      c.cam.position.copy(sky.light).multiplyScalar(6000); c.cam.position.y -= this.lift; c.cam.up.set(0, 1, 0); c.cam.lookAt(0, -this.lift, 0); // round the place below, for an eye in the air
+      c.cam.updateMatrixWorld(); c.cam.updateProjectionMatrix();
       c.m.multiplyMatrices(c.cam.projectionMatrix, c.cam.matrixWorldInverse);
       if (this.body) this.body.visible = i === 0;
       if (this.small) for (const s of this.small) s.visible = i < 1;
@@ -182,7 +184,13 @@ export class Stage extends Frame {
     if (deep.things) this.#bake(deep); D.uDeepAmb.value.fromArray(deep.ambient); D.uDeepFog.value.set(...deep.fog, deep.thick);
     for (let i = 0; i < 3; i++) D.uLampC.value[i].set(...(deep.lamps[i]?.c ?? [0, 0, 0]), deep.lamps[i]?.r ?? 1);
   }
-  settle(T, l) { const { x, z } = this.eye; if (l !== undefined) return this.clip.reset(l, x, z, T); for (let i = 0; i < LEVELS; i++) this.clip.reset(i, x, z, T); this.frame = 0; }
+  // The eye is this many metres above the ground, for a game in which one can fly; 0 for one that walks. From the air less is kept of what
+  // is near and more of what is far. now: at once, when somebody has just been put there: call settle() after it.
+  rise(lift, now) {
+    const { clip, cam, U } = this; if (!lift && !this.lift && !now) return; this.lift = lift; clip.span(lift, lift ? LEVELS : WALK, now); U.uLod.value.set(lift ? Math.max(clip.low, Math.min(LEVELS - 4, Math.log2(lift / 13))) : clip.low, clip.top - 1, lift ? 1 : 0);
+    const near = lift > 40 ? Math.min(12, lift * 0.012) : 0.22, far = lift ? 92000 : 26000; if (Math.abs(near - cam.near) > 0.05 * near || far !== cam.far) { cam.near = near; cam.far = far; cam.updateProjectionMatrix(); }
+  }
+  settle(T, l) { const { x, z } = this.eye; const { low, top } = this.clip; if (l !== undefined) return l < low || l >= top ? undefined : this.clip.reset(l, x, z, T); for (let i = low; i < top; i++) this.clip.reset(i, x, z, T); this.frame = 0; }
   draw(T, { full = false, budget = 2.5, fast = false } = {}) {
     const { eye: e, U, cam, clip, renderer: r } = this; this.#fit();
     clip.update(e.x, e.z, T, budget);
@@ -191,7 +199,7 @@ export class Stage extends Frame {
     const m = v => ((v % 512) + 512) % 512; U.uCamMod.value.set(m(e.x), m(e.z)); U.uCam.value.set(e.x, e.y, e.z);
     for (const p of this.placed) p.object.position.set(p.at.x - e.x, p.at.y - e.y, p.at.z - e.z);
     if (this.deep) return this.#drawDeep();
-    if (full) for (let l = 0; l < LEVELS; l++) this.#shadeDunes(l); else { this.#shadeDunes(this.frame % LEVELS); if (fast) this.#shadeDunes((this.frame * 3 + 1) % LEVELS); }
+    const { low, top } = clip, n = top - low; if (full || low < (this.shaded ?? low)) for (let l = low; l < top; l++) this.#shadeDunes(l); else { this.#shadeDunes(low + this.frame % n); if (fast) this.#shadeDunes(low + (this.frame * 3 + 1) % n); } this.shaded = low;
     this.#layGround(); for (const f of this.before) f(full); this.#shadows(full);
     this.stars.visible = U.uNight.value > 0.01; this.stars.material.uniforms.uPx.value = Math.max(1.4, this.size.px * 1.35);
     r.setRenderTarget(null); if (!this.warmed) this.#dress(); r.clear(); r.render(this.scene, cam);
