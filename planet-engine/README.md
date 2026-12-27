@@ -52,3 +52,7 @@ Tests: `python -m pytest -q`
 | `planetengine/history.py` | The rules that notice events |
 | `viewer/` | The web page. It shows recorded runs from `viewer/data/`, and runs planets that a visitor sets up |
 | `browser/` | Turns the engine's fast functions into something a browser can run |
+
+## Licence
+
+[MIT](LICENSE): use it, change it, share it, sell it; keep the notice. The page also contains [three.js](https://threejs.org) (MIT, `viewer/vendor/`). `browser/build.py` downloads [Pyodide](https://pyodide.org) (MPL 2.0) and NumPy (BSD) into `viewer/engine/`, which is not part of this repository; their own licences apply to them.

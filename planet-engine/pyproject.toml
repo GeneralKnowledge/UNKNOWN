@@ -1,6 +1,9 @@
 [project]
 name = "planetengine"
 version = "0.13.0"
+description = "Simulates how planets and the life on them change over billions of years"
+readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = ["pyyaml", "numpy", "numba"]
 

@@ -380,6 +380,6 @@ In this order. Each piece has to work alone and in every scenario before the nex
 6. **Viruses and parasites.** Done, see the section of that name.
 7. **Colonies.** Done, see "Colonies and divided work".
 8. **Measures of open-ended evolution.** Done, see "Does evolution keep inventing?".
-9. **Open release.** Its own repository, a licence, a guide for adding features.
+9. **Open release.** Licence chosen (MIT) and the guide for adding features written. Its own repository comes next.
 
 Still missing besides: what the engine lacks for Earth's freezes and oxygen.
