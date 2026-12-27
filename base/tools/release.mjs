@@ -12,11 +12,12 @@ if (args[0] === '--done') {
   const g = all.find(g => g.name === args[1]); if (!g) { console.error('Which game?'); process.exit(1); }
   const head = git('rev-parse', '--short', 'HEAD'); note(g.name, g.hold && g.live ? { base: head } : { live: head, base: null }); console.log(`${g.name}: its link shows ${g.hold && g.live ? 'the template of ' : ''}${head}. Commit ${g.name}/game.json.`); process.exit();
 }
+// uses: other games whose files it loads. A change to one of those is a change to it.
 // live: the commit its own files are from. base: the commit its base is from, where that is another.
 const own = a => [a, `:(exclude)${a}/game.json`, `:(exclude)${a}/README.md`, `:(exclude)${a}/tools`], base = ['base', ':(exclude)base/README.md', ':(exclude)base/tools', ':(exclude)base/starter'];
 const since = (from, paths) => +git('rev-list', '--count', '--no-merges', `${from}..HEAD`, '--', ...paths);
 for (const g of all) {
-  g.lacks = g.live ? { base: since(g.base ?? g.live, base), own: since(g.live, own(g.name)) } : null; g.behind = !!g.lacks && (g.lacks.base > 0 || g.lacks.own > 0 && !g.hold);
+  g.lacks = g.live ? { base: since(g.base ?? g.live, base), own: since(g.live, [g.name, ...g.uses ?? []].flatMap(own)) } : null; g.behind = !!g.lacks && (g.lacks.base > 0 || g.lacks.own > 0 && !g.hold);
   console.log(`${g.name.padEnd(12)} ${!g.live ? 'not published yet' : g.lacks.base || g.lacks.own ? `behind: ${g.lacks.base} changes to the template, ${g.lacks.own} of its own` : 'up to date'}${g.hold ? ` (on hold: ${g.hold})` : ''}`);
 }
 const [out, ...only] = args; if (!out) process.exit();

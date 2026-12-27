@@ -45,6 +45,8 @@ export class Sky {
     this.lightCol = new THREE.Color(); this.ambUp = new THREE.Color(); this.ambSide = new THREE.Color();
     this.sunDisc = new THREE.Color(); this.moonBright = 1; this.last = 9; this.exposure = 1; this.night = 0;
   }
+  // Other air: over woods there is less dust than over sand. The sky follows within a second or two.
+  air(haze) { if (Math.abs(haze - this.bm) < 0.0012) return; this.bm = haze; makeTrans(haze); this.last = 9; }
   // Where the sun and moon stand. The sun rises over +x and sets, exactly, over -x.
   place(time) {
     const f = time - Math.floor(time);

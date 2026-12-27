@@ -1,12 +1,13 @@
 // Endless land in squares, each with a living world of its own (world.js). Squares near the walker are open; the rest are put away as
 // they stood and catch up with the days when somebody comes back.
 // near(x, z, r): the squares near a place, each { key, i, j, X, Z, set, places }. home(place, world, square): a village as homes.js wants it.
+// keep, saved: how many put away are remembered, and how many of those are written down with a save.
 // date(): today. seed(): which of all possible lands this is. history: how many days had gone by when one first comes to a square.
 import { World } from './world.js';
 import { hash } from './random.js';
 
 export class Realms {
-  constructor(homes, { size, near, home, date, seed, history = 130, keep = 7, onOpen = () => {}, onPut = () => {} }) { Object.assign(this, { homes, size, near, home, date, seed, history, keep, onOpen, onPut }); this.live = new Map(); this.kept = new Map(); this.next = 1; }
+  constructor(homes, { size, near, home, date, seed, history = 130, keep = 7, saved = 5, onOpen = () => {}, onPut = () => {} }) { Object.assign(this, { homes, size, near, home, date, seed, history, keep, saved, onOpen, onPut }); this.live = new Map(); this.kept = new Map(); this.next = 1; }
   get worlds() { return [...this.live.values()].map(e => e.world); }
   open(r) {
     let world = null; const old = this.kept.get(r.key); this.kept.delete(r.key); if (old) try { world = new World(r.set, 0, JSON.parse(old)); } catch { /* begun afresh */ } world ??= new World(r.set, Math.floor(hash(r.i, r.j, this.seed()) * 1e6), null, Math.max(0, Math.floor(this.date()) - this.history)); world.tag = this.next++ % 900;
@@ -20,7 +21,7 @@ export class Realms {
   }
   advance() { for (const e of this.live.values()) e.world.advance(this.date()); }
   clear() { for (const e of [...this.live.values()]) this.put(e); this.kept.clear(); }
-  save() { return Object.fromEntries([...[...this.kept].slice(-5), ...[...this.live].map(([k, e]) => [k, e.world.save()])]); }
+  save() { return Object.fromEntries([...[...this.kept].slice(-this.saved), ...[...this.live].map(([k, e]) => [k, e.world.save()])]); }
   load(worlds) { for (const k in worlds ?? {}) this.kept.set(k, worlds[k]); }
   // Two bands that have seen each other and are about to come to blows. It moves st.T on until there are some, half a minute before, and says where to stand.
   meeting(st, day) {

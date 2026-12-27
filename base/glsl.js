@@ -313,7 +313,11 @@ void main(){
   vec3 pale=mix(vec3(.47,.335,.215),vec3(.58,.44,.30),n1.x),dark=mix(vec3(.105,.098,.10),vec3(.17,.155,.15),n1.x),green=mix(vec3(.16,.33,.28),vec3(.30,.42,.33),n1.x);
   vec3 alb=id<.5?pale:id<1.5?dark:id<3.5?green:mix(vec3(.44,.29,.19),vec3(.56,.40,.27),n1.x)*(.65+.6*layer);
   #ifdef MOSS
-  if(id<.5)pale=alb=mix(vec3(.165,.155,.130),vec3(.330,.310,.262),n1.x);else if(id>3.5&&id<4.5)alb*=vec3(.62,.70,.72);
+  float damp=1.;
+  #ifdef MIXED
+  damp=1.-sat(-clipTex(tA,vP.xz).w); // on a map with sand and woods, stone is overgrown where there is no sand
+  #endif
+  if(id<.5)pale=alb=mix(alb,mix(vec3(.165,.155,.130),vec3(.330,.310,.262),n1.x),damp);else if(id>3.5&&id<4.5)alb*=mix(vec3(1.),vec3(.62,.70,.72),damp);
   #endif
   vec2 bump=(n1.zw-.5)*.35*(1.-smoothstep(300.,900.,d))+(n2.zw-.5)*.42*(1.-smoothstep(50.,170.,d))+(n3.zw-.5)*.25*(1.-smoothstep(8.,30.,d));
   // the stone itself: pits, beds, cracks
@@ -325,7 +329,7 @@ void main(){
     vec4 X=texture(tM,vec3(vL.zy/7.,2.)),Z=texture(tM,vec3(vL.xy/7.,2.)),Y=texture(tM,vec3(vL.xz/7.,3.)),q=X*bl.x+Z*bl.z+Y*bl.y;
     alb=mix(vec3(.27,.18,.125),vec3(.60,.43,.30),q.y)*(.5+.8*q.x);
     #ifdef MOSS
-    alb=mix(vec3(.115,.108,.092),vec3(.34,.32,.275),q.y)*(.5+.8*q.x);
+    alb=mix(alb,mix(vec3(.115,.108,.092),vec3(.34,.32,.275),q.y)*(.5+.8*q.x),damp);
     #endif
     rn=1.5*(vec3(0.,X.w-.5,X.z-.5)*bl.x+vec3(Z.z-.5,Z.w-.5,0.)*bl.z+vec3(Y.z-.5,0.,Y.w-.5)*bl.y)*(1.-smoothstep(100.,400.,d));bump*=.4;}
   #ifdef DEEP
@@ -413,13 +417,17 @@ void main(){
   float inA=0.,amb=1.;
   for(int i=0;i<2;i++){vec3 q=abs(vL-uRoomA[i].xyz)-uRoomB[i].xyz;float in1=1.-smoothstep(-.02,.25,max(q.x,max(q.y,q.z)));
     if(uRoomA[i].w>0.&&in1>0.){float dd=length(vL-uDoor[i].xyz);amb=mix(amb,.09+.8/(1.+dd*dd/uDoor[i].w),in1);inA=max(inA,in1);}}
+  #ifdef MIXED
+  if(damp<1.){float q=1.-damp;alb=mix(alb,vec3(.63,.46,.29),sd*.85*(1.-inA*.6)*q);if(sd*q>.5)n=normalize(mix(n,g,.6));}
+  if(damp>0.)
+  #endif
   #ifdef MOSS
   { // moss on whatever faces up or away from the sun, damp and darker near the ground, black streaks under every edge
     float wetf=exp(-max(gy,0.)*.16),shy=.5-.5*dot(g.xz,normalize(vec2(.35,.93))),grow1=n1.x*.42+n2.x*.33+n3.y*.25;
     float ms=smoothstep(.50,.68,grow1*.62+.17*smoothstep(.2,.95,g.y)+.26*wetf*(1.-.75*sat(g.y))+.15*shy-.06*smoothstep(20.,60.,gy)+.10*(s1.x<.4?1.:0.));
-    alb*=1.-.40*wetf*(.5+.5*n1.y);alb*=mix(1.,.50+.70*stain,step(abs(g.y),.6)*.7);
+    alb*=1.-.40*damp*wetf*(.5+.5*n1.y);alb*=mix(1.,.50+.70*stain,step(abs(g.y),.6)*.7*damp);ms*=damp;
     vec3 moss=mix(vec3(.036,.066,.012),vec3(.110,.150,.030),n3.x*.6+n2.y*.4);alb=mix(alb,moss,ms*(1.-inA*.75));n=normalize(mix(n,normalize(g+vec3(n3.z-.5,.2,n3.w-.5)*.9),ms*.6));
-    alb=mix(alb,vec3(.42,.43,.33),smoothstep(.70,.80,n2.y*.7+n3.y*.35)*.30*(1.-ms)*(1.-wetf)); // pale rounds of lichen
+    alb=mix(alb,vec3(.42,.43,.33),smoothstep(.70,.80,n2.y*.7+n3.y*.35)*.30*(1.-ms)*(1.-wetf)*damp); // pale rounds of lichen
   }
   #else
   alb=mix(alb,vec3(.63,.46,.29),sd*.85*(1.-inA*.6));if(sd>.5)n=normalize(mix(n,g,.6));
@@ -431,7 +439,7 @@ void main(){
   float occ=(.55+.45*smoothstep(0.,5.,gy))*under(vP);
   c+=alb*am*.36*amb*occ;c+=alb*flash(n)*amb;
   #ifdef MOSS
-  c+=alb*vec3(.20,.26,.10)*uLightCol*max(uLight.y,0.)*.16*sat(.62-.5*n.y)*mix(1.,amb*.5,inA);
+  c+=alb*mix(vec3(.63,.46,.30),vec3(.20,.26,.10),damp)*uLightCol*max(uLight.y,0.)*.16*sat(.62-.5*n.y)*mix(1.,amb*.5,inA);
   #else
   c+=alb*vec3(.63,.46,.30)*uLightCol*max(uLight.y,0.)*.11*sat(.62-.5*n.y)*mix(1.,amb*.5,inA);
   #endif
