@@ -4,5 +4,8 @@
   "checks": [
     "node weald/tools/shires.mjs 4 5",
     "node weald/tools/walk.mjs"
-  ]
+  ],
+  "link": "https://claude.ai/artifact/SqaiswcUxxFW64HpGUw15j",
+  "slug": "d13cf30c-363e-4e84-9cc6-f00d7572f152",
+  "live": "94b05ca"
 }
