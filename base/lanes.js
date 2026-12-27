@@ -7,7 +7,8 @@ export function route(H, N, CELL, X, Z, a, b) {
   let l = []; for (let n = end; n >= 0; n = from[n]) l.unshift([X + (n % W) * CELL, Z + Math.floor(n / W) * CELL]); l[0] = [a.x, a.z]; l[l.length - 1] = [b.x, b.z]; if (l.length < 2) l = [[a.x, a.z], [b.x, b.z]];
   for (let k = 0; k < 2; k++) { const o = [l[0]]; for (let i = 0; i < l.length - 1; i++) { const p = l[i], q = l[i + 1]; if (i) o.push([p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25]); if (i < l.length - 2) o.push([p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]); } o.push(l.at(-1)); l = o; } return l;
 }
-const TILE = 128;
+const TILE = 128, NONE = { pads: [], ways: [] };
+export const far = { on: false }; // ground.js sets this while it asks for ground more than 2 km off, where no road could be made out: finding them all there took a tenth of a second at a time
 // Roads as short pieces, with the height each has been worn down or built up to.
 function graded(l, raw) {
   if (l.pieces) return l.pieces; const { way } = l, n = way.length, y = way.map(p => (raw(...p) * 2 + raw(p[0] + 14, p[1]) + raw(p[0] - 14, p[1]) + raw(p[0], p[1] + 14) + raw(p[0], p[1] - 14)) / 6); y[0] = l.a.y ?? y[0]; y[n - 1] = l.b.y ?? y[n - 1];
@@ -23,7 +24,7 @@ export class Lanes {
     for (const r of this.near(x, z, this.wide)) { t.pads.push(...this.pads(r, x, z, R)); for (const l of r.lines) for (const p of graded(l, this.raw)) { const m = Math.max(0, Math.min(1, ((x - p.a[0]) * p.dx + (z - p.a[1]) * p.dz) * p.o)); if (Math.hypot(p.a[0] + p.dx * m - x, p.a[1] + p.dz * m - z) < R + 24) t.ways.push(p); } }
     tiles.set(key, t); return t;
   }
-  at(x, z) { const tx = Math.floor(x / TILE), tz = Math.floor(z / TILE); if (tx !== this.x || tz !== this.z) { this.last = this.tile(tx, tz); this.x = tx; this.z = tz; } return this.last; }
+  at(x, z) { if (far.on) return NONE; const tx = Math.floor(x / TILE), tz = Math.floor(z / TILE); if (tx !== this.x || tz !== this.z) { this.last = this.tile(tx, tz); this.x = tx; this.z = tz; } return this.last; }
   road(x, z) { let b = 99; for (const p of this.at(x, z).ways) { const m = Math.max(0, Math.min(1, ((x - p.a[0]) * p.dx + (z - p.a[1]) * p.dz) * p.o)); b = Math.min(b, Math.hypot(x - p.a[0] - p.dx * m, z - p.a[1] - p.dz * m)); } return b; }
   // Pieces of road near a place, as ways.js wants them. extra: yards and paths that come and go, each { x, z, trodden }.
   ways(x, z, r, extra = []) { const s = new Set(); for (let i = Math.floor((x - r) / TILE); i <= Math.floor((x + r) / TILE); i++) for (let j = Math.floor((z - r) / TILE); j <= Math.floor((z + r) / TILE); j++) for (const p of this.tile(i, j).ways) s.add(p); const l = [...s].map(p => p.row); for (const h of extra) if (Math.hypot(h.x - x, h.z - z) < r + 60) l.push(...h.trodden); return l; }
