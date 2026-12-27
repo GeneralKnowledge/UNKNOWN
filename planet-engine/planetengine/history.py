@@ -231,7 +231,7 @@ class Historian:
         for bar, kind, text in ((2e-6, "oxygen traces", "Oxygen that life gives off starts to stay in the air"),
                                 (2e-3, "oxygen", "Oxygen passes one hundredth of today's amount on Earth"),
                                 (0.1, "oxygen half", "Oxygen passes half of today's amount on Earth")):
-            if old.oxygen < bar <= new.oxygen:
+            if old.oxygen < bar <= new.oxygen and (new.lineages or old.lineages):      # before life the books may leave a trace for a while
                 once(kind, text)
         if new.lineages and new.methane >= 1e-4 > old.methane or old.methane >= 1e-4 and new.lineages and not old.lineages:
             once("methane", "Methane from life builds up in the air and helps to keep the planet warm")

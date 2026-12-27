@@ -171,6 +171,10 @@ The surface is 18 belts of latitude of equal area. In each, sunlight that is not
 
 Volcanoes add carbon dioxide and weathering takes it out, faster when it is warm. Nothing tells the planet what temperature to have; that loop finds it. Four things are matched to today's Earth: clouds, the spread of heat, dry air, and the amounts from volcanoes and weathering. Earth's past is not matched.
 
+Life is worked out with the carbon dioxide there was at the start of a step. As it runs low within the step, less is buried than life said, at half speed at the level before industry, and the oxygen that would have been left over is taken back.
+
+**Faults this turned up in 0.13.** With life everywhere, temperature jumped by up to 26 degrees for a single million years. The main cause was old carbon in rock: when life swung too fast to be followed for a whole step, the air still got what a whole step would have freed, while the rock was charged only for the part. In the garden world, steps that differed by more than 8 degrees went from as many as 27 in 273 to none. The solver could also accept a runaway answer, since it judged the error next to the runaway number itself; in one Earth history a vent filled with 10^26 mol/m³ of oxygen and the sea never recovered. An answer that holds more than there was and what came is now refused. `tests/test_climate.py`, `tests/test_life.py` and `tests/test_regions.py` keep all three.
+
 ## More than one star, and none
 
 **Orbits.** A second or third star makes a close pair that the planet circles, or stands further out; its distance decides. Orbits that would not last are refused, with the limits that Holman and Wiegert (1999) found by simulation. The limit for a third star is a simple rule: at its nearest it must stay three times further away than the others ever part. Orbits then stay as they are. In reality they slowly change, and pull the planet's orbit along.
@@ -354,7 +358,7 @@ None of them is used so far. Copying GPL code in would put the whole engine unde
 
 ## Running it in a browser
 
-The page can run the engine itself, for a planet that a visitor sets up. `browser/build.py` rewrites the engine's fast functions from Python to C++ (numba supplies the types), compiles them for browsers, and packs them with the engine's own source, [Pyodide](https://pyodide.org) (MPL 2) and numpy (BSD). On one computer the C++ and the numba version agree to the last digit. Between a browser and that computer the last digits of functions such as the exponential differ, so chance falls differently: a rerun of the same seed starts with the same planet but its family tree soon goes its own way.
+The page can run the engine itself, for a planet that a visitor sets up. `browser/build.py` rewrites the engine's fast functions from Python to C++ (numba supplies the types), compiles them for browsers, and packs them with the engine's own source, [Pyodide](https://pyodide.org) (MPL 2) and numpy (BSD). On one computer the C++ and the numba version agree but for rounding, which grows slowly along a history. Between a browser and that computer the last digits of functions such as the exponential differ, so chance falls differently: a rerun of the same seed starts with the same planet but its family tree soon goes its own way.
 
 ## Next
 
