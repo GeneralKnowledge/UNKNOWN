@@ -10,7 +10,7 @@ import * as weald from 'weald/js/land.js';
 import { gateX as sandX, gateZ as sandZ, mine as realmAt, realm, SIZE as REALM } from 'ashlar/js/realm.js';
 import { gateX as woodX, gateZ as woodZ, mine as shireAt, shire, brook, SIZE as SHIRE } from 'weald/js/shire.js';
 import { spots } from 'valley/js/folk.js';
-import { shares, reach, LAKE, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
+import { shares, reach, bend, LAKE, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
 
 // out.hue: above 0 how thick the wood is; below 0 there is sand, all of it from -1 on, and beyond that how red it is.
 // out.rock: as each land has it.
@@ -39,13 +39,14 @@ const g = o => [o.x, o.z], E = (z, d) => [verdure.river(z) + verdure.half(z) + d
 export const FORK = fork, home = { lines: [line(0.9, spots.mouth, E(1200, 62), E(1500, 66), E(1800, 74), [LAKE.x + 215, LAKE.z - 190], fork), line(0.85, fork, [LAKE.x + 300, LAKE.z + 170], [LAKE.x + 420, LAKE.z + 460], [toSand[0] - 260, toSand[1] - 330], toSand, ...inward(realm(0, 1), ASHLAR, sandZ(0, 1))), line(0.75, [LAKE.x + 300, LAKE.z + 170], [LAKE.x + 90, LAKE.z + 262], [LAKE.x - 190, LAKE.z + 300], [toWood[0] + 330, toWood[1] - 60], toWood, ...inward(shire(-1, 1), WEALD, woodZ(-1, 1))), line(0.4, fork, [980, 1960], [1750, 1690], [2700, 1330], [3700, 900], [4900, 480])] };
 // Where people of one land have their edge towards the other's, each gate is joined to the nearest one across the border.
 const joined = new Map();
-function across(i, j) {
+export function across(i, j) {
   const key = i + ',' + j, was = joined.get(key); if (was) return was; const lines = [], sides = [[i - 1, j, sandX(i, j)], [i + 1, j, sandX(i + 1, j)], [i, j - 1, sandZ(i, j)], [i, j + 1, sandZ(i, j + 1)]];
   for (const [a, b, p] of sides) { if (realmAt(a, b)) continue; let best = null, d = 2300; const u = Math.floor(p.x / SHIRE), v = Math.floor(p.z / SHIRE); for (let m = u - 1; m <= u + 1; m++) for (let n = v - 1; n <= v + 1; n++) if (shireAt(m, n)) for (const [c, e, q] of [[m - 1, n, woodX(m, n)], [m + 1, n, woodX(m + 1, n)], [m, n - 1, woodZ(m, n)], [m, n + 1, woodZ(m, n + 1)]]) if (!shireAt(c, e) && D(p, q) < d) { d = D(p, q); best = [q, m, n]; } if (best) { const [q, m, n] = best; lines.push(line(0.7, ...inward(realm(i, j), ASHLAR, p).reverse(), g(p), [lerp(p.x, q.x, 0.5) + 30, lerp(p.z, q.z, 0.5) - 30], g(q), ...inward(shire(m, n), WEALD, q))); } }
   const o = { lines }; if (joined.size > 400) joined.clear(); joined.set(key, o); return o;
 }
 const links = new Lanes({ raw: (x, z) => land(x, z, 0).h, near(x, z, r) { const l = x > -3000 && x < 5600 && z > 700 && z < 3900 ? [home] : []; if (border(x, z, r + 2300)) for (let i = Math.floor((x - r - 2300) / REALM); i <= Math.floor((x + r + 2300) / REALM); i++) for (let j = Math.floor((z - r - 2300) / REALM); j <= Math.floor((z + r + 2300) / REALM); j++) if (realmAt(i, j)) l.push(across(i, j)); return l; } });
-const border = (x, z, r) => Math.abs(x - 12800 * Math.round(x / 12800)) < r || Math.abs(z - 12800 * Math.round(z / 12800)) < r, linked = (x, z) => border(x, z, 1300) || x > -2700 && x < 5300 && z > 900 && z < 3500; // where any can be
+const border = (x, z, r) => { const { U, V } = bend(x, z); r *= 1.9; return Math.abs(U - 12800 * Math.round(U / 12800)) < r || Math.abs(V - 12800 * Math.round(V / 12800)) < r; }, // bent as much as this, a border may be nearer than it counts
+  linked = (x, z) => border(x, z, 1300) || x > -2700 && x < 5300 && z > 900 && z < 3500; // where any can be
 export const linkWays = (x, z, r) => linked(x, z) ? links.ways(x, z, r) : [];
 export const linkRoad = (x, z) => linked(x, z) ? links.road(x, z) : 99;
 const L = { k: 0, worn: 0, off: 99 };
