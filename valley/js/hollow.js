@@ -23,6 +23,7 @@ export function outside(stage) {
   const list = [], put = (b, d) => { stage.mesh(b, d).object.rotation.y = d.yaw; list.push({ d, solids: b.solids, r: 26 }); };
   const b = new Mason(5), at = { x: S.x - 10.2, y: S.pool, z: S.z, yaw: 0 }; let z = -10.5;
   for (let i = 0; z < 1.6; i++) { const l = 1.5 + 0.8 * hash(i, 1, 5), x = 0.5 * noise(i * 0.7, 3, 5); b.block(x, -2.6, z + l / 2, 3.2 + 0.7 * hash(i, 2, 5), 2.76 + 0.09 * hash(i, 3, 5), l - 0.07, { mat: hash(i, 4, 5) < 0.3 ? PALE : ROCK, tx: 0.93, tz: 0.95, course: 0, yaw: 0.12 * (hash(i, 5, 5) - 0.5) }); z += l; }
+  b.solidOnly([[-1.5, -3, -10.4], [1.5, -3, -10.4], [1.5, -3, z], [-1.5, -3, z], [-1.5, 0.17, -10.4], [1.5, 0.17, -10.4], [1.5, 0.17, z], [-1.5, 0.17, z]]); // no foot goes down between them
   put(b, at); const m = new Mason(6); doorway(m, true); put(m, mouth); const t = new Mason(7); doorway(t, false); t.box(-1.9, 1.9, -2, 0.06, -2.6, 0.4, { course: 0 }); put(t, head); return list;
 }
 // The workshop. face: the shape of the face by the river, looking to -z, about 14 wide.
