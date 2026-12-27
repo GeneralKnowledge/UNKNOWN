@@ -59,7 +59,10 @@ void main(){
   float d=length(vP),id=vM.x;vec3 V=-vP/d,g=normalize(vN),n=g;if(dot(n,V)<0.&&id>9.5)n=g=-n;vec2 uv=vF.xy;float sd=vM.z,near=1.-smoothstep(12.,60.,d);
   vec3 t=normalize(abs(g.y)>.9?vec3(1.,0.,0.):cross(vec3(0.,1.,0.),g)),b=cross(g,t);
   vec4 n1=texture2D(tN,uv/9.+sd*7.),n2=texture2D(tN,uv/1.7+sd*3.),n3=texture2D(tN,uv*2.3+sd);vec3 alb;vec2 bump=vec2(0.);float glint=0.,soft=0.,foot=exp(-max(vL.y,0.)*1.6);
-  if(id<.5){ // whatever stones the field gave up, laid dry
+  if(id<.5&&vM.y<-.5){ // one whole stone, as the ice left it, with moss where the rain lies
+    vec4 m1=texture2D(tN,uv/2.9+sd*5.);float crack=smoothstep(.045,.0,abs(n1.x-.5))*smoothstep(.45,.6,n2.y);alb=mix(vec3(.085,.084,.078),vec3(.205,.198,.178),n2.x*.55+n3.x*.45)*(.75+.5*n1.y);alb*=1.-.5*crack;alb=mix(alb,vec3(.27,.28,.21),smoothstep(.66,.74,n2.w*.5+n3.y*.5)*.5);
+    float ms=smoothstep(.42,.72,m1.x*.75+.42*g.y+.22*foot+.12*n3.x);alb=mix(alb,mix(vec3(.030,.052,.010),vec3(.085,.125,.022),n3.y),ms);bump=(n2.zw-.5)*.9*near+(n3.zw-.5)*.6*near;}
+  else if(id<.5){ // whatever stones the field gave up, laid dry
     float r=floor(uv.y/.27+n2.x*.35);vec2 q=vec2(uv.x/.46+hash11(r+sd*31.)*7.+n2.y*.25,uv.y/.27+n2.x*.35);vec2 i=floor(q),f=fract(q);float h=hash12(i+sd*57.),e=min(min(f.x,1.-f.x)*1.7,min(f.y,1.-f.y));
     alb=mix(vec3(.13,.12,.10),vec3(.33,.30,.25),h)*(.7+.6*n3.x);alb*=.35+.65*smoothstep(.0,.13,e);bump=(f-.5)*smoothstep(.22,.0,e)*1.1*near+(n3.zw-.5)*.5*near;alb=mix(alb,vec3(.075,.10,.035),smoothstep(.45,.75,n1.x+foot*.35)*.7);
   }else if(id<1.5){vec4 m1=texture2D(tN,mat2(.8,.6,-.6,.8)*uv/5.3+sd*11.);float gone1=uBare*smoothstep(.60,.63,m1.x*.62+n1.y*.38+.10*foot+(n2.x-.5)*.10);alb=uDaub*mix(.80,1.2,n1.x)*(.86+.22*n2.x)*mix(.86,1.1,m1.y);alb*=1.-.45*foot*smoothstep(.3,.7,n2.y+.2);alb*=1.-.16*smoothstep(.5,.75,texture2D(tN,vec2(uv.x/1.3+sd,uv.y/11.)).x);bump=(n2.zw-.5)*.35+(n3.zw-.5)*.2*near;
