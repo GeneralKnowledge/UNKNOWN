@@ -54,7 +54,7 @@ const quality = new Quality(stage, { plants: v => { for (const k in plants) plan
 // ------------------------------------------------------------------ what is near enough to matter
 let looking = 0; const lie = { x: 1e9, z: 1e9 };
 function tend(dt, all) {
-  realms.tend(st, eye, all); if ((looking -= dt) <= 0 || all) { looking = 0.5; if (steads.ground()) { stage.settle(0); for (const h of steads.list) if (Math.hypot(h.x - eye.x, h.z - eye.z) < 700) grove.renew(h.x, h.z, 95); } steads.tend(eye, all, 1100); follow(); if (Math.hypot(lie.x - eye.x, lie.z - eye.z) > 60 || all) fog(); }
+  realms.tend(st, eye, all); if ((looking -= dt) <= 0 || all) { looking = 0.5; if (steads.ground()) { if (all) stage.settle(0); else stage.clip.stale(); for (const h of steads.list) if (Math.hypot(h.x - eye.x, h.z - eye.z) < 700) grove.renew(h.x, h.z, 95); } steads.tend(eye, all, 1100); follow(); if (Math.hypot(lie.x - eye.x, lie.z - eye.z) > 60 || all) fog(); }
   steads.old(all); brooks.tend(all); things.update(all);
 }
 function fog() { // mist that lies along the brooks and in the hollows

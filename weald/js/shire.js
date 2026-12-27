@@ -41,7 +41,7 @@ const mild = (x, z, r) => { let s = 0; for (let i = 0; i < 7; i++) { const d = i
 const WORDS = { hall: 'the giants\' hall', arches: 'the long arches', wall: 'the giants\' wall', gate: 'the gate in the trees', stair: 'the steps', tower: 'the broken tower', ring: 'the sunk ring', stones: 'the standing stones', barrow: 'the green barrow' }, R = { hall: 30, wall: 34, arches: 40, stair: 22, gate: 16, tower: 13, ring: 46, stones: 17, barrow: 15 };
 
 export function shire(i, j) {
-  const key = i + ',' + j, was = cache.get(key); if (was) return was; if (cache.size > 80) cache.clear();
+  const key = i + ',' + j, was = cache.get(key); if (was) return was; if (cache.size > 260) cache.delete(cache.keys().next().value);
   const X = i * SIZE, Z = j * SIZE, r = rng(hash(i - I0, j - J0, 310)), first = i === I0 && j === J0, H = new Float32Array((N + 1) ** 2), W = new Float32Array((N + 1) ** 2); for (let v = 0; v <= N; v++) for (let u = 0; u <= N; u++) { const k = v * (N + 1) + u, x = X + u * CELL, z = Z + v * CELL; H[k] = raw(x, z); W[k] = brook(x, z).d; }
   const at = (A, u, v) => A[Math.max(0, Math.min(N, v)) * (N + 1) + Math.max(0, Math.min(N, u))], steep = (u, v) => { let m = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) m = Math.max(m, Math.abs(at(H, u + a, v + b) - at(H, u, v))); return m; };
   const spots = []; for (let v = 6; v <= N - 6; v++) for (let u = 6; u <= N - 6; u++) if (at(W, u, v) > 85) spots.push([steep(u, v) + 4 * r() + (at(W, u, v) > 200 ? 3 : 0) + (first ? Math.hypot(u - 16, v - 16) * 0.3 : 0), u, v]); spots.sort((a, b) => a[0] - b[0]);

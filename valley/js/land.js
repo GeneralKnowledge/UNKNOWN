@@ -80,7 +80,7 @@ export function own(x, z) {
     const [q, l, w] = near(BROOK, x, z); if (q < w + 14) { h = lerp(h, l + 0.45, 1 - smooth(w, w + 13, q)); h = lerp(h, l - 0.75, 1 - smooth(w * 0.35, w + 0.8, q)); wet = Math.max(wet, 1 - smooth(w - 0.5, w + 2.5, q)); wood *= smooth(w + 2, w + 9, q); }
   }
   // the river
-  if (dr < hw + 24) {
+  if (dr < hw + 24 && z < END + 60) {
     const bank = smooth(hw - 1, hw + 22, dr + 2.5 * noise(x / 11, z / 11, 34)); h = lerp(Math.min(h, R + 0.55), h, bank); const deep = smooth(hw + 0.8, hw * 0.35, dr + 1.6 * noise(x / 5, z / 5, 35)); if (deep > 0) h = lerp(h, R - 0.5 - 1.7 * deep, smooth(0, 0.35, deep)); if (lived.ford !== null) { const k = Math.exp(-(((z - lived.ford) / 8) ** 2)); if (h < R - 0.4) h = lerp(h, R - 0.38 + 0.14 * noise(x / 3, z / 3, 45), k); } wet = Math.max(wet, smooth(hw + 5, hw - 0.5, dr + 2 * noise(x / 7, z / 7, 36))); rock *= 1 - wet * 0.6;
     for (const [f, d] of FALLS) if (d > 20 && Math.abs(z - lip(f, d, x - b.rx)) < 7) { rock = Math.max(rock, 0.9); wet = 0; }
   }

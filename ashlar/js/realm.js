@@ -39,7 +39,7 @@ const PASSING = {
   picker: r => ({ name: pick(r, ['the Bolt Counters', 'the Strippers', 'the Iron Pickers']), chooses: 'strength', wants: { rule: 0.3 }, arms: 0.6, few: 3, many: 5, dye: pick(r, [6, 10, 12]), first: ['If it is metal and it is not moving, it is ours.'] }),
 };
 export function realm(i, j) {
-  const key = i + ',' + j, was = cache.get(key); if (was) return was; if (cache.size > 80) cache.clear();
+  const key = i + ',' + j, was = cache.get(key); if (was) return was; if (cache.size > 260) cache.delete(cache.keys().next().value);
   const X = i * SIZE, Z = j * SIZE, a = i - I0, b = j - J0, r = rng(hash(a, b, 300)), first = a === 0 && b === 0, H = new Float32Array((N + 1) ** 2); for (let v = 0; v <= N; v++) for (let u = 0; u <= N; u++) H[v * (N + 1) + u] = raw(X + u * CELL, Z + v * CELL);
   const h = (u, v) => H[Math.max(0, Math.min(N, v)) * (N + 1) + Math.max(0, Math.min(N, u))], steep = (u, v) => { let m = 0; for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, -1]]) m = Math.max(m, Math.abs(h(u + a, v + b) - h(u, v))); return m; };
   // places: the flattest spots, well apart
