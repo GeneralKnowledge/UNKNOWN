@@ -9,6 +9,7 @@ birds and quality settings are tried out. Serve the repository's root folder and
 | `js/grows.js` | What grows where, and the rule for one tree |
 | `js/waters.js` | River, falls, pools, brook, spray, clouds against the slopes, mist on the water |
 | `js/ruins.js` | The nine places, the smaller stones between them, and the great tree on the temple |
+| `js/hollow.js` | The hidden way behind the high fall: the ledge, the hall, the stair and the door above |
 | `js/folk.js` | The three settlements and factions, what they want, and how they speak. The rules they live by are `base/world.js` |
 | `js/homes.js` | What only this valley's towns have: crossings, the broken bridge, fields |
 | `js/scenes.js` | The views that the speed test and the picture tool use |
