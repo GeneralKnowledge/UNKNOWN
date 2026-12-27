@@ -1,7 +1,7 @@
 // The river, its falls and pools, the high fall off the western cliff, and the white air that hangs about them.
 import { Water, Puffs } from 'base/water.js';
 import { hash, smooth } from 'base/random.js';
-import { FALLS, SIDE, brook, river, half, level, lip, middle, floorWide } from './land.js';
+import { END, FALLS, SIDE, brook, river, half, level, lip, middle, floorWide } from './land.js';
 import { TOUCH } from 'base/stage.js';
 
 const REACH = 192;
@@ -24,12 +24,12 @@ export class Waters {
     this.low = new Puffs(stage, TOUCH ? 14 : 24, 9); this.lowList = []; for (let i = 0; i < 24; i++) this.lowList.push({ k: i, x: 0, y: 0, z: 0, w: 26 + 26 * hash(i, 1, 93), h: 2.6 + 2.6 * hash(i, 2, 93), thick: 0, seed: hash(i, 3, 93) }); this.low.add(...this.lowList);
   }
   #reach(i) {
-    const z0 = i * REACH, z1 = z0 + REACH, Z = []; for (let z = z0; z <= z1; z += 4) Z.push(z); for (const [f, h] of FALLS) if (f > z0 - 60 && f < z1 + 60) for (let z = f - (h > 20 ? 30 : 6); z < f + 5; z += 0.8) if (z > z0 && z < z1) Z.push(z); Z.sort((a, b) => a - b);
+    const z0 = i * REACH, z1 = Math.min(END, z0 + REACH), Z = []; for (let z = z0; z <= z1; z += 4) Z.push(z); for (const [f, h] of FALLS) if (f > z0 - 60 && f < z1 + 60) for (let z = f - (h > 20 ? 30 : 6); z < f + 5; z += 0.8) if (z > z0 && z < z1) Z.push(z); Z.sort((a, b) => a - b);
     return this.w.ribbon(Z.map(z => { const x = river(z), e = 0.5; let white = () => 0, speed = 1.0 + 7 / half(z); for (const [f, h] of FALLS) { const big = h > 20, q = z - f; if (q > -8 && q < (big ? 90 : 26)) { const s = big ? 34 : 9; white = u => { const t = z - lip(f, h, u) - (big ? 10 : 2); return Math.abs(z - lip(f, h, u)) < (big ? 4 : 2.5) ? 1 : t < -8 ? 0 : Math.min(1, Math.exp(-((t / s) ** 2)) * 1.05); }; speed = 2.4; } } return { x, z, y: u => level(z, u), half: half(z), dx: river(z + e) - river(z - e), dz: 2 * e, speed, white, across: true }; }), 15, 4);
   }
   update(dt, st, mist) {
-    const { stage } = this, c = Math.floor(st.z / REACH); if (c !== this.c) { this.c = c; const keep = new Set(); for (let i = c - 11; i <= c + 11; i++) keep.add(i); for (const [i, e] of this.reaches) if (!keep.has(i)) { stage.take(e); e.object.geometry.dispose(); this.reaches.delete(i); } for (const i of keep) if (!this.reaches.has(i)) this.reaches.set(i, this.#reach(i)); }
+    const { stage } = this, c = Math.floor(st.z / REACH); if (c !== this.c) { this.c = c; const keep = new Set(); for (let i = c - 11; i <= c + 11; i++) if (i * REACH < END) keep.add(i); for (const [i, e] of this.reaches) if (!keep.has(i)) { stage.take(e); e.object.geometry.dispose(); this.reaches.delete(i); } for (const i of keep) if (!this.reaches.has(i)) this.reaches.set(i, this.#reach(i)); }
     const t = stage.U.uTime.value; for (const b of this.bankList) { b.z = b.z0 + ((t * 1.6 + b.seed * 400) % 700) - 350; b.thick = b.base * Math.min(1, 0.45 + 0.5 * mist) * smooth(350, 180, Math.abs(((t * 1.6 + b.seed * 400) % 700) - 350)); }
-    for (const p of this.lowList) { const k = Math.round((st.z - 300) / 36) + p.k, z = k * 36 + 20 * hash(k, 5, 94); p.x = river(z) + (hash(k, 6, 94) - 0.5) * half(z) * 1.6; p.z = z; p.y = level(z) + p.h * 0.45; p.thick = 0.34 * smooth(0.55, 2.2, mist) * smooth(320, 220, Math.abs(z - st.z)); }
+    for (const p of this.lowList) { const k = Math.round((st.z - 300) / 36) + p.k, z = k * 36 + 20 * hash(k, 5, 94); p.x = river(z) + (hash(k, 6, 94) - 0.5) * half(z) * 1.6; p.z = z; p.y = level(z) + p.h * 0.45; p.thick = z > END ? 0 : 0.34 * smooth(0.55, 2.2, mist) * smooth(320, 220, Math.abs(z - st.z)); }
   }
 }

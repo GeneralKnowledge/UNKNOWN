@@ -1,6 +1,9 @@
 // The valley itself: one function of place gives the ground, and everything else (drawing, walking, planting) asks it.
 // Units are metres. The river runs towards +z, so upstream is the way the walker first faces.
 import { hash, noise, smooth, lerp } from 'base/random.js';
+import { laid, where } from 'base/where.js';
+const { end = Infinity, open } = where.more.verdure ?? {}; // on a larger map: where the river ends, and between which two lines the sides of the valley come down
+export const END = end;
 
 // out.rock: above 0 bare stone, below 0 wet ground and gravel. out.hue: how thickly the forest stands there.
 export const out = { h: 0, rock: 0, hue: 0 };
@@ -48,7 +51,7 @@ function bare(x, z) {
     const s = 580 * (1 - Math.exp(-t / 620)) * smooth(0, 120, t), k = s / 92 + 0.55 * noise(x / 260, z / 260, 5) + 0.18 * noise(x / 60, z / 60, 6), i = Math.floor(k), g = k - i, on = 0.25 + 0.75 * smooth(-0.35, 0.35, noise(x / 330 + 7, z / 330, 7));
     wall = lerp(s, (i + smooth(0.30, 0.62, g) + (k - i > 1 ? 1 : 0)) * 92 - (k * 92 - s), on) * smooth(0, 160, t); crag = on * smooth(0.27, 0.36, g) * (1 - smooth(0.60, 0.70, g)) * smooth(60, 160, t);
     const peak = smooth(500, 2600, t); if (peak > 0) { const r1 = ridge(x / 1900, z / 1900, 8), r2 = ridge(x / 720, z / 720, 9), r3 = ridge(x / 250, z / 250, 10); wall += peak * (780 * r1 * r1 + 330 * r2 * r2 * r1 + 95 * r3 * r3 * r1); }
-    wall += (7 * noise(x / 47, z / 47, 13) + 2 * noise(x / 13, z / 13, 14)) * smooth(20, 200, t);
+    wall += (7 * noise(x / 47, z / 47, 13) + 2 * noise(x / 13, z / 13, 14)) * smooth(20, 200, t); if (open) { const k = 1 - smooth(...open, z); wall *= k; crag *= k; }
   }
   let h = floor + Math.max(0, wall), rock = crag * 0.9, wet = 0;
   // the cliff behind the high fall
@@ -61,7 +64,8 @@ const heights = new Map(); for (const s of sites) { const b = bare(s.x, s.z); s.
 // Where people live now, filled in by folk.js: level yards, the earth they have trodden bare or dug over, and their roads.
 export const lived = { homes: [], ford: null, road: () => 99 };
 const FIELD = 0.16, TROD = 0.24; // how bare: the shader draws the first as a field, the second as a path
-export function sample(x, z) {
+export const sample = (x, z) => laid('verdure', x, z, own(x, z));
+export function own(x, z) {
   const b = bare(x, z); let { h, rock, wood } = b, worn = 0; const { dr, hw, R } = b;
   for (const s of lived.homes) { const dx = x - s.x, dz = z - s.z, e = Math.hypot(dx, dz); if (e > 125) continue; const k = 1 - smooth(s.pad, s.pad + s.soft, e + 5 * noise(x / 14, z / 14, 30)); h = lerp(h, s.y, k * 0.88); rock *= 1 - k; const wild = s.wild; wood *= lerp(smooth(44, 86, e + 14 * noise(x / 23, z / 23, 41)), 1, wild * 0.8);
     if (wild < 1) { const u = 6 * noise(x / 7, z / 7, 42); worn = Math.max(worn, TROD * smooth(24, 13, e + u) * (1 - wild)); for (const f of s.fields) { const a = (dx - f.x) * f.c - (dz - f.z) * f.s, q = (dx - f.x) * f.s + (dz - f.z) * f.c, i = Math.min(f.w - Math.abs(a), f.d - Math.abs(q)); if (i > -6) { wood *= smooth(0, -6, i); if (i > 0 && f.used) worn = Math.max(worn, FIELD * smooth(0, 1.2, i + 0.1 * u) * (1 - wild)); } } } }
@@ -84,6 +88,7 @@ export function sample(x, z) {
 }
 // How high the water stands at a place, or -Infinity where there is none.
 export function water(x, z) {
+  if (z > END) return -Infinity;
   const rx = river(z), dr = Math.abs(x - rx); if (dr < half(z) + 3) return level(z, x - rx); const px = x - SIDE.x - 6, pz = z - SIDE.z; if (Math.hypot(px, pz) < SIDE.r + 3) return SIDE.pool;
   if (px > 0 && px < 420 && pz > -30 && pz < 150) { const [q, l, w] = near(BROOK, x, z); if (q < w + 1) return l; } return -Infinity;
 }

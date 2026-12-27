@@ -4,10 +4,13 @@
 
 import { hash, smooth, lerp } from 'base/random.js';
 import { bare as dunes, out, WIND } from 'base/dunes.js';
+import { origin, fits, laid } from 'base/where.js';
 export { out, WIND };
+export const HOME = origin('erg'); // where the temple stands
+const [OX, OZ] = HOME;
 
 // The ground before anything was built on it: gentle near the temple.
-const bare = (x, z, T) => dunes(x, z, T, 1 - smooth(900, 2200, Math.hypot(x, z)));
+const bare = (x, z, T) => dunes(x - OX, z - OZ, T, 1 - smooth(900, 2200, Math.hypot(x - OX, z - OZ)));
 
 function ground0(x, z, r) {
   let s = 0;
@@ -41,7 +44,7 @@ const PLACED = [
   { type: 'shaft', x: 559, z: -1456, yaw: 2.2, seed: 0.71, sink: 0 }, // in the middle of the three below; to look at, only rocks
 ];
 // The temple, the needle and the arena stand at the corners of a triangle with equal sides, and each has it cut in its floor.
-export const CORNERS = ['temple', 'needle', 'arena'], MIDDLE = [559, -1456];
+export const CORNERS = ['temple', 'needle', 'arena'], MIDDLE = [559 + OX, -1456 + OZ];
 export const placedType = t => getPlaced().find(p => p.type === t);
 const BIG = new Set(['mountain', 'temple', 'giant', 'span', 'arena', 'needle', 'door']); // seen from much further off
 export const placedAt = i => getPlaced()[i];
@@ -52,8 +55,9 @@ const KINDS = [ // type, how common near the temple, how common far away
 ];
 
 function finish(d) {
-  d.id = d.type + ':' + Math.round(d.x) + ':' + Math.round(d.z);
-  d.seed ??= hash(Math.round(d.x), Math.round(d.z), 40);
+  const x = Math.round(d.x), z = Math.round(d.z); d.x += OX; d.z += OZ; // they are chosen as if the temple stood at nothing
+  d.id = d.type + ':' + x + ':' + z;
+  d.seed ??= hash(x, z, 40);
   d.k ??= 1;
   d.y = ground0(d.x, d.z, d.r ?? 45) - (d.sink ?? 0);
   d.reach = REACH[d.type];
@@ -71,7 +75,7 @@ function inCell(ix, iz) {
   c = null;
   const x = (ix + 0.18 + 0.64 * hash(ix, iz, 30)) * CELL, z = (iz + 0.18 + 0.64 * hash(ix, iz, 31)) * CELL;
   const far = Math.hypot(x, z);
-  if (far > 1300 && hash(ix, iz, 32) < 0.5 && !getPlaced().some(p => Math.hypot(p.x - x, p.z - z) < (p.type === 'mountain' ? 1500 : p.type === 'giant' ? 900 : p.type === 'span' ? 800 : 620))) {
+  if (far > 1300 && hash(ix, iz, 32) < 0.5 && fits('erg', x + OX, z + OZ, 130) && !getPlaced().some(p => Math.hypot(p.x - OX - x, p.z - OZ - z) < (p.type === 'mountain' ? 1500 : p.type === 'giant' ? 900 : p.type === 'span' ? 800 : 620))) {
     const f = smooth(1500, 9000, far);
     let tot = 0; for (const k of KINDS) tot += lerp(k[1], k[2], f);
     let r = hash(ix, iz, 33) * tot, type = 'arch';
@@ -92,7 +96,7 @@ function inBigCell(ix, iz) {
   if (c !== undefined) return c;
   c = null;
   const x = (ix + 0.2 + 0.6 * hash(ix, iz, 50)) * BIGCELL, z = (iz + 0.2 + 0.6 * hash(ix, iz, 51)) * BIGCELL;
-  if (Math.hypot(x, z) > 8500 && hash(ix, iz, 52) < 0.62)
+  if (Math.hypot(x, z) > 8500 && hash(ix, iz, 52) < 0.62 && fits('erg', x + OX, z + OZ, 900))
   { const k = hash(ix, iz, 55), type = k < 0.4 ? 'mountain' : k < 0.62 ? 'giant' : k < 0.82 ? 'span' : 'arena', o = { mountain: { sink: 25 }, giant: { r: 300, sink: 2 }, span: { r: 200, sink: 8 }, arena: { r: 120, sink: 3 } }[type]; c = finish({ type, x, z, yaw: hash(ix, iz, 53) * 6.283, seed: hash(ix, iz, 54), ...o }); }
   bigCells.set(key, c);
   return c;
@@ -101,13 +105,14 @@ function inBigCell(ix, iz) {
 export function builtNear(x, z, r, rBig = r) {
   const L = [];
   for (const p of getPlaced()) if (Math.hypot(p.x - x, p.z - z) < (BIG.has(p.type) ? rBig : r)) L.push(p);
+  x -= OX; z -= OZ;
   for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
     for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) {
-      const c = inCell(i, j); if (c && Math.hypot(c.x - x, c.z - z) < r) L.push(c);
+      const c = inCell(i, j); if (c && Math.hypot(c.x - OX - x, c.z - OZ - z) < r) L.push(c);
     }
   for (let i = Math.floor((x - rBig) / BIGCELL); i <= Math.floor((x + rBig) / BIGCELL); i++)
     for (let j = Math.floor((z - rBig) / BIGCELL); j <= Math.floor((z + rBig) / BIGCELL); j++) {
-      const c = inBigCell(i, j); if (c && Math.hypot(c.x - x, c.z - z) < rBig) L.push(c);
+      const c = inBigCell(i, j); if (c && Math.hypot(c.x - OX - x, c.z - OZ - z) < rBig) L.push(c);
     }
   return L;
 }
@@ -163,7 +168,8 @@ function modsAt(tx, tz) {
 }
 let lx = 1e9, lz = 1e9, lm = null;
 
-export function sample(x, z, T) {
+export const sample = (x, z, T) => laid('erg', x, z, own(x, z, T), T);
+export function own(x, z, T) {
   let h = bare(x, z, T);
   const tx = Math.floor(x / TILE), tz = Math.floor(z / TILE);
   if (tx !== lx || tz !== lz) { lm = modsAt(tx, tz); lx = tx; lz = tz; }
