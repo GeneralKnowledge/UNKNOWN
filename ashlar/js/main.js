@@ -12,7 +12,8 @@ import { FRAG } from 'base/glsl.js';
 import { WIND } from 'base/dunes.js';
 import { Ways, trodden } from 'base/ways.js';
 import { Weather } from 'base/weather.js';
-import { World, YEAR } from 'base/world.js';
+import { YEAR } from 'base/world.js';
+import { Realms } from 'base/realms.js';
 import { People } from 'base/people.js';
 import { Fight } from 'base/fight.js';
 import { GEAR, WEAR } from 'base/crowd.js';
@@ -22,7 +23,7 @@ import { hash, smooth } from 'base/random.js';
 import { sample, out, waysNear, extra } from './land.js';
 import { realm, realmsNear, SIZE } from './realm.js';
 import { Towns, town } from './towns.js';
-import { build } from './ruins.js';
+import { build } from 'base/ruins.js';
 import { Things } from './things.js';
 import { stops, scenes, tour } from './visit.js';
 
@@ -36,17 +37,7 @@ const ruined = new Map(), weather = new Weather(stage, sound, body, { wind: WIND
 people.onSay = (line, s) => shell.hint(`“${line}”`, s);
 
 // ------------------------------------------------------------------ who lives here
-// One world for each realm near by. Others are put away as they stood, and catch up with the days when someone comes back.
-const live = new Map(), kept = new Map(); let next = 1;
-function open(r) {
-  let world = null; const old = kept.get(r.key); kept.delete(r.key); if (old) try { world = new World(r.set, 0, JSON.parse(old)); } catch { /* begun afresh */ } world ??= new World(r.set, Math.floor(hash(r.i, r.j, st.seed) * 1e6), null, Math.max(0, Math.floor(date()) - HISTORY)); world.tag = next++ % 900;
-  const e = { r, world, ready: false, homes: r.places.map(p => town(p, world, r.folks[p.folk]?.sort ?? 'human')) }; live.set(r.key, e); return e;
-}
-function put(e) { live.delete(e.r.key); if (e.world.day > HISTORY) { kept.set(e.r.key, e.world.save()); if (kept.size > 7) kept.delete(kept.keys().next().value); } for (const h of e.homes) towns.drop(h.id); towns.list = towns.list.filter(h => h.world !== e.world); for (let i = extra.length; i--;) if (extra[i].world === e.world) extra.splice(i, 1); }
-function around1(all) { // who is near enough to matter, brought up to today a few days at a time
-  const near = realmsNear(eye.x, eye.z, 1000); for (const e of [...live.values()]) if (Math.hypot(Math.max(0, Math.abs(eye.x - e.r.X - SIZE / 2) - SIZE / 2), Math.max(0, Math.abs(eye.z - e.r.Z - SIZE / 2) - SIZE / 2)) > 1400) put(e);
-  for (const r of near) if (!live.has(r.key)) { open(r); if (!all) break; } let left = all ? 1e9 : 1; for (const e of live.values()) { if (e.ready) { e.world.toward = [st.x, st.z]; e.world.advance(date()); continue; } if (left-- <= 0) continue; e.world.advance(all ? date() : Math.min(date(), e.world.s.hour / 24 + 3)); if (e.world.s.hour >= Math.floor(date() * 24)) { e.ready = true; towns.list = towns.list.concat(e.homes); extra.push(...e.homes); } }
-}
+const realms = new Realms(towns, { size: SIZE, near: realmsNear, date, seed: () => st.seed, history: HISTORY, home: (p, world, r) => town(p, world, r.folks[p.folk]?.sort ?? 'human'), onOpen: e => extra.push(...e.homes), onPut(e) { for (let i = extra.length; i--;) if (extra[i].world === e.world) extra.splice(i, 1); } }), { live, kept } = realms, around1 = all => realms.tend(st, eye, all);
 const old1 = new THREE.Color();
 let looking = 0; function tend(dt, all) {
   if ((looking -= dt) <= 0 || all) { looking = 0.5; towns.tend(eye, all, 1700); } around1(all); const near = realmsNear(eye.x, eye.z, 1700).flatMap(r => r.ruins).filter(q => Math.hypot(q.x - eye.x, q.z - eye.z) < 1700), keep = new Set(near.map(q => q.id));
@@ -95,13 +86,9 @@ function update(dt) {
 function draw(full) { if (fresh) { full = true; fresh = false; } tend(1 / 60, false); stage.draw(0, { full, budget: 2.5, fast: rate > 3 }); }
 function settle() { one.place(st, st.yaw); camera.snap(); eye.x = st.x; eye.z = st.z; stage.settle(0); tend(0, true); ways.update(0, true); update(0); scatter.update(0, true); stage.draw(0, { full: true }); }
 function visit(p) { weather.clear(); if (!p) p = stops(FIRST)[0][1](); Object.assign(st, p); st.y = sample(st.x, st.z); eye.x = st.x; eye.z = st.z; Object.assign(body, { vx: 0, vz: 0, vy: 0, ground: true, bob: 0, dip: 0 }); one.yaw = st.yaw; prints.n = 0; tend(0, true); for (const e of around(3)) st.y = Math.max(st.y, Math.min(sample(st.x, st.z) + 12, body.under(st.x, st.z, p.y ?? st.y + 1, { h: () => -1e9 }, [e]))); settle(); }
+const meeting = () => visit(realms.meeting(st, DAY));
 // Letting time go by: every realm near by lives through it.
-// Two bands that have seen each other and are about to come to blows: hours go by until there are some, and then it is half a minute before.
-function meeting() {
-  const find = () => { for (const e of live.values()) for (const c of e.world.s.parties) { const o = c.free && c.meet?.fight && e.world.s.parties.find(q => q.id === c.meet.id); if (o?.free && !e.homes.some(h => Math.hypot(h.x - c.Q[0], h.z - c.Q[1]) < 120)) return [c, e.world]; } }; let f = null;
-  for (let k = 0; k < 24 * 12 && !(f = find()); k++) { st.T = (Math.floor(date() * 24) + 1.001) / 24 - st.era; for (const e of live.values()) e.world.advance(date()); } if (!f) return visit(); const [c, w] = f; st.T = (w.s.hour + 1) / 24 - 28 / DAY - st.era; const a = Math.atan2(c.Q[0] - c.P[0], c.Q[1] - c.P[1]) + 1.4; visit({ x: c.Q[0] + Math.sin(a) * 19, z: c.Q[1] + Math.cos(a) * 19, yaw: a, pitch: -0.03 });
-}
-function pass(days) { st.T += days; for (const e of live.values()) e.world.advance(date()); people.lying.length = 0; people.fray.clear(); visit({ x: st.x, z: st.z, yaw: st.yaw, pitch: st.pitch }); }
+function pass(days) { st.T += days; realms.advance(); people.lying.length = 0; people.fray.clear(); visit({ x: st.x, z: st.z, yaw: st.yaw, pitch: st.pitch }); }
 
 const STOPS = stops(FIRST), shell = new Shell({ id: 'ashlar-1', title: 'Ashlar', line: 'Everything here was something else first.', touchHow: 'Left thumb walks, and further out goes faster. Right thumb looks. Tap the left side twice to keep walking. Stop beside people and they may talk. Strike when you have to. Hold Rest and time passes.', keysHow: 'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes. T takes what lies at your feet. V changes the view. Hold R to rest while time passes. Escape pauses.',
   look: (dx, dy) => { looked = 0; st.yaw -= dx; st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy)); }, onPlay: () => { sound.vol = shell.prefs.vol; sound.start(); }, onPause: () => sound.mute(true), report: () => stage.report(), test: () => tester, acts: [{ id: 'strike', label: 'Strike', key: 'KeyE', click: true, press: () => fight.strike() }, { id: 'take', label: 'Take', key: 'KeyT', hidden: true, press: pick }],
@@ -114,16 +101,16 @@ const STOPS = stops(FIRST), shell = new Shell({ id: 'ashlar-1', title: 'Ashlar',
     { label: 'How fast it runs here', buttons: [['Speed test, about two minutes', () => show(bench)]] }] });
 shell.hands.runAt = PACE[0].runAt; shell.hands.wheel = k => { if (!st.first) st.back = Math.max(3, Math.min(16, st.back * (k > 0 ? 1.1 : 0.91))); }; addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && shell.playing) view(!st.first); });
 function view(first) { st.first = first; shell.hands.runAt = PACE[+first].runAt; camera.snap(); one.lastYaw = undefined; if (!first) one.yaw = st.yaw; }
-shell.onVolume = v => sound.setVolume(v); const states = () => Object.fromEntries([...[...kept].slice(-5), ...[...live].map(([k, e]) => [k, e.world.save()])]); shell.state = () => { const { out: gone, ...o } = st; return { ...o, worlds: states() }; };
-function afresh() { for (const e of [...live.values()]) put(e); kept.clear(); st.seed = window.BASE_TEST ? 5 : Math.floor(Math.random() * 1e6); st.era = HISTORY * 2; for (const k in st.taken) delete st.taken[k]; Object.assign(st, { T: 0.07, walked: 0, played: 0, hp: 1, sword: 0, wear: 0 }); weather.n = 0; weather.next = 140; }
+shell.onVolume = v => sound.setVolume(v); shell.state = () => { const { out: gone, ...o } = st; return { ...o, worlds: realms.save() }; };
+function afresh() { realms.clear(); st.seed = window.BASE_TEST ? 5 : Math.floor(Math.random() * 1e6); st.era = HISTORY * 2; for (const k in st.taken) delete st.taken[k]; Object.assign(st, { T: 0.07, walked: 0, played: 0, hp: 1, sword: 0, wear: 0 }); weather.n = 0; weather.next = 140; }
 const teach = () => setTimeout(() => shell.hint(shell.how, 12), 2500);
 async function begin() {
-  const s = shell.load(), saved = s && Number.isFinite(s.x) && s.played > 20; afresh(); Object.assign(st, STOPS[0][1]()); if (saved) { const { worlds, taken, ...o } = s; for (const k of Object.keys(st)) if (k !== 'taken') st[k] = o[k] ?? st[k]; Object.assign(st.taken, taken); for (const k in worlds ?? {}) kept.set(k, worlds[k]); } else st.y = sample(st.x, st.z); st.out = false; view(st.first); eye.x = st.x; eye.z = st.z; const programs = stage.compile();
+  const s = shell.load(), saved = s && Number.isFinite(s.x) && s.played > 20; afresh(); Object.assign(st, STOPS[0][1]()); if (saved) { const { worlds, taken, ...o } = s; for (const k of Object.keys(st)) if (k !== 'taken') st[k] = o[k] ?? st[k]; Object.assign(st.taken, taken); realms.load(worlds); } else st.y = sample(st.x, st.z); st.out = false; view(st.first); eye.x = st.x; eye.z = st.z; const programs = stage.compile();
   for (let l = stage.clip.lv.length - 1; l >= 0; l--) { stage.settle(0, l); await new Promise(r => setTimeout(r)); } stage.mark('ground'); for (let i = 0; i < 400 && (!live.size || [...live.values()].some(e => !e.ready)); i++) { around1(false); await new Promise(r => setTimeout(r)); } stage.mark('people'); tend(0, true); await programs; stage.mark('programs'); stage.frame = 0; settle(); stage.mark('first picture');
   shell.open({ saved, go: 'Walk', home: 'Back to the first well', onGo: () => { if (!saved && st.played < 5) teach(); }, onAgain: () => { afresh(); visit(); teach(); }, onHome: () => visit() }); if (!window.BASE_TEST) stage.run(dt => { if (!shell.paused) { update(dt); draw(false); } return shell.playing; });
 }
-function keep() { const { taken, ...was } = structuredClone(st), worlds = states(), ready = shell.ready; shell.ready = false; shell.playing = true; document.body.classList.remove('play'); return () => { weather.clear(); Object.assign(st, was); for (const k in st.taken) if (!taken[k]) delete st.taken[k]; for (const e of [...live.values()]) put(e); kept.clear(); for (const k in worlds) kept.set(k, worlds[k]); people.lying.length = 0; people.fray.clear(); view(st.first); const y = st.y; visit({ x: st.x, z: st.z, yaw: st.yaw, pitch: st.pitch }); st.y = y; shell.ready = ready; document.body.classList.add('play'); }; }
+function keep() { const { taken, ...was } = structuredClone(st), worlds = realms.save(), ready = shell.ready; shell.ready = false; shell.playing = true; document.body.classList.remove('play'); return () => { weather.clear(); Object.assign(st, was); for (const k in st.taken) if (!taken[k]) delete st.taken[k]; realms.clear(); realms.load(worlds); people.lying.length = 0; people.fray.clear(); view(st.first); const y = st.y; visit({ x: st.x, z: st.z, yaw: st.yaw, pitch: st.pitch }); st.y = y; shell.ready = ready; document.body.classList.add('play'); }; }
 const kit = { meeting, st, body, weather, shell, stage, update, settle, sample, visit, view, pass, people, towns, one, fight, STOPS, hands: () => shell.hands };
 const bench = new Bench({ stage, update, draw, keep, scenes: scenes(kit) }), tester = new Tour({ game: 'ashlar', shell, stage, bench, update, draw, keep, at: () => [st.x, st.z], stops: () => tour(kit), wrong: () => !Number.isFinite(st.x + st.y + st.z + st.yaw + st.pitch) ? 'where the traveller is has stopped being a number' : !weather.held && st.y < sample(st.x, st.z) - 1.2 && 'under the sand' });
-window.game = { meeting, bench, tester, st, stage, U, sky, eye, body, shell, towns, people, things, ruined, live, kept, fight, weather, one, camera, view, visit, pass, STOPS, sound, walk, walls, update, draw, settle, sample, realm, date, get worlds() { return [...live.values()].map(e => e.world); }, set: o => { Object.assign(st, o); if (o.y === undefined) st.y = sample(st.x, st.z); one.yaw = st.yaw; settle(); } };
+window.game = { meeting, bench, tester, st, stage, U, sky, eye, body, shell, towns, people, things, ruined, live, kept, fight, weather, one, camera, view, visit, pass, STOPS, sound, walk, walls, update, draw, settle, sample, realm, date, get worlds() { return realms.worlds; }, set: o => { Object.assign(st, o); if (o.y === undefined) st.y = sample(st.x, st.z); one.yaw = st.yaw; settle(); } };
 begin();

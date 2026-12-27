@@ -186,12 +186,18 @@ ${FRAG}
 ${LEAF}
 ${LEAVES}
 varying vec3 vP,vN;varying vec4 vL;varying vec4 vT;uniform vec3 uTintA,uTintB;
+#ifdef BARK
+uniform vec3 uBark; // for trees whose bark is not brown
+#endif
 void main(){
   float d=length(vP);if(vT.w<.999&&hash12(gl_FragCoord.xy)>vT.w)discard;
   vec3 V=-vP/d,n=normalize(vN);float s,y=vP.y+uCam.y;
   if(vL.z<0.){ // bark, and the moss that likes its shaded side and its foot
     vec4 k=texture(tM,vec3(vL.x*4.+.05*sin(vL.y*1.3),vL.y/11.,2.)),n2=texture2D(tN,vec2(vL.x*1.5,vL.y/9.));vec3 b=normalize(cross(vec3(0.,1.,0.),n)+1e-4);
     vec3 alb=mix(vec3(.052,.038,.026),vec3(.165,.128,.092),k.y*.6+k.x*.4)*(.6+.8*k.x);
+    #ifdef BARK
+    alb*=mix(vec3(1.),uBark,smoothstep(.2,.55,k.x*.5+k.y*.5+.25*n2.y));
+    #endif
     float gy=y-groundAt(vP.xz,int(lodAt(vP.xz)));float ms=smoothstep(.46,.70,n2.x*.7+.32*exp(-gy*.35)+.20*n.y-.16*dot(n.xz,normalize(uLight.xz+1e-4)));
     alb=mix(alb,mix(vec3(.018,.036,.008),vec3(.056,.084,.020),k.x),ms*.85);n=normalize(n+b*(k.z-.5)*1.7+vec3(0.,k.w-.5,0.)*.4);
     s=softSand(vP.xz,y);if(s>0.&&dot(vN,uLight)>-.1)s*=builtShadow(vP,normalize(vN));
@@ -214,12 +220,12 @@ varying vec4 vL;void main(){if(vL.z>=0.&&texture(tL,vL.xyz).a<.42)discard;gl_Fra
 // The same tree photographed from eight sides, for when it is far away: first its colours, then which way everything faces.
 export const photoV = `attribute vec4 aLeaf;attribute vec2 aTone;varying vec3 vN;varying vec4 vL;varying vec2 vT;void main(){vL=aLeaf;if(aLeaf.z<0.)vL.xy=vec2(aLeaf.x,position.y);vT=aTone;vN=mat3(viewMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
 export const photoF = /* glsl */`
-precision highp float;precision highp sampler2DArray;uniform sampler2DArray tM;uniform int uWhat;uniform vec3 uTintA,uTintB;
+precision highp float;precision highp sampler2DArray;uniform sampler2DArray tM;uniform int uWhat;uniform vec3 uTintA,uTintB,uBark;
 ${LEAVES}
 varying vec3 vN;varying vec4 vL;varying vec2 vT;
 void main(){
   vec3 alb;float ao=vT.x;vec3 n=normalize(vN);
-  if(vL.z<0.){vec4 k=texture(tM,vec3(vL.x*4.+.05*sin(vL.y*1.3),vL.y/11.,2.));alb=mix(vec3(.052,.038,.026),vec3(.165,.128,.092),k.y);}
+  if(vL.z<0.){vec4 k=texture(tM,vec3(vL.x*4.+.05*sin(vL.y*1.3),vL.y/11.,2.));alb=mix(vec3(.052,.038,.026),vec3(.165,.128,.092),k.y)*uBark;}
   else{vec4 t=texture(tL,vL.xyz);if(t.a<.42)discard;alb=mix(uTintA,uTintB,sat1(max(0.,t.r*1.15-.10)));alb=mix(alb,alb*vec3(1.55,1.10,.55),smoothstep(.60,1.,t.g*.5+vT.y*.6)*.55);n=normalize(n+vec3(t.g-.5,t.r-.5,0.)*.6);}
   gl_FragColor=uWhat==0?vec4(sqrt(alb*2.),1.):vec4(n*.5+.5,ao*.9+.1);
 }`.replace('sat1(', 'min(1.,');

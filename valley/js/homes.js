@@ -1,9 +1,8 @@
 // What the people of the valley have built, over and above what base/homes.js draws anywhere: the crossings, the timber span over the
 // old bridge, the crop in the fields, and the wild coming back over places that are left.
-import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
 import { Homes as Any, house, WOOD } from 'base/homes.js';
-import { Cover, blades } from 'base/plants.js';
+import { Crops } from 'base/crops.js';
 import { hash, smooth } from 'base/random.js';
 import { YEAR } from 'base/world.js';
 import { homes, setting } from './folk.js';
@@ -12,10 +11,7 @@ import { sample, lived, river, half, sites } from './land.js';
 export class Homes extends Any {
   constructor(stage) {
     super(stage, { homes, sample, road: lived.road, dry: (x, z) => [Math.abs(x - river(z)) < half(z) + 5 ? river(z) + Math.sign(x - river(z)) * (half(z) + 9) : x, z] });
-    const F = this.F = { uFieldA: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 0)) }, uFieldB: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) } };
-    this.crop = new Cover(stage, { geometry: blades({ n: 7, w: 0.022, lean: 0.22, r: 0.16, joints: 2, seed: 0.37, least: 0.8, head: 0.05 }), cell: 8, per: 230, reach: [0, 0, 60, 95], size: [0.75, 1.0, 1.0, -0.03], tell: 0.4, uniforms: F, head: 'uniform vec4 uFieldA[4],uFieldB[4],uTurf;',
-      grows: 'want=0.;for(int i=0;i<4;i++){vec4 A=uFieldA[i],B=uFieldB[i];if(B.x<=0.)continue;vec2 q=rel-A.xy;q=vec2(q.x*A.z-q.y*A.w,q.x*A.w+q.y*A.z);if(abs(q.x)<B.x-.6&&abs(q.y)<B.y-.6&&fract(q.x/.95)<.42){want=B.w;tall=B.z;}}tint=uTurf.w;', petal: 'vec3 gr=mix(vec3(.030,.058,.014),vec3(.10,.165,.040),h),rp=mix(vec3(.20,.14,.05),vec3(.56,.42,.17),h);alb=mix(gr,rp,smoothstep(.95,1.5,vC.x+.2*h));' });
-    stage.before.push(() => this.#rows());
+    this.crops = new Crops(stage, () => homes); this.crop = this.crops.cover;
   }
   more(all, may) { const { s } = homes[0].world; for (const r of setting.roads) if (r.crossing) { const q = s.roads[r.id], sig = [q.holder, q.post.length > 0, Math.ceil(q.whole * 6)].join(); if (r.sig === sig || !may()) continue; r.sig = sig; this.crossing(r, q); } }
   // The ground under a place, before it is drawn afresh: dug fields, and the wild coming back.
@@ -32,12 +28,5 @@ export class Homes extends Any {
     else for (let i = 0; i < 7; i++) c.block((hash(i, 1, 863) - 0.5) * 9, -2.2 + 1.7 * hash(i, 2, 863), (hash(i, 3, 863) - 0.5) * L * 2.4, 0.3, 0.26, 3 + 3 * hash(i, 4, 863), { mat: WOOD, yaw: hash(i, 5, 863) * 3, pitch: (hash(i, 6, 863) - 0.5) * 1.1, solid: false });
     this.thing('span', { x: s.x, y: s.y, z: s.z, yaw: s.yaw }, c, { reach: hw });
   }
-  also(dt, day) {
-    const { eye, U } = this.stage, y = (day % YEAR) / YEAR * 4, k = Math.floor(y), f = y - k, tall = k === 0 ? 0.05 + 0.35 * f : k === 1 ? 0.4 + 0.6 * f : k === 2 && f < 0.72 ? 1 : 0.12; U.uTurf.value.w = k === 0 ? smooth(0.1, 1, f) * 0.45 : k === 1 ? 0.45 + 0.5 * f : k === 2 ? (f < 0.72 ? 1 + smooth(0, 0.35, f) : 0) : 0;
-    let field = homes[0], fd = 1e9; for (const h of homes) { const e = Math.hypot(h.x - eye.x, h.z - eye.z); if (e < fd) { fd = e; field = h; } } this.field = field; const { s } = field.world, q = s.places[field.id]; this.sown = field.wild < 0.6 ? q.folk ? (q.blight < 0.5 ? 0.45 : s.sky.rain < 0.6 ? 0.6 : 0.95) : 0.25 * (1 - field.wild) : 0; this.tall = (q.folk ? tall : 0.8) * (q.blight < 0.5 || s.sky.rain < 0.6 ? 0.7 : 1); this.crop.quiet = this.sown <= 0 || k === 3 && q.folk || fd > 190;
-  }
-  #rows() {
-    const { eye } = this.stage;
-    const h = this.field; if (h) for (let i = 0; i < 4; i++) { const p = h.fields[i], A = this.F.uFieldA.value[i], B = this.F.uFieldB.value[i]; if (!p?.used) { B.set(0, 0, 0, 0); continue; } A.set(h.x + p.x - eye.x, h.z + p.z - eye.z, p.c, p.s); B.set(p.w, p.d, this.tall, this.sown); }
-  }
+  also(dt, day) { this.crops.update(day); }
 }

@@ -3,6 +3,7 @@
 // realm(i, j) is the lie of the land and is cheap enough to ask for the neighbours too. What has happened to the people is in base/world.js.
 import { hash, rng } from 'base/random.js';
 import { bare } from 'base/dunes.js';
+import { route } from 'base/lanes.js';
 
 export const SIZE = 3200;
 const cache = new Map(), N = 32, CELL = SIZE / N, pick = (r, l) => l[Math.floor(r() * l.length)], cap = s => s[0].toUpperCase() + s.slice(1);
@@ -25,13 +26,6 @@ const SORTS = {
 // ------------------------------------------------------------------ the lie of the land
 // Where one realm's roads meet the next one's: the same answer from both sides.
 const gateX = (i, j) => ({ x: i * SIZE, z: (j + 0.3 + 0.4 * hash(i, j, 301)) * SIZE }), gateZ = (i, j) => ({ x: (i + 0.3 + 0.4 * hash(i, j, 302)) * SIZE, z: j * SIZE });
-// The easiest way from one place to another, going round hills: over a grid, then made smooth.
-function route(H, X, Z, a, b) {
-  const id = p => [Math.max(0, Math.min(N, Math.round((p.x - X) / CELL))), Math.max(0, Math.min(N, Math.round((p.z - Z) / CELL)))], [ax, az] = id(a), [bx, bz] = id(b), W = N + 1, best = new Float64Array(W * W).fill(1e18), from = new Int32Array(W * W).fill(-1), done = new Uint8Array(W * W), open = [az * W + ax]; best[open[0]] = 0; const end = bz * W + bx;
-  while (open.length) { let k = 0; for (let q = 1; q < open.length; q++) if (best[open[q]] < best[open[k]]) k = q; const n = open.splice(k, 1)[0]; if (n === end) break; if (done[n]) continue; done[n] = 1; const x = n % W, z = (n - x) / W; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const u = x + dx, v = z + dz; if (!dx && !dz || u < 0 || v < 0 || u > N || v > N) continue; const m = v * W + u, l = Math.hypot(dx, dz) * CELL, s = Math.abs(H[m] - H[n]) / l, c = best[n] + l * (1 + 14 * s * s + 60 * Math.max(0, s - 0.35)); if (c < best[m]) { best[m] = c; from[m] = n; open.push(m); } } }
-  let l = []; for (let n = end; n >= 0; n = from[n]) l.unshift([X + (n % W) * CELL, Z + Math.floor(n / W) * CELL]); l[0] = [a.x, a.z]; l[l.length - 1] = [b.x, b.z]; if (l.length < 2) l = [[a.x, a.z], [b.x, b.z]];
-  for (let k = 0; k < 2; k++) { const o = [l[0]]; for (let i = 0; i < l.length - 1; i++) { const p = l[i], q = l[i + 1]; if (i) o.push([p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25]); if (i < l.length - 2) o.push([p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]); } o.push(l.at(-1)); l = o; } return l;
-}
 const mild = (x, z, r) => { let s = 0; for (let i = 0; i < 7; i++) { const d = i ? r : 0; s += raw(x + Math.cos(i * 1.05) * d, z + Math.sin(i * 1.05) * d); } return s / 7; };
 
 // Those who live nowhere, and cross. few, many: how many go together. you: what they think of a stranger before they have met.
@@ -59,7 +53,7 @@ export function realm(i, j) {
   places.forEach((p, k) => { const f = folks[p.folk], s = f?.sort; p.id = key + ':' + k; p.y = mild(p.x, p.z, 60); p.name = s === 'old' ? word(r, 2, f.tongue) : r() < 0.55 && f?.tongue ? word(r, 2, f.tongue) : pick(r, PLACE[0]) + ' ' + cap(pick(r, PLACE[1])); p.R = s === 'old' ? 34 : 46; const human = !s || s === 'human' || s === 'zealot'; p.fields = human ? 1 + Math.floor(3 * r()) : 0;
     set.places[p.id] = { name: p.name, at: [p.x, p.z], folk: p.folk ?? undefined, people: p.folk ? s === 'old' ? 3 + Math.floor(3 * r()) : s === 'machine' ? 8 + Math.floor(6 * r()) : 11 + Math.floor(9 * r()) : 0, soil: k === 0 ? 0.95 : 0.5 + 0.45 * r(), woods: 0.45 + 0.4 * r(), herbs: 0.3 + 0.6 * r(), fields: 5 + p.fields * 3, room: s === 'old' ? 6 : 22, forge: s === 'machine' ? 1 : 0.35 }; });
   // roads: the shortest net that joins everybody, one loop more, and a way out on every side
-  const gates = [gateX(i, j), gateX(i + 1, j), gateZ(i, j), gateZ(i, j + 1)], lines = [], D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), join = (a, b, use) => { const way = route(H, X, Z, a, b); lines.push({ a, b, way, use }); return way; };
+  const gates = [gateX(i, j), gateX(i + 1, j), gateZ(i, j), gateZ(i, j + 1)], lines = [], D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), join = (a, b, use) => { const way = route(H, N, CELL, X, Z, a, b); lines.push({ a, b, way, use }); return way; };
   const inn = [places[0]], out = places.slice(1); while (out.length) { let b = null; for (const p of inn) for (const q of out) { const d = D(p, q) * (q.old ? 1.4 : 1); if (!b || d < b[0]) b = [d, p, q]; } const [, p, q] = b; out.splice(out.indexOf(q), 1); inn.push(q); const use = q.old || !p.folk || !q.folk ? 0.4 : 0.75 + 0.25 * r(); set.roads.push({ id: `${p.id}>${q.id}`, a: p.id, b: q.id, way: join(p, q, use) }); }
   const loop = places.flatMap((p, a) => places.slice(a + 1).filter(q => !p.old && !q.old && !set.roads.some(l => l.a === p.id && l.b === q.id || l.b === p.id && l.a === q.id)).map(q => [D(p, q), p, q])).sort((a, b) => a[0] - b[0])[0]; if (loop) set.roads.push({ id: `${loop[1].id}>${loop[2].id}`, a: loop[1].id, b: loop[2].id, way: join(loop[1], loop[2], 0.55) });
   set.places[set.mouth] = { name: pick(r, ['the coast', 'the cities', 'the south', 'the far wells', 'over the ridge']), at: null }; let m = 1e9; gates.forEach((g, k) => { const p = places.filter(p => !p.old).reduce((a, b) => D(b, g) < D(a, g) ? b : a), d = D(p, g), way = join(p, g, 0.8); if (d < m) { m = d; set.places[set.mouth].at = [g.x, g.z]; set.roads = set.roads.filter(q => q.id !== 'out'); set.roads.push({ id: 'out', a: p.id, b: set.mouth, way }); } });
