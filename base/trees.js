@@ -53,8 +53,9 @@ export function flesh({ k, wood, leaves }, fine = 1, seed = 0.5) {
 const CELL = 96, SLOTS = 164; // a square of forest, and the most trees it holds
 export class Grove {
   // plant(x, z): null, or { kind, size, y } for a tree at that place. spacing: metres between places tried.
-  constructor(stage, { plant, spacing = 7.5, far = 1900, kinds = KINDS }) {
-    Object.assign(this, { stage, plant, spacing, far, kinds, near: 58, mid: 165, cells: new Map(), queue: [], amount: 1, dirty: false });
+  // also(x, z, size): trees that stand in that square come what may, each { x, z, y, s: how big, kind }.
+  constructor(stage, { plant, also, spacing = 7.5, far = 1900, kinds = KINDS }) {
+    Object.assign(this, { stage, plant, also, spacing, far, kinds, near: 58, mid: 165, cells: new Map(), queue: [], amount: 1, dirty: false });
     this.rows = Math.min(2048, Math.ceil(Math.PI * (far / CELL + 1.5) ** 2) + 40); this.free = Array.from({ length: this.rows }, (_, i) => this.rows - 1 - i); this.data = new Float32Array(SLOTS * 2 * this.rows * 4); this.from = { value: new THREE.Vector3() };
     this.tex = new THREE.DataTexture(this.data, SLOTS * 2, this.rows, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true; this.base = { x: 0, y: 0, z: 0 };
     this.bones = kinds.map((k, i) => grow(k, 0.31 + i * 0.17)); this.close = this.bones.map(b => flesh(b, 1)); this.plain = this.bones.map(b => flesh(b, 0.24)); this.#photograph();
@@ -78,6 +79,7 @@ export class Grove {
   #cell(i, j) {
     const row = this.free.pop(); if (row === undefined) return null; const o = row * SLOTS * 8, list = [], n = Math.floor(CELL / this.spacing), s = CELL / n, { data, base } = this; data.fill(0, o, o + SLOTS * 8);
     for (let k = 0; k < n * n && list.length < SLOTS; k++) { const q = (k * 61) % (n * n), a = q % n, b = (q - a) / n, u = i * n + a, v = j * n + b, x = (u + 0.1 + 0.8 * hash(u, v, 501)) * s, z = (v + 0.1 + 0.8 * hash(u, v, 502)) * s, t = this.plant(x, z, hash(u, v, 503), hash(u, v, 504)); if (t) list.push({ x, z, y: t.y, s: t.size, yaw: hash(u, v, 505) * 6.283, tone: hash(u, v, 506), kind: t.kind }); }
+    for (const t of this.also?.(i * CELL, j * CELL, CELL) ?? []) if (list.length < SLOTS) list.push({ yaw: hash(Math.round(t.x), Math.round(t.z), 505) * 6.283, tone: hash(Math.round(t.x), Math.round(t.z), 506), ...t });
     let lo = 1e9, hi = -1e9; list.forEach((t, k) => { const p = o + k * 8; data[p] = t.x - base.x; data[p + 1] = t.y - base.y; data[p + 2] = t.z - base.z; data[p + 3] = t.s; data[p + 4] = t.yaw; data[p + 5] = t.tone; data[p + 6] = t.kind; lo = Math.min(lo, t.y); hi = Math.max(hi, t.y); });
     this.#send(row); const c = { i, j, row, list, lo, hi, box: new THREE.Box3() }; this.cells.set(i * 100000 + j, c); return c;
   }
