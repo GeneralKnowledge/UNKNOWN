@@ -12,7 +12,7 @@ const lanes = new Lanes({ near: shiresNear, raw, pads(r, x, z, e) {
 } });
 export const road = (x, z) => lanes.road(x, z), waysNear = (x, z, r) => lanes.ways(x, z, r);
 // Glades, where something came down once and the light got in; and the very old trees, which let nothing stand near them.
-export const glade = (x, z) => smooth(0.40, 0.60, noise(x / 173, z / 173, 31) + 0.35 * noise(x / 58, z / 58, 32));
+export const glade = (x, z) => smooth(0.62, 0.76, noise(x / 131, z / 131, 31) + 0.35 * noise(x / 41, z / 41, 32));
 export const OLD = 290, eldest = (i, j) => hash(i, j, 41) > 0.55 ? null : { x: (i + 0.1 + 0.8 * hash(i, j, 42)) * OLD, z: (j + 0.1 + 0.8 * hash(i, j, 43)) * OLD };
 export function elder(x, z) { const i = Math.floor(x / OLD), j = Math.floor(z / OLD); let b = null, d = 1e9; for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { const o = eldest(i + a, j + c); if (!o) continue; const e = Math.hypot(x - o.x, z - o.z); if (e < d) { d = e; b = o; } } return b && { ...b, d }; }
 export function sample(x, z) {

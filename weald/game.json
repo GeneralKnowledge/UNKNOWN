@@ -1,4 +1,8 @@
 {
   "title": "Weald",
-  "checks": []
+  "keeps": "game.st.played = 60",
+  "checks": [
+    "node weald/tools/shires.mjs 4 5",
+    "node weald/tools/walk.mjs"
+  ]
 }

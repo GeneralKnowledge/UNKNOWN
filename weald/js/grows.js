@@ -7,13 +7,14 @@ import { brook } from './shire.js';
 
 const [oak, beech, fir] = ANY;
 export const KINDS = [
-  { ...oak, name: 'oak', high: 21, trunk: 0.66, bare: 0.27, limbs: 10, reach: 0.48, tint: [0x15260c, 0x5f7c2e] },
-  { ...beech, name: 'beech', high: 31, trunk: 0.50, bare: 0.46, limbs: 14, reach: 0.22, tint: [0x1d3410, 0x86983e], bark: [1.5, 1.6, 1.65] },
-  { ...fir, high: 32, bare: 0.20 },
-  { ...beech, name: 'birch', high: 17, trunk: 0.19, bare: 0.34, limbs: 13, reach: 0.19, spray: 2.2, sprays: 4, droop: 0.05, tint: [0x2a3f14, 0x9aa94a], bark: [4.0, 4.5, 4.7] },
+  { ...oak, name: 'oak', high: 21, trunk: 0.66, bare: 0.27, limbs: 10, reach: 0.48, tint: [0x15260c, 0x5f7c2e], bark: [0.62, 0.62, 0.62] },
+  { ...beech, name: 'beech', high: 31, trunk: 0.50, bare: 0.46, limbs: 14, reach: 0.22, tint: [0x1d3410, 0x86983e], bark: [0.86, 0.95, 0.98] },
+  { ...fir, high: 32, bare: 0.20, bark: [0.66, 0.56, 0.50] },
+  { ...beech, name: 'birch', high: 17, trunk: 0.19, bare: 0.34, limbs: 13, reach: 0.19, spray: 2.2, sprays: 4, droop: 0.05, tint: [0x2a3f14, 0x9aa94a], bark: [3.2, 3.6, 3.7] },
 ];
 const patch = (x, z) => [noise(x / 620, z / 620, 61), noise(x / 540, z / 540, 62)];
 export const deepness = (x, z) => { const [p, q] = patch(x, z); return smooth(0.02, 0.3, p) * smooth(0.3, 0, q); }; // beech lets nothing grow under it
+export const oaks = (x, z) => { const [p, q] = patch(x, z); return p < -0.12 && q < 0.1; };
 export function plant(x, z, a, b) {
   const old = elder(x, z); if (old && old.d < 17 && stands(old)) return null;
   const y = sample(x, z), wood = out.hue; if (out.rock > 0.05 || out.rock < -0.3) return null; const bd = brook(x, z).d, [p, q] = patch(x, z), clump = 0.72 + 0.4 * noise(x / 37, z / 37, 63); if (a > wood * clump * 0.96 + (wood > 0.03 && wood < 0.5 ? 0.02 : 0)) return null;

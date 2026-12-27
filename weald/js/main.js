@@ -22,7 +22,7 @@ import { People } from 'base/people.js';
 import { Fight } from 'base/fight.js';
 import { GEAR, WEAR } from 'base/crowd.js';
 import { hash, smooth } from 'base/random.js';
-import { sample, out, water } from './land.js';
+import { sample, out, water, glade } from './land.js';
 import { shire, shiresNear, brook, SIZE } from './shire.js';
 import { growing, forest } from './grows.js';
 import { Brooks } from './brooks.js';
@@ -35,11 +35,15 @@ const st = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0.04, T: 0.09, walked: 0, played: 
 const stage = new Stage(document.getElementById('view'), { sample, out, wind: [0.45, 0.89], land: { v: sandV, f: turfF }, tall: 400, dust: [0.46, 0.54, 0.54], haze: 0.010, gain: 1.9, moss: true, uniforms: greenery({ snow: 1e5 }) }), { eye, U, sky } = stage; U.uBreeze.value.set(0.45, 0.89, 0.5, 0);
 const sound = new Sound(), body = new Walker(st), plants = growing(stage), grove = forest(stage, TOUCH ? 620 : 900), brooks = new Brooks(stage), skies = new Skies(stage, { high: 900 }); U.uTurf.value.x = grove.far * 0.9;
 const shafts = new Shafts(stage, (x, z) => { sample(x, z); return Math.abs(out.rock) < 0.2 ? out.hue * 0.8 : 0; }), motes = new Motes(stage), mist = new Puffs(stage, 26);
-const one = new Traveller(stage), camera = new Follow(eye); stage.body = one.mesh; stage.put(one.mesh, st);
+const one = new Traveller(stage, { cloth: [0.085, 0.024, 0.018], dust: [0.10, 0.075, 0.045] }), camera = new Follow(eye); stage.body = one.mesh; stage.put(one.mesh, st);
 const steads = new Steads(stage), things = new Things(stage, steads.mat, st.taken), up = (x, z) => stage.clip.h(x, z), dry = (x, z) => { const b = brook(x, z); return b.d > b.w + 2; }, people = new People(stage, steads, { up, clear: dry }, { day: DAY, max: 70 }), date = () => st.era + st.T; people.onSay = (line, s) => shell.hint(`“${line}”`, s);
 const realms = new Realms(steads, { size: SIZE, near: shiresNear, home: stead, date, seed: () => st.seed, history: HISTORY });
-const beasts = new Beasts(stage, steads.mat, { h: (x, z) => sample(x, z), trunks: (x, z, r) => grove.around(x, z, r).map(e => e.d), dark: () => smooth(0.02, -0.12, sky.sun.y), home: (i, j) => hash(i, j, 951) < 0.5 && shiresNear(i * 420 + 210, j * 420 + 210, 10)[0].places.every(p => Math.hypot(p.x - i * 420 - 210, p.z - j * 420 - 210) > 260) });
-beasts.nearest = () => { const c = FIRST.X + SIZE / 2, d = FIRST.Z + SIZE / 2; visit({ x: c, z: d, yaw: 0, pitch: 0 }); beasts.update(0, st, 0); let b = null, e = 1e9; for (const h of beasts.herds.values()) { const q = Math.hypot(h.x - c, h.z - d); if (q < e) { e = q; b = h; } } if (!b) return { x: c, z: d }; const a = Math.atan2(c - b.x, d - b.z); return { x: b.x + Math.sin(a) * 27, z: b.z + Math.cos(a) * 27, yaw: a, pitch: 0 }; };
+const beasts = new Beasts(stage, steads, { h: (x, z) => sample(x, z), trunks: (x, z, r) => grove.around(x, z, r).map(e => e.d), dark: () => smooth(0.02, -0.12, sky.sun.y), home(i, j) { // where there is grass, and nobody lives
+  if (hash(i, j, 951) > 0.6) return null; for (let k = 0; k < 12; k++) { const x = (i + 0.1 + 0.8 * hash(i, j, 960 + k)) * 420, z = (j + 0.1 + 0.8 * hash(j, i, 960 + k)) * 420; if (glade(x, z) > 0.8 && brook(x, z).d > 25 && shiresNear(x, z, 10).every(o => o.places.every(p => Math.hypot(p.x - x, p.z - z) > 190))) return { x, z }; } return null;
+} });
+// From which side a spot can be seen best, `d` metres off, with the fewest trunks between.
+function sight(x, z, d) { let best = 1e9, to = 0; for (let k = 0; k < 24; k++) { const a = k * 0.2618, X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d; let bad = water(X, Z) > sample(X, Z) - 0.1 ? 9 : 0; bad += 0.3 * Math.abs(sample(X, Z) - sample(x, z)) + (out.hue > 0.5 ? 0.6 : 0); for (let r = 3; r < d + 8; r += 3) bad += grove.around(x + Math.sin(a) * r, z + Math.cos(a) * r, r > d - 2 ? 2.6 : 1.6).length; if (bad < best) { best = bad; to = a; } } return { x: x + Math.sin(to) * d, z: z + Math.cos(to) * d, yaw: to, pitch: -0.03 }; }
+beasts.nearest = () => { const c = FIRST.X + SIZE / 2, d = FIRST.Z + SIZE / 2; visit({ x: c, z: d, yaw: 0, pitch: 0 }); beasts.update(0, st, 0); let b = null, e = 1e9; for (const h of beasts.herds.values()) { const q = Math.hypot(h.x - c, h.z - d); if (q < e) { e = q; b = h; } } if (!b) return { x: c, z: d }; visit({ x: b.x, z: b.z, yaw: 0, pitch: 0 }); const q = b.list[0]; return sight(q.x, q.z, 23); };
 
 // ------------------------------------------------------------------ birds: a few families that move on as the walker does
 const birds = new Birds(stage, { max: TOUCH ? 90 : 140, ground: (x, z) => Math.max(stage.clip.h(x, z), water(x, z)), perches: (x, z, r, n) => grove.tops(x, z, r, n), call: (kind, x, y, z, f) => { const dx = x - eye.x, dz = z - eye.z, d = Math.hypot(dx, y - eye.y, dz); sound.bird(kind, f.size, (f.seed ??= Math.random()), 1 / (1 + (d / 28) ** 1.6), Math.sin(Math.atan2(dx, -dz) + eye.yaw) * 0.7); } }), FLOCKS = [['dark', 0.5, 12, 24], ['bright', 0.36, 9, 15], ['bright', 0.4, 8, 14], ['dark', 0.7, 7, 30], ['bright', 0.34, 10, 15], ['dark', 0.42, 9, 17]].map(([look, size, n, shy], i) => ({ look, size, n, shy, home: { x: 0, z: 1e6, r: 60 }, i })); let flown = 0;
@@ -96,7 +100,7 @@ function draw(full) { if (fresh) { full = true; fresh = false; } tend(1 / 60, fa
 function settle(filled) { one.place(st, st.yaw); camera.snap(); eye.x = st.x; eye.z = st.z; tend(0, true); if (!filled) stage.settle(0); skies.jump(); sample(st.x, st.z); shade = out.hue; update(0); stage.draw(0, { full: true }); }
 // Trees stand where they like. One step aside, if somebody has been put down inside one.
 function visit(p) { if (!p) p = STOPS[0][1](); Object.assign(st, p); eye.x = st.x; eye.z = st.z; Object.assign(body, { vx: 0, vz: 0, vy: 0, ground: true, bob: 0, dip: 0 }); one.yaw = st.yaw; tend(0, true); for (let k = 0; k < 40; k++) { const a = k * 2.4, r = 0.55 * Math.sqrt(k), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (grove.around(x, z, 2.4).length || steads.around(x, z, 0).some(e => e.reach < 40 && !e.d.type && Math.hypot(e.d.x - x, e.d.z - z) < 2)) continue; st.x = x; st.z = z; break; } st.y = sample(st.x, st.z); for (const e of walls(st.x, st.z, 3)) st.y = Math.max(st.y, Math.min(sample(st.x, st.z) + 6, body.under(st.x, st.z, st.y + 1, { h: () => -1e9 }, [e]))); settle(); }
-const meeting = () => { const p = realms.meeting(st, DAY); visit(p); }; // two bands that are about to come to blows
+const meeting = () => { const p = realms.meeting(st, DAY); if (!p) return visit(); visit(p); visit(sight(p.x - Math.sin(p.yaw) * 19, p.z - Math.cos(p.yaw) * 19, 12)); }; // two bands that are about to come to blows
 function pass(days) { st.T += days; realms.advance(); people.lying.length = 0; people.fray.clear(); visit({ x: st.x, z: st.z, yaw: st.yaw, pitch: st.pitch }); }
 
 const STOPS = stops(FIRST), shell = new Shell({ id: 'weald-1', title: 'Weald', line: 'Somebody once walked in to see how far it went.', touchHow: 'Left thumb walks, and further out goes faster. Right thumb looks. Tap the left side twice to keep walking. Stop beside people and they may talk. Strike when you have to. Hold Rest and time passes.', keysHow: 'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes. T takes what lies at your feet. V changes the view. Hold R to rest while time passes. Escape pauses.',
