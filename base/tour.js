@@ -31,14 +31,15 @@ export class Tour {
   // ---------------------------------------------------------------- one frame, seen from outside
   // Everything that might explain a slow frame, read cheaply after each one.
   #state() { const s = this.stage, i = s.renderer.info; return { programs: i.programs?.length ?? 0, shapes: i.memory.geometries, pictures: i.memory.textures, sharp: s.size.px, things: s.placed?.size ?? 0, wide: s.casc ? s.casc.slice(1).map(c => c.light.x + c.at.x + c.at.z).join() : '' }; }
-  #why(a, b, raw, work, drew) {
+  // a: how things were a few frames ago, for the graphics chip is late with what it was given. idle: how soon after the last frame the page answered again.
+  #why(a, b, raw, work, drew, idle) {
     const w = []; if (b.programs > a.programs) w.push(`${b.programs - a.programs} drawing program(s) made`); if (b.sharp !== a.sharp) w.push('sharpness changed'); if (b.things > a.things || b.shapes > a.shapes) w.push(`${Math.max(b.things - a.things, b.shapes - a.shapes)} new thing(s) built`); if (b.pictures > a.pictures) w.push(`${b.pictures - a.pictures} new texture(s)`); if (b.wide !== a.wide) w.push('far shadows redrawn');
-    if (work > raw * 0.5) w.push(drew > work * 0.5 ? 'the game was busy drawing' : 'the game was busy working things out'); else w.push('not the game\'s own sums: the graphics chip, or the phone itself'); return w.join(', ');
+    if (work > raw * 0.5) w.push(drew > work * 0.5 ? 'the game was busy drawing' : 'the game was busy working things out'); else w.push(idle === null || idle > raw * 0.5 ? 'the page was held up between frames, by the browser or by handing things to the graphics chip' : 'the page was free: the graphics chip, or the phone itself'); return w.join(', ');
   }
   // The picture, very small, as shades of grey. Only right after a frame is drawn.
   #glance() { const [w, h] = SIGHT; this.eyes.drawImage(this.stage.renderer.domElement, 0, 0, w, h); const d = this.eyes.getImageData(0, 0, w, h).data, g = new Float32Array(w * h); for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; return g; }
   #frames(each) { // gives each frame to each(raw, work, drew) until it returns true
-    return new Promise((done, no) => { const { stage } = this; stage.watch = (raw, work) => { try { if (this.stopped || each(raw, work, this.drew ?? 0)) { stage.watch = null; done(); } } catch (e) { stage.watch = null; no(e); } this.drew = 0; }; });
+    return new Promise((done, no) => { const { stage } = this; stage.watch = (raw, work) => { try { if (this.stopped || each(raw, work, this.drew ?? 0)) { stage.watch = null; done(); } } catch (e) { stage.watch = null; no(e); } this.drew = 0; this.idle = null; const t = performance.now(); this.bell ??= new MessageChannel(); this.bell.port1.onmessage = e => { this.idle = performance.now() - e.data; }; this.bell.port2.postMessage(t); }; });
   }
 
   // ---------------------------------------------------------------- one stop
@@ -47,10 +48,10 @@ export class Tour {
     $('tour').classList.toggle('cover', !!s.cover); await rest(30);
     let t0 = performance.now();
     try { await bench.fair(async () => s.set()); } catch (e) { fault(`could not get there: ${e.message}`); s.end?.(); return row; } row.arrive = Math.round(performance.now() - t0);
-    let turned = 0; const seconds = s.seconds ?? 6.5, times = [], work = [], drew = [], spikes = []; let t = 0, lived = 0, skip = 3, was = this.#state(), tries = 0, since = 0, from = this.at(), begun = null, far = 0; const go = s.go ?? 'walk';
+    let turned = 0; const seconds = s.seconds ?? 6.5, times = [], work = [], drew = [], spikes = []; let t = 0, lived = 0, skip = 3, past = [this.#state()], tries = 0, since = 0, from = this.at(), begun = null, far = 0; const go = s.go ?? 'walk';
     await this.#frames((raw, w, d) => {
-      if (this.away) { this.away = false; skip = 3; } const now = this.#state(); if (skip-- > 0) { was = now; return false; } t += raw / 1000; lived += Math.min(0.05, raw / 1000); times.push(raw); work.push(w); drew.push(d);
-      if (raw > 34 && raw > 1.7 * median(times.slice(-60))) spikes.push({ at: r1(t), ms: Math.round(raw), work: Math.round(w), why: this.#why(was, now, raw, w, d) }); was = now;
+      if (this.away) { this.away = false; skip = 3; } const now = this.#state(); if (skip-- > 0) { past.length = 0; past.push(now); return false; } t += raw / 1000; lived += Math.min(0.05, raw / 1000); times.push(raw); work.push(w); drew.push(d);
+      if (raw > 34 && raw > 1.7 * median(times.slice(-60))) spikes.push({ at: r1(t), ms: Math.round(raw), work: Math.round(w), why: this.#why(past[0], now, raw, w, d, this.idle) }); past.push(now); if (past.length > 4) past.shift();
       const bad = this.at().every(Number.isFinite) ? this.wrong() : 'where the player is has stopped being a number'; if (bad) fault(bad); s.each?.(raw / 1000);
       if (turned < 6.28318 || go === 'stay') { const to = Math.min(6.28318, t / (go === 'stay' ? seconds : LOOK) * 6.28318); hands.turn(turned - to, 0.12 * Math.cos(t * 2.2) * raw / 1000, 1 / hands.speed); turned = to; } // once round, up and down a little
       else {

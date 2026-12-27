@@ -60,12 +60,13 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `rooms.js` | Caves and halls reached through a door in open ground. They are built when someone comes near |
 | `beasts.js` | Deer that graze, look up and are gone; wolves that keep level after dark |
 | `talk.js` | What somebody says when you stop beside them, all of it true of that world |
-| `fight.js` | Blows, being hurt, being knocked out and waking up later |
+| `fight.js` | Blows, being hurt, being knocked out and waking up later. `st.sword`: 0 bare hands, 1 a sword, 2 a flaming axe |
+| `flame.js` | A flame on something carried. It lights the land and the rooms about it in a game whose stage is made with `torch: true` |
 | `worn.js` | Stairs hollowed on one side, chipped doorways, walls taken apart for their stone |
 | `ways.js` | Packed ground and wheel ruts drawn in the sand |
 | `plants.js`, `trees.js`, `climbers.js`, `glsl-green.js` | Undergrowth, trees, ivy and roots, and how living ground is drawn |
-| `water.js`, `air.js`, `birds.js` | Rivers and falls; shafts of sun, pollen, rain; flocks |
-| `quality.js` | Gives up plants, shadows and clouds bit by bit when a phone falls behind |
+| `water.js`, `air.js`, `birds.js` | Rivers and falls; shafts of sun, pollen, rain, and thunderstorms where a game asks (`storms: true` for `Skies`, and a `Thunder`); flocks |
+| `quality.js` | Gives up plants, shadows and clouds bit by bit when a phone falls behind, and has them back within half a minute |
 | `prints.js`, `scatter.js` | Footprints; stones and tufts around the walker |
 | `walker.js`, `hands.js` | Walking; keys, mouse and thumbs. `hands.held('Space', 'jump', 'pad0')` asks for a key, a button or a gamepad alike |
 | `shell.js`, `shell.css` | Title, pause menu, hints, saving. `buttons: [['jump', 'Jump']]` puts thumb buttons on a touchscreen. `aside(sheet)` opens something that fills the screen, `{ el, start(), stop() }`, and the game waits |
