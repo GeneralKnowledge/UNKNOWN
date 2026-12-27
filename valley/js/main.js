@@ -73,7 +73,7 @@ function steer(dt, want) {
 }
 function walk(dt, want = shell.hands.want()) {
   const P = PACE[+st.first], deep = rooms.now ? 0 : Math.max(0, water(st.x, st.z) - st.y), slow = 1 - 0.62 * smooth(0.25, 1.1, deep); Object.assign(body, { walk: P.walk * slow, jog: P.jog * slow, stride: P.stride }); if (st.first) { body.grip = 9; one.yaw = st.yaw; } else want = steer(dt, want);
-  const x = st.x, z = st.z; st.walked += body.step(dt, want, { ground, around, onStep, onLand: v => v > 3 && sound.step('sand', 2.2), still: shell.hands.resting }); if (rooms.step()) return; if (!rooms.now && water(st.x, st.z) - sample(st.x, st.z) > 1.15 && water(st.x, st.z) - sample(st.x, st.z) > water(x, z) - sample(x, z) && body.ground && st.y < water(st.x, st.z) + 0.1) { st.x = x; st.z = z; body.vx *= 0.5; body.vz *= 0.5; } // too deep to go on
+  const x = st.x, y = st.y, z = st.z, stood = body.ground; st.walked += body.step(dt, want, { ground, around, onStep, onLand: v => v > 3 && sound.step('sand', 2.2), still: shell.hands.resting }); if (rooms.step()) return; const v = Math.hypot(body.vx, body.vz) || 1, ax = st.x + body.vx / v * 0.3, az = st.z + body.vz / v * 0.3, wet = rooms.now || !stood ? 0 : water(ax, az) - body.under(ax, az, y, ground, around(1)); if (wet > 1.15 && wet > water(x, z) - y) { if (!body.ground) { st.y = y; body.vy = 0; body.ground = true; } st.x = x; st.z = z; body.vx *= 0.5; body.vz *= 0.5; } // too deep to go on
 }
 function figure(dt) {
   const near = around(9), air = !body.ground, h = ground.h(st.x, st.z), onLand = !rooms.now && st.y < h + 0.12, slope = onLand ? [(ground.h(st.x + 0.5, st.z) - h) * 2, (ground.h(st.x, st.z + 0.5) - h) * 2] : [0, 0], w = U.uBreeze.value, blow = 1.5 + 6 * w.z * (0.5 + 0.5 * Math.sin(clock * 0.7));
