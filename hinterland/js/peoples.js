@@ -29,6 +29,7 @@ import { Steads, stead } from 'weald/js/steads.js';
 import { Things as Litter } from 'weald/js/things.js';
 import { where } from 'base/where.js';
 import { sample, water, linkWays } from './map.js';
+import { LAKE } from './lands.js';
 
 export const HISTORY = 130, DAY = 2100; // how long people have been going, in days, when one first comes to them; seconds in a day
 // Small things lie only well inside their own land, and never on the roads that join one to another.
@@ -60,7 +61,7 @@ export class Sands {
 const span = sites.find(q => q.id === 'bridge'), hw = half(span.z) + 9;
 export class Valley {
   constructor(g) {
-    this.g = g; const stage = this.stage = g.stage.part(), { st } = g, main = g.stage; this.name = 'verdure'; this.eye = stage.eye; this.world = null; this.looking = 0; this.waters = new Waters(stage); this.ruins = new Ruins(stage); this.homes = new Homes(stage); this.villages = villages;
+    this.g = g; const stage = this.stage = g.stage.part(), { st } = g, main = g.stage; this.name = 'verdure'; this.eye = stage.eye; this.world = null; this.looking = 0; this.waters = new Waters(stage); this.waters.w.disc(LAKE.x, LAKE.y, LAKE.z, LAKE.r + 44, undefined, 16); this.ruins = new Ruins(stage); this.homes = new Homes(stage); this.villages = villages;
     this.up = (x, z) => { let y = stage.clip.h(x, z); if (Math.abs(z - span.z) < 9 && Math.abs(x - span.x) < hw + 16) { const e = Math.abs(x - span.x); y = Math.max(y, span.y + (e < hw ? 1.1 + 3.6 * Math.cos(e / hw * 1.45) : (1.1 + 3.6 * Math.cos(1.45)) * (1 - (e - hw) / 16))); } return y; }; // the bridge counts as ground
     this.people = new People(stage, this.homes, { up: this.up, clear: (x, z) => Math.abs(x - river(z)) > half(z) + 3, posts: setting.roads.filter(r => r.crossing).map(r => { const q = r.gate, side = q[0] > river(q[1]) ? 1 : -1; return { world: () => this.world, road: r.id, at: i => ({ x: q[0] + side * (2.5 + 1.4 * i), z: q[1] + (i % 2 ? -2.4 : 2.6), yaw: side * -Math.PI / 2 + i * 0.5 }) }; }) }, { day: DAY });
     this.ledges = []; this.birds = new Birds(stage, { max: TOUCH ? 130 : 220, ground: (x, z) => Math.max(stage.clip.h(x, z), water(x, z)), perches: (x, z, r, n) => { const near = this.ledges.filter(p => Math.hypot(p.x - x, p.z - z) < r * 1.6); if (near.length > 3 && Math.random() < 0.7) return Array.from({ length: n }, () => near[Math.floor(Math.random() * near.length)]); return g.grove.tops(x, z, r, n); }, call: call(g) });
@@ -72,7 +73,7 @@ export class Valley {
   // Its people were here long before the others are looked at, so their days are counted from further back.
   get ready() { return this.world.s.hour >= Math.floor(this.g.date() * 24); }
   tend(dt, all) {
-    const day = this.g.date(), { world } = this; world.toward = [this.g.st.x, this.g.st.z]; world.advance(all || this.ready ? day : Math.min(day, world.s.hour / 24 + 4)); if (!this.ready) return; if ((this.looking -= dt) <= 0 || all) { this.looking = 1; if (this.homes.ground() && all !== 'soft') this.g.redraw(villages); this.homes.tend(this.g.st, all); } if (!this.rooms.now) this.ruins.tend(this.g.st, all);
+    const day = this.g.date(), { world } = this; world.toward = [this.g.st.x, this.g.st.z]; world.advance(all || this.ready ? day : Math.min(day, world.s.hour / 24 + 4)); if (!this.ready) return; if ((this.looking -= dt) <= 0 || all) { this.looking = 1; if (this.homes.ground() && all !== 'soft') this.g.redraw(villages, all); this.homes.tend(this.g.st, all); } if (!this.rooms.now) this.ruins.tend(this.g.st, all);
   }
   around(x, z, r) { if (this.rooms.now) return this.rooms.now.things; return this.ruins.around(x, z, r).concat(this.homes.around(x, z, r), this.hidden.filter(e => Math.hypot(e.d.x - x, e.d.z - z) < e.r + r)); }
   update(dt, { day, playing, rate, mist, v, calm }) {
@@ -115,7 +116,7 @@ export class Forest {
     const { eye, lie, mist } = this; lie.x = eye.x; lie.z = eye.z; mist.list.length = 0; const C = 34, ci = Math.floor(eye.x / C), cj = Math.floor(eye.z / C), l = []; for (let i = ci - 7; i <= ci + 7; i++) for (let j = cj - 7; j <= cj + 7; j++) { const x = (i + hash(i, j, 954)) * C, z = (j + hash(i, j, 955)) * C, b = brook(x, z), low = b.d < 26 ? 1 : hash(i, j, 956) < 0.14 && this.g.forested(x, z) ? 0.7 : 0; if (low) l.push({ x, z, low, y: sample(x, z) + 1.4, w: 15 + 14 * hash(i, j, 957), h: 2.6 + 2 * hash(i, j, 958), seed: hash(i, j, 959), thick: 0, far: 230 }); } mist.add(...l);
   }
   tend(dt, all) {
-    const { eye, homes, g } = this; this.realms.tend(g.st, eye, all); if ((this.looking -= dt) <= 0 || all) { this.looking = 0.5; if (homes.ground()) g.redraw(homes.list.filter(h => Math.hypot(h.x - eye.x, h.z - eye.z) < 700)); homes.tend(eye, all, 1100); this.#follow(); if (Math.hypot(this.lie.x - eye.x, this.lie.z - eye.z) > 60 || all) this.#fog(); }
+    const { eye, homes, g } = this; this.realms.tend(g.st, eye, all); if ((this.looking -= dt) <= 0 || all) { this.looking = 0.5; if (homes.ground()) g.redraw(homes.list.filter(h => Math.hypot(h.x - eye.x, h.z - eye.z) < 700), all); homes.tend(eye, all, 1100); this.#follow(); if (Math.hypot(this.lie.x - eye.x, this.lie.z - eye.z) > 60 || all) this.#fog(); }
     homes.old(all); this.brooks.tend(all); this.things.update(all);
   }
   around(x, z, r) { return this.things.around(x, z, r).concat(this.homes.around(x, z, r)); }

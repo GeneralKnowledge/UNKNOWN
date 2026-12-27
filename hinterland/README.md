@@ -8,7 +8,7 @@ the desert with towns (Ashlar) and the old empty desert (Erg). It is those four 
 
 The mountains and the valley are in the north. Its river runs out into a lake, and there the roads part: west into the forest,
 south-east to the towns, north-east to where the old desert has covered the road. Beyond that the map goes on for ever in lands of
-12.8 km, each one of the three that have no end. Borders are about 700 m wide: the trees thin out, then the sand comes through.
+about 12.8 km, pulled out of shape by `bend()` in `js/lands.js`, each one of the three that have no end. Borders are about 700 m wide: the trees thin out, then the sand comes through.
 
 ## How it is put together
 
@@ -20,7 +20,9 @@ south-east to the towns, north-east to where the old desert has covered the road
 - `js/air.js` is one sky: desert weather over sand, rain and mist over woods, haze, dust and light somewhere between at a border.
 - `js/old-desert.js` and `js/peoples.js` are what each game's own `main.js` does to keep its land going. Each is a `stage.part()`, switched
   off whole when nobody is near enough to see it.
-- `js/main.js` is what they share: the one traveller, fights, taking things, the day, the sound, the menu and the save.
+- `js/atlas.js` is what the map (`base/chart.js`) shows and which names stand over places from the air. Hidden places are left out on purpose.
+  Everything else is shown for now; later it is meant to be found by going there.
+- `js/main.js` is what they share: the one traveller, fights, taking things, the day, the sound, the menu and the save, and flying (`soar`, `land`, `foothold`).
 
 ## Rules
 
@@ -31,7 +33,10 @@ south-east to the towns, north-east to where the old desert has covered the road
 - What makes the old desert strange counts only time and distance spent in it.
 - Speed: nothing of a land may be worked out while its part is off.
 
+- From higher than `LOW` no towns, people or woods are looked after, only the ground.
+
 ## Checks
 
 `node hinterland/tools/map.mjs [picture.ppm]` draws the map from above and checks that the four lands agree about every height.
 `node hinterland/tools/walk.mjs [names]` walks every road and border, goes through the hidden rooms, waits for a fight, saves and loads.
+`node hinterland/tools/fly.mjs [names]` flies, lands in hard places, uses the map with a finger, and leaves in mid-air.

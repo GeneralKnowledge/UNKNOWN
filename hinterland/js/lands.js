@@ -1,6 +1,6 @@
 // Which land lies where. The four games' own country is laid on one map: the mountains and their valley in the north, a lake where the
 // river comes out, forest to the west, the desert people live in to the south-east, and the old empty one to the north-east. Further off
-// the map goes on for ever in lands of 12.8 km, each one of the three that have no end.
+// the map goes on for ever in lands of about 12.8 km, each one of the three that have no end.
 // This file comes before any of the four is loaded, because it tells them where they are.
 import { where } from 'base/where.js';
 import { hash, noise, smooth, lerp } from 'base/random.js';
@@ -15,12 +15,16 @@ function land(i, j) { // which one a land is
   if (i === 0 && j === 0) return ASHLAR; if (i === 0 && j === -1) return ERG; if (i === -1 && (j === 0 || j === -1)) return WEALD;
   const k = hash(i, j, 700); return k < 0.40 ? WEALD : k < 0.72 ? ASHLAR : ERG;
 }
+// Away from where the game begins the squares are pulled out of shape, by up to some four kilometres, so that from high up nobody sees
+// squares. In the middle, where places and roads were put by hand, nothing is moved. bend() leaves in U and V where a place counts as being.
+const bent = { U: 0, V: 0 };
+export function bend(x, z) { const k = smooth(6500, 14500, Math.hypot(x - 3000, z - 1000)); bent.U = x; bent.V = z; if (k > 0) { bent.U += k * (3600 * noise(x / 14000, z / 14000, 706) + 700 * noise(x / 4100, z / 4100, 707)); bent.V += k * (3600 * noise(x / 14000, z / 14000, 708) + 700 * noise(x / 4100, z / 4100, 709)); } return bent; }
 // How much of each land there is at a place, adding up to 1. wide: borders this much wider, for what reaches further than the ground does.
 function weigh(W, x, z, wide) {
-  W[0] = W[1] = W[2] = W[3] = 0; const w = HALF + wide, R = w + STRAY * 1.3, i = Math.round(x / LAND), j = Math.round(z / LAND), nx = Math.abs(x - i * LAND) < R, nz = Math.abs(z - j * LAND) < R, line = x > -R && x < LAND + R && Math.abs(z - LINE) < R, v = Math.abs(x) < 4600 + wide && z < 3500 + wide && z > -7600 - wide;
-  let X = x, Z = z; if (nx || nz || line || v) { X += STRAY * noise(x / 900, z / 900, 701) + 0.3 * STRAY * noise(x / 210, z / 210, 702); Z += STRAY * noise(x / 900, z / 900, 703) + 0.3 * STRAY * noise(x / 210, z / 210, 704); }
+  W[0] = W[1] = W[2] = W[3] = 0; const w = HALF + wide, R = w + STRAY * 1.3, { U, V } = bend(x, z), i = Math.round(U / LAND), j = Math.round(V / LAND), nx = Math.abs(U - i * LAND) < R, nz = Math.abs(V - j * LAND) < R, line = U > -R && U < LAND + R && Math.abs(V - LINE) < R, v = Math.abs(x) < 4600 + wide && z < 3500 + wide && z > -7600 - wide;
+  let X = U, Z = V; if (nx || nz || line || v) { X += STRAY * noise(x / 900, z / 900, 701) + 0.3 * STRAY * noise(x / 210, z / 210, 702); Z += STRAY * noise(x / 900, z / 900, 703) + 0.3 * STRAY * noise(x / 210, z / 210, 704); }
   const add = (a, b, k) => { if (k <= 0) return; const q = land(a, b); if (a === 0 && b === 0) { const s = step(Z - LINE, w); W[ERG] += k * (1 - s); W[ASHLAR] += k * s; } else W[q] += k; };
-  const a = nx ? step(X - i * LAND, w) : x > i * LAND ? 1 : 0, b = nz ? step(Z - j * LAND, w) : z > j * LAND ? 1 : 0; add(i - 1, j - 1, (1 - a) * (1 - b)); add(i, j - 1, a * (1 - b)); add(i - 1, j, (1 - a) * b); add(i, j, a * b);
+  const a = nx ? step(X - i * LAND, w) : U > i * LAND ? 1 : 0, b = nz ? step(Z - j * LAND, w) : V > j * LAND ? 1 : 0; add(i - 1, j - 1, (1 - a) * (1 - b)); add(i, j - 1, a * (1 - b)); add(i - 1, j, (1 - a) * b); add(i, j, a * b);
   if (v) { // the mountains
     const s = smooth(900, 1700, Z), d = Math.abs(X - middle(z)) + 620 * noise(z / 2100, x > 0 ? 3 : 9, 705) * (1 - s), k = (1 - smooth(lerp(1900, 640, s) - wide * 0.3, lerp(3600, 1330, s) + wide, d)) * (1 - smooth(2470 - wide * 0.3, 3090 + wide, Z)) * smooth(-7200 - wide, -5400 + wide * 0.3, Z);
     if (k > 0) { for (let q = 0; q < 4; q++) W[q] *= 1 - k; W[VERDURE] += k; }
