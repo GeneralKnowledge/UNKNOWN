@@ -252,8 +252,14 @@ class Climate:
 
     @staticmethod
     def _held_in(state, co2):
-        """W/m2 besides sunlight. Heat from inside counts only where hydrogen lets out so little that it matters."""
-        return state.forced + methane_warming(state.methane, co2) + (state.heat_flux if airs.rich(state) else 0.0)
+        """W/m2 besides sunlight."""
+        return state.forced + methane_warming(state.methane, co2) + Climate._from_below(state)
+
+    @staticmethod
+    def _from_below(state):
+        """Heat from inside, W/m2. It counts where hydrogen lets out little, and on moons that are kneaded hard. Earth's 0.09 is lost in
+        the clouds, which are matched to Earth."""
+        return state.heat_flux if airs.rich(state) or state.heat_flux > 1.0 else 0.0
 
     def _settle(self, state, co2):
         # Only as much CO2 stays in the air as the coldest place can hold.
@@ -268,14 +274,14 @@ class Climate:
         return vapour_pressure("carbon_dioxide", min(state.band_temperatures)) / 1e5
 
     def _boils(self, state):
-        """A hot, CO2-rich planet cools again as rock takes up the gas. It boils for good only if sunlight alone would
-        do it. Three-dimensional models find that CO2 hardly moves that limit."""
+        """A hot, CO2-rich planet cools again as rock takes up the gas. It boils for good only if sunlight, with the heat
+        from inside, would do it alone. Three-dimensional models find that CO2 hardly moves that limit."""
         if state.surface_temperature >= STEAM:
             return True
         lit = self._sunlight(state) / 4 * self.share
         scatter = self._scatter(state, CO2_EARTH)
         return balance(np.full(BANDS, 300.0), lit, self._land(state), CO2_EARTH, scatter, self.spreading, THIN,
-                       THICK, 0.0, self._shine(state)).mean() > RUNAWAY
+                       THICK, 0.0 if airs.rich(state) else self._from_below(state), self._shine(state)).mean() > RUNAWAY
 
     def _haze(self, co2, blue=1.0, state=None):
         """Share of light that the air itself scatters: about 6% for Earth's column. CO2 scatters more than nitrogen

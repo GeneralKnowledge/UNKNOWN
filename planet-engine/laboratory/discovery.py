@@ -82,7 +82,8 @@ def size_text(metres):
             return f"{float(f'{metres / unit:.2g}'):g} {name}"
     if metres >= 1e-4:
         return f"{float(f'{metres / 1e-3:.2g}'):g} mm"
-    return f"{float(f'{metres / 1e-6:.2g}'):g} thousandths of a mm"
+    count = f"{float(f'{metres / 1e-6:.2g}'):g}"
+    return f"{count} thousandth{'' if count == '1' else 's'} of a mm"
 
 
 def profiles(digests):

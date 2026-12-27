@@ -149,3 +149,15 @@ def test_plants_cannot_bury_more_carbon_than_the_air_holds():
     Simulation(planets.build(plan, 7)).run(samples=10, watch=lambda state, news: seen.append((state.co2, state.surface_temperature)))
     assert min(co2 for co2, _ in seen) > 5e-5
     assert max(abs(b[1] - a[1]) for a, b in zip(seen, seen[1:])) < 8
+
+
+def test_a_moon_kneaded_as_hard_as_it_is_lit_cannot_freeze():
+    """Heat from below leaves through the surface like any other. 250 W/m2 of it alone keep a black ball at 258 K."""
+    plan = yaml.safe_load((Path(__file__).parents[1] / "worlds" / "earth.yaml").read_text())["planet"]
+    module = climate.Climate(planets.build(plan, 1))
+    state = Simulation(planets.build({**plan, "simulation": {**plan["simulation"], "duration_years": 1e6}}, 1)).run(samples=2).final
+    state.co2, state.band_temperatures = climate.CO2_EARTH, [220.0] * climate.BANDS
+    state.heat_flux = 0.1
+    cold = module._settle(state, state.co2).mean()
+    state.heat_flux = 250.0
+    assert cold < 240 and module._settle(state, state.co2).mean() > 280

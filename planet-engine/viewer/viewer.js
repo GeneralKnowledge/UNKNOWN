@@ -302,7 +302,7 @@ async function start(place, mine = null, from = null) {
     $('lede').textContent = lede();
     life.show(world);
     for (const b of $('runs').children) b.setAttribute('aria-pressed', Number(b.dataset.seed) === world.seed);
-    $('history').replaceChildren(...world.events.map(([t, , text]) => {
+    $('history').replaceChildren(...gathered(world.events).map(([t, , text]) => {
       const li = el('li'), b = el('button');
       b.dataset.t = t;
       b.append(el('span', age(t)), el('span', text));
@@ -311,6 +311,15 @@ async function start(place, mine = null, from = null) {
       return li;
     }));
     drawColumn();
+  }
+
+  // A planet can freeze and thaw hundreds of times. The list tells the first three times, then how often and until when.
+  function gathered(events) {
+    const swing = (e) => e[1] === 'snowball' || e[1] === 'snowball ends', freezes = events.filter((e) => e[1] === 'snowball');
+    if (freezes.length <= 8) return events;
+    const from = freezes[3][0], rest = events.filter((e) => swing(e) && e[0] >= from), last = rest.at(-1);
+    const told = [from, 'snowball', `It freezes over ${freezes.length - 3} more times, until ${age(last[0])}, and ${last[1] === 'snowball' ? 'stays frozen after the last' : 'thaws after the last'}`];
+    return events.flatMap((e) => !swing(e) || e[0] < from ? [e] : e === rest[0] ? [told] : []);
   }
 
   function stop(told) { if (told !== true) life.stop(); cancelAnimationFrame(playing); playing = 0; $('play').textContent = 'Play'; }

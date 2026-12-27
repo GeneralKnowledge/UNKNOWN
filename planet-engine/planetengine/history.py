@@ -3,6 +3,7 @@
 from .constants import MYR
 from .life import ecology
 from .life.genome import MAX_REACTIONS, body, light_text, reaction_text
+from .modules.surface import vapour_pressure
 
 
 def _km(metres):
@@ -210,7 +211,8 @@ class Historian:
         if new.freezes > old.freezes:
             out.append(("snowball", f"Ice spreads {'over the day side' if facing else 'to the equator'} and covers the whole planet, {warmth}"))
         if old.ice_cover >= 0.999 > new.ice_cover:
-            out.append(("snowball ends", f"Volcanic carbon dioxide has built up to {new.co2:.2g} bar and the ice melts, "
+            aloft = min(new.co2, vapour_pressure("carbon_dioxide", min(new.band_temperatures)) / 1e5)      # the rest lies as frost
+            out.append(("snowball ends", f"Volcanic carbon dioxide in the air has reached {aloft:.2g} bar and the ice melts, "
                                          f"{warmth}"))
         if new.openings > 0 and new.ice_cover >= 0.999:
             once("openings", f"Volcanoes under the ice keep holes in it open. Sunlight reaches the water in about one part "
