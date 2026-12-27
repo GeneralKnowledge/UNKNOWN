@@ -10,7 +10,7 @@ import yaml
 from planetengine import planet as planets
 from planetengine.constants import EARTH_AGE, YEAR
 from planetengine.engine import Simulation, load_checkpoint, save
-from planetengine.modules.interior import radiogenic_per_kg
+from planetengine.modules.interior import Interior, radiogenic_per_kg
 from planetengine.modules.surface import vapour_pressure
 from planetengine.modules.water import melting_point
 
@@ -190,3 +190,16 @@ def test_life_that_is_given_takes_hold_at_once():
     given = spec("earth")
     given["planet"]["biology"]["initial_life"], given["planet"]["simulation"]["duration_years"] = True, 1e6
     assert Simulation(planets.build(given, 1)).run(samples=10).final.lineages
+
+
+@pytest.mark.parametrize("plates", ["high", "none"])
+def test_a_surface_hotter_than_the_mantle_lets_no_heat_through(plates):
+    """A small planet under steam cools inside until the glowing surface is the hotter of the two. That once crashed the engine."""
+    plan = spec("earth-interior")
+    plan["planet"]["interior"]["tectonic_activity"] = plates
+    world = planets.build(plan, 1)
+    state = Simulation(world).run(samples=2).final
+    interior = Interior(world)
+    state.ocean_temperature, state.surface_temperature = 0.0, state.mantle_temperature + 50.0
+    interior.step(state, 1e5 * YEAR)
+    assert state.interior_power == 0 and state.melt_rate == 0

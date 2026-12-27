@@ -124,12 +124,15 @@ class Interior:
             state.interior_power = p.constant_heat_flux * p.area
             return
         surface = state.ocean_temperature or state.surface_temperature or 250.0
+        # Under a steam sky the surface can become as hot as the rock below. Then hardly any heat gets out, and none goes back in.
+        easy = min(1.0, max(0.0, state.mantle_temperature - surface) / 100.0)
+        surface = min(surface, state.mantle_temperature - 1.0)
         shell, shell_depth, shell_melt, shell_passing = self._shell(state, surface)
         plate, plate_depth, plate_melt, plate_passing = self._plates(state, surface)
         w = p.plates
-        flux = shell ** (1 - w) * plate**w
+        flux = easy * shell ** (1 - w) * plate**w
         state.lithosphere = shell_depth ** (1 - w) * plate_depth**w
-        melt = shell_melt * (1 - w) + plate_melt * w
+        melt = easy * (shell_melt * (1 - w) + plate_melt * w)
         state.melt_rate = melt * p.area
         state.mantle_melting = (shell_passing * (1 - w) + plate_passing * w) * p.area
         # Magma carries its own heat out as it freezes and cools at the surface.
