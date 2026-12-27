@@ -269,6 +269,7 @@ export class World {
   }
   #arrive(c) {
     const { s } = this, q = s.places[c.to], who = c.who.map(i => s.people[i]); if (c.to !== this.set.mouth && q) { this.#hear(c.to, c.fromFar ?? c.from); if (c.homeward && c.saw) q.know[c.saw.id] = c.saw.know; if (q.folk) { for (const i of c.news) if (this.event(+i)) q.heard[i] ??= this.day; } c.news = Object.keys(q.heard); } if (q?.sick && this.#r() < 0.5) c.ill = q.why.sick; if (c.ill && c.homeward && s.places[c.from] && !s.places[c.from].sick && !(s.places[c.from].safe > this.day)) { s.places[c.from].sick = 12; s.places[c.from].why.sick = this.#log('sickness', { place: c.from, brought: true }, [c.ill], 2); c.ill = null; }
+    if (c.homeward && c.from === this.set.mouth) { for (const p of who) { p.home = null; p.gone = this.day; p.away = null; } s.parties = s.parties.filter(o => o !== c); return; } // newcomers who thought better of it: nobody settles at the edge of the map
     if (c.homeward) { if (q) { for (const g of WORTH) q.stock[g] += c.load[g] ?? 0; q.coin += c.coin; if (!q.folk) { q.folk = c.folk; q.left = null; } if (c.kind === 'trade') { q.why.lastTrade = this.day; who[0].esteem += 0.02; } } return this.#home(c); }
     const again = c.wait === -1; switch (c.kind) {
       case 'trade': this.#deal(c); c.wait = 4; return this.#back(c);
