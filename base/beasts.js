@@ -1,0 +1,60 @@
+// Animals on four legs that mind their own business: deer that graze, look up and are gone; wolves that keep level with a walker
+// after dark and never come closer. Each is a body, a head on a neck and four legs, drawn all together.
+import * as THREE from './vendor/three.module.min.js';
+import { all, skin, capsule as cap, egg } from './forms.js';
+import { hash } from './random.js';
+
+const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853), DYE = 10;
+// tall: height at the hip; long: half the body. The head hangs from `neck`, the legs from hip and shoulder.
+const KINDS = {
+  deer: { tall: 0.98, long: 0.5, wide: 0.2, coat: DYE + 11, under: DYE + 5, neck: [0, 1.12, -0.52], up: 0.1, down: 1.75, walk: 0.9, run: 9.5, legs: [0.15, 0.42, 0.44],
+    head: k => [cap([0, 0, 0.02], [0, 0.5, -0.2], 0.12, 0.075), cap([0, 0.52, -0.2], [0, 0.42, -0.50], 0.085, 0.045), cap([-0.05, 0.58, -0.17], [-0.17, 0.66, -0.12], 0.03, 0.02), cap([0.05, 0.58, -0.17], [0.17, 0.66, -0.12], 0.03, 0.02), ...k ? [-1, 1].flatMap(s => [cap([s * 0.04, 0.6, -0.2], [s * 0.2, 0.86, -0.06], 0.02, 0.016), cap([s * 0.2, 0.86, -0.06], [s * 0.26, 1.14, -0.2], 0.018, 0.012), cap([s * 0.12, 0.74, -0.12], [s * 0.15, 0.86, -0.3], 0.016, 0.01), cap([s * 0.21, 0.9, -0.07], [s * 0.36, 1.06, -0.02], 0.016, 0.01), cap([s * 0.23, 1.0, -0.13], [s * 0.15, 1.16, -0.1], 0.014, 0.01)]) : []],
+    tail: [cap([0, 1.12, 0.56], [0, 0.98, 0.64], 0.05, 0.03)] },
+  wolf: { tall: 0.66, long: 0.42, wide: 0.15, coat: DYE + 1, under: DYE + 8, neck: [0, 0.74, -0.44], up: 0.75, down: 1.2, walk: 1.3, run: 8, legs: [0.11, 0.36, 0.34],
+    head: () => [cap([0, 0, 0.05], [0, 0.26, -0.12], 0.13, 0.1), egg([0, 0.29, -0.17], [0.1, 0.09, 0.12]), cap([0, 0.27, -0.24], [0, 0.23, -0.4], 0.055, 0.034), cap([-0.05, 0.36, -0.12], [-0.075, 0.46, -0.1], 0.032, 0.01), cap([0.05, 0.36, -0.12], [0.075, 0.46, -0.1], 0.032, 0.01)],
+    tail: [cap([0, 0.7, 0.46], [0, 0.42, 0.72], 0.06, 0.035)] },
+};
+export class Beasts {
+  // land: { h(x, z), trunks(x, z, r): [{ x, z }], dark(): 0..1 how dark it is, home(i, j): whether a herd may live in that square of 420 m }
+  constructor(stage, mat, land) {
+    this.stage = stage; this.land = land; this.herds = new Map(); this.pack = null; this.packIn = 40; this.at = { x: 0, y: 0, z: 0 }; this.sets = {};
+    for (const [name, K] of Object.entries(KINDS)) {
+      const { tall: h, long: l, wide: w } = K, coat = ([, y], n) => ({ mat: n[1] < -0.55 ? K.under : K.coat, u: 0.3, v: y }), geo = (parts, cell) => all(skin({ parts, cell, melt: 0.09, most: 0.02, mark: coat, seed: 0.4 })).geometry;
+      const body = geo([egg([0, h + 0.1, -l * 0.62], [w * 1.08, 0.25 * h + 0.03, l * 0.55]), egg([0, h + 0.1, 0], [w, 0.23 * h, l * 0.9]), egg([0, h + 0.12, l * 0.7], [w * 1.05, 0.24 * h, l * 0.5]), ...K.tail], 0.055), leg = geo([cap([0, 0.05, 0], [0, -h * 0.42, 0.03], 0.085 * h + 0.01, 0.045 * h), cap([0, -h * 0.42, 0.03], [0, -h * 0.93, -0.02], 0.036 * h + 0.004, 0.028 * h), cap([0, -h * 0.93, -0.02], [0, -h * 0.98, -0.06], 0.036 * h, 0.03 * h)], 0.035);
+      const set = (g, n) => { const m = new THREE.InstancedMesh(g, mat, n); m.count = 0; m.visible = false; m.frustumCulled = false; m.renderOrder = 1; stage.put(m, this.at); return m; };
+      this.sets[name] = { K, body: set(body, 24), leg: set(leg, 96), heads: [set(geo(K.head(false), 0.032), 24), name === 'deer' ? set(geo(K.head(true), 0.024), 8) : null] };
+    }
+    this.m = new THREE.Matrix4(); this.b = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.p = new THREE.Vector3(); this.s = new THREE.Vector3(1, 1, 1);
+  }
+  #beast(kind, x, z, k) { return { kind, x, z, y: this.land.h(x, z), yaw: k * 6.28, v: 0, step: k * 9, low: 0.5, size: 0.86 + 0.24 * k, stag: kind === 'deer' && k > 0.8, goal: null, wait: 6 * k, seed: k, bank: 0 }; }
+  // who: the walker { x, z }, and how fast it goes.
+  update(dt, who, speed) {
+    const { land, herds } = this, C = 420, ci = Math.floor(who.x / C), cj = Math.floor(who.z / C); dt = Math.min(dt, 0.1);
+    if (this.ci !== ci || this.cj !== cj) { this.ci = ci; this.cj = cj; for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const k = i + ',' + j; if (herds.has(k) || !land.home(i, j)) continue; const x = (i + 0.2 + 0.6 * hash(i, j, 921)) * C, z = (j + 0.2 + 0.6 * hash(i, j, 922)) * C, n = 3 + Math.floor(5 * hash(i, j, 923)); herds.set(k, { i, j, x, z, mood: 'graze', t: 0, list: Array.from({ length: n }, (_, q) => this.#beast('deer', x + 14 * (hash(q, i, 924 + j) - 0.5), z + 14 * (hash(q, j, 925 + i) - 0.5), hash(q, i * 31 + j, 926))) }); } for (const [k, h] of herds) if (Math.abs(h.i - ci) > 2 || Math.abs(h.j - cj) > 2) herds.delete(k); }
+    const out = []; for (const h of herds.values()) { let near = 1e9; for (const b of h.list) near = Math.min(near, Math.hypot(b.x - who.x, b.z - who.z)); h.near = near; if (near > 330) continue;
+      h.t -= dt; if (h.mood === 'graze' && near < (speed > 3 ? 62 : speed > 0.5 ? 44 : 20)) { h.mood = 'look'; h.t = 1.4 + 2.2 * Math.random(); } else if (h.mood === 'look' && (h.t < 0 && near < 40 || near < 15)) { h.mood = 'flee'; h.t = 7; h.way = Math.atan2(who.x - h.list[0].x, who.z - h.list[0].z) + (Math.random() - 0.5) * 0.9; } else if (h.mood === 'look' && h.t < -5) h.mood = 'graze'; else if (h.mood === 'flee' && h.t < 0 && near > 95) { h.mood = 'graze'; h.x = h.list[0].x; h.z = h.list[0].z; for (const b of h.list) b.goal = null; }
+      for (const b of h.list) { const K = KINDS.deer; let v = 0, to = b.yaw, low = 1;
+        if (h.mood === 'flee') { v = K.run * (0.85 + 0.3 * b.seed); to = h.way + (b.seed - 0.5) * 0.7; low = 0; } else if (h.mood === 'look') { low = 0; to = b.yaw + Math.max(-1, Math.min(1, wrap(Math.atan2(b.x - who.x, b.z - who.z) - b.yaw))) * 0.3; } else { if ((b.wait -= dt) < 0) { b.goal = b.goal ? null : [h.x + 22 * (Math.random() - 0.5), h.z + 22 * (Math.random() - 0.5)]; b.wait = b.goal ? 9 : 5 + 14 * Math.random(); } if (b.goal) { const dx = b.x - b.goal[0], dz = b.z - b.goal[1]; if (Math.hypot(dx, dz) > 1) { v = K.walk; to = Math.atan2(dx, dz); low = 0.75; } else { b.goal = null; b.wait = 8; } } }
+        this.#move(b, dt, v, to, low); if (near < 260) out.push(b); } }
+    this.#wolves(dt, who, out); this.#draw(out); this.shown = out;
+  }
+  // Three or four of them, after dark, some way off to one side. They stop when one stops, and look.
+  #wolves(dt, who, out) {
+    const dark = this.land.dark(); if (!this.pack) { if (dark > 0.7 && (this.packIn -= dt) < 0) { const a = Math.random() * 6.283; this.pack = { side: Math.random() < 0.5 ? 1 : -1, list: Array.from({ length: 3 + Math.floor(2 * Math.random()) }, (_, i) => this.#beast('wolf', who.x + Math.sin(a) * (85 + 5 * i), who.z + Math.cos(a) * (85 + 5 * i), Math.random())) }; } return; }
+    let gone = true; this.pack.list.forEach((b, i) => { const dx = b.x - who.x, dz = b.z - who.z, d = Math.hypot(dx, dz) || 1, a = Math.atan2(dx, dz), want = dark > 0.5 ? 36 + 9 * i : 400, face = Math.atan2(dx, dz); let v = 0, to = face;
+      if (d < want - 7) { to = face + Math.PI + 0.4; v = d < want - 16 ? 6.5 : 2.2; } else if (d > want + 9) { to = face; v = d > want + 25 ? 5.5 : 1.8; } else if ((b.wait -= dt) < 0) { b.wait = 5 + 9 * Math.random(); b.stroll = !b.stroll; } if (!v && b.stroll) { to = a + this.pack.side * 1.57; v = 1.3; }
+      this.#move(b, dt, v, to, v ? 0.35 : 0); if (d < 260) gone = false; out.push(b); }); if (gone) { this.pack = null; this.packIn = 120 + 200 * Math.random(); }
+  }
+  #move(b, dt, v, to, low) {
+    const { land } = this; if (v > 0.1) { if ((b.see = (b.see ?? 0) - dt) < 0) { b.see = 0.15; let turn = 0; for (const t of land.trunks(b.x - Math.sin(b.yaw) * 3, b.z - Math.cos(b.yaw) * 3, v > 3 ? 4.5 : 1.8)) { const a = wrap(Math.atan2(b.x - t.x, b.z - t.z) - b.yaw); if (Math.abs(a) < 1.3) turn -= Math.sign(a || 1) * (1.3 - Math.abs(a)) * 0.9; } b.turn = Math.max(-1.2, Math.min(1.2, turn)); } to += b.turn ?? 0; }
+    const off = wrap(to - b.yaw); b.yaw += off * (1 - Math.exp(-dt * (v > 3 ? 4 : 2))); b.bank += ((v > 3 ? -off * 0.25 : 0) - b.bank) * (1 - Math.exp(-dt * 4)); b.v += (v - b.v) * (1 - Math.exp(-dt * (v > b.v ? 2.6 : 2))); b.x -= Math.sin(b.yaw) * b.v * dt; b.z -= Math.cos(b.yaw) * b.v * dt; b.y += (land.h(b.x, b.z) - b.y) * (1 - Math.exp(-dt * 14)); b.low += (low - b.low) * (1 - Math.exp(-dt * (low < b.low ? 5 : 1.6))); b.step += dt * (b.v < 3 ? b.v * 4.2 : 11 + b.v * 0.4);
+  }
+  #draw(list) {
+    const { at, m, b: B, q, e, p, s } = this, n = {}; at.x = Math.round(this.stage.eye.x); at.y = Math.round(this.stage.eye.y); at.z = Math.round(this.stage.eye.z); for (const k in this.sets) n[k] = [0, 0, 0];
+    for (const o of list) { const S = this.sets[o.kind], { K } = S, c = n[o.kind]; if (c[0] >= 24) continue; const run = Math.min(1, Math.max(0, (o.v - 2.6) / 3)), t = o.step, g = 0.6, sl = Math.atan2(this.land.h(o.x - Math.sin(o.yaw) * g, o.z - Math.cos(o.yaw) * g) - this.land.h(o.x + Math.sin(o.yaw) * g, o.z + Math.cos(o.yaw) * g), 2 * g), hop = run * Math.max(0, Math.sin(t)) * 0.32;
+      B.compose(p.set(o.x - at.x, o.y - at.y + hop, o.z - at.z), q.setFromEuler(e.set(sl * 0.9 + run * 0.16 * Math.cos(t), o.yaw, o.bank)), s.setScalar(o.size)); S.body.setMatrixAt(c[0]++, B);
+      const antlers = o.stag && S.heads[1] && c[2] < 8, H = S.heads[+antlers], nod = K.up + (K.down - K.up) * o.low + (o.low > 0.6 ? 0.05 * Math.sin(t * 0.6 + performance.now() / 260 + o.seed * 9) : 0) + run * 0.35; m.compose(p.set(...K.neck), q.setFromEuler(e.set(-nod, 0, 0)), s.setScalar(1)); m.premultiply(B); H.setMatrixAt(antlers ? c[2]++ : c[1]++, m);
+      const [w, f, r] = K.legs, amp = Math.min(0.55, o.v * 0.3) * (1 - run) + run * 0.85; for (let i = 0; i < 4; i++) { const front = i < 2, side = i % 2 ? 1 : -1, ph = run ? (front ? 0 : 2.5) + side * 0.25 : front === (side > 0) ? 0 : Math.PI; m.compose(p.set(side * w, K.tall, front ? -f : r), q.setFromEuler(e.set(amp * Math.sin(t + ph), 0, 0)), s.setScalar(1)); m.premultiply(B); S.leg.setMatrixAt((c[0] - 1) * 4 + i, m); } }
+    for (const k in this.sets) { const S = this.sets[k], c = n[k]; for (const [M, v] of [[S.body, c[0]], [S.leg, c[0] * 4], [S.heads[0], c[1]], [S.heads[1], c[2]]]) if (M) { M.count = v; M.visible = v > 0; if (v) M.instanceMatrix.needsUpdate = true; } }
+  }
+}
