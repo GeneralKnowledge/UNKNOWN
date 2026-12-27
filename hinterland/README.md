@@ -17,7 +17,7 @@ about 12.8 km, pulled out of shape by `bend()` in `js/lands.js`, each one of the
 - `js/map.js` is the ground: each land's own height, mixed by its share, then the lake and the roads that join them. `out.hue` above 0 is
   how thick the wood is, below 0 is sand, beyond -1 is how red the sand is. `where.over` tells each land what the ground really is.
 - `js/shade.js` draws it: the sand's shader and the turf's, breaking up into each other between the two.
-- `js/air.js` is one sky: desert weather over sand, rain and mist over woods, haze, dust and light somewhere between at a border.
+- `js/air.js` is one sky: desert weather over sand, rain and mist over woods, thunderstorms (`wild`) over all of it, haze, dust and light somewhere between at a border.
 - `js/old-desert.js` and `js/peoples.js` are what each game's own `main.js` does to keep its land going. Each is a `stage.part()`, switched
   off whole when nobody is near enough to see it.
 - `js/atlas.js` is what the map (`base/chart.js`) shows and which names stand over places from the air. Hidden places are left out on purpose.
