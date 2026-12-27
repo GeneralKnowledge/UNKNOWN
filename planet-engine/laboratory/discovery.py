@@ -34,7 +34,7 @@ IN = ["in the open water", "at the vents", "in cracks of the rock", "in the sunl
 # Facts in words: when true, when false. Those without a second text say nothing when they are absent.
 WORDS = {
     "no star": ("it has no star", None), "low gravity": ("gravity is low", None), "high gravity": ("gravity is high", None),
-    "no land": ("there is no land at all", None), "mostly land": ("most of it is dry land", None), "towering mountains": ("its mountains stand over 20 km high", None),
+    "no land": ("the planet began without any land", None), "mostly land": ("most of it is dry land", None), "towering mountains": ("its mountains stand over 20 km high", None),
     "long ice": ("ice covered all of it for over 1.5 billion years", None), "many freezes": ("it froze over three times or more", None),
     "boiled": ("its seas boiled", None), "sea froze solid": ("its sea froze solid", None),
     "sea cut off from rock": ("dense ice cut its sea off from the rock", None), "kneaded": ("tides heat it more than radioactivity does", None),

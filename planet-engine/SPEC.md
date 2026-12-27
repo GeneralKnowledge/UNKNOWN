@@ -87,28 +87,34 @@ Four measures in the spirit of MODES ([Dolson and others, 2019](https://par.nsf.
 
 In three gardens of 80 million years 73 to 80 designs appeared, and new ones still came at the end, 2 to 3 at each look. That says nothing about a billion years. The number of designs that can be told apart is finite, so novelty must fade in the end, and a measure like this cannot prove that evolution is open-ended.
 
-## The second universe
+## The third universe
 
-Fifty worlds were chosen from 200 candidates and run three times each, 150 histories of up to 4.5 billion years, with engine 0.12.0 and all eighteen scenarios. The histories took 1.2 hours of processor time. It replaces a first universe, run with engine 0.7.0, which had no rocks from space, neighbours, hydrogen air or mountains.
+Fifty worlds were chosen from 200 candidates and run three times each, 150 histories of up to 4.5 billion years, with engine 0.13.0 and all nineteen scenarios. The histories took 3.5 hours of processor time. It replaces the second universe, whose oxygen bookkeeping was wrong.
 
 | | |
 | --- | --- |
-| Histories in which life started or arrived | 60 of 150 |
-| Worlds where it did every time, sometimes, never | 13, 15, 22 |
-| Life learned to feed on light | 42 histories |
-| Creatures large enough to see | 28. The largest was 24 cm |
-| Life on land, on high ground, in the clouds | 4, 3, 1 |
-| Creatures that fly, or are longer than a metre | None |
-| All life died out at some point | 11. It started again in 2 |
+| Histories in which life started or arrived | 86 of 150 |
+| Worlds where it did every time, sometimes, never | 23, 10, 17 |
+| Life learned to feed on light, and to split water with it | 61, 51 |
+| Hunters | 38 |
+| Bodies whose cells divide the work | 18 |
+| Creatures large enough to see, a centimetre, ten centimetres | 11, 8, 3. The largest that lasted was 53 cm, none reached a metre |
+| Life on land, on high ground, in the clouds | 24, 21, 12. Visible bodies on land in 1 |
+| Creatures that fly | None |
+| All life died out at some point | 18. It started again in 6 |
 
 What the laboratory pointed at:
 
-- **World 12, twin worlds.** Its sea was open for more than four billion years, yet life never began there by itself. In one history of three a stone from the planet next door brought living cells after 272 million years, and their descendants reached 3 cm.
-- **World 41 has no star.** It froze solid within two million years and thawed after 44 million. Under its hydrogen air the surface then became as warm as 35 °C before it slowly cooled and iced over again. All three histories had visible bodies, up to 2 cm.
-- **World 50, colliding life.** Cells from the other planet settled in all three histories, and in one the ruling tree of life changed. Then its star boiled the oceans and ended everything, all three times.
-- **World 29** had the most travel: lines of descent changed habitat 174 times.
+- **Kneaded moons hold most of the large creatures.** Eight of the eleven histories with visible bodies happened on three of the four moons that a giant planet kneads. The fourth boils dry after 43 million years. More heat keeps more vents fed, which may be the reason, but no run tests that yet.
+- **World 9, a kneaded moon** under 7.4 km of sea, at 20 to 25 °C once its first ice had melted. In one history a rock killed the first life after a million years. It began again 113 million years later, and a drifting creature of half a metre followed, with ten kinds of parts. The other two histories of the same moon ended with 4 mm and with nothing.
+- **World 31, a cold kneaded moon,** freezes over more than eighty times as the kneading waxes and wanes. It still had visible bodies in all three histories, and in one of them a creature of 2.5 cm on land.
+- **World 28, scattered islands.** In one history life ended four times within 14 million years, while rocks from space still fell often, and each time it started again. Late in its history lasting designs were still appearing as fast as before. Then the star boiled the sea.
+- **World 46, the troubled world,** has eruptions, extreme weather and a climate that swings. What most of life feeds on changed 81 times, and skin was invented 55 separate times. Nothing there grew larger than a cell.
+- **World 12, colliding life.** Cells from the other planet settled in one history of three and joined the life that was there.
 
-What to be careful about. How readily life starts is a number nobody knows, and it decides the first two rows. Life on land was rarer than in the first universe (5 of 71 living histories had visible land creatures, now 1 of 60). The worlds were different ones, so this does not show that the new rules cause it. "Large" follows from this engine's rules for bodies and has not been checked against real ecology. A body can grow from a cell to centimetres within a million years here, which is too fast.
+**A false find.** The first run of this universe had creatures of 1.2 m on a kneaded moon. Its tides brought about as much heat as its sun, and the climate left that heat out, so the moon froze and thawed hundreds of times instead of boiling. With the heat counted it loses its sea and nothing ever lives there. The worlds were chosen again after the correction. Histories the correction cannot touch were kept, and three of them, run again, came out identical.
+
+What to be careful about. How readily life starts is a number nobody knows, and it decides the first two rows. "Large" follows from this engine's rules for bodies and has not been checked against real ecology. A body can grow from a cell to centimetres within a few million years here, which is too fast. On world 31 carbon dioxide builds up to hundreds of bar, nearly all of it frost, because the engine has no limit on how much carbon hard-worked rock can give.
 
 ## Three rules
 
@@ -316,7 +322,7 @@ How solid is that? Whether life starts is mostly our own dial. That it lasts lea
 | Thalassa, all ocean | 24 | 19 | 17 | 9 | 2 | 0 | 0 |
 | Skerra, 2.6% land | 24 | 17 | 17 | 16 | 6 | 1 | 1 |
 | Isfell, under ice | 24 | 17 | 4 | 0 | 7 | 5 | always under ice |
-| Ondra, kneaded moon | 24 | 20 | 18 | 19 | 7 | 2 | 8 |
+| Ondra, kneaded moon | 24 | 18 | 16 | 17 | 6 | 4 | 7 |
 | Earth, the check | 24 | 18 | 18 | 16 | 5 | 1 | 8 |
 
 Large bodies are much rarer than with engine 0.12, where about half of all living histories had them. Two things changed: a large body now needs cells that share out the work, and it pays the cost of living of measured animals. Life started from single cells mostly stays small for billions of years, as it did here on Earth. In the one Earth history with visible bodies the first was a millimetre long, lived on land and flew, after 4.1 billion years; ten centimetres came 240 million years later.
