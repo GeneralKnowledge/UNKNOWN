@@ -8,7 +8,6 @@ and each lives by the rules of `base/world.js` whether or not anyone is there. S
 | `js/realm.js` | One square: who lives there (humans, machines, zealots, the old ones), their names, towns, roads and ruins |
 | `js/land.js` | The sand, the roads across it and the old battlefields, as one function of place |
 | `js/towns.js` | Mud-brick houses, iron sheds, white cones, the old ones' tower, wells, stalls, outer walls whole and fallen |
-| `js/ruins.js` | Nine kinds of ruin, each with the side nearest the town taken away for its stone |
 | `js/things.js` | 45 kinds of small things: camps, graves, carts, broken machines, swords and helmets that can be picked up |
 | `js/visit.js` | Places to go to, the views of the speed test, and the automatic test |
 | `js/main.js` | Puts it together. Squares open as you come near and are kept as they were when you leave |
@@ -20,3 +19,4 @@ Facts worth knowing:
 - Kill a leader and another rises. Kill three of one people and it falls apart. The town remembers who did it.
 - Nobody dies for good who is playing: knocked out, you wake later, perhaps without your sword.
 - The last seven squares visited are kept as they were (about 70 KB each), and five of them in the save. Older ones start again from their beginnings.
+- The ruins are `base/ruins.js`. Bands of outlaws, pilgrims, traders and others walk the open land and fight when they meet (`parties` in `base/world.js`).
