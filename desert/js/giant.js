@@ -3,7 +3,7 @@
 // Whether it is alive is never settled: what it does, it does at a distance, or while no one is looking.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { skin, capsule as cap, egg, Footing } from 'base/forms.js';
-import { PALE, DARK, VOID, GREEN, ROCK } from 'base/blocks.js';
+import { Mason, PALE, DARK, VOID, GREEN, ROCK } from 'base/blocks.js';
 import { noise, hash, smooth, lerp } from 'base/random.js';
 import * as SH from 'base/glsl.js';
 import { worldToLocal } from './world.js';
@@ -67,6 +67,7 @@ export class Giants {
   constructor(stage) {
     this.stage = stage; this.live = new Map(); this.stir = { value: new THREE.Vector3() }; this.next = 150; this.t = 0; this.now = 0; this.shudder = 0;
     const m = o => stage.mat(SH.builtV, SH.builtF, { uRoomA: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uRoomB: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uDoor: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uSeen: { value: 1 }, uCarve: { value: 0 }, uStir: this.stir }, o); this.mat = m({ defines: { LIVE: 1 } });
+    const g = new Mason(0.5).block(0, 0, 0, 1, 1, 1).geometry(); g.setAttribute('aLive', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); stage.rehearse(new THREE.Mesh(g, this.mat)); // or the first one met would stop the picture
   }
   add(d, count) { const e = { d, n: count(d.id), job: null, near: null, feet: null, since: 0 }; this.#reshape(e); this.live.set(d.id, e); return e; }
   // A new pose. The old skin stays until the new one is ready.
