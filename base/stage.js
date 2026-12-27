@@ -35,9 +35,10 @@ export class Stage extends Frame {
   // land: another { v, f } to draw the ground with. tall: how far the highest ground stands over the lowest. dust: the colour of what
   // hangs in the air. haze: how much of it there is. gain: brighter for dark ground such as woods. moss: built things are overgrown;
   // 'mixed' where the ground is green, and not where it is sand (out.hue below 0).
+  // torch: whether something burning can be carried (flame.js): it lights what is about it, and costs a little where it does not.
   // wear: [damp, rust, cracks, dust], each 0 to 1, for built things and rooms; leave it out and it costs nothing.
-  constructor(canvas, { sample, out, wind = [1, 0], land = { v: SH.sandV, f: SH.sandF }, tall = 260, dust = [0.70, 0.45, 0.25], haze = 0.024, gain = 1, moss = false, wear = null, uniforms = {} }) {
-    super(); Object.assign(this, { landShader: land, tall, dust, gain, moss, wear: wear && new THREE.Vector4(...wear) });
+  constructor(canvas, { sample, out, wind = [1, 0], land = { v: SH.sandV, f: SH.sandF }, tall = 260, dust = [0.70, 0.45, 0.25], haze = 0.024, gain = 1, moss = false, wear = null, torch = false, uniforms = {} }) {
+    super(); Object.assign(this, { landShader: land, tall, dust, gain, moss, torch, flames: [], carried: [], wear: wear && new THREE.Vector4(...wear) });
     this.warm = new THREE.Scene(); this.mark('code');
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.autoClear = false; r.debug.checkShaderErrors = window.BASE_TEST === true; // asking makes the browser wait for each program in turn
@@ -61,7 +62,7 @@ export class Stage extends Frame {
       uO: u(Array.from({ length: LEVELS }, () => new THREE.Vector2())), uLod: u(new THREE.Vector3(0, WALK - 1, 0)), uCamMod: u(new THREE.Vector2()), uCam: u(new THREE.Vector3()),
       uSun: u(sky.sun), uLight: u(sky.light), uLightCol: u(sky.lightCol), uAmbUp: u(sky.ambUp), uAmbSide: u(sky.ambSide), uSunDisc: u(sky.sunDisc),
       uDustCol: col(), uExp: u(1), uHaze: u(1 / 9000), uStorm: u(0), uTime: u(0), uNight: u(0), uFrost: u(0), uHeat: u(0), uGust: u(0.3), uWind: u(new THREE.Vector2(...wind)), uHorizon: u(0),
-      uWall: u(new THREE.Vector4(0, 1, 1, 0)), uFlash: u(new THREE.Vector4(0, 1, 0, 0)), uFlashCol: col(0.7, 0.82, 1.25), uDim: u(new THREE.Vector3(1, 1, 1)), uMan: u(new THREE.Vector4()), uUnder: u(new THREE.Vector4(0, 0, 26, 1)), uCover: u(new THREE.Vector4(0, 1400, 0, 0)), uMist: u(new THREE.Vector4(0, 0, 20, 0.2)), uCloud: u(0), uStormy: u(0), uDusk: u(0),
+      uWall: u(new THREE.Vector4(0, 1, 1, 0)), uFlash: u(new THREE.Vector4(0, 1, 0, 0)), uFlashCol: col(0.7, 0.82, 1.25), uTorch: u(new THREE.Vector4()), uDim: u(new THREE.Vector3(1, 1, 1)), uMan: u(new THREE.Vector4()), uUnder: u(new THREE.Vector4(0, 0, 26, 1)), uCover: u(new THREE.Vector4(0, 1400, 0, 0)), uMist: u(new THREE.Vector4(0, 0, 20, 0.2)), uCloud: u(0), uStormy: u(0), uDusk: u(0),
     };
     Object.assign(this.U, uniforms); this.before = []; // called once a frame when the eye is set and before anything is drawn
     this.#ground(); this.#heavens();
@@ -83,7 +84,7 @@ export class Stage extends Frame {
   async compile() {
     const { renderer: r, scene, cam, warm } = this; await Promise.all([r.compileAsync(scene, cam), r.compileAsync(warm, cam, scene)]);
   }
-  mat(vertexShader, fragmentShader, extra = {}, o = {}) { return new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...this.U, ...extra }, ...o }); }
+  mat(vertexShader, fragmentShader, extra = {}, o = {}) { if (this.torch) o = { ...o, defines: { ...o.defines, TORCH: 1 } }; return new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...this.U, ...extra }, ...o }); }
   // Stone, for anything a Mason made. Rooms are dark boxes lit from a doorway.
   stoneMat(rooms = [], o = {}) {
     const A = v4(), B = v4(), D = v4(); rooms.slice(0, 2).forEach((r, i) => { A[i].set(...r.c, 1); B[i].set(...r.h, 0); D[i].set(...r.d, r.k); });
@@ -198,6 +199,7 @@ export class Stage extends Frame {
     for (let l = 0; l < LEVELS; l++) { const s = S0 * 2 ** l, m = v => { v = (v / s) % 256; return v < 0 ? v + 256 : v; }; U.uO.value[l].set(m(e.x), m(e.z)); }
     const m = v => ((v % 512) + 512) % 512; U.uCamMod.value.set(m(e.x), m(e.z)); U.uCam.value.set(e.x, e.y, e.z);
     for (const p of this.placed) p.object.position.set(p.at.x - e.x, p.at.y - e.y, p.at.z - e.z);
+    const burning = this.flames.filter(f => f.place(e)); U.uTorch.value.w = 0; if (burning.length && !this.lift) { const { at, light, power } = burning[0]; U.uTorch.value.set(at.x - e.x, at.y - e.y, at.z - e.z, (0.05 + 0.05 * this.overcast + 0.24 * U.uNight.value) * light * power); }
     if (this.deep) return this.#drawDeep();
     const { low, top } = clip, n = top - low; if (full || low < (this.shaded ?? low)) for (let l = low; l < top; l++) this.#shadeDunes(l); else { this.#shadeDunes(low + this.frame % n); if (fast) this.#shadeDunes(low + (this.frame * 3 + 1) % n); } this.shaded = low;
     this.#layGround(); for (const f of this.before) f(full); this.#shadows(full);
@@ -216,17 +218,19 @@ export class Stage extends Frame {
     this.bakeShow = show; this.baker ??= new Helper(new URL('./roomlight.js', import.meta.url), m => ({ id: m.id, r: roomLight(m.room) }), a => { if (a.id === this.bakeId) this.bakeShow(a.r, 0.01); }); this.baker.ask({ id, room });
   }
   #drawDeep() {
-    const { eye: e, deep, scene, cam, renderer: r, deepU: D, U } = this, keep = new Set(deep.sky ? [...deep.objects, this.dome, this.stars] : deep.objects), hid = scene.children.filter(o => o.visible && !keep.has(o));
+    const from = this.carried.map(o => o.parent); for (const o of this.carried) this.scene.add(o); // what is in the hand comes along
+    const { eye: e, deep, scene, cam, renderer: r, deepU: D, U } = this, keep = new Set([...deep.objects, ...this.carried, ...deep.sky ? [this.dome, this.stars] : []]), torch = U.uTorch.value, hid = scene.children.filter(o => o.visible && !keep.has(o));
     if (this.baked) { const f = this.baked.from, b = D.uBake.value; b.x = Math.min(1, b.x + Math.min(0.05, (performance.now() - (this.lastDeep ?? 0)) / 1000) * 2); this.lastDeep = performance.now(); D.uBakeAt.value.set(f[0] - e.x, f[1] - e.y, f[2] - e.z); }
     deep.lamps.forEach((l, i) => { D.uLampP.value[i].set(l.at[0] - e.x, l.at[1] - e.y, l.at[2] - e.z); if (l.flicker) { const t = U.uTime.value, k = 1 + l.flicker * (Math.sin(t * 9.1) * 0.5 + Math.sin(t * 13.7 + 1) * 0.35 + Math.sin(t * 23.3) * 0.25); D.uLampC.value[i].set(l.c[0] * k, l.c[1] * k, l.c[2] * k, l.r); } });
+    if (deep.lamps.length < 3) { const i = deep.lamps.length, t = U.uTime.value; D.uLampP.value[i].copy(torch); if (torch.w > 0) { const k = 0.92 + 0.08 * Math.sin(t * 11 + 2 * Math.sin(t * 7.3)); D.uLampC.value[i].set(2.4 * k, 1.05 * k, 0.34 * k, -3.4); } else D.uLampC.value[i].set(0, 0, 0, 1); } // what is carried lights a room too, where there is a lamp to spare
     for (const o of hid) o.visible = false; if (deep.sky) this.stars.visible = U.uNight.value > 0.01; else U.uNight.value = 0;
-    r.setRenderTarget(null); r.setClearColor(0, 1); r.clear(); r.render(scene, cam); for (const o of hid) o.visible = true;
+    r.setRenderTarget(null); r.setClearColor(0, 1); r.clear(); r.render(scene, cam); for (const o of hid) o.visible = true; this.carried.forEach((o, i) => from[i]?.add(o));
   }
   // Draws everything once before anyone is looking, hidden things too: some graphics drivers only finish a
-  // program when it is first drawn with, which can take a second.
+  // program when it is first drawn with, which can take a second. What lies outside the view counts too, and what only casts shadows.
   #dress() {
-    this.warmed = true; const hid = [], few = [], { scene, warm, cam, renderer: r } = this;
-    scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } const g = o.geometry; if (g?.isInstancedBufferGeometry && g.instanceCount === 0) { few.push(g); g.instanceCount = 1; } });
-    r.clear(); r.render(scene, cam); r.render(warm, cam); for (const o of hid) o.visible = false; for (const g of few) g.instanceCount = 0;
+    this.warmed = true; const hid = [], few = [], none = [], far = [], { scene, shade, casc, warm, cam, renderer: r } = this;
+    for (const all of [scene, shade]) all.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { far.push(o); o.frustumCulled = false; } if (o.isInstancedMesh && o.count === 0) { none.push(o); o.count = 1; } const g = o.geometry; if (g?.isInstancedBufferGeometry && g.instanceCount === 0) { few.push(g); g.instanceCount = 1; } });
+    r.setRenderTarget(casc[0].rt); r.render(shade, casc[0].cam); r.setRenderTarget(null); this.fresh = true; r.clear(); r.render(scene, cam); r.render(warm, cam); for (const o of hid) o.visible = false; for (const o of far) o.frustumCulled = true; for (const o of none) o.count = 0; for (const g of few) g.instanceCount = 0;
   }
 }

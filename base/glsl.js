@@ -100,7 +100,15 @@ vec3 inWater(vec3 col,vec3 p){
   col*=exp(-dp*vec3(.115,.022,.016));
   return mix(waterCol(v),col,exp(-pow(d/uUnder.z,1.25)*vec3(2.1,1.05,.95)));
 }
+float gBlue=.86;                          // how far night takes colour away: the sky keeps more of its own
+#ifdef TORCH
+uniform vec4 uTorch; // a flame that is carried: where, how bright. What a place looks like in the light there is tells what it would look like in this one
+vec3 torch(vec3 col,vec3 p){if(uTorch.w<=0.)return col;vec3 q=p-uTorch.xyz;float d=dot(q,q);if(d>400.)return col;gBlue*=1.-.92*exp(-d*.045);return col+col/(dot(uAmbUp*.75+uLightCol*.12+uFlashCol*uFlash.w*.8,vec3(.3,.55,.15))+.003)*vec3(1.,.46,.15)*uTorch.w*(.88+.12*sin(uTime*11.+sin(uTime*7.3)*2.))/(1.+d*.30)*(1.-d/400.);}
+#endif
 vec3 air(vec3 col,vec3 p){
+  #ifdef TORCH
+  col=torch(col,p);
+  #endif
   if(uUnder.x>0.)return inWater(col,p);
   float d=length(p);vec3 v=p/max(d,1e-4);
   float low=exp(-max(p.y+uCam.y-8.,0.)*.016);   // haze lies in the hollows, so ridges stand one behind another
@@ -120,7 +128,6 @@ vec3 air(vec3 col,vec3 p){
 vec3 flash(vec3 n){return uFlashCol*uFlash.w*(.22+.9*sat(dot(n,uFlash.xyz)));}
 `;
 export const FRAG = COMMON + /* glsl */`
-float gBlue=.86;                          // how far night takes colour away: the sky keeps more of its own
 vec3 film(vec3 c){
   c=max(c*uExp,0.);
   float l=dot(c,vec3(.25,.65,.1));
@@ -402,6 +409,7 @@ void main(){
   #ifdef DEEP
   { vec4 see=vec4(1.),back=vec4(0.,0.,0.,1.);
     if(uBake.x>0.){vec3 q=(vP-uBakeAt+g*uBake.z*.8)/uBakeSize;see=mix(see,texture(tLit,q),uBake.x);back=texture(tBack,q);back.rgb*=back.rgb*uBake.y*.95*uBake.x;back.a=min(1.,back.a*1.35);back.a=mix(1.,back.a*back.a,uBake.x);}
+    for(int i=1;i<3;i++)if(uLampC[i].w<0.){see[i]=1.;vec3 q=uLampP[i]-vP;gBlue*=1.-.92*exp(-dot(q,q)*.045);} // carried about, so nothing was worked out for it
     vec3 c=alb*(uDeepAmb*(.6+.4*n.y)*back.a+back.rgb*mix(1.,back.a,.8))*under(vP);float fill=.10-.08*uBake.x;
     for(int i=0;i<3;i++){vec3 q=uLampP[i]-vP;float r2=dot(q,q);vec3 l=q/sqrt(r2+1e-4);float r=uLampC[i].w,k=(fill+.90*sat(dot(n,l)*.85+.15)*hidden(vP,uLampP[i])*see[i])/(1.+r2/(r*r));c+=alb*uLampC[i].rgb*k;
       if(id>.5&&id<1.5)c+=uLampC[i].rgb*pow(sat(dot(n,normalize(l+V))),36.)*.10*see[i]/(1.+r2/(r*r));
@@ -592,7 +600,7 @@ void main(){
   vec3 t=normalize(cross(vec3(0.,1.,.01),g)),b=cross(g,t);n=normalize(n+(t*(n1.z-.5)+b*(n1.w-.5))*.9+(t*(n2.z-.5)+b*(n2.w-.5))*.35);
   float cloth=step(id,1.5);
   #ifdef DEEP
-  vec4 see=vec4(1.),back=vec4(0.);if(uBake.x>0.){vec3 q=(vP-uBakeAt)/uBakeSize;see=mix(see,texture(tLit,q),uBake.x);back=texture(tBack,q);back.rgb*=back.rgb*uBake.y*.7*uBake.x;}
+  vec4 see=vec4(1.),back=vec4(0.);if(uBake.x>0.){vec3 q=(vP-uBakeAt)/uBakeSize;see=mix(see,texture(tLit,q),uBake.x);back=texture(tBack,q);back.rgb*=back.rgb*uBake.y*.7*uBake.x;}for(int i=1;i<3;i++)if(uLampC[i].w<0.){see[i]=1.;vec3 q=uLampP[i]-vP;gBlue*=1.-.92*exp(-dot(q,q)*.045);}
   vec3 c=alb*(uDeepAmb*(.7+.3*n.y)+back.rgb);
   for(int i=0;i<3;i++){vec3 q=uLampP[i]-vP;float r2=dot(q,q);vec3 l=q/sqrt(r2+1e-4);float r=uLampC[i].w;c+=alb*uLampC[i].rgb*(.08+.92*sat(dot(n,l))+cloth*.10*sat(-dot(n,l)))*see[i]/(1.+r2/(r*r));}
   c=mix(uDeepFog.rgb,c,exp(-d*uDeepFog.w));gl_FragColor=vec4(film(c),1.);
