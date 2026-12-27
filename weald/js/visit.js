@@ -1,7 +1,7 @@
 // Places to go to, the views that are timed and looked at, and what the test that plays by itself goes through.
 import { sample, out, eldest, glade, OLD } from './land.js';
 import { brook, bed } from './shire.js';
-import { deepness } from './grows.js';
+import { deepness, oaks } from './grows.js';
 const facing = (x, z, tx, tz, pitch = 0.02) => ({ x, z, yaw: Math.atan2(x - tx, z - tz), pitch });
 const NAME = { hall: 'The giants\' hall', wall: 'The giants\' wall', gate: 'The gate in the trees', stair: 'The steps', tower: 'The broken tower', arches: 'The long arches', ring: 'The sunk ring', stones: 'The standing stones', barrow: 'The green barrow' }, OFF = { hall: 40, wall: 24, gate: 21, stair: 27, tower: 24, arches: 34, ring: 48, stones: 21, barrow: 23 }, KIND = { free: ', a clearing', hold: ', where the hall is', brothers: ', where the bell is', wood: ', where the wood people are' };
 // The nearest place to (x, z), going outwards, that answers to `is`.
@@ -10,11 +10,11 @@ const thick = (x, z) => { sample(x, z); return out.hue > 0.9 && Math.abs(out.roc
 export function stops(s) {
   const C = [s.X + 1280, s.Z + 1280], along = (p, d) => { let best = null, e = 9; for (const L of s.lines) for (let i = 1; i < L.way.length; i++) { const [A, B] = [L.way[i - 1], L.way[i]]; for (let k = 0; k <= 8; k++) { const x = A[0] + (B[0] - A[0]) * k / 8, z = A[1] + (B[1] - A[1]) * k / 8, q = Math.abs(Math.hypot(x - p.x, z - p.z) - d); if (q < e) { e = q; best = [x, z]; } } } return best ? facing(...best, p.x, p.z) : facing(p.x + d, p.z, p.x, p.z); };
   const L = s.lines[0].way, m = L.length >> 1, l = [
-    ['Deep in the forest', () => { const [x, z] = seek(...C, (x, z) => thick(x, z) && deepness(x, z) < 0.2); return { x, z, yaw: 0.6, pitch: 0.06 }; }],
+    ['Deep in the forest', () => { const [x, z] = seek(...C, (x, z) => thick(x, z) && oaks(x, z)); return { x, z, yaw: 0.6, pitch: 0.06 }; }],
     ['Under the beeches', () => { const [x, z] = seek(...C, (x, z) => thick(x, z) && deepness(x, z) > 0.8); return { x, z, yaw: 2.2, pitch: 0.08 }; }],
     ['An old one', () => { let b = null, d = 1e9; for (let i = Math.floor(s.X / OLD); i < (s.X + 2560) / OLD; i++) for (let j = Math.floor(s.Z / OLD); j < (s.Z + 2560) / OLD; j++) { const e = eldest(i, j); if (!e || !thick(e.x, e.z)) continue; const q = Math.hypot(e.x - C[0], e.z - C[1]); if (q < d) { d = q; b = e; } } return facing(b.x + 13, b.z + 6, b.x, b.z, 0.16); }],
     ['By a brook', () => { const [x, z] = seek(...C, (x, z) => { const b = brook(x, z); return b.d > b.w + 0.6 && b.d < b.w + 2; }, 9), e = 4, gx = Math.abs(bed(x + e, z)) - Math.abs(bed(x, z)), gz = Math.abs(bed(x, z + e)) - Math.abs(bed(x, z)); return { x, z, yaw: Math.atan2(gz, -gx) + 0.5, pitch: -0.08 }; }],
-    ['A glade', () => { const [x, z] = seek(...C, (x, z) => glade(x, z) > 0.95 && glade(x + 12, z) > 0.8 && glade(x, z + 12) > 0.8); return { x, z, yaw: 1, pitch: 0.04 }; }],
+    ['A glade', () => { const [x, z] = seek(...C, (x, z) => glade(x, z) > 0.9 && glade(x + 7, z) > 0.6 && glade(x, z + 7) > 0.6); return { x, z, yaw: 1, pitch: 0.04 }; }],
     ...s.places.map(p => [p.name + (p.folk ? KIND[s.folks[p.folk].sort] : ', empty when it all began'), () => along(p, 27)])], seen = new Set();
   for (const q of s.ruins) { if (seen.has(q.type)) continue; seen.add(q.type); const a = q.yaw + (q.type === 'stair' || q.type === 'hall' ? Math.PI + 0.35 : 0.3); l.push([NAME[q.type], () => facing(q.x + Math.sin(a) * OFF[q.type], q.z + Math.cos(a) * OFF[q.type], q.x, q.z, 0.05)]); }
   l.push(['On the road', () => facing(L[m][0], L[m][1], L[m + 1][0], L[m + 1][1])]); return l;
