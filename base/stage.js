@@ -33,7 +33,8 @@ const v4 = () => [new THREE.Vector4(), new THREE.Vector4()];
 export class Stage extends Frame {
   // sample(x, z, T): ground height; out: where it leaves rock and hue. T is time in days.
   // land: another { v, f } to draw the ground with. tall: how far the highest ground stands over the lowest. dust: the colour of what
-  // hangs in the air. haze: how much of it there is. gain: brighter for dark ground such as woods. moss: built things are overgrown.
+  // hangs in the air. haze: how much of it there is. gain: brighter for dark ground such as woods. moss: built things are overgrown;
+  // 'mixed' where the ground is green, and not where it is sand (out.hue below 0).
   // wear: [damp, rust, cracks, dust], each 0 to 1, for built things and rooms; leave it out and it costs nothing.
   constructor(canvas, { sample, out, wind = [1, 0], land = { v: SH.sandV, f: SH.sandF }, tall = 260, dust = [0.70, 0.45, 0.25], haze = 0.024, gain = 1, moss = false, wear = null, uniforms = {} }) {
     super(); Object.assign(this, { landShader: land, tall, dust, gain, moss, wear: wear && new THREE.Vector4(...wear) });
@@ -72,6 +73,11 @@ export class Stage extends Frame {
     this.deepStone = this.mat(SH.builtV, SH.builtF, { uRoomA: { value: v4() }, uRoomB: { value: v4() }, uDoor: { value: v4() }, uSeen: { value: 1 }, uCarve: { value: 0 }, uWear: { value: this.wear }, ...this.deepU }, { defines: this.wear ? { DEEP: 1, WEAR: 1 } : { DEEP: 1 } }); this.rehearse(new THREE.Mesh(new Mason(0.5).block(0, 0, 0, 1, 1, 1).geometry(), this.deepStone));
     this.stone = this.stoneMat(); this.mark('textures');
   }
+  // A part of the world that can be switched off whole, with show(false): give it to whatever is built there in place of the stage.
+  part() {
+    const g = [this.scene, this.solid, this.shade].map(o => { const q = new THREE.Group(); o.add(q); return q; }), p = Object.assign(Object.create(this), { scene: g[0], solid: g[1], shade: g[2], on: true, before: { push: f => this.before.push(full => p.on && f(full)) } });
+    p.show = on => { if (p.on === on) return; p.on = on; for (const q of g) q.visible = on; this.dirty(); }; return p;
+  }
   // Things that are not on stage yet but will be: their programs are built now, not in the middle of play.
   rehearse(...objects) { for (const o of objects) { o.frustumCulled = false; this.warm.add(o); } }
   async compile() {
@@ -81,7 +87,7 @@ export class Stage extends Frame {
   // Stone, for anything a Mason made. Rooms are dark boxes lit from a doorway.
   stoneMat(rooms = [], o = {}) {
     const A = v4(), B = v4(), D = v4(); rooms.slice(0, 2).forEach((r, i) => { A[i].set(...r.c, 1); B[i].set(...r.h, 0); D[i].set(...r.d, r.k); });
-    return this.mat(SH.builtV, SH.builtF, { uRoomA: { value: A }, uRoomB: { value: B }, uDoor: { value: D }, uSeen: { value: 1 }, uCarve: { value: 0 }, uWear: { value: this.wear } }, this.moss || this.wear ? { ...o, defines: { ...(this.moss && { MOSS: 1 }), ...(this.wear && { WEAR: 1 }), ...o.defines } } : o);
+    return this.mat(SH.builtV, SH.builtF, { uRoomA: { value: A }, uRoomB: { value: B }, uDoor: { value: D }, uSeen: { value: 1 }, uCarve: { value: 0 }, uWear: { value: this.wear } }, this.moss || this.wear ? { ...o, defines: { ...(this.moss && { MOSS: 1 }), ...(this.moss === 'mixed' && { MIXED: 1 }), ...(this.wear && { WEAR: 1 }), ...o.defines } } : o);
   }
   // Put an object at a place in the world. The eye is always the origin when drawing, so far places stay exact.
   put(object, at, casts = true) { (casts ? this.solid : this.scene).add(object); const e = { object, at }; this.placed.add(e); if (casts) this.dirty(); return e; }

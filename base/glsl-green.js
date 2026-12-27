@@ -98,10 +98,11 @@ void main(){
   vec4 r=rnd(ivec2(T.zw),k);vec2 rel=T.xy+r.xy*uCell;float d=length(rel);
   vec4 r2=rnd(ivec2(T.zw)+77,k);
   float g=groundAt(rel,int(lodAt(rel)))-uCam.y;vec4 a=clipTex(tA,rel);float ny=sqrt(max(0.,1.-a.x*a.x-a.y*a.y));
-  float wood=a.w,wet=max(0.,-a.z),rock=max(0.,a.z);vec2 w=uCamMod+rel,W=uCam.xz+rel;
+  float wood=max(a.w,0.),wet=max(0.,-a.z),rock=max(0.,a.z);vec2 w=uCamMod+rel,W=uCam.xz+rel; // below 0 is sand, on a map that has both
   float want=1.,tint=.5,tall=1.;
   vec4 m=textureLod(tN,w/64.,0.),m2=textureLod(tN,w/16.,0.);
   GROWS
+  want*=1.-sat(-a.w*1.6);
   float fade=smoothstep(uReach.x,uReach.y+.001,d)*(1.-smoothstep(uReach.z,uReach.w,d*(.86+.28*r2.w)));
   float s=mix(uSize.x,uSize.y,r.z*r.z*.6+r.z*.4)*tall*fade;
   if(r.w>want||s<.03){gl_Position=vec4(0.,0.,2.,1.);vP=vN=vec3(0.);vU=vC=vec4(0.);return;}
@@ -232,7 +233,7 @@ void main(){
 export const farTreeV = /* glsl */`
 ${COMMON}
 ${WIND}
-uniform vec3 uFrom;uniform float uHorizon;uniform vec4 uKinds[4];uniform vec2 uGone; // for each kind: half width, height, foot | how near and how far they are drawn
+uniform vec3 uFrom;uniform float uHorizon;uniform vec4 uKinds[KINDS];uniform vec2 uGone; // for each kind: half width, height, foot | how near and how far they are drawn
 #ifdef SHADE
 uniform vec3 uToSun;
 #endif
@@ -247,7 +248,7 @@ void main(){
   #endif
   if(aAt.w<=0.||show<=0.){gl_Position=vec4(0.,0.,2.,1.);return;}
   vec2 f=normalize(to.xz);vR=vec3(f.y,0.,-f.x);float az=atan(f.x,f.y)-aHow.x,v=floor(fract(az/6.2831853)*8.+.5);v=mod(v,8.);
-  vec2 q=position.xy;vQ=vec2((v+.5+q.x*.5)/8.,(float(kind)+q.y)/4.);
+  vec2 q=position.xy;vQ=vec2((v+.5+q.x*.5)/8.,(float(kind)+q.y)/float(KINDS));
   vP=at+(vR*q.x*K.x+vec3(0.,q.y*K.y+K.z,0.))*aAt.w;vP.xz+=uBreeze.xy*(gustAt(uCamMod+at.xz)-.3)*uBreeze.z*q.y*q.y*.7*aAt.w;
   vT=vec4(aHow.y,show,q.y,0.);
   #ifndef SHADE
@@ -358,7 +359,7 @@ export const moteV = /* glsl */`
 ${COMMON}
 attribute vec4 aR;uniform float uPx,uDusky;varying float vA;varying float vK;
 void main(){vec3 p=aR.xyz*vec3(36.,1.,36.);float t=uTime*.25+aR.w*50.;p.xz+=vec2(sin(t+aR.x*9.),cos(t*.8+aR.z*9.))*1.6+uWind*uTime*.22*(.6+aR.w);p.xz=mod(p.xz-uCamMod,36.)-18.;
-  float g=groundAt(p.xz,0);p.y=g+.25+aR.y*mix(5.,1.7,uDusky)+.35*sin(t*1.7)-uCam.y;float d=length(p),wood=clipTex(tA,p.xz).w;
+  float g=groundAt(p.xz,0);p.y=g+.25+aR.y*mix(5.,1.7,uDusky)+.35*sin(t*1.7)-uCam.y;float d=length(p),wood=max(0.,clipTex(tA,p.xz).w);
   float blink=pow(sat(.5+.5*sin(uTime*(1.1+aR.x)+aR.w*60.)),3.);vK=uDusky;vA=mix((.16+.55*pow(sat(dot(p/d,uLight)*.5+.5),6.))*softSand(p.xz,p.y+uCam.y)*(1.-uNight),blink*step(aR.w,.35),uDusky)*(1.-smoothstep(12.,18.,length(p.xz)))*smoothstep(.6,2.,d);
   gl_PointSize=uPx*clamp(mix(9.,26.,uDusky)/d,1.3,9.);gl_Position=vA>.01?projectionMatrix*viewMatrix*vec4(p,1.):vec4(0.,0.,2.,1.);}`;
 export const moteF = `varying float vA,vK;void main(){float a=exp(-dot(gl_PointCoord-.5,gl_PointCoord-.5)*18.);gl_FragColor=vec4(mix(vec3(1.,.96,.80)*.6,vec3(.72,1.,.30),vK)*a*vA,0.);}`;

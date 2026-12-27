@@ -1,6 +1,6 @@
 // Which games stand on the base. A game is a folder with a game.json:
 // { "title", "link", "live": the commit its link shows, "hold": why it must not be published yet, "checks": [its own commands],
-// "keeps": what makes a save worth keeping, where a few steps are not enough }
+// "uses": [other games' folders it loads from], "keeps": what makes a save worth keeping, where a few steps are not enough }
 import fs from 'fs'; import path from 'path';
 export const root = path.resolve(import.meta.dirname, '../..');
 export const games = () => fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isDirectory() && fs.existsSync(path.join(root, e.name, 'game.json'))).map(e => ({ name: e.name, ...JSON.parse(fs.readFileSync(path.join(root, e.name, 'game.json'), 'utf8')) }));

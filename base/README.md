@@ -53,6 +53,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `people.js`, `crowd.js` | Its people as someone walking past sees them, up to 80 at once in one draw call |
 | `realms.js` | Living worlds side by side without end: opened as someone comes near, kept as they were when they leave, saved with the game |
 | `lanes.js` | Ways between places that find the easy ground, and the level ground places stand on |
+| `where.js` | Several games on one map: where each begins, what ground is its own, and whose ground runs into it |
 | `ruins.js`, `things.js`, `crops.js` | Nine kinds of ruin; small things lying about, the same ones in the same place each time; corn that grows and is cut |
 | `rooms.js` | Caves and halls reached through a door in open ground. They are built when someone comes near |
 | `beasts.js` | Deer that graze, look up and are gone; wolves that keep level after dark |
@@ -132,3 +133,16 @@ damp from the foot and leaks from the head of a wall, wet floors that catch the 
 
 Wrap what draws a thing in `draft.item('chair', () => ...)`. It is then listed in `items` with the space it fills. `draft.without([0, 3])`, before `finish`, draws
 the room up without some of them; `stage.hide(cell, item.from[0], item.to[0])` stops showing one at once. `building/js/main.js`, `redo`, is the example.
+
+## Several games on one map
+
+`hinterland/` is made of four other games. It can be because their ground, buildings and people go through `where.js`: a game shifts
+its own country by `origin()`, asks `fits()` before it puts anything down, and ends its `sample` with `laid()`. On its own nothing changes.
+Do the same in a new game with endless land and it can join too, together with these:
+
+- `stage.part()` is given to whatever is built in one part of the world in place of the stage. `part.show(false)` switches all of it off.
+- `moss: 'mixed'` in `new Stage` grows moss only where the ground is not sand. Below 0, `out.hue` is sand; no plant grows there.
+- `sky.air(haze)`, `stage.gain`, `stage.dust`, `grove.far` and a cover's `amount` and `quiet` can all be changed while playing.
+- `new Grove(stage, { kinds })` takes any number of kinds of tree.
+- A page that loads another game's files names its folder in the import map (`"valley/": "../valley/"`), and `uses` in its `game.json` lists
+  them: `pack.mjs` then packs what is needed, and `release.mjs` knows that a change there is a change here.
