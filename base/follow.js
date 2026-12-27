@@ -12,11 +12,11 @@ export class Follow {
       ease = k => fresh ? 1 : 1 - Math.exp(-dt * k);
     if (fresh) { if (!Number.isFinite(this.rise)) this.rise = 0; if (!Number.isFinite(this.out)) this.out = this.far; this.at = { x: p.x, y: p.y, z: p.z }; this.yaw = yaw; } const a = this.at; a.x += (p.x - a.x) * ease(7); a.z += (p.z - a.z) * ease(7); a.y += (p.y - a.y) * ease(6); this.yaw += wrap(yaw - this.yaw) * ease(13);
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), low = Math.max(-0.10, Math.min(1.35, 0.13 + this.height * 0.09 - pitch)); let need = low; const y0 = a.y + head;
-    // up over the ground behind
-    for (let i = 1; i <= 7; i++) { const r = this.far * i / 7, g = ground(a.x + s * r * Math.cos(low), a.z + c * r * Math.cos(low)) + 0.5 * Math.min(1, r / 2.5) - y0; need = Math.max(need, Math.min(1.3, Math.atan2(g, r))); }
+    // up over the ground behind, unless it stands up like a wall: then nearer
+    let reach = 1; for (let i = 1; i <= 7; i++) { const r = this.far * i / 7, g = ground(a.x + s * r * Math.cos(low), a.z + c * r * Math.cos(low)) + 0.5 * Math.min(1, r / 2.5) - y0, up = Math.atan2(g, r); if (up > 0.95 && up > low + 0.5) { reach = Math.max(0.2, (i - 1) / 7); break; } need = Math.max(need, up); }
     this.rise += (need - low - this.rise) * ease(need - low > this.rise ? 9 : 2.2); const el = low + this.rise, ce = Math.cos(el), dir = [s * ce, Math.sin(el), c * ce];
     // nearer, if something built is in between
-    const from = [p.x, p.y + head, p.z], to = [a.x + dir[0] * this.far, y0 + dir[1] * this.far, a.z + dir[2] * this.far], t = this.clear(from, to, things), want = this.far * t; this.out = fresh || want < this.out ? want : this.out + (want - this.out) * ease(1.7);
+    const from = [p.x, p.y + head, p.z], to = [a.x + dir[0] * this.far, y0 + dir[1] * this.far, a.z + dir[2] * this.far], t = Math.min(reach, this.clear(from, to, things)), want = this.far * t; this.out = fresh || want < this.out ? want : this.out + (want - this.out) * ease(1.7);
     const k = this.out / this.far; eye.x = from[0] + (to[0] - from[0]) * k; eye.y = from[1] + (to[1] - from[1]) * k; eye.z = from[2] + (to[2] - from[2]) * k;
     const g = ground(eye.x, eye.z) + 0.32; if (eye.y < g) eye.y = g; eye.yaw = this.yaw; eye.pitch = Math.max(-1.5, pitch - this.rise * 0.9);
     return this.near = Math.hypot(eye.x - p.x, eye.z - p.z, eye.y - p.y - this.head * 0.8);
