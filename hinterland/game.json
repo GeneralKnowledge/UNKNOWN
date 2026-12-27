@@ -1,0 +1,14 @@
+{
+  "title": "Hinterland",
+  "uses": [
+    "desert",
+    "ashlar",
+    "valley",
+    "weald"
+  ],
+  "keeps": "game.st.played = 60",
+  "checks": [
+    "node hinterland/tools/map.mjs",
+    "node hinterland/tools/walk.mjs"
+  ]
+}

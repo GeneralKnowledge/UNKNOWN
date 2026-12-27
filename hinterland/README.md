@@ -1,0 +1,37 @@
+# Hinterland (working title)
+
+Every land there is so far, joined into one map that can be walked across: the overgrown valley (Verdure), the endless forest (Weald),
+the desert with towns (Ashlar) and the old empty desert (Erg). It is those four games' own code, not a copy: `desert/`, `ashlar/`,
+`valley/` and `weald/` are imported, so whatever is made better in one of them is better here. Read `base/README.md` first.
+
+## The map
+
+The mountains and the valley are in the north. Its river runs out into a lake, and there the roads part: west into the forest,
+south-east to the towns, north-east to where the old desert has covered the road. Beyond that the map goes on for ever in lands of
+12.8 km, each one of the three that have no end. Borders are about 700 m wide: the trees thin out, then the sand comes through.
+
+## How it is put together
+
+- `js/lands.js` says which land lies where and tells the four games, through `base/where.js`: where each begins (`at`), whether a place
+  is theirs to build on (`fits`), how near their border it is (`inner`). It has to be loaded before any of them.
+- `js/map.js` is the ground: each land's own height, mixed by its share, then the lake and the roads that join them. `out.hue` above 0 is
+  how thick the wood is, below 0 is sand, beyond -1 is how red the sand is. `where.over` tells each land what the ground really is.
+- `js/shade.js` draws it: the sand's shader and the turf's, breaking up into each other between the two.
+- `js/air.js` is one sky: desert weather over sand, rain and mist over woods, haze, dust and light somewhere between at a border.
+- `js/old-desert.js` and `js/peoples.js` are what each game's own `main.js` does to keep its land going. Each is a `stage.part()`, switched
+  off whole when nobody is near enough to see it.
+- `js/main.js` is what they share: the one traveller, fights, taking things, the day, the sound, the menu and the save.
+
+## Rules
+
+- A new thing that belongs to one land goes in that land's own folder and shows up here by itself, unless it hangs on something in that
+  game's `main.js`: then it has to be added to `old-desert.js` or `peoples.js` as well.
+- `shares()` gives back the same array every time. Copy it before asking any of the lands for anything.
+- Dunes only move for somebody within about a kilometre of the old desert. The ground is drawn for `landT`, not for the hour.
+- What makes the old desert strange counts only time and distance spent in it.
+- Speed: nothing of a land may be worked out while its part is off.
+
+## Checks
+
+`node hinterland/tools/map.mjs [picture.ppm]` draws the map from above and checks that the four lands agree about every height.
+`node hinterland/tools/walk.mjs [names]` walks every road and border, goes through the hidden rooms, waits for a fight, saves and loads.
