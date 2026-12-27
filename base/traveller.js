@@ -24,7 +24,8 @@ const rounds = {}, round = seg => rounds[seg] ??= Float64Array.from({ length: (s
 // The skin and the cloth are worked out afresh every frame, a few thousand sums each: those loops use plain
 // numbers and flat lists, because small arrays and Math.hypot there cost half of a whole frame's work.
 export class Traveller {
-  constructor(stage) {
+  // cloth: the cloak's colour; dust: what the ground leaves on its hem
+  constructor(stage, { cloth = [0.235, 0.105, 0.070], dust = [0.55, 0.39, 0.24] } = {}) {
     this.stage = stage; this.yaw = 0; this.lean = 0; this.tilt = 0; this.go = 0; this.fast = 0; this.pel = HIP; this.air = 0; this.gaze = 0; this.clock = 0; this.feet = [-1, 1].map(s => ({ s, at: [0, 0, 0], from: [0, 0, 0], plant: [0, 0, 0], p: s < 0 ? 0 : 0.5, step: 1, up: 0, tip: 0, rise: 0 })); this.sway = [0, 0];
     this.uShade = { value: 1 }; this.n = 0; this.fixed = { f: [], m: [], ix: [] }; this.building = true; this.P = new Float32Array(12000); this.N = new Float32Array(12000);
     const c = this.cloth = { x: new Float64Array(W * H * 3), o: new Float64Array(W * H * 3), pin: [], links: [] }; this.home = { x: 0, y: 0, z: 0 };
@@ -34,7 +35,7 @@ export class Traveller {
     this.place({ x: 0, y: 0, z: 0 }, 0); this.#shape(); this.building = false; const g = this.g = new THREE.BufferGeometry(), F = this.fixed;
     g.setAttribute('position', this.aP = new THREE.BufferAttribute(this.P.slice(0, this.n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', this.aN = new THREE.BufferAttribute(this.N.slice(0, this.n * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aFace', new THREE.BufferAttribute(new Float32Array(F.f), 4)); g.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(F.m), 4)); g.setIndex(F.ix); this.P = this.aP.array; this.N = this.aN.array;
-    const o = { side: THREE.DoubleSide }; this.outside = stage.mat(SH.builtV, SH.figF, { uShade: this.uShade }, o); this.within = stage.mat(SH.builtV, SH.figF, { uShade: this.uShade, ...stage.deepU }, { ...o, defines: { DEEP: 1 } });
+    const o = { side: THREE.DoubleSide }, worn = { uShade: this.uShade, uCloth: { value: new THREE.Vector3(...cloth) }, uDust: { value: new THREE.Vector3(...dust) } }; this.outside = stage.mat(SH.builtV, SH.figF, worn, o); this.within = stage.mat(SH.builtV, SH.figF, { ...worn, ...stage.deepU }, { ...o, defines: { DEEP: 1 } });
     this.mesh = new THREE.Mesh(g, this.outside); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; const twin = new THREE.Mesh(g, this.within); stage.rehearse(twin);
   }
   // Rest shape of the cloak round an upright body, from the feet: thread i of W, row j of H.

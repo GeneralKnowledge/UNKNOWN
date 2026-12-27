@@ -3,20 +3,22 @@
 import * as THREE from './vendor/three.module.min.js';
 import { all, skin, capsule as cap, egg } from './forms.js';
 import { hash } from './random.js';
+import { homeV, homeF } from './glsl-folk.js';
 
-const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853), DYE = 10;
+const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853), DYE = 10, COATS = [0x45301d, 0x8d7a5c, 0x3b3a38, 0x6f6a5f]; // a deer's back and belly, a wolf's
 // tall: height at the hip; long: half the body. The head hangs from `neck`, the legs from hip and shoulder.
 const KINDS = {
-  deer: { tall: 0.98, long: 0.5, wide: 0.2, coat: DYE + 11, under: DYE + 5, neck: [0, 1.12, -0.52], up: 0.1, down: 1.75, walk: 0.9, run: 9.5, legs: [0.15, 0.42, 0.44],
+  deer: { tall: 0.98, long: 0.5, wide: 0.2, coat: DYE, under: DYE + 1, neck: [0, 1.12, -0.52], up: 0.1, down: 1.75, walk: 0.9, run: 9.5, legs: [0.15, 0.42, 0.44],
     head: k => [cap([0, 0, 0.02], [0, 0.5, -0.2], 0.12, 0.075), cap([0, 0.52, -0.2], [0, 0.42, -0.50], 0.085, 0.045), cap([-0.05, 0.58, -0.17], [-0.17, 0.66, -0.12], 0.03, 0.02), cap([0.05, 0.58, -0.17], [0.17, 0.66, -0.12], 0.03, 0.02), ...k ? [-1, 1].flatMap(s => [cap([s * 0.04, 0.6, -0.2], [s * 0.2, 0.86, -0.06], 0.02, 0.016), cap([s * 0.2, 0.86, -0.06], [s * 0.26, 1.14, -0.2], 0.018, 0.012), cap([s * 0.12, 0.74, -0.12], [s * 0.15, 0.86, -0.3], 0.016, 0.01), cap([s * 0.21, 0.9, -0.07], [s * 0.36, 1.06, -0.02], 0.016, 0.01), cap([s * 0.23, 1.0, -0.13], [s * 0.15, 1.16, -0.1], 0.014, 0.01)]) : []],
     tail: [cap([0, 1.12, 0.56], [0, 0.98, 0.64], 0.05, 0.03)] },
-  wolf: { tall: 0.66, long: 0.42, wide: 0.15, coat: DYE + 1, under: DYE + 8, neck: [0, 0.74, -0.44], up: 0.75, down: 1.2, walk: 1.3, run: 8, legs: [0.11, 0.36, 0.34],
+  wolf: { tall: 0.66, long: 0.42, wide: 0.15, coat: DYE + 2, under: DYE + 3, neck: [0, 0.74, -0.44], up: 0.75, down: 1.2, walk: 1.3, run: 8, legs: [0.11, 0.36, 0.34],
     head: () => [cap([0, 0, 0.05], [0, 0.26, -0.12], 0.13, 0.1), egg([0, 0.29, -0.17], [0.1, 0.09, 0.12]), cap([0, 0.27, -0.24], [0, 0.23, -0.4], 0.055, 0.034), cap([-0.05, 0.36, -0.12], [-0.075, 0.46, -0.1], 0.032, 0.01), cap([0.05, 0.36, -0.12], [0.075, 0.46, -0.1], 0.032, 0.01)],
     tail: [cap([0, 0.7, 0.46], [0, 0.42, 0.72], 0.06, 0.035)] },
 };
 export class Beasts {
-  // land: { h(x, z), trunks(x, z, r): [{ x, z }], dark(): 0..1 how dark it is, home(i, j): whether a herd may live in that square of 420 m }
-  constructor(stage, mat, land) {
+  // land: { h(x, z), trunks(x, z, r): [{ x, z }], dark(): 0..1 how dark it is, home(i, j): whether a herd lives in that square of 420 m, or where: { x, z } }
+  constructor(stage, homes, land) {
+    const coats = Array.from({ length: 16 }, (_, i) => new THREE.Color(COATS[i % 4])), mat = stage.mat(homeV, homeF, { ...homes.U, uFolk: { value: coats } }, { defines: { FOLKS: 16 } });
     this.stage = stage; this.land = land; this.herds = new Map(); this.pack = null; this.packIn = 40; this.at = { x: 0, y: 0, z: 0 }; this.sets = {};
     for (const [name, K] of Object.entries(KINDS)) {
       const { tall: h, long: l, wide: w } = K, coat = ([, y], n) => ({ mat: n[1] < -0.55 ? K.under : K.coat, u: 0.3, v: y }), geo = (parts, cell) => all(skin({ parts, cell, melt: 0.09, most: 0.02, mark: coat, seed: 0.4 })).geometry;
@@ -30,7 +32,7 @@ export class Beasts {
   // who: the walker { x, z }, and how fast it goes.
   update(dt, who, speed) {
     const { land, herds } = this, C = 420, ci = Math.floor(who.x / C), cj = Math.floor(who.z / C); dt = Math.min(dt, 0.1);
-    if (this.ci !== ci || this.cj !== cj) { this.ci = ci; this.cj = cj; for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const k = i + ',' + j; if (herds.has(k) || !land.home(i, j)) continue; const x = (i + 0.2 + 0.6 * hash(i, j, 921)) * C, z = (j + 0.2 + 0.6 * hash(i, j, 922)) * C, n = 3 + Math.floor(5 * hash(i, j, 923)); herds.set(k, { i, j, x, z, mood: 'graze', t: 0, list: Array.from({ length: n }, (_, q) => this.#beast('deer', x + 14 * (hash(q, i, 924 + j) - 0.5), z + 14 * (hash(q, j, 925 + i) - 0.5), hash(q, i * 31 + j, 926))) }); } for (const [k, h] of herds) if (Math.abs(h.i - ci) > 2 || Math.abs(h.j - cj) > 2) herds.delete(k); }
+    if (this.ci !== ci || this.cj !== cj) { this.ci = ci; this.cj = cj; for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const k = i + ',' + j; if (herds.has(k)) continue; const l = land.home(i, j); if (!l) continue; const x = l.x ?? (i + 0.2 + 0.6 * hash(i, j, 921)) * C, z = l.z ?? (j + 0.2 + 0.6 * hash(i, j, 922)) * C, n = 3 + Math.floor(5 * hash(i, j, 923)); herds.set(k, { i, j, x, z, mood: 'graze', t: 0, list: Array.from({ length: n }, (_, q) => this.#beast('deer', x + 14 * (hash(q, i, 924 + j) - 0.5), z + 14 * (hash(q, j, 925 + i) - 0.5), hash(q, i * 31 + j, 926))) }); } for (const [k, h] of herds) if (Math.abs(h.i - ci) > 2 || Math.abs(h.j - cj) > 2) herds.delete(k); }
     const out = []; for (const h of herds.values()) { let near = 1e9; for (const b of h.list) near = Math.min(near, Math.hypot(b.x - who.x, b.z - who.z)); h.near = near; if (near > 330) continue;
       h.t -= dt; if (h.mood === 'graze' && near < (speed > 3 ? 62 : speed > 0.5 ? 44 : 20)) { h.mood = 'look'; h.t = 1.4 + 2.2 * Math.random(); } else if (h.mood === 'look' && (h.t < 0 && near < 40 || near < 15)) { h.mood = 'flee'; h.t = 7; h.way = Math.atan2(who.x - h.list[0].x, who.z - h.list[0].z) + (Math.random() - 0.5) * 0.9; } else if (h.mood === 'look' && h.t < -5) h.mood = 'graze'; else if (h.mood === 'flee' && h.t < 0 && near > 95) { h.mood = 'graze'; h.x = h.list[0].x; h.z = h.list[0].z; for (const b of h.list) b.goal = null; }
       for (const b of h.list) { const K = KINDS.deer; let v = 0, to = b.yaw, low = 1;

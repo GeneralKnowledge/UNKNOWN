@@ -37,7 +37,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `draft.js`, `bake.js`, `interior.js` | Drawing up a room, its light, and its painted surfaces |
 | `hear.js` | Sound that comes through doorways |
 | `helper.js` | Heavy sums beside the game, also where a page refuses helpers |
-| `traveller.js`, `follow.js` | A figure seen from behind, and the camera that follows |
+| `traveller.js`, `follow.js`, `gait.js` | A figure seen from behind, the camera that follows, and how fast each view walks and runs |
 | `toys.js` | Small bright things built from simple shapes and painted by corner: a car, a bird, a coin, a tree |
 | `flat.js` | The 2D stage: a camera, sky, far ridges, glow and tint on a plain canvas |
 | `forms.js` | Bodies melted together from simple shapes |
@@ -51,6 +51,11 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `world.js` | A living world without a picture: factions, settlements, named people, food, trade, disputes, leaders, and what caused what. Runs in Node too |
 | `homes.js`, `glsl-folk.js` | Its towns: houses, walls, banners, fires, smoke, carts and marks on the land, in the colours of whoever holds them |
 | `people.js`, `crowd.js` | Its people as someone walking past sees them, up to 80 at once in one draw call |
+| `realms.js` | Living worlds side by side without end: opened as someone comes near, kept as they were when they leave, saved with the game |
+| `lanes.js` | Ways between places that find the easy ground, and the level ground places stand on |
+| `ruins.js`, `things.js`, `crops.js` | Nine kinds of ruin; small things lying about, the same ones in the same place each time; corn that grows and is cut |
+| `rooms.js` | Caves and halls reached through a door in open ground. They are built when someone comes near |
+| `beasts.js` | Deer that graze, look up and are gone; wolves that keep level after dark |
 | `talk.js` | What somebody says when you stop beside them, all of it true of that world |
 | `fight.js` | Blows, being hurt, being knocked out and waking up later |
 | `worn.js` | Stairs hollowed on one side, chipped doorways, walls taken apart for their stone |

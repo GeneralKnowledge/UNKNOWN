@@ -32,7 +32,8 @@ export class Shell {
     $('pause').onclick = () => this.pause(); $('back').onclick = () => this.play();
     $('vol').oninput = e => { this.prefs.vol = +e.target.value; this.onVolume?.(this.prefs.vol); }; $('look').oninput = e => { this.prefs.look = this.hands.speed = +e.target.value; };
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.playing) this.pause(); });
-    addEventListener('pagehide', () => this.save()); setInterval(() => this.playing && this.save(), 15000);
+    addEventListener('pagehide', () => this.save());
+    let next = 0; setInterval(() => { const t = performance.now(); if (!this.playing || t < next) return; this.save(); next = performance.now() + 1500 * (performance.now() - t); }, 15000); // a big game saves less often: it holds a frame up
   }
   load() { let s = null; try { s = JSON.parse(localStorage.getItem(this.id)); } catch { /* nothing kept here */ } Object.assign(this.prefs, s?.prefs); $('vol').value = this.prefs.vol; $('look').value = this.hands.speed = this.prefs.look; return s; }
   save() { if (!this.ready || !this.state) return; try { localStorage.setItem(this.id, JSON.stringify({ ...this.state(), prefs: this.prefs })); } catch { /* no storage: the game is just not kept */ } }

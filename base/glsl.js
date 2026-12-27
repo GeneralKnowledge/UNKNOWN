@@ -569,16 +569,16 @@ void main(){
 export const figF = /* glsl */`
 ${FRAG}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
-uniform float uShade;
+uniform float uShade;uniform vec3 uCloth,uDust;
 #ifdef DEEP
 uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];precision highp sampler3D;uniform sampler3D tLit,tBack;uniform vec3 uBakeAt,uBakeSize,uBake;
 #endif
 void main(){
   float d=length(vP),id=vM.x;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 g=n;
   vec2 uv=vF.xy;vec4 n1=texture2D(tN,uv*1.3+vM.z),n2=texture2D(tN,uv*5.+vM.z*3.);
-  vec3 alb=id<.5?vec3(.235,.105,.070):id<1.5?vec3(.36,.285,.20):id<2.5?vec3(.30,.245,.185):id<3.5?vec3(.095,.060,.040):vec3(.27,.155,.095);
+  vec3 alb=id<.5?uCloth:id<1.5?vec3(.36,.285,.20):id<2.5?vec3(.30,.245,.185):id<3.5?vec3(.095,.060,.040):vec3(.27,.155,.095);
   alb*=.72+.56*n1.x;alb*=.86+.28*n2.y;
-  float hem=smoothstep(.75,.0,vL.y);alb=mix(alb,vec3(.55,.39,.24),hem*(.30+.35*n1.y)*step(id,3.5)); // sand gets into everything low down
+  float hem=smoothstep(.75,.0,vL.y);alb=mix(alb,uDust,hem*(.30+.35*n1.y)*step(id,3.5)); // sand, or mud, gets into everything low down
   if(id>1.5&&id<2.5){float b=fract(uv.y*13.+uv.x*1.6);alb*=.62+.38*smoothstep(0.,.22,b);}
   float weave=(1.-smoothstep(2.,7.,d))*step(id,2.5);alb*=1.+weave*.10*(sin(uv.x*900.)*sin(uv.y*900.));
   vec3 t=normalize(cross(vec3(0.,1.,.01),g)),b=cross(g,t);n=normalize(n+(t*(n1.z-.5)+b*(n1.w-.5))*.9+(t*(n2.z-.5)+b*(n2.w-.5))*.35);
