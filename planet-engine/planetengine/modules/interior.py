@@ -117,6 +117,16 @@ class Interior:
         fraction, zone = self._melting(state, state.seafloor_pressure)
         return flux, thickness, fraction * zone / lifetime, zone / lifetime if fraction else 0.0
 
+    def _outflow(self, state, surface):
+        """Heat flux, thickness of the lid, and per area per second the magma and the rock it came from."""
+        # Under a steam sky the surface can become as hot as the rock below. Then hardly any heat gets out, and none goes back in.
+        easy = min(1.0, max(0.0, state.mantle_temperature - surface - 1.0) / 100.0)
+        shell, shell_depth, shell_melt, shell_passing = self._shell(state, surface)
+        plate, plate_depth, plate_melt, plate_passing = self._plates(state, surface)
+        w = self.planet.plates
+        return (easy * shell ** (1 - w) * plate**w, shell_depth ** (1 - w) * plate_depth**w, easy * (shell_melt * (1 - w) + plate_melt * w),
+                shell_passing * (1 - w) + plate_passing * w)
+
     def step(self, state, dt):
         p = self.planet
         if p.constant_heat_flux is not None:
@@ -124,23 +134,18 @@ class Interior:
             state.interior_power = p.constant_heat_flux * p.area
             return
         surface = state.ocean_temperature or state.surface_temperature or 250.0
-        # Under a steam sky the surface can become as hot as the rock below. Then hardly any heat gets out, and none goes back in.
-        easy = min(1.0, max(0.0, state.mantle_temperature - surface) / 100.0)
         surface = min(surface, state.mantle_temperature - 1.0)
-        shell, shell_depth, shell_melt, shell_passing = self._shell(state, surface)
-        plate, plate_depth, plate_melt, plate_passing = self._plates(state, surface)
+        flux, state.lithosphere, melt, passing = self._outflow(state, surface)
         w = p.plates
-        flux = easy * shell ** (1 - w) * plate**w
-        state.lithosphere = shell_depth ** (1 - w) * plate_depth**w
-        melt = easy * (shell_melt * (1 - w) + plate_melt * w)
         state.melt_rate = melt * p.area
-        state.mantle_melting = (shell_passing * (1 - w) + plate_passing * w) * p.area
+        state.mantle_melting = passing * p.area
         # Magma carries its own heat out as it freezes and cools at the surface.
         carried = melt * SHALLOW_DENSITY * (LATENT_HEAT + HEAT_CAPACITY * 0.5 * (state.mantle_temperature - surface))
         magma = carried * (1 - w)                      # with plates it is already part of their heat flow
         state.volcanic_flux = min(carried, flux + magma)
         state.interior_power = (flux + magma) * p.area
         state.heat_flux = flux + magma + p.tidal_flux
+        soft = self._softness(state, surface, flux + magma) if dt else 0.0
         state.radiogenic_power = radiogenic_per_kg(state.time + p.past * YEAR) * p.radiogenic * p.mantle_mass
 
         base = self._mantle_base(state.mantle_temperature)
@@ -154,8 +159,18 @@ class Interior:
         else:
             state.core_power = 0.0
 
-        state.mantle_temperature += dt * self._warming(state)
+        # Near a balance of two large flows, as in a kneaded moon, a step can be long next to the time it takes to settle.
+        # Then count in that a hotter mantle loses more, or it would shoot far past the balance.
+        state.mantle_temperature += dt * self._warming(state) / (1 + dt * soft if dt * soft > 0.1 else 1)
         state.core_temperature -= dt * state.core_power / (p.core_mass * CORE_HEAT_CAPACITY)
+
+    def _softness(self, state, surface, now):
+        """How much faster the mantle cools for each kelvin that it is hotter, per second."""
+        kept, state.mantle_temperature = state.mantle_temperature, state.mantle_temperature + 1.0
+        flux, _, melt, _ = self._outflow(state, surface)
+        magma = melt * SHALLOW_DENSITY * (LATENT_HEAT + HEAT_CAPACITY * 0.5 * (state.mantle_temperature - surface)) * (1 - self.planet.plates)
+        state.mantle_temperature = kept
+        return max(0.0, flux + magma - now) * self.planet.area / (self.planet.mantle_mass * HEAT_CAPACITY)
 
     def _warming(self, state):
         return (state.radiogenic_power + state.tidal_power + state.core_power - state.interior_power) / (

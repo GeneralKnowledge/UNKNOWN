@@ -194,7 +194,7 @@ def test_life_that_is_given_takes_hold_at_once():
 
 @pytest.mark.parametrize("plates", ["high", "none"])
 def test_a_surface_hotter_than_the_mantle_lets_no_heat_through(plates):
-    """A small planet under steam cools inside until the glowing surface is the hotter of the two. That once crashed the engine."""
+    """A small planet under steam cools inside until the glowing surface is the hotter of the two."""
     plan = spec("earth-interior")
     plan["planet"]["interior"]["tectonic_activity"] = plates
     world = planets.build(plan, 1)
@@ -203,3 +203,16 @@ def test_a_surface_hotter_than_the_mantle_lets_no_heat_through(plates):
     state.ocean_temperature, state.surface_temperature = 0.0, state.mantle_temperature + 50.0
     interior.step(state, 1e5 * YEAR)
     assert state.interior_power == 0 and state.melt_rate == 0
+
+
+def test_a_kneaded_moon_does_not_shoot_past_its_balance():
+    """Tides and heat loss nearly balance in this moon. One long step once took its mantle to 6700 K, and the next below zero."""
+    plan = {"name": "candidate", "biology": {"abiogenesis_enabled": False}, "simulation": {"duration_years": 9e7, "random_seed": 785034},
+            "physical": {"mass_earth": 0.1391}, "interior": {"tectonic_activity": "none", "radiogenic_heat": 0.7118},
+            "orbit": {"type": "star", "star_mass": 0.9245, "stellar_distance": 0.9108,
+                      "moon_of": {"mass_jupiter": 3.773, "distance_km": 502900.0, "eccentricity": [0.002275, 0.06237], "cycle_years": 739300000.0}},
+            "atmosphere": {"pressure_bar": 1.709, "carbon_dioxide": 0.2939, "nitrogen": 0.7061}, "hydrosphere": {"ocean_depth_km": 3.705}}
+    seen = []
+    Simulation(planets.build(plan)).run(samples=5, watch=lambda state, news: seen.append(state.mantle_temperature))
+    assert max(seen) < 3600 and min(seen) > 1200
+    assert max(abs(b - a) for a, b in zip(seen, seen[1:])) < 150
