@@ -2,6 +2,7 @@
 import { noise, smooth, lerp, hash } from 'base/random.js';
 import { Lanes } from 'base/lanes.js';
 import { shiresNear, raw, brook } from './shire.js';
+import { laid } from 'base/where.js';
 
 // out.rock: above 0 bare earth, below 0 wet. out.hue: how thick the wood is.
 export const out = { h: 0, rock: 0, hue: 0 };
@@ -15,7 +16,8 @@ export const road = (x, z) => lanes.road(x, z), waysNear = (x, z, r) => lanes.wa
 export const glade = (x, z) => smooth(0.62, 0.76, noise(x / 131, z / 131, 31) + 0.35 * noise(x / 41, z / 41, 32));
 export const OLD = 290, eldest = (i, j) => hash(i, j, 41) > 0.55 ? null : { x: (i + 0.1 + 0.8 * hash(i, j, 42)) * OLD, z: (j + 0.1 + 0.8 * hash(i, j, 43)) * OLD };
 export function elder(x, z) { const i = Math.floor(x / OLD), j = Math.floor(z / OLD); let b = null, d = 1e9; for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { const o = eldest(i + a, j + c); if (!o) continue; const e = Math.hypot(x - o.x, z - o.z); if (e < d) { d = e; b = o; } } return b && { ...b, d }; }
-export function sample(x, z) {
+export const sample = (x, z) => laid('weald', x, z, own(x, z));
+export function own(x, z) {
   let h = raw(x, z), wood = 1 - glade(x, z), worn = 0, wet = 0; const b = brook(x, z), { d: bd, level, w } = b, t = lanes.at(x, z); let best = 1e9, by = 0, use = 0;
   for (const p of t.ways) { const m = Math.max(0, Math.min(1, ((x - p.a[0]) * p.dx + (z - p.a[1]) * p.dz) * p.o)), d = Math.hypot(x - p.a[0] - p.dx * m, z - p.a[1] - p.dz * m); if (d < best) { best = d; by = p.y0 + p.dy * m; use = p.use; } }
   if (best < 16) { const near = smooth(w + 1, w + 14, bd); h = lerp(h, by, (1 - smooth(2.2, 16, best)) * near); const n = noise(x / 5, z / 5, 33), k = smooth(2.0, 0.6, best + 0.7 * n) * (0.55 + 0.45 * use); worn = TROD * k; h -= 0.10 * k; wood *= smooth(1.6, 5.2, best + n); } // a way sunk a little between its banks

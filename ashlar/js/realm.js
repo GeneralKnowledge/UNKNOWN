@@ -4,10 +4,12 @@
 import { hash, rng } from 'base/random.js';
 import { bare } from 'base/dunes.js';
 import { route } from 'base/lanes.js';
+import { origin, fits, holds } from 'base/where.js';
 
 export const SIZE = 3200;
 const cache = new Map(), N = 32, CELL = SIZE / N, pick = (r, l) => l[Math.floor(r() * l.length)], cap = s => s[0].toUpperCase() + s.slice(1);
-export const raw = (x, z) => bare(x, z, 0, 0.35, 0.42); // lower and gentler dunes than Erg's: people have to live here
+const [OX, OZ] = origin('ashlar'), I0 = OX / SIZE, J0 = OZ / SIZE; // whole squares
+export const raw = (x, z) => bare(x - OX, z - OZ, 0, 0.35, 0.42); // lower and gentler dunes than Erg's: people have to live here
 
 // ------------------------------------------------------------------ names
 const ON = ['b', 'd', 'g', 'h', 'k', 'm', 'n', 'r', 's', 't', 'v', 'z', 'sh', 'th', 'kh', 'dr', 'br', 'st'], VO = ['a', 'e', 'i', 'o', 'u', 'a', 'e', 'aa', 'ai', 'ou'], EN = ['', 'n', 'r', 'l', 's', 'm', 'sh', 'th', 'k', 'd'];
@@ -25,7 +27,7 @@ const SORTS = {
 
 // ------------------------------------------------------------------ the lie of the land
 // Where one realm's roads meet the next one's: the same answer from both sides.
-const gateX = (i, j) => ({ x: i * SIZE, z: (j + 0.3 + 0.4 * hash(i, j, 301)) * SIZE }), gateZ = (i, j) => ({ x: (i + 0.3 + 0.4 * hash(i, j, 302)) * SIZE, z: j * SIZE });
+export const gateX = (i, j) => ({ x: i * SIZE, z: (j + 0.3 + 0.4 * hash(i - I0, j - J0, 301)) * SIZE }), gateZ = (i, j) => ({ x: (i + 0.3 + 0.4 * hash(i - I0, j - J0, 302)) * SIZE, z: j * SIZE });
 const mild = (x, z, r) => { let s = 0; for (let i = 0; i < 7; i++) { const d = i ? r : 0; s += raw(x + Math.cos(i * 1.05) * d, z + Math.sin(i * 1.05) * d); } return s / 7; };
 
 // Those who live nowhere, and cross. few, many: how many go together. you: what they think of a stranger before they have met.
@@ -38,7 +40,7 @@ const PASSING = {
 };
 export function realm(i, j) {
   const key = i + ',' + j, was = cache.get(key); if (was) return was; if (cache.size > 80) cache.clear();
-  const X = i * SIZE, Z = j * SIZE, r = rng(hash(i, j, 300)), first = i === 0 && j === 0, H = new Float32Array((N + 1) ** 2); for (let v = 0; v <= N; v++) for (let u = 0; u <= N; u++) H[v * (N + 1) + u] = raw(X + u * CELL, Z + v * CELL);
+  const X = i * SIZE, Z = j * SIZE, a = i - I0, b = j - J0, r = rng(hash(a, b, 300)), first = a === 0 && b === 0, H = new Float32Array((N + 1) ** 2); for (let v = 0; v <= N; v++) for (let u = 0; u <= N; u++) H[v * (N + 1) + u] = raw(X + u * CELL, Z + v * CELL);
   const h = (u, v) => H[Math.max(0, Math.min(N, v)) * (N + 1) + Math.max(0, Math.min(N, u))], steep = (u, v) => { let m = 0; for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, -1]]) m = Math.max(m, Math.abs(h(u + a, v + b) - h(u, v))); return m; };
   // places: the flattest spots, well apart
   const spots = []; for (let v = 6; v <= N - 6; v += 1) for (let u = 6; u <= N - 6; u += 1) spots.push([steep(u, v) + 5 * r() + (first ? Math.hypot(u - 16, v - 16) * 0.2 : 0), u, v]); spots.sort((a, b) => a[0] - b[0]);
@@ -60,12 +62,14 @@ export function realm(i, j) {
   // what stood here before. One great thing for each realm, close to a town that has been taking it apart, and smaller ones along the roads and by themselves
   const ruins = [], far = (x, z, d) => places.every(p => D(p, { x, z }) > d) && ruins.every(p => D(p, { x, z }) > (p.r ?? 20) + 110), add = (type, x, z, o = {}) => { const q = { type, x, z, yaw: r() * 6.283, seed: r(), ...o }; q.near = places.reduce((a, b) => D(b, q) < D(a, q) ? b : a); q.y = mild(x, z, (q.r ?? 12) * 0.8); q.id = key + '/' + ruins.length; ruins.push(q); return q; };
   const T = rest.find(p => p.folk && folks[p.folk].sort !== 'machine') ?? rest[0]; for (let k = 0; k < 30; k++) { const a = r() * 6.283, d = 175 + 40 * r() + k * 3, x = T.x + Math.cos(a) * d, z = T.z + Math.sin(a) * d; if (Math.abs(mild(x, z, 60) - T.y) < 9 || k === 29) { add(first || r() < 0.55 ? 'ring' : 'hall', x, z, { r: 46, yaw: Math.atan2(T.x - x, T.z - z) }); break; } }
-  const wild = ['wall', 'gate', 'stair', 'tower', 'hall', 'arches', 'wall', 'gate', 'stair', 'colossus', 'engine', 'tower'], n = 11 + Math.floor(6 * r()); for (let k = 0, g = 0; k < n && g < 90; g++) { const type = first && k < wild.length ? wild[k] : pick(r, wild), L = pick(r, lines).way, q = L[Math.floor(r() * L.length)], along = r() < 0.6, x = along ? q[0] + (r() - 0.5) * 130 : X + (0.05 + 0.9 * r()) * SIZE, z = along ? q[1] + (r() - 0.5) * 130 : Z + (0.05 + 0.9 * r()) * SIZE, R = { hall: 30, wall: 34, arches: 40, colossus: 16, engine: 18, stair: 22, gate: 16, tower: 13 }[type]; if (!far(x, z, 150 + R) || Math.abs(raw(x + R, z) - raw(x - R, z)) > R * 0.6) continue; add(type, x, z, { r: R }); k++; }
+  const wild = ['wall', 'gate', 'stair', 'tower', 'hall', 'arches', 'wall', 'gate', 'stair', 'colossus', 'engine', 'tower'], n = 11 + Math.floor(6 * r()); for (let k = 0, g = 0; k < n && g < 90; g++) { const type = first && k < wild.length ? wild[k] : pick(r, wild), L = pick(r, lines).way, q = L[Math.floor(r() * L.length)], along = r() < 0.6, x = along ? q[0] + (r() - 0.5) * 130 : X + (0.05 + 0.9 * r()) * SIZE, z = along ? q[1] + (r() - 0.5) * 130 : Z + (0.05 + 0.9 * r()) * SIZE, R = { hall: 30, wall: 34, arches: 40, colossus: 16, engine: 18, stair: 22, gate: 16, tower: 13 }[type]; if (!far(x, z, 150 + R) || !fits('ashlar', x, z, R) || Math.abs(raw(x + R, z) - raw(x - R, z)) > R * 0.6) continue; add(type, x, z, { r: R }); k++; }
   ruins.forEach(q => { set.ruins[q.id] = { at: [q.x, q.z], iron: q.type === 'engine' ? 110 : 35 }; }); set.words = { dry: true, ruins: Object.fromEntries(ruins.map(q => [q.id, { ring: 'the great ring', hall: 'the hall with no roof', wall: 'the long wall', gate: 'the gate that goes nowhere', stair: 'the stairs', tower: 'the tower', arches: 'the arches', colossus: 'the one lying down', engine: 'the engine' }[q.type]])) };
   const pass = first ? ['outlaw', 'pilgrim', 'trader', 'lost', 'picker'] : ['outlaw', ...['pilgrim', 'trader', 'lost', 'picker'].filter(() => r() < 0.6)]; for (const k of pass) { const f = PASSING[k](r), id = 'x' + k; f.sort = k; f.names ??= parts(r, tongue(r)); f.sign = Math.floor(r() * 9); f.regard = {}; for (const o in folks) { const v = k === 'outlaw' ? -0.6 : k === 'pilgrim' ? (folks[o].kin === 'machine' ? -0.35 : 0.1) : k === 'picker' ? (folks[o].kin === 'machine' ? -0.6 : -0.05) : k === 'lost' ? (folks[o].wants.creed ? -0.55 : folks[o].kin === 'machine' ? 0.4 : -0.12) : 0.15; f.regard[o] = v; folks[o].regard[id] = v; } folks[id] = f; }
   set.roam = { box: [X, Z, SIZE], folks: pass.map(k => 'x' + k), spots: [...ruins.map(q => { const a = Math.atan2(q.near.x - q.x, q.near.z - q.z), d = (q.r ?? 12) + 7; return [q.x + Math.sin(a) * d, q.z + Math.cos(a) * d]; }), ...lines.flatMap(l => l.way.length > 4 ? [l.way[l.way.length >> 1]] : [])], solid: [...ruins.map(q => [q.x, q.z, (q.r ?? 12) + 5]), ...places.map(p => [p.x, p.z, 56])] };
-  const t = 0.55 * hash(i, j, 303) + 0.25; const o = { i, j, key, X, Z, set, places, ruins, lines, folks, old: [0.30 + 0.12 * t, 0.200 + 0.09 * hash(i, j, 304), 0.105 + 0.075 * hash(i, j, 304)] };
+  const t = 0.55 * hash(a, b, 303) + 0.25; const o = { i, j, key, X, Z, set, places, ruins, lines, folks, old: [0.30 + 0.12 * t, 0.200 + 0.09 * hash(a, b, 304), 0.105 + 0.075 * hash(a, b, 304)] };
   const COMPASS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'], where = (a, b) => COMPASS[Math.round(Math.atan2(b.z - a.z, b.x - a.x) / 0.7854 + 8) % 8], ago = d => d < 350 ? 'just' : d < 1100 ? 'a way' : 'a long way'; set.near = (w, p, h) => { const a = places.find(q => q.id === p.home); if (!a) return null; const k = h(11, 2); if (k < 0.55) { const q = ruins[Math.floor(h(12, 3) * ruins.length)], n = set.words.ruins[q.id]; return cap(`${n} is ${ago(D(a, q))} to the ${where(a, q)}. ${D(a, q) < 350 ? 'This house was part of it.' : ['Nobody goes there on purpose.', 'People have been taking it home a stone at a time.', 'I was told not to, so I went. It is only stones.', 'There is writing on it. Most of it is rude.'][Math.floor(h(13, 1) * 4)]}`); } const q = places[Math.floor(h(12, 3) * places.length)]; if (q === a) return null; const f = w.s.places[q.id].folk; return f ? `${q.name} is ${ago(D(a, q))} to the ${where(a, q)}. ${w.def(f).kin === 'machine' ? 'They are not alive, there. They are polite about it.' : w.def(f).kin === 'old' ? 'Do not. They have been there since before the roads, and they want to be left alone.' : w.def(f).wants.creed ? 'If they ask you to sit down and listen, you have somewhere to be.' : `That is ${w.def(f).name}.`}` : `Nobody lives at ${q.name}. ${cap(where(a, q))}, if you want to look.`; };
   cache.set(key, o); return o;
 }
-export const realmsNear = (x, z, r) => { const l = []; for (let i = Math.floor((x - r) / SIZE); i <= Math.floor((x + r) / SIZE); i++) for (let j = Math.floor((z - r) / SIZE); j <= Math.floor((z + r) / SIZE); j++) l.push(realm(i, j)); return l; };
+const ours = new Map(), mine = (i, j) => { const k = i + ',' + j; let v = ours.get(k); if (v === undefined) { if (ours.size > 4000) ours.clear(); ours.set(k, v = holds('ashlar', i * SIZE, j * SIZE, SIZE)); } return v; };
+export { mine };
+export const realmsNear = (x, z, r) => { const l = []; for (let i = Math.floor((x - r) / SIZE); i <= Math.floor((x + r) / SIZE); i++) for (let j = Math.floor((z - r) / SIZE); j <= Math.floor((z + r) / SIZE); j++) if (mine(i, j)) l.push(realm(i, j)); return l; };

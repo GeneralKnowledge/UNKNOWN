@@ -4,7 +4,7 @@ import { Mason, PALE, DARK, VOID, GREEN, ROCK } from 'base/blocks.js';
 import { all, skin, egg } from 'base/forms.js';
 import { noise } from 'base/random.js';
 import { onGiant } from './giant.js';
-import { worldToLocal, localToWorld, builtNear, sample, CORNERS, MIDDLE, placedType } from './world.js';
+import { worldToLocal, localToWorld, builtNear, sample, CORNERS, HOME, MIDDLE, placedType } from './world.js';
 
 // A watcher. No face: where a head should be, a broken ring.
 export function watcher(b, k, x = 0, y = 0, z = 0, o = {}) {
@@ -92,7 +92,7 @@ const BUILD = {
     mark(b, d, 0, 14.02, 9.5, 1.9);
     { b.block(32.35, 14, 50, 1.35, 0.7, 2.7, { mat: DARK, course: 0 }); smallMark(b, 33.39, 16.1, 50, [-1, 0], 0.3); } // what the loose stone hides; figure.js lays something on the table
     // lines in the floor, each pointing at something a long way off
-    const all = builtNear(0, 0, 3300, 6000).filter(p => p.type !== 'temple' && ['ring', 'door', 'mountain', 'needle', 'village', 'statue', 'vault', 'blades'].includes(p.type)).slice(0, 9);
+    const all = builtNear(...HOME, 3300, 6000).filter(p => p.type !== 'temple' && ['ring', 'door', 'mountain', 'needle', 'village', 'statue', 'vault', 'blades'].includes(p.type)).slice(0, 9);
     for (const p of all) {
       const [lx, lz] = worldToLocal(d, p.x, p.z), a = Math.atan2(lx, -lz), L = p.type === 'mountain' ? 20 : 11 + 5 * b.r();
       b.block(Math.sin(a) * (5 + L / 2), 14.0, 38 - Math.cos(a) * (5 + L / 2), 0.34, 0.035, L, { yaw: -a, mat: GREEN, solid: false });

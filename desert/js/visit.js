@@ -1,5 +1,5 @@
 // Places to jump to from the pause menu, and where to stand so that each can be seen.
-import { sample, builtNear, placedAt, localToWorld } from './world.js';
+import { HOME, sample, builtNear, placedAt, localToWorld } from './world.js';
 
 const FROM = { temple: 210, ring: 85, blades: 85, village: 75, stair: 60, statue: 70, door: 60, dusk: 75, vault: 34, needle: 95, giant: 1250, span: 330, arena: 175, shaft: 60, mountain: 1150, pillars: 60, arch: 45, bowl: 48 }, TALL = { temple: 60, ring: 30, blades: 30, village: 5, stair: 14, statue: 12, door: 14, dusk: 25, vault: 2, needle: 45, giant: 60, span: 70, arena: 40, shaft: 5, mountain: 230, pillars: 10, arch: 8, bowl: 0 };
 // Stands off its front, or as near to that as gives a clear view over the dunes.
@@ -18,7 +18,7 @@ const place = i => st => before(placedAt(i), st.T);
 function dusk(st) { const T = Math.floor(st.T) + 0.662 + (st.T % 1 > 0.672 ? 1 : 0); return { ...before(placedAt(7), T), T, night: null }; }
 // Somewhere a long way off that nobody chose.
 function far(st) {
-  for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28318, r = 4000 + 9000 * Math.random(), L = builtNear(Math.cos(a) * r, Math.sin(a) * r, 1500).filter(d => FROM[d.type] && d.type !== 'dusk' && Math.hypot(d.x, d.z) > 2500); if (L.length) return before(L[Math.floor(Math.random() * L.length)], st.T); }
+  for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28318, r = 4000 + 9000 * Math.random(), L = builtNear(HOME[0] + Math.cos(a) * r, HOME[1] + Math.sin(a) * r, 1500).filter(d => FROM[d.type] && d.type !== 'dusk' && Math.hypot(d.x - HOME[0], d.z - HOME[1]) > 2500); if (L.length) return before(L[Math.floor(Math.random() * L.length)], st.T); }
   return place(1)(st);
 }
 // At the top of the stair by its elbow.

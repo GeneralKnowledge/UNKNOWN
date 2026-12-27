@@ -14,7 +14,7 @@ export class Brooks {
     const done = new Set(), out = []; for (const start of [...link.keys()].sort((a, b) => link.get(a).length - link.get(b).length)) { if (done.has(start)) continue; const l = []; let k = start; while (k !== undefined && !done.has(k)) { done.add(k); l.push(cut.get(k)); k = link.get(k).find(q => !done.has(q)); } if (l.length > 1) out.push(l); } return out;
   }
   #lay(i, j) {
-    const on = []; for (const l of this.#lines(i * TILE, j * TILE)) {
+    const on = [], wet = l => { const all = [[]]; for (const p of l) if (brook(...p).w > 0.12) all.at(-1).push(p); else if (all.at(-1).length) all.push([]); return all.filter(q => q.length > 1); }; for (const l of this.#lines(i * TILE, j * TILE).flatMap(wet)) {
       const y = l.map(p => brook(...p).level), rows = l.map((p, k) => { const a = l[Math.max(0, k - 1)], b = l[Math.min(l.length - 1, k + 1)], dx = b[0] - a[0], dz = b[1] - a[1], s = Math.hypot(dx, dz) || 1, fall = (y[Math.min(l.length - 1, k + 1)] - y[Math.max(0, k - 1)]) / s, way = fall > 0 ? -1 : 1, f = Math.abs(fall), w = brook(...p).w, white = smooth(0.05, 0.16, f) * 0.75; if (f > 0.06) this.loud.push([p[0], p[1], f]); return { x: p[0], z: p[1], y: () => y[k], half: w, dx: dx * way, dz: dz * way, speed: 0.5 + 9 * f, white: u => white * Math.max(0, 1 - (u / w) ** 2), way }; });
       // the ribbon is laid along one direction, whichever way the water runs in it
       for (const r of rows) if (r.way < 0) { const { white } = r; r.dx = -r.dx; r.dz = -r.dz; r.back = true; r.white = white; } on.push(this.water.ribbon(rows.map(r => ({ ...r, speed: r.back ? -r.speed : r.speed })), 7, 2.4));
