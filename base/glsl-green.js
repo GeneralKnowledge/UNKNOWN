@@ -39,7 +39,9 @@ void main(){
   vec3 alb=mix(mead,woodland,shadeW*(1.-crowns));
   vec2 bump=((n2.zw-.5)*.55+(n3.zw-.5)*.45*(1.-smoothstep(8.,40.,d)))*(1.-smoothstep(40.,220.,d))+(n1.zw-.5)*.30*(1.-smoothstep(300.,1500.,d));
   if(crowns*wood>0.){
-    vec4 c1=texture2D(tN,W/71.),c2=texture2D(tN,W/29.+.3);float k=crowns*smoothstep(.10,.42,wood+(c2.x-.5)*.35);
+    vec4 c1=texture2D(tN,W/71.),c2=texture2D(tN,W/29.+.3);
+    if(uLod.z>0.){vec2 q=mat2(.8,-.6,.6,.8)*W;float h=smoothstep(500.,1500.,d);vec4 e1=texture2D(tN,q/173.),e2=texture2D(tN,q.yx/613.);c1=mix(c1,mix(e1,e2,smoothstep(1500.,6000.,d)),h);c2=mix(c2,mix(e2,texture2D(tN,q/2300.),.5),h);} // from the air the same patch of leaves would be seen over and over
+    float k=crowns*smoothstep(.10,.42,wood+(c2.x-.5)*.35);
     vec3 can=mix(vec3(.026,.058,.014),vec3(.075,.112,.026),c1.y*.5+c2.x*.5)*(.55+.8*c2.x);alb=mix(alb,can,k);bump=mix(bump,(c1.zw-.5)*1.5+(c2.zw-.5)*1.9*(1.-smoothstep(900.,3000.,d)),k);
   }
   // soil shows where it is steep or worn
@@ -176,7 +178,7 @@ ${TREEHEAD}
 void main(){
   float tone;vP=stand(tone);vL=aLeaf;vT=vec4(aTone,tone,1.);
   #ifdef FOREST
-  vec3 at=aAt.xyz+uFrom;float d=length(at.xz);vT.w=min(smoothstep(aHow.z,aHow.z+6.,d)+step(aHow.z,0.),1.-smoothstep(aHow.w-6.,aHow.w,d));
+  vec3 at=aAt.xyz+uFrom;float d=length(at*vec3(1.,uLod.z,1.));vT.w=min(smoothstep(aHow.z,aHow.z+6.,d)+step(aHow.z,0.),1.-smoothstep(aHow.w-6.,aHow.w,d));
   if(vT.w<=0.){gl_Position=vec4(0.,0.,2.,1.);return;}
   #endif
   if(aLeaf.z<0.)vL.xy=vec2(aLeaf.x,position.y);
@@ -240,7 +242,7 @@ uniform vec3 uToSun;
 attribute vec4 aAt,aHow; // where, how big | which way, colour, kind
 varying vec3 vP;varying vec2 vQ;varying vec3 vR;varying vec4 vT;varying float vS;
 void main(){
-  vec3 at=aAt.xyz+uFrom;float d=length(at.xz);int kind=int(aHow.z);vec4 K=uKinds[kind];
+  vec3 at=aAt.xyz+uFrom;float d=length(at*vec3(1.,uLod.z,1.));int kind=int(aHow.z);vec4 K=uKinds[kind];
   #ifdef SHADE
   vec3 to=uToSun;float show=1.;
   #else
@@ -249,7 +251,11 @@ void main(){
   if(aAt.w<=0.||show<=0.){gl_Position=vec4(0.,0.,2.,1.);return;}
   vec2 f=normalize(to.xz);vR=vec3(f.y,0.,-f.x);float az=atan(f.x,f.y)-aHow.x,v=floor(fract(az/6.2831853)*8.+.5);v=mod(v,8.);
   vec2 q=position.xy;vQ=vec2((v+.5+q.x*.5)/8.,(float(kind)+q.y)/float(KINDS));
-  vP=at+(vR*q.x*K.x+vec3(0.,q.y*K.y+K.z,0.))*aAt.w;vP.xz+=uBreeze.xy*(gustAt(uCamMod+at.xz)-.3)*uBreeze.z*q.y*q.y*.7*aAt.w;
+  vec3 up=vec3(0.,1.,0.);
+  #ifndef SHADE
+  if(uLod.z>0.){vec3 v=normalize(at);up=normalize(mix(up,normalize(up-v*v.y),smoothstep(.2,.7,-v.y)));} // seen from above it leans back, or there would be nothing to see
+  #endif
+  vP=at+(vR*q.x*K.x+up*(q.y*K.y+K.z))*aAt.w;vP.xz+=uBreeze.xy*(gustAt(uCamMod+at.xz)-.3)*uBreeze.z*q.y*q.y*.7*aAt.w;
   vT=vec4(aHow.y,show,q.y,0.);
   #ifndef SHADE
   float y=at.y+K.y*.6*aAt.w;vS=softSand(at.xz,y+uCam.y);if(vS>0.)vS*=mix(1.,builtShadow(at+vec3(0.,K.y*.85*aAt.w,0.),vec3(0.,1.,0.)),.8);

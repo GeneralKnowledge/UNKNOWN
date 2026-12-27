@@ -4,7 +4,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { far } from './lanes.js';
 
-export const N = 256, LEVELS = 10, S0 = 0.25;
+export const N = 256, LEVELS = 12, WALK = 10, S0 = 0.25; // on foot ten squares are kept; the two widest, out to 65 km, only for somebody in the air
 const M = N - 1, half = THREE.DataUtils.toHalfFloat;
 
 export class Clip {
@@ -14,7 +14,7 @@ export class Clip {
     this.H = new Float32Array(N * N * LEVELS);
     this.RK = new Float32Array(N * N * LEVELS * 2);
     this.A = new Uint16Array(N * N * LEVELS * 4);
-    this.lv = [];
+    this.lv = []; this.low = 0; this.top = WALK; this.want = 0; // the squares in use: from low up to, but not including, top
     for (let i = 0; i < LEVELS; i++) this.lv.push({ s: S0 * 2 ** i, cx: null, cz: null, T: 0 });
     const t = (data, fmt, type, f) => {
       const x = new THREE.DataArrayTexture(data, N, N, LEVELS);
@@ -28,7 +28,7 @@ export class Clip {
     this.bH = new Float32Array(N * N); this.bR = new Float32Array(N * N * 2); this.bA = new Uint16Array(N * N * 4);
   }
   // The height kept nearest to a place, for things that only need it roughly: far quicker than sample().
-  h(x, z) { let l = 1; while (l < LEVELS - 1 && Math.max(Math.abs(x / this.lv[l].s - this.lv[l].cx), Math.abs(z / this.lv[l].s - this.lv[l].cz)) > 124) l++; const s = this.lv[l].s; return this.H[l * N * N + (Math.round(z / s) & M) * N + (Math.round(x / s) & M)]; }
+  h(x, z) { let l = Math.max(1, this.low); while (l < this.top - 1 && Math.max(Math.abs(x / this.lv[l].s - this.lv[l].cx), Math.abs(z / this.lv[l].s - this.lv[l].cz)) > 124) l++; const s = this.lv[l].s; return this.H[l * N * N + (Math.round(z / s) & M) * N + (Math.round(x / s) & M)]; }
   touch(l) { for (const t of [this.tH, this.tA]) { t.addLayerUpdate(l); t.needsUpdate = true; } }
   row(l, iz, x0, x1, T, H, R, o) {
     const { sample, out } = this, s = this.lv[l].s, z = iz * s, r = (iz & M) * N; far.on = s >= 32;
@@ -62,16 +62,25 @@ export class Clip {
     if (dx) { const x = dx > 0 ? j.cx + h : j.cx - h - 1; for (let i = 0; i < N; i++) this.row(j.l, j.cz - h + i, x, x + 1, j.T, this.bH, this.bR, 0); j.cx += dx; }
     if (dz) { this.row(j.l, dz > 0 ? j.cz + h : j.cz - h - 1, j.cx - h, j.cx + h, j.T, this.bH, this.bR, 0); j.cz += dz; } return true;
   }
+  // How fine the ground has to be for an eye this far above it, and how far out it has to go. now: the finer squares are made at once,
+  // and not in the background while somebody comes down.
+  span(lift, top = this.top, now = false) {
+    this.want = lift > 0 ? Math.max(0, Math.min(LEVELS - 5, Math.floor(Math.log2(lift / 13)))) : 0; this.top = top; if (now || this.want > this.low) this.low = this.want; if (this.job && (this.job.l < this.low - 1 || this.job.l >= top)) this.job = null;
+  }
+  // The land itself has changed somewhere, such as a floor laid under a new house: every square is made again in the background, the finest
+  // first. Making them all at once would stop the picture for most of a second.
+  stale() { for (const v of this.lv) v.old = true; }
   // Everything at once: used when the walker arrives somewhere new.
   reset(l, x, z, T) {
     const v = this.lv[l], h = N / 2;
-    v.cx = Math.round(x / v.s); v.cz = Math.round(z / v.s); v.T = T;
+    v.cx = Math.round(x / v.s); v.cz = Math.round(z / v.s); v.T = T; v.old = false;
     this.fill(l, v.cx - h, v.cx + h, v.cz - h, v.cz + h);
     if (this.job?.l === l) this.job = null;
   }
   update(x, z, T, ms) {
     const h = N / 2, t0 = performance.now();
-    for (let l = 0; l < LEVELS; l++) {
+    const { low, top } = this; if (low) { this.lv[0].T = T; if (this.job?.l === low - 1) Object.assign(this.lv[low - 1], { cx: Math.round(x / this.lv[low - 1].s), cz: Math.round(z / this.lv[low - 1].s) }); } // a finer square on its way: where it has to catch up to
+    for (let l = low; l < top; l++) {
       const v = this.lv[l], cx = Math.round(x / v.s), cz = Math.round(z / v.s), dx = cx - v.cx, dz = cz - v.cz;
       if (!dx && !dz) continue;
       if (Math.abs(dx) > 90 || Math.abs(dz) > 90) { this.reset(l, x, z, T); continue; }
@@ -79,10 +88,11 @@ export class Clip {
       if (dz) { const [a, b] = dz > 0 ? [v.cz + h, cz + h] : [cz - h, v.cz - h]; this.fill(l, cx - h, cx + h, a, b); v.cz = cz; }
     }
     // Redo one square at a time in the background, the most out of date first.
+    if (low > this.want && this.job?.l !== low - 1) { const v = this.lv[low - 1]; Object.assign(v, { old: false, cx: Math.round(x / v.s), cz: Math.round(z / v.s) }); this.job = { l: low - 1, cx: v.cx, cz: v.cz, T, i: 0 }; }
     if (!this.job) {
       let worst = 1, pick = -1;
-      for (let l = 0; l < LEVELS; l++) { const q = Math.abs(T - this.lv[l].T) / (0.0016 * 1.7 ** l); if (q > worst) { worst = q; pick = l; } }
-      if (pick >= 0) { const v = this.lv[pick]; this.job = { l: pick, cx: v.cx, cz: v.cz, T, i: 0 }; }
+      for (let l = low; l < top; l++) { const q = this.lv[l].old ? 1e9 - l : Math.abs(T - this.lv[l].T) / (0.0016 * 1.7 ** l); if (q > worst) { worst = q; pick = l; } }
+      if (pick >= 0) { const v = this.lv[pick]; v.old = false; this.job = { l: pick, cx: v.cx, cz: v.cz, T, i: 0 }; }
     }
     const j = this.job;
     while (j && this.job && performance.now() - t0 < ms) {
@@ -93,7 +103,7 @@ export class Clip {
         const o = j.l * N * N, v = this.lv[j.l];
         this.H.set(this.bH, o); this.RK.set(this.bR, o * 2); this.A.set(this.bA, o * 4);
         v.cx = j.cx; v.cz = j.cz; v.T = j.T;
-        this.touch(j.l);
+        this.touch(j.l); if (j.l < low) this.low = j.l;
         this.job = null;
       }
     }

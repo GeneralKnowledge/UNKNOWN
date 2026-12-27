@@ -66,7 +66,7 @@ export class Cover {
   }
   update() {
     const { stage, cell, data, box } = this, { eye, frustum, clip } = stage, far = this.reach[3], n = Math.ceil(far / cell), cx = Math.floor(eye.x / cell), cz = Math.floor(eye.z / cell), per = Math.max(1, Math.round(this.per * this.amount)); let k = 0;
-    if (this.amount > 0 && !this.quiet) for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+    if (this.amount > 0 && !this.quiet && stage.lift < 90) for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
       const x = (cx + i) * cell - eye.x, z = (cz + j) * cell - eye.z, d = Math.hypot(Math.max(x, -x - cell, 0), Math.max(z, -z - cell, 0)); if (d > far || k >= this.max) continue; if (Math.hypot(Math.max(Math.abs(x), Math.abs(x + cell)), Math.max(Math.abs(z), Math.abs(z + cell))) < this.reach[0]) continue;
       const y = clip.h((cx + i + 0.5) * cell, (cz + j + 0.5) * cell) - eye.y, e = cell * 0.7 + 2; box.min.set(x - 1, y - e, z - 1); box.max.set(x + cell + 1, y + e, z + cell + 1); if (!frustum.intersectsBox(box)) continue;
       data[k * 4] = x; data[k * 4 + 1] = z; data[k * 4 + 2] = cx + i; data[k * 4 + 3] = cz + j; k++;

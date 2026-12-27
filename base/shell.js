@@ -8,7 +8,7 @@ export class Shell {
   // buttons: [[name, words]] for the right thumb, lowest first; ask hands.held(name). They only show on a touchscreen.
   // acts: [{ id, label, press, key, click: also the mouse's button, hidden }] for something done once, such as Talk; offer(id, label) shows one, or hides it.
   constructor({ id, title, line, touchHow, keysHow, look, onPlay, onPause, report, rest = true, buttons = [], extras = [], acts = [], test }) {
-    this.id = id; this.marks = []; // buttons that show whether they are on
+    this.id = id; this.marks = []; // buttons that show whether they are on. A button whose function returns 'stay' does not start the game again
     this.prefs = { vol: 0.8, look: 1 }; this.playing = false; this.report = report;
     document.body.insertAdjacentHTML('beforeend', `<div id="fade"></div><div id="hint" role="status"></div><div id="stick"><i></i></div>
 <button class="hud" id="pause">Pause</button><button class="hud" id="rest">Rest</button>
@@ -26,7 +26,7 @@ export class Shell {
     for (const g of extras) { // groups of buttons in the pause menu
       const d = document.createElement(g.fold ? 'details' : 'div'), p = document.createElement(g.fold ? 'summary' : 'p'); p.textContent = g.label; d.append(p); // fold: a long list, shut until asked for
       const r = document.createElement('div'); r.className = 'row small'; d.append(r);
-      for (const [name, act, on] of g.buttons ?? []) { const b = document.createElement('button'); b.className = 'quiet'; b.textContent = name; b.onclick = () => { act(); this.play(); }; if (on) this.marks.push(() => b.setAttribute('aria-pressed', on())); r.append(b); } for (const [name, min, max, get, set] of g.sliders ?? []) { const l = document.createElement('label'), i = document.createElement('input'); l.textContent = name; Object.assign(i, { type: 'range', min, max, step: (max - min) / 100 }); i.oninput = () => set(+i.value); this.marks.push(() => i.value = get()); l.append(i); d.append(l); }
+      for (const [name, act, on] of g.buttons ?? []) { const b = document.createElement('button'); b.className = 'quiet'; b.textContent = name; b.onclick = () => { if (act() !== 'stay') this.play(); }; if (on) this.marks.push(() => b.setAttribute('aria-pressed', on())); r.append(b); } for (const [name, min, max, get, set] of g.sliders ?? []) { const l = document.createElement('label'), i = document.createElement('input'); l.textContent = name; Object.assign(i, { type: 'range', min, max, step: (max - min) / 100 }); i.oninput = () => set(+i.value); this.marks.push(() => i.value = get()); l.append(i); d.append(l); }
       $('extras').append(d);
     }
     $('pause').onclick = () => this.pause(); $('back').onclick = () => this.play();
@@ -41,12 +41,14 @@ export class Shell {
     this.ready = true; const g = $('go'); g.disabled = false; g.textContent = saved ? 'Keep going' : go; $('again').hidden = !saved; if (this.test) { $('test0').disabled = false; const cut = this.test().unfinished(), p = $('testing'); if (cut) { p.textContent = `The page closed during the last automatic test, at ${cut.n} of ${cut.of}: ${cut.doing}. Claude can see how far it got.`; p.hidden = false; } } $('fade').style.opacity = 0;
     g.onclick = () => { onGo?.(); this.play(); }; $('again').onclick = () => { onAgain(); this.play(); }; $('home').textContent = home; $('home').onclick = () => { if (onHome() !== false) this.play(); }; // an onHome that returns false has gone somewhere of its own, such as the title
   }
-  play() { $('title').hidden = $('menu').hidden = true; this.playing = true; document.body.classList.add('play'); this.hands.start(); this.onPlay?.(); }
+  play() { if (this.sheet) { this.sheet.stop?.(); this.sheet.el.hidden = true; this.sheet = null; } $('title').hidden = $('menu').hidden = true; this.playing = true; document.body.classList.add('play'); this.hands.start(); this.onPlay?.(); }
   pause() { if (!this.playing || this.busy) return; // busy: a test is playing and must not be stopped by the page being left for a moment
     this.playing = false; clearTimeout(this.ht); $('hint').style.opacity = 0; this.hands.stop(); document.body.classList.remove('play'); $('menu').hidden = false; for (const f of this.marks) f(); $('report').textContent = [this.report?.(), document.querySelector('meta[name=base]') && 'Template ' + document.querySelector('meta[name=base]').content].filter(Boolean).join('. '); this.onPause?.(); this.save(); }
   // Back to the title, with the game stopped behind it.
   title() { if (this.playing) this.pause(); $('menu').hidden = true; $('title').hidden = false; }
-  get paused() { return !this.playing && !$('menu').hidden; }
+  get paused() { return !this.playing && (!$('menu').hidden || !!this.sheet); }
+  // Something that takes the whole screen for a while, such as a map, with the game stopped behind it. play() takes it away again. It may have start() and stop().
+  aside(o) { this.pause(); $('menu').hidden = $('title').hidden = true; this.sheet = o; o.el.hidden = false; o.start?.(); }
   // Goes dark, does it, and comes back: for jumping somewhere else.
   blink(act) { const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; setTimeout(() => { act(); requestAnimationFrame(() => { f.style.transition = ''; f.style.opacity = 0; }); }, 60); }
   // A button that is only there sometimes. label: what it says, or null for not now.

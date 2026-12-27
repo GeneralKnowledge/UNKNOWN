@@ -8,7 +8,7 @@ uniform sampler2DArray tH, tA, tC, tM;
 uniform sampler2D tSky, tN;
 uniform sampler2DShadow tS0, tS1, tS2;
 uniform mat4 uSM[3]; uniform vec3 uSO[3]; uniform vec3 uSR;
-uniform vec2 uO[LV]; uniform vec2 uCamMod;
+uniform vec2 uO[LV]; uniform vec2 uCamMod; uniform vec3 uLod; // the finest and the coarsest square of ground in use, and whether the eye is up in the air
 uniform vec3 uCam, uSun, uLight, uLightCol, uAmbUp, uAmbSide, uDustCol, uSunDisc;
 uniform float uExp, uHaze, uStorm, uTime, uNight, uFrost, uHeat, uGust;
 uniform vec2 uWind;
@@ -30,9 +30,9 @@ float groundAt(vec2 rel,int l){
   float c=texelFetch(tH,ivec3((i+ivec2(0,1))&255,l),0).r,d=texelFetch(tH,ivec3((i+1)&255,l),0).r;
   return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
 }
-float lodAt(vec2 rel){return clamp(log2(max(abs(rel.x),abs(rel.y))/13.),0.,float(LV-1));}
+float lodAt(vec2 rel){return clamp(log2(max(abs(rel.x),abs(rel.y))/13.),uLod.x,uLod.y);}
 vec4 clipTex(sampler2DArray t,vec2 rel){
-  float l=lodAt(rel);int a=int(l);int b=min(a+1,LV-1);float f=smoothstep(.45,1.,fract(l));
+  float l=lodAt(rel);int a=int(l);int b=min(a+1,int(uLod.y));float f=smoothstep(.45,1.,fract(l));
   return mix(texture(t,cuv(rel,a)),texture(t,cuv(rel,b)),f);
 }
 // How thick the clouds are over a place at cloud height. The sky draws them with the same words, so a shadow lies under its cloud.
@@ -142,11 +142,11 @@ void main(){
   int l=int(aBlock.w);float s=.25*float(1<<l);
   vec2 g=position.xz*16.,q=aBlock.xy+position.xz*aBlock.z;
   // Far from the walker, points slide on to the coarser grid so the seams close.
-  float c=max(abs(q.x),abs(q.y)),m=l==LV-1?0.:smoothstep(81.,94.,c/s);
+  float c=max(abs(q.x),abs(q.y)),m=l==int(uLod.y)?0.:smoothstep(81.,94.,c/s);
   vec2 odd=mod(g,2.);
   q-=odd*(aBlock.z/16.)*m;
   float h=groundAt(q,l);
-  if(m>0.)h=mix(h,groundAt(q,min(l+1,LV-1)),m);
+  if(m>0.)h=mix(h,groundAt(q,min(l+1,int(uLod.y))),m);
   vP=vec3(q.x,h-uCam.y,q.y);
   vec4 mv=viewMatrix*vec4(vP,1.);gl_Position=projectionMatrix*mv;
   ${heat}
@@ -459,7 +459,7 @@ export const ceilV = `varying vec2 vU;void main(){vU=uv;gl_Position=vec4(positio
 export const ceilF = /* glsl */`
 precision highp float;precision highp int;precision highp sampler2DArray;
 #define LV ${LEVELS}
-uniform sampler2DArray tH;uniform vec2 uO[LV];uniform vec3 uLight;uniform int uL;uniform float uHard,uTall;
+uniform sampler2DArray tH;uniform vec2 uO[LV];uniform vec3 uLight,uLod;uniform int uL;uniform float uHard,uTall;
 varying vec2 vU;
 float gAt(vec2 rel,int l){
   float s=.25*float(1<<l);vec2 p=rel/s+uO[l];ivec2 i=ivec2(floor(p));vec2 f=p-floor(p);
@@ -475,7 +475,7 @@ void main(){
   for(int i=0;i<46;i++){
     vec2 q=p+dir*d;float r=max(abs(q.x),abs(q.y));
     int l=max(uL,int(ceil(log2(r/28.))));l=max(l,int(floor(log2(d*.05/.25+1e-3))));
-    if(l>=LV||d*tn>uTall)break;
+    if(l>int(uLod.y)||d*tn>uTall)break;
     c=max(c,gAt(q,l)-d*tn);
     d*=1.0+uHard;d+=s*.5;
   }
