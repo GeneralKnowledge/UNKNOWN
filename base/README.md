@@ -80,13 +80,14 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `quality.js` | Gives up plants, shadows and clouds bit by bit when a phone falls behind, and has them back within half a minute |
 | `prints.js`, `scatter.js` | Footprints; stones and tufts around the walker |
 | `walker.js`, `hands.js` | Walking; keys, mouse and thumbs. `hands.held('Space', 'jump', 'pad0')` asks for a key, a button or a gamepad alike |
-| `shell.js`, `shell.css` | Title, pause menu, hints, saving. `buttons: [['jump', 'Jump']]` puts thumb buttons on a touchscreen. `aside(sheet)` opens something that fills the screen, `{ el, start(), stop() }`, and the game waits |
+| `shell.js`, `shell.css` | Title, pause menu, hints, saving. `buttons: [['jump', 'Jump']]` puts thumb buttons on a touchscreen. `aside(sheet)` opens something that fills the screen, `{ el, start(), stop() }`, and the game waits. What is kept has a number: give `version`, `steps` (how older games are brought up to it) and `sound` (can one go on with this?) |
+| `keep.js` | The keeping itself, which `shell.js` does for every game: a game that can't be read is put aside instead of written over, and whoever plays is told when nothing is being kept |
 | `sound.js`, `steps.js` | Wind, notes, thunder, `muffle(k)` for ears under water; footsteps on sand, gravel and stone |
 | `effects.js` | Short game sounds made on the spot: jump, coin, hit, won, lost |
 | `bench.js` | The speed test: a game lists scenes, the test plays and times them |
 | `net/` | Many players on one server: the page kept in step, others drawn smoothly, who is near, voices nearby. See below |
 | `tour.js` | The automatic test: one button plays through every place and effect, times it, looks for faults and sends what it found |
-| `random.js` | Seeded noise |
+| `random.js` | Seeded noise and chance. A simulation that is saved uses `draw(s, 'weather')`: each kind of thing has a stream of its own, so that a change to one leaves the others alone |
 
 For something held down (Jump, Throw) use `buttons`, on touchscreens only. Buttons of a game's own (Strike, Take) that are pressed once are `acts` in `new Shell({ acts })`; `shell.offer(id, label)` shows or hides one.
 

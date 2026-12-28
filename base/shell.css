@@ -356,6 +356,8 @@ body:not(.play) .hud,
 #bench li {
   overflow-wrap: anywhere;
 }
+#kept,
+#unkept,
 #testing {
   opacity: 0.85;
 }

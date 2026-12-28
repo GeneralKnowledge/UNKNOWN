@@ -1,11 +1,13 @@
 // Title, pause menu, hints and saving, the same in every game. A game adds its own words and buttons.
 import { Hands } from './hands.js';
+import { Keep, WORDS } from './keep.js';
 const $ = id => document.getElementById(id);
 
 export class Shell {
   // test: gives the game's Tour (tour.js). A button for it is then on the title and in the pause menu.
   // rest: whether there is a button to sit down. id: where the save is kept. how: the controls in words. play/pause: called when the game starts and stops.
   // buttons: [[name, words]] for the right thumb, lowest first; ask hands.held(name). They only show on a touchscreen.
+  // version, steps, sound: how what is kept is written down, how older games are brought up to it, and whether one can be gone on with (keep.js).
   // acts: [{ id, label, press, key, click: also the mouse's button, hidden }] for something done once, such as Talk; offer(id, label) shows one, or hides it.
   constructor({
     id,
@@ -22,8 +24,12 @@ export class Shell {
     extras = [],
     acts = [],
     test,
+    version,
+    steps,
+    sound,
   }) {
     this.id = id;
+    this.keep = new Keep({ id, version, steps, sound });
     this.marks = []; // buttons that show whether they are on. A button whose function returns 'stay' does not start the game again
     this.prefs = { vol: 0.8, look: 1 };
     this.playing = false;
@@ -32,8 +38,8 @@ export class Shell {
       'beforeend',
       `<div id="fade"></div><div id="hint" role="status"></div><div id="stick"><i></i></div>
 <button class="hud" id="pause">Pause</button><button class="hud" id="rest">Rest</button>
-<main id="title"><h1></h1><p></p><div class="row"><button id="go" disabled>One moment</button><button class="quiet" id="again" hidden>Begin again</button></div><p id="testing" hidden></p></main>
-<section id="menu" hidden><h2>Paused</h2><div class="row"><button id="back">Keep going</button><button class="quiet" id="home"></button><button class="quiet" id="test" hidden></button></div><p id="keys"></p><div id="extras"></div>
+<main id="title"><h1></h1><p></p><div class="row"><button id="go" disabled>One moment</button><button class="quiet" id="again" hidden>Begin again</button></div><p id="kept" hidden></p><p id="testing" hidden></p></main>
+<section id="menu" hidden><h2>Paused</h2><div class="row"><button id="back">Keep going</button><button class="quiet" id="home"></button><button class="quiet" id="test" hidden></button></div><p id="unkept" role="status" hidden></p><p id="keys"></p><div id="extras"></div>
 <label for="vol">Sound<input type="range" id="vol" min="0" max="1" step="0.01"></label><label for="look">Look speed<input type="range" id="look" min="0.3" max="2.5" step="0.05"></label>
 <p id="report"></p></section>`,
     );
@@ -157,24 +163,25 @@ export class Shell {
     }, 15000); // a big game saves less often: it holds a frame up
   }
   load() {
-    let s = null;
-    try {
-      s = JSON.parse(localStorage.getItem(this.id));
-    } catch {
-      /* nothing kept here */
-    }
+    const s = this.keep.read();
     Object.assign(this.prefs, s?.prefs);
     $('vol').value = this.prefs.vol;
     $('look').value = this.hands.speed = this.prefs.look;
     return s;
   }
+  // What load() gave turned out to be no good after all: it is put aside, and the title will say so.
+  unread() {
+    this.keep.aside();
+  }
   save() {
     if (!this.ready || !this.state) return;
-    try {
-      localStorage.setItem(this.id, JSON.stringify({ ...this.state(), prefs: this.prefs }));
-    } catch {
-      /* no storage: the game is just not kept */
-    }
+    const was = this.unkept,
+      p = $('unkept');
+    this.keep.write(() => ({ ...this.state(), prefs: this.prefs }));
+    this.unkept = this.keep.trouble;
+    p.hidden = !this.unkept;
+    p.textContent = WORDS[this.unkept] ?? '';
+    if (this.unkept && this.unkept !== was && this.playing) this.hint(p.textContent, 12);
   }
   open({ saved, go, home, onGo, onAgain, onHome }) {
     // the title is up and the world is ready behind it
@@ -183,6 +190,8 @@ export class Shell {
     g.disabled = false;
     g.textContent = saved ? 'Keep going' : go;
     $('again').hidden = !saved;
+    $('kept').hidden = !this.keep.trouble;
+    $('kept').textContent = WORDS[this.keep.trouble] ?? '';
     if (this.test) {
       $('test0').disabled = false;
       const cut = this.test().unfinished(),
