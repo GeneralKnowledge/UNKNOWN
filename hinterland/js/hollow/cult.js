@@ -20,12 +20,11 @@ export class Cult {
     const m = new THREE.Mesh(q, g.stage.mat(glowV, glowF, { uFrom: this.from }, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, premultipliedAlpha: true })); m.frustumCulled = false; m.renderOrder = 8; g.woods.stage.scene.add(m); this.dress();
   }
   get here() { return this.rooms.now?.den ?? null; }
-  get one1() { return !!this.st.cult; }
   // Whether what lives there lets somebody by: they are one of them, or as good as.
   get safe() { const d = this.here ?? this.near; return !!this.st.cult || !!d && (this.#world(d)?.you(d.folk) ?? 0) > 0.5; }
   // On one's knees before the Great One time goes at its own pace.
   get kneeling() { return !!this.here && this.st.z - this.rooms.now.at.z > KNEEL - 6; }
-  dress() { const { st, colour, robe, own } = this; if (st.cult) colour.set(robe.r, robe.g, robe.b); else colour.copy(own); }
+  dress() { const { st, colour, robe, own } = this; this.worn = !!st.cult; if (st.cult) colour.set(robe.r, robe.g, robe.b); else colour.copy(own); }
   #world(d) { return this.woods.realms.live.get(d.key)?.world; }
   // The hills near enough to matter, each with its door. all: also begin at once with what is under them.
   tend(dt, all) {
@@ -43,17 +42,17 @@ export class Cult {
   #count(d) { const w = this.#world(d), day = this.date(); this.many = w ? w.at(d.q.near.id).filter(p => w.rite(p, day)?.k >= 1).length : 0; this.cave.fill(Math.min(1, this.many / SEATS)); }
   // Every frame, wherever one is. kneel: how far down on one's knees, 0 to 1.
   update(dt, { playing, kneel, rate }) {
-    const { st, rooms } = this, d = this.here; dt = Math.min(dt, 0.1); this.#standing(); if (!d) { if (this.near && this.far < 420 && playing) this.#ready(5); this.#lights(); this.#wood(dt * Math.min(rate, 3), playing); return; }
+    const { st, rooms } = this, d = this.here; if (this.worn !== !!st.cult) this.dress(); dt = Math.min(dt, 0.1); this.#standing(); if (!d) { if (this.near && this.far < 420 && playing) this.#ready(5); this.#lights(); this.#wood(dt * Math.min(rate, 3), playing); return; }
     const { cave } = this, { at, lit } = rooms.now, p = [st.x - at.x, st.y - at.y, st.z - at.z], z = p[2]; if ((this.told = (this.told ?? 0) - dt) < 0) { this.told = 2; this.#count(d); }
     const { taken, near } = cave.update(dt, p, { h: Math.atan2(-Math.sin(st.yaw), -Math.cos(st.yaw)), one: this.safe, kneeling: this.kneeling ? kneel : 0 }); cave.lamps.forEach((l, i) => { lit[i].at = [at.x + l.at[0], at.y + l.at[1], at.z + l.at[2]]; lit[i].c = l.c; lit[i].r = l.r; }); this.blow -= dt; if (taken && playing) this.#seize(cave.climber.p, at); this.fight.feel(dt, !this.safe && near > 0);
     if (z > 80 && !this.hinted && !st.cult) { this.hinted = true; this.hint('They have left a place for you. Rest, and you are on your knees among them.', 7); }
     this.held = this.kneeling && kneel > 0.8 ? this.held + dt : 0; if (this.held > 9 && !st.cult) this.join();
   }
   #seize(p, at) { if (this.blow > 0 || this.st.out) return; this.blow = 1.25; this.woods.people.onBlow?.({ x: at.x + p[0] + (this.st.x - at.x - p[0]) * 0.8, z: at.z + p[2] + (this.st.z - at.z - p[2]) * 0.8, says: TAKEN }, 0.30); this.sound.thud?.(0.6); }
-  join() { const { st } = this; st.cult = true; this.dress(); this.belong.clear(); this.#standing(); this.sound.boom?.(); this.hint('It has seen you. You get up in their colour, and nothing in the dark will lay a hand on you.', 9); }
-  leave() { this.st.cult = false; this.dress(); this.belong.clear(); this.hint('You have struck one of your own. They take the robe back, and the wood is not safe any more.', 8); }
+  join() { const { st } = this; st.cult = true; this.dress(); this.standing.add('hand', 1 - (this.standing.fame.hand ?? 0)); this.belong.clear(); this.#standing(); this.sound.thud?.(1); this.hint('It has seen you. You get up in their colour, and nothing in the dark will lay a hand on you.', 9); }
+  leave() { this.st.cult = false; this.dress(); this.standing.add('hand', -1.3); this.belong.clear(); this.hint('You have struck one of your own. They take the robe back, and the wood is not safe any more.', 8); }
   // To them one of them is a friend, always, unless they raise a hand against them.
-  #standing() { const { st, belong } = this; if (!st.cult) return; for (const { r, world } of this.woods.realms.live.values()) for (const f in r.folks) if (r.folks[f].sort === 'cult') { const k = r.key + f, was = belong.get(k), v = world.you(f); if (was !== undefined && v < was - 0.1) return this.leave(); if (v < 0.9) world.wrong(f, 0.95 - v); belong.set(k, world.you(f)); } }
+  #standing() { const { st, belong } = this; if (!st.cult) return; for (const { r, world } of this.woods.realms.live.values()) for (const f in r.folks) if (r.folks[f].sort === 'cult') { const k = r.key + f, was = belong.get(k), v = world.own(f); if (was !== undefined && v < was - 0.1) return this.leave(); world.s.you[f] = 0.95; belong.set(k, 0.95); } }
   #lights() { const { eye } = this.stage, l = this.woods.people.list.filter(o => o.light && !o.fray).slice(0, 16); l.forEach((o, i) => { this.at.setXYZW(i, o.x - eye.x - 0.24 * Math.sin(o.yaw) + 0.2 * Math.cos(o.yaw), o.y - eye.y + 1.15, o.z - eye.z - 0.24 * Math.cos(o.yaw) - 0.2 * Math.sin(o.yaw), 0.55); this.how.setX(i, 0.55); }); this.glow.instanceCount = l.length; this.at.needsUpdate = this.how.needsUpdate = true; this.from.value.set(0, 0, 0); }
 
   // ---------------------------------------------------------------- the wood at night

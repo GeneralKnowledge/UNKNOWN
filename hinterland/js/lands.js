@@ -8,6 +8,9 @@ import { hash, noise, smooth, lerp } from 'base/random.js';
 export const ERG = 0, ASHLAR = 1, VERDURE = 2, WEALD = 3, NAMES = ['erg', 'ashlar', 'verdure', 'weald'];
 export const AT = { erg: [8960, -1536], ashlar: [0, 3200], weald: [-2560, 2560] };
 export const LAKE = { x: 92, z: 2150, r: 175 }, RING = { x: 920, z: 2180, flat: 36, wide: 95 }; // RING: where the storm circle stands, on ground made level for it
+// Where the two great cities stand (city.js), a day's walk apart, one in the sand and one in the forest: each a round hill in three terraces, with a way up them in eight places. rise(): how much higher than its foot, r from the middle, in direction a.
+export const CITIES = [{ id: 'meridian', x: 1600, y: null, z: 3900, flat: 262, wide: 470 }, { id: 'hartholm', x: -1800, y: null, z: 2700, flat: 262, wide: 430 }], cityAt = (x, z, r = 0) => CITIES.find(c => Math.hypot(x - c.x, z - c.z) < 240 + r);
+export function rise(r, a) { if (r > 176) return 0; const e = Math.PI / 4, l = Math.round(a / e), v = Math.abs(a - l * e) * r, way = v < (l % 2 ? 4 : 8); if (r > 100) return way ? 6 * smooth(172, 139, r) : r < 140 ? 6 : 0; return 6 + 8 * (way ? smooth(98, 69, r) : r < 70 ? 1 : 0); }
 const LAND = 12800, HALF = 330, STRAY = 250; // how wide a land is, half the width of a border, and how far a border strays from its line
 const LINE = 3200; // the old desert and the lived-in one meet here, in the first land to the east
 const step = (d, w) => smooth(-w, w, d), middle = z => 190 * Math.sin(z / 790 + 0.3) + 70 * Math.sin(z / 311 + 1);

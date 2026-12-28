@@ -1,5 +1,6 @@
 // Hinterland: every land there is so far, on one map that can be walked across. What every game shares is in base/. The lands are the
 // four games' own (desert/, ashlar/, valley/, weald/); this file is the one traveller, the one sky and the one day they all share.
+import { Vector2 } from 'base/vendor/three.module.min.js';
 import { Stage, TOUCH } from 'base/stage.js';
 import { Shell } from 'base/shell.js';
 import { Walker } from 'base/walker.js';
@@ -17,10 +18,11 @@ import { Quality } from 'base/quality.js';
 import { Bench, show } from 'base/bench.js';
 import { Tour } from 'base/tour.js';
 import { YEAR } from 'base/world.js';
+import { Moves } from 'base/moves.js';
 import { Fight } from 'base/fight.js';
 import { GEAR, WEAR } from 'base/crowd.js';
 import { smooth } from 'base/random.js';
-import { shares, reach, most, ERG, ASHLAR, VERDURE, WEALD, LAKE, RING } from './lands.js';
+import { shares, reach, most, ERG, ASHLAR, VERDURE, WEALD, LAKE, RING, CITIES } from './lands.js';
 import { sample, out, clock as dunes, water, linkWays, home } from './map.js';
 import { ground as cover } from './shade.js';
 import { forest, growing } from './grows.js';
@@ -34,27 +36,35 @@ import { shiresNear, shire, mine as shireAt, SIZE as SHIRE } from 'weald/js/shir
 import { Flight, Signs } from 'base/fly.js';
 import { Chart } from 'base/chart.js';
 import * as atlas from './atlas.js';
+import { City } from './city.js';
+import { POWERS } from './powers.js';
+import { Standing } from 'base/standing.js';
+import { Cult } from './hollow/cult.js';
+import { bearing } from 'base/world.js';
+import { Ledger } from 'base/ledger.js';
+import { Wayfarers } from './wayfarers.js';
 import { StormRing } from 'base/stormring.js';
 import { START, stops, scenes, tour } from './visit.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
-const st = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0.04, T: 0.09, walked: 0, played: 0, era: 0, seed: 1, first: false, back: 6.5, high: 0, hp: 1, sword: 2, axe: 1, wear: 0, night: null, alone: 0, far: 0, seen: {}, stir: {}, open: {}, taken: { ashlar: {}, weald: {} } }; // alone, far: how long and how far somebody has walked in the old desert
-const stage = new Stage(document.getElementById('view'), { sample, out, wind: WIND, land: cover, tall: 1500, torch: true, dust: [0.5, 0.55, 0.58], haze: 0.009, gain: 1.8, moss: 'mixed', uniforms: { ...Ways.uniforms(), ...greenery({ snow: 900 }) } }), { eye, U, sky } = stage; U.uBreeze.value.set(WIND[0], WIND[1], 0.5, 0);
+const st = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0.04, T: 0.09, walked: 0, played: 0, era: 0, seed: 1, first: false, back: 6.5, high: 0, hp: 1, sword: 2, axe: 1, wear: 0, cult: false, fame: {}, evil: 0, cityDead: {}, bag: { food: 0, wood: 0, coin: 0 }, book: {}, task: null, night: null, alone: 0, far: 0, seen: {}, stir: {}, open: {}, taken: { ashlar: {}, weald: {} } }; // alone, far: how long and how far somebody has walked in the old desert
+const stage = new Stage(document.getElementById('view'), { sample, out, wind: WIND, land: cover, tall: 1500, torch: true, dust: [0.5, 0.55, 0.58], haze: 0.009, gain: 1.8, moss: 'mixed', uniforms: { uPave: { value: CITIES.map(() => new Vector2()) }, ...Ways.uniforms(), ...greenery({ snow: 900 }) } }), { eye, U, sky } = stage; U.uBreeze.value.set(WIND[0], WIND[1], 0.5, 0); stage.before.push(() => CITIES.forEach((c, i) => U.uPave.value[i].set(c.x - eye.x, c.z - eye.z)));
 const sound = new Sound(), body = new Walker(st), prints = new Prints(stage), scatter = new Scatter(stage, sample, out), plants = growing(stage), FAR = TOUCH ? [1500, 620] : [1900, 900], grove = forest(stage, FAR[0]);
 const lanes = (x, z, r) => { const w = shares(x, z), l = linkWays(x, z, r); return w[ERG] > 0.99 || w[VERDURE] > 0.99 ? l : w[ASHLAR] > 0 ? waysNear(x, z, r).concat(l) : l; }, ways = new Ways(stage, lanes);
-const one = new Traveller(stage), camera = new Follow(eye); stage.body = one.mesh; stage.put(one.mesh, st);
+stage.moves ??= new Moves(); const one = new Traveller(stage), camera = new Follow(eye); stage.body = one.mesh; stage.put(one.mesh, st);
 const air = new Air(stage, sound, body, { wind: WIND, tall: (x, z) => old.on ? builtNear(eye.x, eye.z, 1800).filter(b => ['needle', 'temple', 'ring', 'blades'].includes(b.type)).find(b => Math.hypot(b.x - x, b.z - z) < 700) : [...sands.ruined.values()].map(e => e.d).find(d => Math.hypot(d.x - x, d.z - z) < 500), under: (x, z) => { sample(x, z); return Math.abs(out.rock) < 0.2 ? Math.max(0, out.hue) * 0.85 : 0; } }), { weather, skies } = air;
 const date = () => st.era + st.T, forested = (x, z) => shares(x, z)[WEALD] > 0.9;
 
 // ------------------------------------------------------------------ the lands, each asleep unless somebody is near
 const dazzle = () => { look.inside = 0; hour = null; update(0); fresh = true; stage.exposure *= sky.sun.y > 0 ? 2.2 : 0.5; };
 const redraw = (homes, now) => { if (now) stage.settle(landT); else stage.clip.stale(); for (const h of homes) if (Math.hypot(h.x - eye.x, h.z - eye.z) < 2000) grove.renew(h.x, h.z, 95); };
-const g = { stage, st, body, one, sound, weather, prints, grove, date, forested, redraw, dazzle, update: dt => update(dt), out: () => { camera.snap(); settle(true); stage.settle(landT); draw(true); stage.exposure *= sky.sun.y > 0 ? 2.2 : 0.5; } };
+const standing = bearing.of = new Standing(POWERS, st);
+const ledger = new Ledger(st.book), g = { ledger, sample, lift: () => lift(), crowd: () => crowd.list, stage, st, body, one, sound, weather, prints, grove, date, forested, redraw, dazzle, update: dt => update(dt), out: () => { camera.snap(); settle(true); stage.settle(landT); draw(true); stage.exposure *= sky.sun.y > 0 ? 2.2 : 0.5; } };
 const ring = new StormRing(stage, { ...RING, y: sample(RING.x, RING.z) }, { bolts: weather.bolts, sound }); air.ring = ring;
-const old = new OldDesert(g), sands = new Sands(g), vale = new Valley(g), woods = new Forest(g), peopled = [sands, vale, woods], lands = [old, ...peopled, ring], here = p => p.stage.on, folk = () => peopled.filter(here);
+const old = new OldDesert(g), sands = new Sands(g), vale = new Valley(g), woods = new Forest(g), cities = CITIES.map(c => new City(g, { day: DAY, id: c.id })), roads = new Wayfarers(g, { day: DAY }), peopled = [sands, vale, woods, ...cities, roads], lands = [old, ...peopled, ring], here = p => p.stage.on, folk = () => peopled.filter(here);
 const inside = () => old.deep || vale.rooms.now, lift = () => flight?.on ? flight.lift : 0; let flight = null;
 const LOW = 1500; // higher up than this, houses and whoever lives in them are too small to be seen
-const NEAR = [() => builtNear(eye.x, eye.z, 2600, lift() ? 17000 : 7000).length > 0 || reach(eye.x, eye.z)[ERG] > 0, () => lift() < LOW && (reach(eye.x, eye.z)[ASHLAR] > 0 || realmsNear(eye.x, eye.z, 1700).length > 0), () => { const r = lift() * 5; return Math.abs(eye.x) < 2600 + r && eye.z > -4200 - r && eye.z < LAKE.z + 1500 + r; }, () => lift() < LOW && (reach(eye.x, eye.z)[WEALD] > 0 || shiresNear(eye.x, eye.z, 1100).length > 0), () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()];
+const NEAR = [() => builtNear(eye.x, eye.z, 2600, lift() ? 17000 : 7000).length > 0 || reach(eye.x, eye.z)[ERG] > 0, () => lift() < LOW && (reach(eye.x, eye.z)[ASHLAR] > 0 || realmsNear(eye.x, eye.z, 1700).length > 0), () => { const r = lift() * 5; return Math.abs(eye.x) < 2600 + r && eye.z > -4200 - r && eye.z < LAKE.z + 1500 + r; }, () => lift() < LOW && (reach(eye.x, eye.z)[WEALD] > 0 || shiresNear(eye.x, eye.z, 1100).length > 0), ...CITIES.map((c, i) => () => Math.hypot(eye.x - c.x, eye.z - c.z) < (i ? 1500 : 3400) + 2 * lift()), () => lift() < LOW, () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()];
 // The country ahead is drawn up a square at a time before anybody gets there: several at once would be felt.
 const drawn = new Set(); function ahead() { for (const [name, size, mine, make] of [['a', REALM, realmAt, realm], ['w', SHIRE, shireAt, shire]]) { let next = null, d = 4300; const u = Math.floor(eye.x / size), v = Math.floor(eye.z / size); for (let i = u - 2; i <= u + 2; i++) for (let j = v - 2; j <= v + 2; j++) { const q = Math.hypot(Math.max(0, i * size - eye.x, eye.x - (i + 1) * size), Math.max(0, j * size - eye.z, eye.z - (j + 1) * size)); if (q < d && !drawn.has(name + i + ',' + j)) { d = q; next = [i, j]; } } if (!next) continue; if (drawn.size > 60) drawn.clear(); drawn.add(name + next); if (mine(...next)) return make(...next); } }
 let looking = 0, landT = 0, w = [0, 0, 0, 1];
@@ -64,22 +74,23 @@ function wake(dt, all) {
   const b = Math.min(1, w[VERDURE] / (w[VERDURE] + w[WEALD] + 1e-6) + smooth(0.02, 0.4, reach(eye.x, eye.z)[VERDURE])); grove.far = FAR[1] + (FAR[0] - FAR[1]) * b; U.uTurf.value.x = grove.far * 0.91; U.uTurf.value.y = vale.snow();
   plants.share(w, quality.now('plants')); if (reach(eye.x, eye.z)[ERG] > 0) landT = st.T; // dunes only move for somebody who can see them
 }
-function tend(dt, all) { if (all || stage.frame % 20 === 0) if (old.on) old.tend(all, w[ERG]); for (const p of folk()) p.tend(dt, all); }
+function tend(dt, all) { if (all || stage.frame % 20 === 0) if (old.on) old.tend(all, w[ERG]); for (const p of folk()) p.tend(dt, all); if (here(woods)) cult.tend(dt, all); }
 const hush = () => { for (const p of peopled) { p.people.lying.length = 0; p.people.fray.clear(); } };
+roads.onNews = (line, s = 6) => shell.hint(line, s);
 for (const p of peopled) p.people.onSay = (line, s) => shell.hint(`“${line}”`, s);
 // Everybody within reach, whichever land they are of, as one crowd: for a fight.
 const crowd = { struck: (...a) => { for (const p of folk()) { const r = p.people.struck(...a); if (r) return r; } }, get hunted() { return folk().reduce((n, p) => n + (p.people.hunted || 0), 0); }, get list() { return folk().flatMap(p => p.people.list); }, get lying() { return folk().flatMap(p => p.people.lying); }, fray: { clear: hush }, clear: hush, set onBlow(f) { for (const p of peopled) p.people.onBlow = f; }, set onClash(f) { for (const p of peopled) p.people.onClash = f; } };
 const quality = new Quality(stage, { plants: v => { plants.share(w, v); for (const p of peopled) p.amount(v); ring.amount(v); grove.amount = 0.45 + 0.55 * v; grove.near = 25 + 28 * v; grove.mid = 90 + 65 * v; }, shadows: v => stage.shadowSize(v), clouds: v => { vale.clouds(v); woods.clouds(v); air.shafts.mesh.material.visible = v > 0.35; } }, { start: TOUCH ? 'medium' : 'high' });
 
 // ------------------------------------------------------------------ walking
-let onBody = false; const ground = { h: (x, z) => { if (old.deep) return old.deep.y; if (vale.rooms.now) return vale.rooms.ground.h(); const s = sample(x, z); if (!old.on) return onBody = false, s; const b = old.height(x, z, st.y); onBody = b > s; return onBody ? b : s; }, rock: () => inside() || onBody ? 1 : Math.max(0, out.rock) };
+let onBody = false; const ground = { h: (x, z) => { if (old.deep) return old.deep.y; if (vale.rooms.now) return vale.rooms.ground.h(x, z); const s = sample(x, z); if (!old.on) return onBody = false, s; const b = old.height(x, z, st.y); onBody = b > s; return onBody ? b : s; }, rock: () => inside() || onBody ? 1 : Math.max(0, out.rock) };
 const walls = (x, z, r) => { if (inside()) return (old.deep ?? vale.rooms.now).things; let l = grove.around(x, z, r + 2); for (const p of lands) if (here(p)) l = l.concat(p.around(x, z, r)); return l; }, around = r => walls(st.x, st.z, r), wetness = (x, z) => inside() ? -Infinity : water(x, z);
 function onStep({ stone, rock, up: rise, jog, side, heading }) { const wet = wetness(st.x, st.z) > st.y - 0.02, dry = air.dry > 0.5; sound.step(stone ? 'stone' : wet || rock > (dry ? 0.12 : 0.14) ? 'gravel' : 'sand', wet ? 1.5 : dry ? 1 : 0.8, { jog, up: rise, side }); if (st.first && !stone && dry) prints.add(st.x + Math.cos(heading) * 0.13 * side, st.z - Math.sin(heading) * 0.13 * side, heading, -side); }
 let looked = 9, rate = 1;
 function walk(dt, want = shell.hands.want()) {
   if (flight.on) return flight.step(dt);
   old.lent = Math.min(1, Math.hypot(want.x, want.z)); if (weather.held || st.out) return; want = gait(dt, want, { st, one, body, looked }); const deep = Math.max(0, wetness(st.x, st.z) - st.y), slow = 1 - 0.6 * smooth(0.22, 1.1, deep); body.walk *= slow; body.jog *= slow; if (old.on && body.ground) old.doorways();
-  const { x, y, z } = st, stood = body.ground; st.walked += body.step(dt, want, { ground, around, onStep, onLand: v => v > 3 && sound.step('sand', 2.2), still: shell.hands.resting }); if (here(vale) && vale.rooms.step() || inside() || !stood) return;
+  const { x, y, z } = st, stood = body.ground; st.walked += body.step(dt, want, { ground, around, onStep, onLand: v => v > 3 && sound.step('sand', 2.2), still: shell.hands.resting }); if (vale.rooms.step() || inside() || !stood) return;
   const v = Math.hypot(body.vx, body.vz) || 1, ax = st.x + body.vx / v * 0.3, az = st.z + body.vz / v * 0.3, level = water(ax, az); if (level < -1e6) return; const wet = level - body.under(ax, az, y, ground, around(1)); if (wet > 1.15 && wet > water(x, z) - y) { if (!body.ground) { st.y = y; body.vy = 0; body.ground = true; } st.x = x; st.z = z; body.vx *= 0.5; body.vz *= 0.5; } // too deep to go on
 }
 let shade = 0; function figure(dt) {
@@ -96,15 +107,15 @@ function within(dt) {
   if (flight.on) return;
   if ((grasp -= dt) > 0) return; grasp = 0.2; hand = null; if (inside()) return shell.offer('take', null); const want = k => k === 'sword' ? !st.sword : k === 'helmet' ? !(st.wear & WEAR.helmet) : k === 'armour' ? !(st.wear & WEAR.plates) : false; let best = 2.4;
   for (const { things } of [sands, woods].filter(here)) for (const o of things.near(st.x, st.z, 2.4)) if (o.can && want(o.can)) { const d = Math.hypot(o.x - st.x, o.z - st.z); if (d < best) { best = d; hand = { kind: o.can, act: () => things.take(o) }; } }
-  for (const l of crowd.lying) { const d = Math.hypot(l.x - st.x, l.z - st.z), h = l.how, k = want('sword') && h.gear === GEAR.sword ? 'sword' : want('armour') && h.wear & WEAR.plates ? 'armour' : want('helmet') && h.wear & WEAR.helmet ? 'helmet' : null; if (k && d < best) { best = d; hand = { kind: k, act: () => { if (k === 'sword') h.gear = GEAR.none; else h.wear -= k === 'helmet' ? WEAR.helmet : WEAR.plates; } }; } } shell.offer('take', hand && LABEL[hand.kind]);
+  for (const l of crowd.lying) { const d = Math.hypot(l.x - st.x, l.z - st.z), h = l.how, k = want('sword') && h.gear === GEAR.sword ? 'sword' : want('armour') && h.wear & WEAR.plates ? 'armour' : want('helmet') && h.wear & WEAR.helmet ? 'helmet' : null; if (k && d < best) { best = d; hand = { kind: k, act: () => { if (k === 'sword') h.gear = GEAR.none; else h.wear -= k === 'helmet' ? WEAR.helmet : WEAR.plates; } }; } } for (const o of [...roads.hands(st)]) if (o.d < best) { best = o.d; hand = { kind: 'do', label: o.label, act: o.act }; } shell.offer('take', hand && (hand.label ?? LABEL[hand.kind]));
 }
-function pick() { if (!hand) return; hand.act(); sound.clang(0.4); if (hand.kind === 'sword') st.sword = 1; else st.wear |= hand.kind === 'helmet' ? WEAR.helmet : WEAR.plates; hand = null; grasp = 0; shell.offer('take', null); }
+function pick() { if (!hand) return; hand.act(); if (hand.kind === 'do') { hand = null; grasp = 0; return shell.offer('take', null); } sound.clang(0.4); if (hand.kind === 'sword') st.sword = 1; else st.wear |= hand.kind === 'helmet' ? WEAR.helmet : WEAR.plates; hand = null; grasp = 0; shell.offer('take', null); }
 const WAKE = { [ERG]: 'You wake in the sand.', [ASHLAR]: 'You wake in the sand. Whoever it was has lost interest.', [VERDURE]: 'You wake in the long grass. Somebody dragged you out here.', [WEALD]: 'You wake among the ferns. Somebody has dragged you off the path and left you.' };
 const fight = new Fight(stage, crowd, st, one, { frag: FRAG, sound, onOut: o => shell.blink(() => { // whoever did it takes what they want and leaves
-  st.T += 0.35 + 0.3 * Math.random(); const lost = []; if (st.sword === 1 && Math.random() < 0.6) { st.sword = 0; lost.push('sword'); } if (st.wear && Math.random() < 0.4) { st.wear = 0; lost.push('armour'); } for (const p of folk()) p.advance(); fight.wake();
+  st.T += 0.35 + 0.3 * Math.random(); const lost = []; if (st.sword === 1 && Math.random() < 0.6) { st.sword = 0; lost.push('sword'); } if (st.wear && Math.random() < 0.4) { st.wear = 0; lost.push('armour'); } const words = !o?.says && roads.beaten(o); for (const p of folk()) p.advance(); fight.wake();
   const homes = folk().flatMap(p => p.name === 'verdure' ? vale.villages : p.homes.list), h = homes.reduce((a, b) => !a || Math.hypot(b.x - st.x, b.z - st.z) < Math.hypot(a.x - st.x, a.z - st.z) ? b : a, null), a = h && Math.hypot(h.x - st.x, h.z - st.z) < 110 ? Math.atan2(st.x - h.x, st.z - h.z) : null, r = Math.random() * 6.283; visit(a === null ? { x: st.x + Math.sin(r) * 60, z: st.z + Math.cos(r) * 60, yaw: r, pitch: 0 } : { x: h.x + Math.sin(a) * 118, z: h.z + Math.cos(a) * 118, yaw: a + Math.PI, pitch: 0 });
-  shell.hint(lost.length ? `${WAKE[most(st.x, st.z)].split('.')[0]}. Your ${lost.join(' and ')} ${lost.length > 1 ? 'are' : 'is'} gone.` : o?.world?.kin(o.p) === 'machine' ? 'You wake where you fell. You have been put down neatly, with your hands folded.' : WAKE[most(st.x, st.z)], 7);
-}) });
+  shell.hint(o?.says ?? (words ? `You wake where they left you. ${words}` : lost.length ? `${WAKE[most(st.x, st.z)].split('.')[0]}. Your ${lost.join(' and ')} ${lost.length > 1 ? 'are' : 'is'} gone.` : o?.world?.kin(o.p) === 'machine' ? 'You wake where you fell. You have been put down neatly, with your hands folded.' : WAKE[most(st.x, st.z)]), 7);
+}) }), cult = new Cult({ stage, st, body, one, sound, woods, rooms: vale.rooms, fight, grove, sample, standing, date, hint: (t, s) => shell.hint(t, s) });
 
 // ------------------------------------------------------------------ one frame
 const look = { inside: 0, sit: 0 }; let clock = 0, fresh = false, lit = 0.02, hour = null; // hour: the time the sky shows
@@ -115,7 +126,7 @@ function skyTime(dt) {
   let from = Math.floor(want) + hour - Math.floor(hour); if (from > want + 0.004) from -= 1; return hour = from + Math.max(Math.min(want - from, dt * 0.004), (want - from) * (1 - Math.exp(-dt * 1.1))); // always forwards, through at most one day
 }
 function update(dt) {
-  const resting = shell.hands.resting, playing = shell.playing; clock += dt; rate += ((resting ? 70 : 1) - rate) * (1 - Math.exp(-dt * 0.9)); st.T += dt * rate / DAY; dunes.T = stage.clip.lv[0].T; if (playing) { st.played += dt; walk(dt); within(dt); } wake(dt);
+  const resting = shell.hands.resting, playing = shell.playing; clock += dt; rate += ((resting && !cult.kneeling ? 70 : 1) - rate) * (1 - Math.exp(-dt * 0.9)); st.T += dt * rate / DAY; dunes.T = stage.clip.lv[0].T; if (playing) { st.played += dt; walk(dt); within(dt); } wake(dt);
   const felt = old.on ? old.step(dt, { playing: playing && !flight.on, inside: w[ERG] > 0.5, sky, storm: air.storm }) : 0, { deep } = old, now = deep?.sky ? 4.82 : skyTime(dt), room = vale.rooms.now; U.uTime.value = clock % 3600; if (deep?.sky) stage.spin = clock * 0.02;
   ring.update(inside() ? 0 : dt * Math.min(rate, 2), { playing: playing && !inside() && rate < 3, lift: flight.lift });
   air.update(dt, { rate, now, playing, room: inside() ? 1 : body.room, share: w, canopy: shade, level: w[VERDURE] > 0.5 ? level(Math.min(st.z, LAKE.z - 200)) + 2 : st.y + 1 - flight.lift });
@@ -126,13 +137,13 @@ function update(dt) {
   const v = Math.hypot(body.vx, body.vz), how = { day: date(), playing, rate, mist: air.mist, v, calm: sky.sun.y > 0 ? 1 - 0.8 * air.rain : 0.1 }; for (const p of folk()) if (!deep && (!room || p === vale)) p.update(dt, flight.on ? { ...how, playing: false } : how);
   const was = stage.exposure; stage.light(now, dt, { inside: Math.max(look.inside, 0.6 * shade), storm: air.storm }); if (deep) U.uExp.value = stage.exposure = was + (1.15 * (deep.bright ?? 1) - was) * (1 - Math.exp(-dt * 1.3)); else if (room) U.uExp.value = stage.exposure = lit += (0.95 - lit) * (1 - Math.exp(-dt * 1.3)); else lit = 0.02;
   if (playing) quality.update(dt); ways.update(dt); if (air.dry > 0 || prints.n) prints.update(dt, (0.6 + 1.2 * air.gust + 40 * air.storm ** 2) * rate); if (air.dry > 0 && !inside() && flight.lift < 120) scatter.update(dunes.T); if (air.dry <= 0 || flight.lift >= 120) bare();
-  hear(dt, playing, deep, room);
+  cult.update(dt, { playing: playing && !flight.on, kneel: look.sit, rate }); hear(dt, playing, deep, room); cult.hear(playing && !flight.on);
 }
 const bare = () => { for (const t of scatter.tiers) for (const e of t.sets) e.object.visible = false; }; // no desert stones and straw where there is no desert
 function hear(dt, playing, deep, room) {
   let river = 0, fall = 0, leaves = deep || room ? 0 : Math.min(1, 0.35 + 0.65 * shade) * skies.now.wind * (1 - air.dry); for (const p of folk()) { const s = !deep && p.sound(); if (s) { river = Math.max(river, s.river); fall = Math.max(fall, s.fall); if (room) leaves = s.leaves; } } if (!deep && !room) { const d = Math.max(0, Math.hypot(st.x - LAKE.x, st.z - LAKE.z) - LAKE.r); river = Math.max(river, 0.35 / (1 + (d / 14) ** 2)); }
   const o = w[ERG] > 0.5 ? old.odd() : 0, green = 0.12 + 0.24 * skies.now.wind, still = 1 - 0.85 * ring.calm; sound.outdoors({ river, fall, leaves, rain: inside() ? 0 : air.rain * (1 + 0.8 * air.wild) }); sound.burn(st.sword === 2 && !flight.on ? 0.8 : 0); sound.update({ gust: Math.max((air.gust * air.dry + green * (1 - air.dry)) * still, 0.8 * ring.roar), storm: Math.max(Math.max(air.storm, air.roar * 0.8) * still, 0.55 * ring.roar ** 2), inside: look.inside, slide: air.dry * body.slide * Math.min(1, Math.hypot(body.vx, body.vz) / 3), hum: air.dry * body.slide * 0.8 + (old.on ? old.hum(clock) * w[ERG] : 0) + 0.55 * (inside() ? 0 : ring.calm), high: air.dry > 0.5 ? smooth(-6, 10, st.y - sample(st.x + 40, st.z + 40)) : 0.3 });
-  if (playing && !weather.now && air.storm < 0.1 && ring.dark < 0.3) sound.quiet(dt * Math.min(rate, 3), o);
+  if (playing && !cult.here && !weather.now && air.storm < 0.1 && ring.dark < 0.3) sound.quiet(dt * Math.min(rate, 3), o);
 }
 function draw(full) { if (flight.on) signs.update(); if (fresh && !inside()) { full = true; fresh = false; } if (!inside()) tend(1 / 60, false); stage.draw(landT, { full, budget: shell.hands.resting ? 6 : 2.5, fast: rate > 3 }); }
 // Up in the air. The traveller is not there: only the look is, and where it is counts as where they are.
@@ -152,7 +163,7 @@ function settle(filled) { one.place(st, st.yaw); camera.snap(); eye.x = st.x; ey
 // Going somewhere at once. p: { x, z, yaw, pitch }, and y where it is not the ground; drop: down onto whatever is under y; inside: the end of the valley's one room.
 function visit(p) {
   land();
-  old.quit(); vale.rooms.empty(); weather.clear(); p ??= START(); if (p.inside !== undefined) { visit(p.from); vale.rooms.enter(vale.rooms.doors[0].w, p.inside); Object.assign(st, { z: st.z + (p.z ?? 0) * (p.inside ? -1 : 1), yaw: p.inside ? 0 : Math.PI, pitch: 0.06 }); one.yaw = st.yaw; one.place(st, st.yaw); camera.snap(); update(0); return draw(true); }
+  old.quit(); vale.rooms.empty(); weather.clear(); p ??= START(); if (p.inside !== undefined) { visit(p.from); vale.rooms.enter(p.door?.() ?? vale.rooms.doors[0].w, p.inside); Object.assign(st, { x: st.x + (p.side ?? 0), z: st.z + (p.z ?? 0) * (p.inside ? -1 : 1), yaw: p.inside ? 0 : Math.PI, pitch: 0.06 }); st.y = vale.rooms.ground.h(st.x, st.z); one.yaw = st.yaw; one.place(st, st.yaw); camera.snap(); update(0); return draw(true); }
   const { drop, from, ...q } = p; Object.assign(st, q); eye.x = st.x; eye.z = st.z; Object.assign(body, { vx: 0, vz: 0, vy: 0, ground: true, bob: 0, dip: 0, slide: 0 }); one.yaw = st.yaw; prints.n = 0; if (reach(st.x, st.z)[ERG] > 0) landT = st.T; dunes.T = landT; wake(0, true); stage.settle(landT); tend(0, true);
   if (p.y === undefined) { // trees stand where they like: one step aside, if somebody has been put down inside one
     if (shares(st.x, st.z)[ERG] < 0.5) { grove.update(true); const solid = woods.stage.on ? woods.homes : null; for (let k = 0; k < 40; k++) { const a = k * 2.4, r = 0.55 * Math.sqrt(k), x = q.x + Math.cos(a) * r, z = q.z + Math.sin(a) * r; if (grove.around(x, z, 2.4).length || solid?.around(x, z, 0).some(e => e.reach < 40 && !e.d.type && Math.hypot(e.d.x - x, e.d.z - z) < 2)) continue; st.x = x; st.z = z; break; } }
@@ -167,7 +178,7 @@ function meeting(land, at) { visit(at); const p = land.realms.meeting(st, DAY); 
 function pass(days) { st.T += days; for (const p of peopled) p.advance(); hush(); visit({ x: st.x, z: st.z, yaw: st.yaw, pitch: st.pitch }); }
 
 // ------------------------------------------------------------------ title, menu, saving
-const kit = { st, one, body, stage, U, air, weather, skies, quality, old, sands, vale, woods, crowd, fight, update, settle, sample, visit, view, pass, deer, meeting, ground, hands: () => shell.hands }, places = stops(kit);
+const kit = { st, one, body, stage, U, air, weather, skies, quality, old, sands, vale, woods, roads, cities, ledger, standing, cult, crowd, fight, update, settle, sample, visit, view, pass, deer, meeting, ground, hands: () => shell.hands }, places = stops(kit);
 const list = l => l.map(([n, f]) => [n, () => shell.blink(() => { const p = f(); if (p) visit(p); })]), clock1 = T => { st.T = Math.floor(st.T) + T + (T < st.T % 1 ? 1 : 0); st.night = null; hour = null; stage.frame = 0; update(0); fresh = true; };
 const call = l => l.map(([n, k]) => [n, () => { if (air.dry < 0.75) return shell.hint('That only comes where there is sand.', 5); weather.start(k, true); }]);
 const shell = new Shell({ id: 'hinterland-1', title: 'Hinterland', line: 'Every road you have not taken starts here.', touchHow: 'Left thumb walks, and further out goes faster. Right thumb looks. Tap the left side twice to keep walking. Stop beside people and they may talk. Strike when you have to. Hold Rest and time passes.', keysHow: 'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes. T takes what lies at your feet. V changes the view, M is the map and G flies. Hold R to rest while time passes. Escape pauses.',
@@ -188,10 +199,10 @@ const chart = new Chart({ paint: atlas.paint, things: atlas.things, about: atlas
 { const b = Object.assign(document.createElement('button'), { id: 'map', className: 'hud', textContent: 'Map', onclick: () => shell.aside(chart) }); document.body.append(b); addEventListener('keydown', e => { if (!shell.playing || e.repeat) return; if (e.code === 'KeyM') shell.aside(chart); if (e.code === 'KeyG' && !flight.on) up(); }); }
 shell.hands.runAt = PACE[0].runAt; shell.hands.wheel = k => { if (!st.first) st.back = Math.max(3, Math.min(16, st.back * (k > 0 ? 1.1 : 0.91))); }; addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && shell.playing) view(!st.first); });
 function view(first) { st.first = first; shell.hands.runAt = PACE[+first].runAt; camera.snap(); one.lastYaw = undefined; if (!first) one.yaw = st.yaw; }
-const saved1 = () => { const { out: gone, ...o } = st; return { ...o, ...flight.on && { ...foothold(st.x, st.z), y: undefined, pitch: 0 }, ...old.place(), ...vale.rooms.place() }; }, worlds = () => ({ ashlar: sands.save(), verdure: vale.save(), weald: woods.save() });
+const saved1 = () => { const { out: gone, ...o } = st; return { ...o, ...flight.on && { ...foothold(st.x, st.z), y: undefined, pitch: 0 }, ...old.place(), ...vale.rooms.place() }; }, worlds = () => ({ ashlar: sands.save(), verdure: vale.save(), weald: woods.save(), cities: cities.map(c => c.save()), roads: roads.save() });
 shell.onVolume = v => sound.setVolume(v); shell.state = () => ({ ...saved1(), worlds: worlds() });
-function afresh() { for (const p of [sands, woods]) p.clear(); st.seed = window.BASE_TEST ? 5 : Math.floor(Math.random() * 1e6); st.era = HISTORY * 2; st.T = 0.09; for (const k of ['ashlar', 'weald']) for (const i in st.taken[k]) delete st.taken[k][i]; Object.assign(st, { walked: 0, played: 0, hp: 1, sword: 2, axe: 1, wear: 0, night: null, alone: 0, far: 0, seen: {}, stir: {}, open: {}, out: false }); vale.begin(window.BASE_TEST ? 10 : st.seed); weather.n = 0; }
-function recall({ worlds: l, taken, ...o }) { for (const k of Object.keys(st)) if (k !== 'taken') st[k] = o[k] ?? st[k]; if (!o.axe) st.sword = 2; for (const k of ['ashlar', 'weald']) { for (const i in st.taken[k]) delete st.taken[k][i]; Object.assign(st.taken[k], taken?.[k]); } st.out = false; for (const p of [sands, woods]) { p.clear(); p.load(l?.[p.name]); } vale.load(l?.verdure); if (!vale.world) vale.begin(st.seed); hush(); }
+function afresh() { for (const p of [sands, woods]) p.clear(); st.seed = window.BASE_TEST ? 5 : Math.floor(Math.random() * 1e6); st.era = HISTORY * 2; st.T = 0.09; for (const k of ['ashlar', 'weald']) for (const i in st.taken[k]) delete st.taken[k][i]; Object.assign(st, { walked: 0, played: 0, hp: 1, sword: 2, axe: 1, wear: 0, cult: false, night: null, alone: 0, far: 0, seen: {}, stir: {}, open: {}, out: false, fame: {}, evil: 0, cityDead: {}, bag: { food: 0, wood: 0, coin: 0 }, task: null, book: {} }); ledger.take(st.book); for (const c of cities) c.load({}); standing.begin(); roads.begin(st.seed); vale.begin(window.BASE_TEST ? 10 : st.seed); weather.n = 0; }
+function recall({ worlds: l, taken, ...o }) { for (const k of Object.keys(st)) if (k !== 'taken') st[k] = o[k] ?? st[k]; if (!o.axe) st.sword = 2; for (const k of ['ashlar', 'weald']) { for (const i in st.taken[k]) delete st.taken[k][i]; Object.assign(st.taken[k], taken?.[k]); } st.out = false; for (const p of [sands, woods]) { p.clear(); p.load(l?.[p.name]); } vale.load(l?.verdure); cities.forEach((c, i) => c.load(l?.cities?.[i])); standing.begin(); ledger.take(st.book); roads.begin(st.seed, l?.roads); if (!vale.world) vale.begin(st.seed); hush(); }
 const teach = () => setTimeout(() => shell.hint(shell.how, 12), 2500), rest = () => new Promise(r => setTimeout(r));
 async function begin() {
   const s = shell.load(), saved = !!s && Number.isFinite(s.x) && Number.isFinite(s.z) && s.played > 20; afresh(); if (saved) recall(s); else { Object.assign(st, START()); st.y = sample(st.x, st.z); } view(st.first); eye.x = st.x; eye.z = st.z; landT = dunes.T = reach(st.x, st.z)[ERG] > 0 ? st.T : 0; const programs = stage.compile();
@@ -203,6 +214,6 @@ function keep() {
   const was = structuredClone(saved1()), all = worlds(), ready = shell.ready, { auto, name } = quality, set = { ...quality.set }, cut = { ...quality.cut }, now = { ...skies.now }, { kind, held } = skies; quality.auto = false; shell.ready = false; shell.playing = true; document.body.classList.remove('play');
   return () => { old.quit(); vale.rooms.empty(); recall({ ...was, worlds: all }); view(st.first); quality.name = name; Object.assign(quality.set, set); quality.cut = cut; quality.auto = auto; quality.push(); Object.assign(skies.now, now); Object.assign(skies, { kind, held }); visit({ x: st.x, y: st.y, z: st.z, yaw: st.yaw, pitch: st.pitch }); shell.ready = ready; document.body.classList.add('play'); };
 }
-const bench = new Bench({ stage, update, draw, keep, scenes: scenes(kit, places) }), tester = new Tour({ game: 'hinterland', shell, stage, bench, update, draw, keep() { const { auto } = quality, back = keep(); quality.auto = auto; return back; }, at: () => [st.x, st.z], more: () => ({ plants: +quality.now('plants').toFixed(2), shadows: +quality.now('shadows').toFixed(2), clouds: +quality.now('clouds').toFixed(2) }), stops: () => tour({ ...kit, soar, land, flight, chart }, places), wrong: () => !Number.isFinite(st.x + st.y + st.z + st.yaw + st.pitch) ? 'where the traveller is has stopped being a number' : inside() ? st.y < (old.deep?.y ?? vale.rooms.now.at.y) - 1 && 'fell through the floor of a room' : !weather.held && st.y < sample(st.x, st.z) - 1.2 && 'under the ground' });
+const bench = new Bench({ stage, update, draw, keep, scenes: scenes(kit, places) }), tester = new Tour({ game: 'hinterland', shell, stage, bench, update, draw, keep() { const { auto } = quality, back = keep(); quality.auto = auto; return back; }, at: () => [st.x, st.z], more: () => ({ plants: +quality.now('plants').toFixed(2), shadows: +quality.now('shadows').toFixed(2), clouds: +quality.now('clouds').toFixed(2) }), stops: () => tour({ ...kit, soar, land, flight, chart }, places), wrong: () => !Number.isFinite(st.x + st.y + st.z + st.yaw + st.pitch) ? 'where the traveller is has stopped being a number' : inside() ? st.y < (old.deep?.y ?? vale.rooms.ground.h(st.x, st.z)) - 1 && 'fell through the floor of a room' : !weather.held && st.y < sample(st.x, st.z) - 1.2 && 'under the ground' });
 window.game = { ring, flight, signs, chart, atlas, soar, land, down, foothold, ...kit, bench, tester, places, eye, sky, shell, sound, camera, plants, grove, ways, prints, scatter, lands, tend, home, walk, walls, draw, out, water, shares, reach, date, worlds, get share() { return w; }, get landT() { return landT; }, set: o => { Object.assign(st, o); if (o.y === undefined) st.y = sample(st.x, st.z); one.yaw = st.yaw; settle(); } };
 begin();
