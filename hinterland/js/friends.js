@@ -5,6 +5,7 @@ import { Link } from 'base/net/link.js';
 import { Clock, Theirs } from 'base/net/predict.js';
 import { Figure } from 'base/figure.js';
 import { Signs } from 'base/fly.js';
+import { WIND } from 'base/dunes.js';
 import { FRAG } from 'base/glsl.js';
 import { about } from './atlas.js';
 import { DAY } from './peoples.js';
@@ -391,7 +392,7 @@ export class Friends {
         { ...q, yaw: o.yaw, gaze: p.gaze, sit: p.bits & SIT, air, sword: p.sword },
         {
           under: flat ? () => q.y : (x, z, y) => this.body.under(x, z, y, g, things),
-          wind: mine ? [0, 0] : this.g.wind(),
+          wind: mine ? [0, 0] : WIND.map(v => v * (1 + 6 * this.g.air.gust * this.g.air.dry)),
         },
       );
     }

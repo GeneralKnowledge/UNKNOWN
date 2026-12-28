@@ -45,7 +45,7 @@ and without parents, and nobody in a city has a family.
 ## Events
 
 Now: two books. `World.s.log` for one square, with causes; `Ledger.deeds` for the whole map.
-Decided: one form, `{ id, day, kind, by, to, who, at, place, why: [ids], w }`. An event is never changed after it is written; what follows from it is a new
+Decided: one form, `{ id, day, kind, by, to, who, what, n, at, place, why: [ids], w }`; `what` (a thing's id, or the name of goods) and `n` (how much) only where they say something. An event is never changed after it is written; what follows from it is a new
 event that names it in `why`. `w` says how long it is remembered (0 to 3, 3 for ever). Systems hear of each other through events and do not call into each other.
 Joining the two books waits for the finite world. New code uses this form from now on.
 
@@ -54,7 +54,7 @@ household without an income and a post without anybody in it.
 
 ## Time
 
-One clock: `st.era + st.T`, in days, the hour as the fraction. Simulations count whole steps (an hour in `World`, a quarter of an hour in `Trade`), never
+One clock: `st.era + st.T`, in days, the hour as the fraction. In the new world day 0 is the first day of play, and everything before it is negative. Simulations count whole steps (an hour in `World`, a quarter of an hour in `Trade`), never
 go back, never repeat a step, and give the same result whether days pass one by one or all at once. The picture runs between steps and may not change
 the outcome. How long a real day lasts (`DAY`) is a matter for the game, not for the simulations.
 
@@ -97,6 +97,14 @@ aside and not written over. A state with a hole in it never replaces a good one.
 
 ## Next
 
-After the move, first on paper: the record of persons, households, ties, ownership and events, with a version from the start, as part of the form of the world's
-data; and where the generator ends and the editor begins. Then land, wildlife, settlements and daily life, and a trial with about 60 people before any large population. Then the two simulations on that one world, with one person and one event as
-written here. Until then no new system is built on `Realms` or on the endless map, because the finite world replaces both.
+1. The move.
+2. On paper: the record of persons, households, ties, ownership and events, with a version from the start, as part of the form of the world's data; and
+   where the generator ends and the editor begins.
+3. A world that grows: land, a few groups of people, and some 150 years in which settlements, roads and trade come about for reasons. A small tool of its own that takes
+   seconds, so that many worlds can be compared, with the years to look through. Nobody places a town by rule. History in numbers keeps enough
+   (births, deaths, who moved, who founded what) that the persons made from it later never contradict it.
+4. A trial with about 60 people whose lives touch each other. By a first estimate a person with ties, knowledge and past takes 8 KB, so 60 fit in a browser's 5 MB, and from about 500
+   on a save has to be compressed or forget sooner.
+5. The two simulations on that one world, with one person and one event as written here.
+
+The game doesn't run the generator while somebody plays. Until 5 no new system is built on `Realms` or on the endless map, because the finite world replaces both.

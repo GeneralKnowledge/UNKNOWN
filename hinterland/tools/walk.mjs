@@ -189,7 +189,7 @@ for (const [k, n] of [
 ])
   run(
     `two bands meet in the ${n}`,
-    `(() => { const g = game; g.shell.playing = true; to(${k}, 'two bands'); let most = 0; for (let i = 0; i < 1400; i++) { g.st.hp = 1; g.update(0.05); if (i % 5 === 0) g.tend(0.25, false); most = Math.max(most, g.lands[${k === 2 ? 3 : 1}].people.fray.size); } return { arrived: most > 1, most }; })()`,
+    `(() => { const g = game; g.shell.playing = true; to('${k}', 'two bands'); let most = 0; for (let i = 0; i < 1400; i++) { g.st.hp = 1; g.update(0.05); if (i % 5 === 0) g.tend(0.25, false); most = Math.max(most, g.lands[${k === 'wood' ? 3 : 1}].people.fray.size); } return { arrived: most > 1, most }; })()`,
   );
 run('kept and taken up again', () => {
   const g = game,
@@ -208,7 +208,7 @@ run('kept and taken up again', () => {
     const text = JSON.stringify(g.shell.state()),
       before = names(),
       back = g.bench.keep();
-    to(k === 1 ? 2 : 1, k === 1 ? 'Deep' : 'gate');
+    to(k === 'vale' ? 'wood' : 'vale', k === 'vale' ? 'Deep' : 'gate');
     back();
     const after = names();
     out[n] = {
