@@ -8,6 +8,7 @@ var out: Acoustics
 var air: Atmosphere
 var _clouds: Array[CPUParticles3D] = []
 var _next := 0
+var _blood: Array[CPUParticles3D] = []
 var _allow := 4.0
 
 
@@ -57,6 +58,30 @@ func setup(p_cave: CaveField, p_out: Acoustics, p_air: Atmosphere) -> void:
 		c.material_override = m
 		add_child(c)
 		_clouds.append(c)
+	for i in 3:
+		var c := CPUParticles3D.new()
+		c.emitting = false
+		c.one_shot = true
+		c.explosiveness = 0.85
+		c.lifetime = 0.9
+		c.spread = 75.0
+		c.direction = Vector3.UP
+		c.gravity = Vector3(0, -9.0, 0)
+		var drop := SphereMesh.new()
+		drop.radius = 0.022
+		drop.height = 0.07
+		drop.radial_segments = 6
+		drop.rings = 3
+		c.mesh = drop
+		c.particle_flag_align_y = true
+		c.scale_amount_min = 0.4
+		c.scale_amount_max = 1.7
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.20, 0.005, 0.004)
+		m.roughness = 0.12
+		c.material_override = m
+		add_child(c)
+		_blood.append(c)
 
 
 static func _puff() -> GradientTexture2D:
@@ -116,6 +141,18 @@ func fall(p: Vector3, size: float) -> void:
 		out.play_in(wait, "splash", land, -14.0, randf_range(1.2, 1.7))
 	else:
 		out.play_in(wait, "pebbles", land, -13.0 + 8.0 * size, randf_range(0.85, 1.35))
+
+
+## Somebody has been opened.
+func bleed(p: Vector3, size: float) -> void:
+	var c: CPUParticles3D = _blood.pop_front()
+	_blood.append(c)
+	c.global_position = p
+	c.amount = int(10 + 22 * size)
+	c.initial_velocity_min = 0.8
+	c.initial_velocity_max = 2.6 + size
+	c.restart()
+	out.play_in(0.5, "drip", p + Vector3.DOWN * cave.trace(p, Vector3.DOWN, 5.0), -9.0, 0.7)
 
 
 func puff(p: Vector3, size: float) -> void:

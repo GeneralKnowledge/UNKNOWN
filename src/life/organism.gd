@@ -324,5 +324,5 @@ static func _typed(t: String, v: Variant) -> Variant:
 		var s: Array = CreatureConfig.SPECS[t]
 		v = clampf(v, minf(0.0, s[2]), float(s[3]) * 1.5)
 	if t == "plan":
-		v = clampi(int(v), 0, CreatureConfig.Plan.size() - 1)
+		v = clampi(int(v), 0, CreatureConfig.Plan.BURROW)
 	return int(v) if like is int else float(v)

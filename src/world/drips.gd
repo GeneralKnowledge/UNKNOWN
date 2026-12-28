@@ -47,9 +47,9 @@ func _make(mm: MultiMesh, mesh: Mesh, count: int, rough: float, alpha: float) ->
 	return mi
 
 
-func drop(from: Vector3, to: Vector3) -> void:
+func drop(from: Vector3, to: Vector3, blood := false) -> void:
 	if _falling.size() < _drops.instance_count:
-		_falling.append([from, to, 0.0, cave.layout.growth_at(to + Vector3.UP) > 0.4])
+		_falling.append([from, to, 0.0, blood or cave.layout.growth_at(to + Vector3.UP) > 0.4])
 
 
 func _process(dt: float) -> void:

@@ -13,6 +13,7 @@ var trouble := 0.0            ## 0..1, set by what is nearby
 var nerve := 1.0              ## how much it minds
 var in_sight := true          ## see Sightlines
 var level := 0.0              ## what it is giving out now
+var plain := false            ## never throws a shadow
 var bulb: ShaderMaterial
 var _t := 0.0
 var _off := 0.0

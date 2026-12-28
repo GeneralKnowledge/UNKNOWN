@@ -141,9 +141,17 @@ func _appear(o: One, eye: Vector3, look: Vector3) -> void:
 		# In front, only if far enough that the dark covers it.
 		d = d.bounce(look) if _rng.randf() < 0.6 else d
 	var s := cave.trace(eye, d, NEAR - 2.0)
-	if s > NEAR - 3.0 or s < 2.0 or (d.dot(look) > 0.3 and s < 9.0):
+	if s > NEAR - 3.0 or s < 2.0:
 		return
-	o.pos = cave.to_surface(eye + d * s)
+	var at := eye + d * s
+	if d.dot(look) > 0.3 and s < 15.0:
+		# Then from round a corner: somewhere that place can see and you can't.
+		var on := (Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) - d * 0.3).normalized()
+		at += on * maxf(cave.trace(at - d * 0.4, on, 9.0) - 0.2, 0.0) - d * 0.4
+		var way := at - eye
+		if way.length() > NEAR - 3.0 or cave.trace(eye, way.normalized(), way.length()) > way.length() - 0.6:
+			return
+	o.pos = cave.to_surface(at)
 	if o.pos.y < cave.layout.water_at(o.pos) or cave.layout.growth_at(o.pos) < 0.12 and _rng.randf() < 0.7:
 		o.pos = Vector3(0, -900, 0)
 		return

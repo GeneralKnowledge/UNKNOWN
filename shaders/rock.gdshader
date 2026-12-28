@@ -11,6 +11,10 @@ render_mode diffuse_burley;
 uniform sampler2D rock_noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D rock_bump : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform float dressing = 0.0;    // 1 for loose pieces: no puddles on those
+global uniform vec4 spilt_0;     // where most of it was: place, radius
+global uniform vec4 spilt_1;
+global uniform vec4 spilt_2;
+global uniform vec4 spilt_3;
 
 varying vec3 wp;
 varying vec3 wn;
@@ -25,6 +29,29 @@ void vertex() {
 
 float tri(vec3 p, vec3 w) {
 	return texture(rock_noise, p.zy).r * w.x + texture(rock_noise, p.xz).r * w.y + texture(rock_noise, p.xy).r * w.z;
+}
+
+float spill(vec4 s) {
+	return smoothstep(1.0, 0.45, distance(wp, s.xyz) / max(s.w, 0.01));
+}
+
+// Four fingers, dragged. Most of the wall has none.
+vec2 clawed(vec2 at) {
+	vec2 cell = floor(at / 1.7);
+	vec2 h = fract(sin(vec2(dot(cell, vec2(12.99, 78.2)), dot(cell, vec2(39.3, 11.1)))) * 43758.5);
+	if (h.x < 0.66) {
+		return vec2(0.0);
+	}
+	vec2 f = (fract(at / 1.7) - 0.5) * 1.7;
+	float lean = (h.y - 0.5) * 1.5;
+	f = mat2(vec2(cos(lean), sin(lean)), vec2(-sin(lean), cos(lean))) * f;
+	f.x += f.y * f.y * 0.20 + 0.012 * sin(f.y * 23.0);
+	float each = 0.062 + 0.02 * h.y;
+	float finger = floor(f.x / each + 2.0);
+	float mine = abs(f.x - (finger - 1.5) * each);
+	float on = step(0.0, finger) * step(finger, 3.0);
+	float ends = smoothstep(0.52, 0.30, abs(f.y + 0.05 * finger - 0.08));
+	return vec2(smoothstep(0.013, 0.004, mine), smoothstep(0.030, 0.010, mine)) * on * ends;
 }
 
 void fragment() {
@@ -120,6 +147,29 @@ void fragment() {
 		EMISSION += vec3(0.055, 0.006, 0.004) * thick * flesh * pulse;
 		// The torn edge where the stone gives out.
 		ALBEDO *= mix(1.0, 0.25, smoothstep(0.0, 0.5, flesh) * smoothstep(1.0, 0.5, flesh));
+	}
+	// What has been done in here. It has run down the walls and it is still wet.
+	vec3 flat_n = normalize(wn);
+	float stood = smoothstep(0.80, 0.45, abs(flat_n.y));
+	float across_wall = abs(flat_n.x) > abs(flat_n.z) ? wp.z : wp.x;
+	float worst = max(max(spill(spilt_0), spill(spilt_1)), max(spill(spilt_2), spill(spilt_3)));
+	float shed = smoothstep(0.49, 0.60, texture(rock_noise, vec2(wp.x * 0.023 + wp.y * 0.011, wp.z * 0.023 + 0.4)).r + air.a * 0.05 + worst * 0.16);
+	vec2 mark = clawed(vec2(across_wall, wp.y)) * stood * smoothstep(16.0, 9.0, distance(wp, CAMERA_POSITION_WORLD)) * (1.0 - dressing);
+	ALBEDO *= 1.0 - 0.75 * mark.x;
+	if (shed > 0.01) {
+		float sheet = texture(rock_noise, vec2(across_wall * 0.42 + a * 0.10, wp.y * 0.026)).r;
+		float threads = texture(rock_noise, vec2(across_wall * 2.1 + a * 0.16, wp.y * 0.040 - TIME * 0.004)).r;
+		float ran = smoothstep(0.53, 0.60, sheet * 0.55 + threads * 0.45 + shed * 0.045 - 0.02) * stood;
+		float down = smoothstep(0.25, 0.7, flat_n.y);
+		float lies = smoothstep(0.54, 0.60, a * 0.75 + b * 0.25 + worst * 0.12) * down;
+		// Drops, on their way.
+		float drop = smoothstep(0.60, 0.68, texture(rock_noise, vec2(across_wall * 2.9, wp.y * 0.16 + TIME * 0.030)).r) * ran;
+		float blood = shed * max(max(ran, lies), max(pool, mark.y * 0.9));
+		vec3 red = mix(vec3(0.19, 0.005, 0.004), vec3(0.42, 0.014, 0.008), drop * 0.7 + 0.3 * smoothstep(0.4, 0.7, threads));
+		ALBEDO = mix(ALBEDO, red, blood * 0.94);
+		ROUGHNESS = mix(ROUGHNESS, 0.24 + 0.16 * b, blood);
+		SPECULAR = mix(SPECULAR, 0.34, blood);
+		NORMAL = normalize(mix(NORMAL, normalize(mat3(VIEW_MATRIX) * mix(rough_n, flat_n, 0.70)), blood * (1.0 - pool)));
 	}
 	NORMAL = facing(NORMAL, VIEW);
 	ROUGHNESS = settled(ROUGHNESS, NORMAL);
