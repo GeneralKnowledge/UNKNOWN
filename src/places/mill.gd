@@ -7,7 +7,8 @@ extends Node3D
 const IN := 113.2             ## z past which there are people behind you
 const EDGE := 128.0
 const FLOOR := 1.0
-const REACH := 19.0           ## how far they walk before they come round again
+const START := 110.5          ## behind the doors
+const REACH := 19.9           ## how far they walk before they come round again
 const NEAR := 4.0             ## closer than this they are drawn properly
 const CLOSE_BY := 64
 
@@ -32,7 +33,7 @@ var _done := false
 func setup(p_stage: Descent) -> void:
 	stage = p_stage
 	_mob = Tissue.material("mob")
-	_mob.set_shader_parameter("origin", Vector3(34, FLOOR, 111.4))
+	_mob.set_shader_parameter("origin", Vector3(34, FLOOR, START))
 	var lanes := 23 if Quality.lite() else 29
 	var rows := 27 if Quality.lite() else 34
 	var mm := MultiMesh.new()
@@ -60,7 +61,7 @@ func setup(p_stage: Descent) -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = some
 		mi.material_override = _mob if some == mm else _mob.duplicate()
-		mi.custom_aabb = AABB(Vector3(22, -4, 110), Vector3(24, 9, 24))
+		mi.custom_aabb = AABB(Vector3(22, -4, 109), Vector3(24, 9, 24))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_crowd.add_child(mi)
 		stage.sight.watch(mi, AABB(Vector3(23, 0, 112), Vector3(22, 4, 19)))
@@ -69,6 +70,7 @@ func setup(p_stage: Descent) -> void:
 	_mob.set_shader_parameter("between", Vector2(NEAR, 999.0))
 	_touch.set_shader_parameter("between", Vector2(0.0, NEAR))
 	_build_rollers()
+	_build_doors()
 	_red = Lamp.make(Lamp.Kind.LIVING, Color(1.0, 0.12, 0.05), 26.0, 20.0)
 	_red.position = Vector3(34, 4.6, 127.6)
 	add_child(_red)
@@ -97,6 +99,32 @@ func setup(p_stage: Descent) -> void:
 	iron.set_shader_parameter("paint", Color(0.10, 0.08, 0.07))
 	iron.set_shader_parameter("metal", 0.7)
 	Flock.of(stage, self, Flock.boxes(link), iron, chains, 99.0, 34.0, 0.0)
+
+
+## Where they come in. Nobody has counted how far back it goes.
+func _build_doors() -> void:
+	var stone := []
+	var dark := []
+	for side: float in [-1.0, 1.0]:
+		for k in 4:
+			var x := side * (4.2 + 2.1 * k)
+			dark.append([Vector3(x, 1.3, 0.0), Vector3(1.6, 2.6, 0.02)])
+			stone.append([Vector3(x, 2.78, 0.10), Vector3(2.12, 0.36, 0.62)])
+			stone.append([Vector3(x - 1.02, 1.3, 0.08), Vector3(0.44, 2.6, 0.52)])
+			stone.append([Vector3(x + 1.02, 1.3, 0.08), Vector3(0.44, 2.6, 0.52)])
+	var wall := Tissue.material("prop")
+	wall.set_shader_parameter("paint", Color(0.17, 0.15, 0.13))
+	wall.set_shader_parameter("decay", -0.6)
+	var night := StandardMaterial3D.new()
+	night.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	night.albedo_color = Color(0.004, 0.0, 0.0)
+	for q: Array in [[stone, wall], [dark, night]]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = Flock.boxes(q[0])
+		mi.material_override = q[1]
+		mi.position = Vector3(34, FLOOR, 111.3)
+		add_child(mi)
+		stage.sight.watch(mi, AABB(Vector3(23, 0, 110), Vector3(22, 4, 3)))
 
 
 ## Two of them, turning towards each other, with teeth.
@@ -183,15 +211,21 @@ func tick(dt: float) -> void:
 		stage.finish("mill", Color(0.05, 0.0, 0.0), 2.4)
 
 
+## Whichever of the doors is nearest to where they are going.
+static func _door(lane: float) -> float:
+	var k := absf(lane) * 3.999
+	return signf(lane) * (4.2 + 2.1 * floorf(k) + (fposmod(k, 1.0) - 0.5) * 1.1)
+
+
 ## Which of them those are. The same sum as in mob.gdshader, near enough.
 func _pick(feet: Vector3) -> void:
 	var n := 0
 	for c in _data:
 		var s := fposmod(c.r * REACH + _walked, REACH)
-		var z := 111.4 + s - feet.z
+		var z := START + s - feet.z
 		if absf(z) > NEAR + 0.6:
 			continue
-		var x := 34.0 + c.g * lerpf(10.0, 5.2, smoothstep(0.0, 16.6, s)) - feet.x
+		var x := lerpf(_door(c.g), c.g * lerpf(10.0, 5.2, smoothstep(0.0, 17.5, s)), smoothstep(1.2, 4.5, s)) + 34.0 - feet.x
 		if x * x + z * z < (NEAR + 0.6) * (NEAR + 0.6) and n < CLOSE_BY:
 			_by_you.set_instance_custom_data(n, c)
 			n += 1

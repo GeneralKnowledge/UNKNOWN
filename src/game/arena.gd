@@ -256,7 +256,7 @@ func tick(dt: float) -> void:
 		return
 	if not on and feet.z < CLOSES:
 		on = true
-		_front = feet.z + 6.5
+		_front = feet.z + _unseen(feet)
 	if not on:
 		return
 	_press(dt, feet)
@@ -276,6 +276,20 @@ func tick(dt: float) -> void:
 	_show(dt)
 	if t > 9.0 + Litany.END - 0.4:
 		_done()
+
+
+## How far behind you they can be without having come from nowhere.
+func _unseen(feet: Vector3) -> float:
+	var o := stage.observer
+	var look := -o.camera.global_basis.z
+	var far := 6.5
+	while far < 22.0 and look.z > -0.35:
+		var there := Vector3(_middle(feet.z + far), feet.y + 1.5, feet.z + far)
+		var way := there - o.camera.global_position
+		if stage.cave.trace(o.camera.global_position, way.normalized(), way.length()) < way.length() - 0.8:
+			break
+		far += 1.0
+	return far
 
 
 ## They stand very close together and they are all walking.
