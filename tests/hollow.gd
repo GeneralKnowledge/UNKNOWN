@@ -35,7 +35,7 @@ func _look_round() -> Array:
 		var p: Props = camp._things[key]
 		for n in p.get_children():
 			all.append([key, p.visible, (n as Node3D).transform.origin.snappedf(0.01), n.get_child_count() > 0])
-	all.append([camp.lamp.light_color, camp.lamp.global_position.snappedf(0.01), camp.rule[1], camp.sleeper])
+	all.append([camp.lamp.light_color, camp.lamp.global_position.snappedf(0.01), camp.rule[1], camp.sleeper, (camp as FirstRoom)._glow[0].light_color])
 	return all
 
 
@@ -45,7 +45,7 @@ func test_the_camp_is_always_the_same_camp() -> void:
 	var was := _look_round()
 	var rng := RandomNumberGenerator.new()
 	for how in 3:
-		for which: String in Camp.ODD[how]:
+		for which: String in FirstRoom.ODD[how]:
 			camp.wrong(how + 1, rng, which)
 			await get_tree().process_frame
 			check(_look_round() != was or not camp._extra.is_empty(), "nothing is different when it is '%s'" % which)
@@ -59,10 +59,10 @@ func test_differences_do_not_repeat_until_all_were_seen() -> void:
 	camp._seen.clear()
 	var rng := RandomNumberGenerator.new()
 	var met := {}
-	for k: int in Camp.ODD[0].size():
+	for k: int in FirstRoom.ODD[0].size():
 		camp.wrong(1, rng)
 		met[camp.now] = true
-	check(met.size() == Camp.ODD[0].size(), "only %d of %d met" % [met.size(), Camp.ODD[0].size()])
+	check(met.size() == FirstRoom.ODD[0].size(), "only %d of %d met" % [met.size(), FirstRoom.ODD[0].size()])
 	camp.right()
 
 

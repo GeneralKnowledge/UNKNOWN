@@ -7,8 +7,8 @@ extends Node3D
 ## And in the walls between, whatever was growing has started to move.
 
 const TURNINGS := [["gut", "vigil", -1.0], ["cathedral", "shaft", -1.0], ["gut", "ford", 1.0], ["cathedral", "nest", 1.0],
-		["fork", "kink", -1.0], ["fork", "elbow", 1.0], ["well", "rites", -1.0], ["well", "yard", 1.0]]
-const CREPT := [["shaft", "gut"], ["gut", "vigil"], ["gut", "ford"], ["ford", "narrows"], ["narrows", "arena"], ["kink", "cathedral"], ["nest", "maw"]]
+		["left", "kink", -1.0], ["right", "elbow", 1.0], ["kink", "west", -1.0], ["kink", "east", 1.0], ["heap", "ossuary", -1.0], ["heap", "mill", 1.0], ["well", "rites", -1.0], ["well", "yard", 1.0]]
+const CREPT := [["shaft", "gut"], ["gut", "vigil"], ["gut", "ford"], ["ford", "narrows"], ["narrows", "arena"], ["east", "cathedral"], ["west", "shaft"], ["nest", "maw"]]
 
 var cave: CaveField
 var _grows: Array[Vector3] = []

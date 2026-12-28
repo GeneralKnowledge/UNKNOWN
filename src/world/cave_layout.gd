@@ -60,6 +60,8 @@ var hollows: Array = []
 ## Cut by somebody with a square: floors are level and walls are straight.
 ## [corner, size], or [a, b, radius at a, radius at b] with one floor for all of it.
 var built: Array = []
+## Holes in a level floor: [centre at the top, radius, height of the bottom].
+var bored: Array = []
 ## Where the roof is left out, because there is more above: [centre, radius, from what height].
 var skylights: Array = []
 var water_level := -INF
@@ -152,6 +154,8 @@ func key() -> String:
 		s += ";%v %v %.3f %.3f" % [t.from, t.to, t.radius, t.flat]
 	if not built.is_empty():
 		s += str(built) + str(skylights)
+	if not bored.is_empty():
+		s += str(bored)
 	return (s + str(rocks) + str(hollows) + str(pits) + str(waters) + str(water_level)).md5_text()
 
 
@@ -351,12 +355,15 @@ static func deep() -> CaveLayout:
 ## forked: there is a choice to make before anything else.
 func _hollow(forked := false) -> void:
 	var l := self
-	var camp := l.room("camp", -50, 1.5, 45, 5.0, 0.75)
-	l.mood(camp, 0.22, 0.25, 0.3)
-	var kink := l.room("kink", -58 if forked else -52, 1, 20 if forked else 24, 2.2)
+	var camp := l.room("camp", -50, 1, 45.5, 3.0) if forked else l.room("camp", -50, 1.5, 45, 5.0, 0.75)
+	l.mood(camp, 0.10 if forked else 0.22, 0.10 if forked else 0.25, 0.15 if forked else 0.3)
+	var kink := l.room("kink", -53, 1, 15.5, 3.0, 0.9) if forked else l.room("kink", -52, 1, 24, 2.2)
 	l.mood(kink, 0.4, 0.5, 0.6, 0.30)
 	# The other way on from the camp: a hole, with a rope down it.
-	l.hollows = [[Vector3(-47.3, 1.0, 43.3), Vector3(-47.3, -4.4, 43.3), 1.15, 1.0]]
+	if forked:
+		l.bored = [[Vector3(-50, 1.0, 42.2), 1.3, -5.0]]
+	else:
+		l.hollows = [[Vector3(-47.3, 1.0, 43.3), Vector3(-47.3, -4.4, 43.3), 1.15, 1.0]]
 	var cathedral := l.room("cathedral", -12, 0, 6, 21.0, 0.74)
 	l.mood(cathedral, 0.55, 0.9, 0.8, 0.47)
 	var station := l.room("station", 32, 1, 25, 7.5, 0.66)
@@ -376,13 +383,26 @@ func _hollow(forked := false) -> void:
 	l.mood(hall, 0.16, 0.35, 0.3, 1.0)
 	if forked:
 		# Left is the old cave, and whoever sings in it. Right is the other one.
-		var fork := l.room("fork", -50, 1, 29, 3.3, 0.8)
-		l.mood(fork, 0.22, 0.3, 0.4, 0.15)
-		l.tunnel(camp, fork, 2.2)
-		l.tunnel(fork, kink, 2.2)
+		for q: Array in [["left", -53.1, 0.45], ["right", -46.9, 0.25]]:
+			var door := l.room(q[0], q[1], 1, 30.5, 2.3, 0.95)
+			l.mood(door, 0.22, 0.3, 0.4, q[2])
+			var way := l.tunnels[l.tunnel(camp, door, 0.9)]
+			way.from = Vector3(q[1], way.from.y, 39.0)
+			way.length = way.from.distance_to(way.to)
+		l.tunnel(l.find("left"), kink, 2.2)
 	else:
 		l.tunnel(camp, kink, 2.1)
-	l.tunnel(kink, cathedral, 2.3)
+	if forked:
+		# And again: round by the wall, or into the open.
+		var west := l.room("west", -57.5, 1, 1, 2.3)
+		l.mood(west, 0.35, 0.5, 0.6, 0.35)
+		var east := l.room("east", -43, 1, 3, 2.4)
+		l.mood(east, 0.4, 0.5, 0.6, 0.30)
+		l.tunnel(kink, west, 2.2)
+		l.tunnel(kink, east, 2.3)
+		l.tunnel(east, cathedral, 2.4)
+	else:
+		l.tunnel(kink, cathedral, 2.3)
 	# The loop. Wide enough for forty metres of anything.
 	l.tunnel(cathedral, station, 3.0, 0.9)
 	l.tunnel(station, nest, 3.4)
@@ -393,6 +413,8 @@ func _hollow(forked := false) -> void:
 	l.tunnel(gut, cathedral, 4.5)
 	l.tunnel(gut, shaft, 3.6)
 	l.tunnel(shaft, cathedral, 3.0)
+	if forked:
+		l.tunnel(l.find("west"), shaft, 2.5)
 	for id in [l.tunnel(shaft, loft, 3.4), l.tunnel(loft, cathedral, 3.2)]:
 		l.tunnels[id].climb = true
 	l.tunnels[l.links[loft][1]].to.y = 15.0
@@ -456,11 +478,6 @@ func _hollow(forked := false) -> void:
 	]
 
 
-## Where you first have to choose, or first turn a corner.
-func bend() -> Vector3:
-	return at("fork" if find("fork") >= 0 else "kink")
-
-
 ## The right-hand half, only in The Hollow. It never meets the other one. From the
 ## well there is a left and a right again, and they come round to each other, so
 ## nobody has to go back the way they came.
@@ -486,12 +503,15 @@ func _further() -> void:
 	l.mood(yard, 0.25, 0.4, 0.5, 0.2)
 	var gate := l.room("gate", 34, 1, 38, 2.6)
 	l.mood(gate, 0.3, 0.4, 0.5, 0.1)
-	for q: Array in [["fork", elbow, 2.2], ["elbow", well, 2.4], ["well", yard, 2.6], ["yard", gate, 2.4], ["gate", cells, 2.6], ["cells", heap, 2.6], ["heap", mill, 2.6], ["heap", ossuary, 1.5], ["ossuary", rite_room, 1.5], ["rites", well, 2.7]]:
+	for q: Array in [["right", elbow, 2.2], ["elbow", well, 2.4], ["well", yard, 2.6], ["yard", gate, 2.4], ["gate", cells, 2.6], ["cells", heap, 2.6], ["heap", mill, 2.6], ["heap", ossuary, 1.5], ["ossuary", rite_room, 1.5], ["rites", well, 2.7]]:
 		l.tunnels[l.tunnel(l.find(q[0]), q[1], q[2])].climb = true      # only people come here
 	# As far up as this is drawn, and then further.
 	l.hollows.append([Vector3(-4, 6, 66), Vector3(-4, 44, 66), 8.6, 1.0])
 	l.skylights = [[Vector3(-4, 0, 66), 12.0, 35.0]]
 	l.built = [
+		[Vector3(-55.4, 0.9, 39.6), Vector3(10.8, 4.0, 11.8)],           # where you wake
+		[Vector3(-54.4, 0.95, 32), Vector3(2.6, 3.0, 8.5)],      # left
+		[Vector3(-48.2, 0.95, 32), Vector3(2.6, 3.0, 8.5)],      # right
 		[Vector3(22.4, 1, 41), Vector3(23.2, 7.4, 46)],        # cells
 		[Vector3(22, 1, 111), Vector3(24, 11, 21)],            # mill
 		[Vector3(-26, 1, 95.8), Vector3(53, 4.3, 4.4)],        # ossuary

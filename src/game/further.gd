@@ -9,9 +9,8 @@ extends Node3D
 
 const DARK := 25.0            ## seconds without a light
 
-## What the wall at the bend says about how it went last time.
+## What the wall past the door says about how it went last time.
 const REMARKS := {
-	"": "GO ON THEN",
 	"kneel": "YOU KNELT", "leave": "YOU DID NOT LEAVE", "queue": "YOU WAITED YOUR TURN", "ledge": "STILL FALLING", "fire": "WARM ENOUGH",
 	"heart": "KEEP BEATING", "red": "RED THEN", "blue": "BLUE THEN", "tent": "WHICH ONE GOT UP", "company": "THEY MISS YOU",
 	"mill": "MIND THE STEP", "cage": "IT WAS NOT LOCKED", "held": "THEY REMEMBER YOUR HANDS", "heads": "THERE IS ANOTHER ON TOP", "nails": "FOUR",
@@ -28,8 +27,10 @@ var rites := Rites.new()
 var well := Well.new()
 var taper := Taper.new()
 var twin := Twin.new()
-var _wall: Props
-var _faces_you := Vector3.FORWARD    ## the wall at the bend, from the middle of it
+var _walls: Array[Props] = [null, null]    ## past the left door, and past the right
+var _last := ""
+var _took := -1               ## which door it was the time before
+var _taking := -1
 var _dark := 0.0
 var _gone := false
 
@@ -43,13 +44,17 @@ func setup(p_stage: Descent, rite: Litany) -> void:
 	for n: Node3D in [mill, ossuary, rites, well, taper, twin]:
 		n.setup(stage)
 	_nail_them_up()
-	_write()
+	remark("")
+	# On what is left standing between the two ways.
+	var from := stage.cave.layout.at("kink") + Vector3.UP * 0.9
+	var on := Vector3(0.08, 0, -1).normalized()
+	add_child(Flock.label("IT DOES NOT\nMATTER WHICH", 0.27, Transform3D(Basis(Vector3.UP, atan2(-on.x, -on.z)), from + on * (stage.cave.trace(from, on, 12.0) - 0.22)), Color(0.42, 0.02, 0.012)))
 
 
 ## You are somewhere out here, and it has its own ideas about how you feel.
 func within() -> bool:
 	var p := stage.observer.feet()
-	return p.z > 40.0 and p.x > -45.0 and p.x < 47.0
+	return p.z > 40.0 and p.x > -44.0 and p.x < 47.0
 
 
 func busy() -> bool:
@@ -67,6 +72,9 @@ func tick(dt: float) -> void:
 			n.tick(dt)
 	stage.observer.fear = maxf(stage.observer.fear, maxf(maxf(rites.fear, well.fear), maxf(taper.fear, twin.fear))) if far else stage.observer.fear
 	_sit_in_the_dark(dt)
+	for side in 2:
+		if stage.observer.feet().distance_to(stage.cave.layout.at(["left", "right"][side])) < 3.0:
+			_taking = side
 
 
 ## Nothing comes. That is the worst of it.
@@ -91,6 +99,8 @@ func _sit_in_the_dark(dt: float) -> void:
 
 
 func forget() -> void:
+	_took = _taking if _taking >= 0 else _took
+	_taking = -1
 	_dark = 0.0
 	_gone = false
 	for n: Node3D in [cells, heap, mill, ossuary, rites, well, taper, twin]:
@@ -99,34 +109,35 @@ func forget() -> void:
 
 ## For the next time round.
 func remark(last: String) -> void:
-	if _wall:
-		_wall.free()
-	_wall = Props.new()
-	add_child(_wall)
-	_wall.setup(stage.cave, stage.acoustics)
-	_wall.writing(stage.cave.layout.bend() + Vector3.UP * 0.55, _faces_you, REMARKS.get(last, REMARKS[""]), 0.20, Color(0.42, 0.02, 0.012))
-	# The wall is not flat, and every word of it is wanted.
-	var l := _wall.get_child(-1) as Label3D
+	_last = last
+	for side in 2:
+		_write(side)
+
+
+## Whichever door it was, somebody had time to write it up.
+func _write(side: int) -> void:
+	if _walls[side]:
+		_walls[side].free()
+	var p := Props.new()
+	add_child(p)
+	_walls[side] = p
+	p.setup(stage.cave, stage.acoustics)
+	var way: String = ["LEFT", "RIGHT"][side]
+	var line := "YOU WENT " + way
+	if _took == side:
+		line = way + " AGAIN"
+	elif _took >= 0:
+		line = way + " THIS TIME"
+	if _last != "":
+		line += "\n" + str(REMARKS[_last])
+	p.writing(stage.cave.layout.at(["left", "right"][side]) + Vector3.UP * 0.45, [Vector3(0.5, 0, -0.86), Vector3(-0.2, 0, -0.98)][side], line, 0.30, Color(0.42, 0.02, 0.012))
+	_stand_out(p)
+
+
+## The wall is not flat, and every word of it is wanted.
+func _stand_out(p: Props) -> void:
+	var l := p.get_child(-1) as Label3D
 	l.position += l.basis.z.normalized() * 0.22
-
-
-func _write() -> void:
-	var cave := stage.cave
-	var l := cave.layout
-	var from := l.bend()
-	var best := INF
-	for k in 24:
-		var dir := Vector3(sin(TAU * k / 24.0), 0, cos(TAU * k / 24.0))
-		var d := cave.trace(from, dir, 9.0)
-		var p := from + dir * d
-		var s := cave.probe(p - dir * 0.25)
-		var n := Vector3(s.x, s.y, s.z)
-		# A flat place, that you face as you come round.
-		var score := d + 4.0 * absf(n.y) + 3.0 * (1.0 + n.dot((l.at("camp") - from).normalized()) * -1.0)
-		if score < best and d < 6.0:
-			best = score
-			_faces_you = dir
-	remark("")
 
 
 ## All along the way, at about the height they would be if they were standing.
@@ -148,7 +159,7 @@ func _nail_them_up() -> void:
 		else:
 			var room: CaveLayout.Room = l.rooms[r.randi() % l.rooms.size()]
 			from = room.stand
-		if from.distance_to(l.at("camp")) < 13.0 or from.distance_to(l.bend()) < 5.0 or Ossuary.AT - 5.0 < from.z and from.x > -28.0 and from.x < 30.0 or cells.here(from) or taper.here(from) or twin.here(from):
+		if from.distance_to(l.at("camp")) < 13.0 or from.distance_to(l.at("left")) < 4.0 or from.distance_to(l.at("right")) < 4.0 or Ossuary.AT - 5.0 < from.z and from.x > -28.0 and from.x < 30.0 or cells.here(from) or taper.here(from) or twin.here(from):
 			continue
 		if cave.dist(from) < 0.4:
 			continue

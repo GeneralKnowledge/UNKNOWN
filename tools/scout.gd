@@ -53,7 +53,7 @@ func _built() -> void:
 	if _args.has("odd"):
 		var rng := RandomNumberGenerator.new()
 		for k in 3:
-			if _args.odd in Camp.ODD[k]:
+			if _args.odd in FirstRoom.ODD[k]:
 				camp.wrong(k + 1, rng, _args.odd)
 				print("%s: lamp at %v, camp %v, %v" % [camp.now, camp.lamp.global_position, camp.centre, camp.transform.origin])
 	var i := 0

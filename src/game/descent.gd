@@ -38,7 +38,7 @@ var hollow := Hollow.new()    ## the ways it can go
 var census := Census.new()
 var director: Director
 var props := Props.new()
-var camp := Camp.new()
+var camp: Camp
 var playing := false
 var finale := false           ## past the point where anything hunts
 
@@ -113,6 +113,8 @@ func _ready() -> void:
 	var at := cave.layout.at(_start)
 	observer.camera.position = at + Vector3(1.5, 0, 1.5)
 	observer.camera.look_at(at + Vector3(-1, -0.6, -4))
+	if not deep:
+		(camp as FirstRoom).pose()
 	observer.held = true
 	if Quality.lite():
 		_rehearsal = Rehearsal.new()
@@ -123,7 +125,7 @@ func _ready() -> void:
 		_begin.call_deferred()
 	else:
 		hud.ready_to_begin(Expedition.saved())
-		hud.darken(0.45, 3.0)
+		hud.darken(0.45 if deep else 0.30, 2.5)
 	_built()
 
 
@@ -244,15 +246,15 @@ func over_a_drop(p: Vector3, margin := 0.6) -> bool:
 
 func _furnish() -> void:
 	var l := cave.layout
+	camp = Camp.new() if deep else FirstRoom.new()
 	add_child(camp)
 	camp.setup(self)
 	_papers.append(camp.rule)
 	_papers.append(camp.other)
 	# Somebody ran a line, to find the way back.
 	var way := PackedVector3Array()
-	for r in ["camp", "fork", "kink", "cathedral", "station"]:
-		if l.find(r) >= 0:
-			way.append(l.at(r))
+	for r in ["camp", "kink", "cathedral", "station"] if deep else ["kink", "cathedral", "station"]:
+		way.append(l.at(r))
 	props.cable(way)
 	var c := l.at("cathedral")
 	props.lantern(l.at("kink").lerp(c, 0.45), Lamp.make(Lamp.Kind.FAILING, Color(0.86, 0.80, 0.34), 1.0, 7.0))

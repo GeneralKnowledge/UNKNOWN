@@ -131,7 +131,7 @@ func _look_about(dt: float, eye: Vector3) -> void:
 		if _bed > 3.5:
 			_bed = 0.0
 			lie_down()
-		elif eye.distance_to(l.bend()) < 4.0:
+		elif stage.camp.leaving(eye):
 			if wrong < LOOPS:
 				wrong += 1
 				_through()
@@ -143,10 +143,9 @@ func _look_about(dt: float, eye: Vector3) -> void:
 	_keep_company(dt, eye)
 
 
-## Round the bend is the camp. It is done in the dark, while you squeeze by.
+## Behind the door is the room. It is done in the dark, while you squeeze by.
 func _through() -> void:
 	moving = true
-	var o := stage.observer
 	await stage.hud.darken(1.0, 0.5).finished
 	if not is_inside_tree():
 		return
@@ -348,7 +347,7 @@ func _seat_them() -> void:
 	var ring: Array[Transform3D] = []
 	for i in COMPANY:
 		var a := TAU * (i * 5 % COMPANY) / COMPANY + 0.2 * sin(i * 3.0)
-		var p := camp + Vector3(cos(a), 0, sin(a)) * minf(3.7, stage.cave.trace(camp, Vector3(cos(a), 0, sin(a)), 6.0) - 0.45)
+		var p := camp + (Vector3(cos(a), 0, sin(a)) * minf(3.7, stage.cave.trace(camp, Vector3(cos(a), 0, sin(a)), 6.0) - 0.45) if stage.deep else Vector3(cos(a) * 3.0, 0, 0.9 + sin(a) * 2.6))
 		p += Vector3.DOWN * stage.cave.trace(p, Vector3.DOWN, 4.0)
 		ring.append(Transform3D(Basis(Vector3.UP, atan2(camp.x - p.x, camp.z - p.z)), p))
 	var robe := Tissue.material("robe")
