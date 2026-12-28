@@ -164,12 +164,15 @@ func setup(p_stage: Descent) -> void:
 		var p := WHEEL + Vector3(cos(a), 0, sin(a)) * REACH
 		p.y = w.floor_at(p + Vector3(0, 2, 0)) + 0.012
 		w.box(w.bench, Vector3(0.9, 0.02, 0.55), w.iron, p, Vector3(0, -a, 0))
-	var sign_ := WHEEL + Vector3(6.3, 0, 3.2)
+	# To one side of the way past, and turned to whoever comes in.
+	var sign_ := WHEEL + Vector3(2.0, 0, 8.5)
+	var turn := -PI * 0.78
+	var facing := Basis(Vector3.UP, turn)
 	sign_.y = w.floor_at(sign_ + Vector3(0, 2, 0))
 	for s: float in [-0.7, 0.7]:
-		w.rod(w.bench, sign_ + Vector3(0, 0, s), sign_ + Vector3(0, 2.3, s), 0.035, w.iron)
-	w.plate("KEEP IT GOING", sign_ + Vector3(-0.05, 2.05, 0), -PI / 2, 0.17, Works.FLUIDS)
-	w.board("DAYS WITHOUT\nA STOPPAGE", 80, sign_ + Vector3(-0.05, 1.25, 0), -PI / 2, "and before that")
+		w.rod(w.bench, sign_ + facing.x * s, sign_ + facing.x * s + Vector3(0, 2.3, 0), 0.035, w.iron)
+	w.plate("KEEP IT GOING", sign_ + facing.z * 0.05 + Vector3(0, 2.05, 0), turn, 0.17, Works.FLUIDS)
+	w.board("DAYS WITHOUT\nA STOPPAGE", 80, sign_ + facing.z * 0.05 + Vector3(0, 1.25, 0), turn, "and before that")
 	w.close(AABB(Vector3(-30, -1, -4), Vector3(32, 16, 26)))
 	var box := AABB(Vector3(-28, -1, -4), Vector3(30, 14, 26))
 	for n: Node3D in [_axle, _wheel] + _rods + _pistons:

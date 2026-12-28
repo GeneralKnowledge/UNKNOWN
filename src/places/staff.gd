@@ -31,8 +31,8 @@ static func one(to: Node3D, pose: String, at: Vector3, turn: float, skin: Shader
 	var has := []
 	match pose:
 		"mops": has = [[Vector3(0.02, 0.72, 0.52), Vector3(0.028, 1.50, 0.028), Vector3(-0.30, 0, 0)], [Vector3(0.02, 0.05, 0.74), Vector3(0.36, 0.07, 0.16)]]
-		"writes": has = [[Vector3(-0.03, 1.10, 0.36), Vector3(0.23, 0.012, 0.31), Vector3(0.45, 0, 0)]]
-		"carries": has = [[Vector3(0, 1.08, 0.46), Vector3(0.46, 0.30, 0.30)], [Vector3(0, 1.24, 0.46), Vector3(0.50, 0.03, 0.34)]]
+		"writes": has = [[Vector3(-0.03, 1.15, 0.36), Vector3(0.23, 0.012, 0.31), Vector3(0.45, 0, 0)]]
+		"carries": has = [[Vector3(0, 1.13, 0.46), Vector3(0.46, 0.30, 0.30)], [Vector3(0, 1.29, 0.46), Vector3(0.50, 0.03, 0.34)]]
 	if not has.is_empty():
 		var thing := MeshInstance3D.new()
 		thing.mesh = Flock.boxes(has)

@@ -7,6 +7,9 @@ class_name BodyForge
 ## where there is a rag round them. Below nothing in UV2.x: no sleeve covers it,
 ## and what is left of it past -1 is how much it moves.
 
+const SOLE := 0.079                ## metres from there up to the ankle
+const STANDS := 0.953              ## and to the hip
+
 static var _made := {}
 
 ## Arms and legs are [from the body to, bent towards], in the space of the body,
@@ -16,6 +19,8 @@ class Pose:
 	var nod := Vector3.ZERO           ## of the head
 	var arms := [[Vector3(-0.1, -0.5, 0.05), Vector3.BACK], [Vector3(0.1, -0.5, 0.05), Vector3.BACK]]
 	var legs := [[Vector3(-0.02, -0.8, 0), Vector3.BACK], [Vector3(0.02, -0.8, 0), Vector3.BACK]]
+	var feet := []                    ## [to the side, forward] of the hips, for whoever stands on the floor
+	var flat := false                 ## the soles are on something
 	var head := true
 	var cap := false                  ## they have been given one
 	var long := false                 ## and a coat to the knee
@@ -82,6 +87,7 @@ static func _pose(name: String) -> Pose:
 			p.moves = "none"
 		"standing":  # arms at the sides, looking at you
 			p.body = Transform3D(Basis.IDENTITY, Vector3(0, up, 0))
+			p.feet = [Vector2(-0.02, 0.02), Vector2(0.02, -0.02)]
 			p.moves = "none"
 		"towed":     # along +Y, holding on to whoever is in front, face to -Z
 			p.arms = [[Vector3(0.06, 0.54, 0.04), Vector3.BACK], [Vector3(-0.06, 0.54, 0.0), Vector3.BACK]]
@@ -97,6 +103,7 @@ static func _pose(name: String) -> Pose:
 			p.blood = Vector2(0.5, 0.5)
 		"works":     # at something in front of them, about as high as a table
 			p.body = Transform3D(Basis(Vector3.RIGHT, 0.24), Vector3(0, up - 0.02, -0.02))
+			p.feet = [Vector2(-0.03, 0.02), Vector2(0.04, -0.06)]
 			p.arms = [[Vector3(0.05, -0.20, 0.46), Vector3(-0.6, -1, 0)], [Vector3(-0.07, -0.16, 0.48), Vector3(0.6, -1, 0)]]
 			p.nod = Vector3(0.45, 0.0, 0.0)
 			p.blood = Vector2(0.1, 0.8)
@@ -109,22 +116,26 @@ static func _pose(name: String) -> Pose:
 			p.blood = Vector2(0.1, 0.1)
 		"reject_a":  # put on the wrong way round
 			p.body = Transform3D(Basis.IDENTITY, Vector3(0, up, 0))
+			p.feet = [Vector2(-0.02, 0.0), Vector2(0.02, 0.0)]
 			p.nod = Vector3(0.05, PI, 0.0)
 			p.moves = "none"
 			p.blood = Vector2(0.0, 0.0)
 		"reject_b":  # one short
 			p.body = Transform3D(Basis(Vector3.BACK, 0.04), Vector3(0, up, 0))
+			p.feet = [Vector2(-0.02, 0.0), Vector2(0.02, 0.0)]
 			p.arms = [[Vector3.ZERO, Vector3.BACK], [Vector3(0.06, -0.50, 0.06), Vector3.BACK]]
 			p.nod = Vector3(0.25, 0.1, 0.35)
 			p.moves = "none"
 			p.blood = Vector2(0.0, 0.0)
 		"reject_c":  # nothing on the end of it
 			p.body = Transform3D(Basis.IDENTITY, Vector3(0, up, 0))
+			p.feet = [Vector2(-0.02, 0.0), Vector2(0.02, 0.0)]
 			p.head = false
 			p.moves = "none"
 			p.blood = Vector2(0.0, 0.0)
 		"reject_d":  # more than was asked for
 			p.body = Transform3D(Basis.IDENTITY, Vector3(0, up, 0))
+			p.feet = [Vector2(-0.02, 0.0), Vector2(0.02, 0.0)]
 			p.arms = [[Vector3(-0.1, -0.5, 0.05), Vector3.BACK], [Vector3(0.1, -0.5, 0.05), Vector3.BACK], [Vector3(-0.30, -0.36, 0.14), Vector3.BACK], [Vector3(0.30, -0.36, 0.14), Vector3.BACK]]
 			p.nod = Vector3(0.1, -0.15, -0.1)
 			p.moves = "none"
@@ -132,12 +143,14 @@ static func _pose(name: String) -> Pose:
 		"sits":      # on a chair, reading something that lies on a desk
 			p.body = Transform3D(Basis(Vector3.RIGHT, 0.20), Vector3(0, 0.70, 0))
 			p.arms = [[Vector3(0.04, -0.30, 0.40), Vector3(-0.6, -1, -0.2)], [Vector3(-0.06, -0.28, 0.42), Vector3(0.6, -1, -0.2)]]
+			p.flat = true
 			p.legs = [[Vector3(-0.03, -0.36, 0.42), Vector3(0, 1, 1)], [Vector3(0.03, -0.36, 0.40), Vector3(0, 1, 1)]]
 			p.nod = Vector3(0.55, 0.0, 0.0)
 			p.moves = "none"
 			p.blood = Vector2(0.0, 0.0)
 		"staff":     # at the bench, and has been since six
 			p.body = Transform3D(Basis(Vector3.RIGHT, 0.09), Vector3(0, up - 0.01, -0.01))
+			p.feet = [Vector2(-0.03, 0.03), Vector2(0.04, -0.05)]
 			p.arms = [[Vector3(0.05, -0.27, 0.42), Vector3(-0.6, -1, 0)], [Vector3(-0.08, -0.22, 0.44), Vector3(0.6, -1, 0)]]
 			p.nod = Vector3(0.20, 0.0, 0.0)
 			p.blood = Vector2.ZERO
@@ -145,6 +158,7 @@ static func _pose(name: String) -> Pose:
 			p.cap = true
 		"writes":    # it down
 			p.body = Transform3D(Basis(Vector3.RIGHT, 0.03), Vector3(0, up, 0))
+			p.feet = [Vector2(-0.03, -0.02), Vector2(0.03, 0.02)]
 			p.arms = [[Vector3(0.14, -0.20, 0.34), Vector3(-0.5, -1, -0.2)], [Vector3(-0.17, -0.13, 0.33), Vector3(0.7, -1, -0.1)]]
 			p.nod = Vector3(0.36, 0.0, 0.0)
 			p.blood = Vector2.ZERO
@@ -152,13 +166,14 @@ static func _pose(name: String) -> Pose:
 		"mops":      # both hands on the handle, one above the other
 			p.body = Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(0, up - 0.02, -0.02))
 			p.arms = [[Vector3(0.20, -0.02, 0.36), Vector3(-0.7, -1, 0)], [Vector3(-0.12, -0.34, 0.42), Vector3(0.7, -1, 0)]]
-			p.legs = [[Vector3(-0.03, -0.80, 0.10), Vector3.BACK], [Vector3(0.04, -0.80, -0.16), Vector3.BACK]]
+			p.feet = [Vector2(-0.03, 0.08), Vector2(0.04, -0.14)]
 			p.nod = Vector3(0.32, 0.0, 0.0)
 			p.blood = Vector2.ZERO
 			p.long = true
 			p.cap = true
 		"carries":   # something about as wide as they are
 			p.body = Transform3D(Basis(Vector3.RIGHT, -0.05), Vector3(0, up, 0))
+			p.feet = [Vector2(-0.02, 0.0), Vector2(0.02, 0.0)]
 			p.arms = [[Vector3(-0.02, -0.36, 0.38), Vector3(-0.4, -1, -0.5)], [Vector3(0.02, -0.36, 0.38), Vector3(0.4, -1, -0.5)]]
 			p.nod = Vector3(0.05, 0.0, 0.0)
 			p.moves = "none"
@@ -270,10 +285,16 @@ static func _join(p: Pose) -> ArrayMesh:
 	var b := _Bits.new()
 	var hangs := p.moves == "hangs"
 	b.dressed = p.blood == Vector2.ZERO
+	b.flat = p.flat or not p.feet.is_empty()
+	if not p.feet.is_empty():
+		# Knees all but straight, whatever the back is doing.
+		p.body.origin.y += STANDS - (p.body * Vector3(0, Torso.HIP.y, 0)).y
 	var sway := func(at: Vector3) -> float: return clampf(-at.y / 1.9, 0.0, 1.0) if hangs else (0.12 if p.moves == "arms" else 0.0)
 	if b.dressed:
 		b.coat(p.body, 0.66 if p.long else 0.30)
-	b.add(MeshForge.torso(false), p.body, func(at: Vector3) -> Vector2: return Vector2(sway.call(at), p.blood.x if (p.body.affine_inverse() * at).y > -0.17 else -1.0))
+	# Under a coat there is only as much of them as shows.
+	var under := func(at: Vector3) -> bool: return (at.y < 0.25 or absf(at.x) > 0.10) and (p.long or at.y > -0.20)
+	b.add(MeshForge.torso(false), p.body, func(at: Vector3) -> Vector2: return Vector2(sway.call(at), p.blood.x if (p.body.affine_inverse() * at).y > -0.17 else -1.0), 0.032, under if b.dressed else Callable())
 	if p.head:
 		var neck := p.body * Transform3D(Basis.from_euler(p.nod), Torso.NECK - Vector3(0, 0.02, 0)) * Transform3D(Basis.IDENTITY, Vector3(0, 0.105, 0.01))
 		b.add(MeshForge.head(3), neck, func(at: Vector3) -> Vector2: return Vector2(-1.0 if b.dressed else sway.call(at) * 1.1, p.blood.x * 0.8))
@@ -290,6 +311,10 @@ static func _join(p: Pose) -> ArrayMesh:
 				continue
 			var from := p.body * root
 			var to := p.body * (root + by)
+			if not arm and p.flat:
+				to.y = SOLE
+			if not arm and not p.feet.is_empty():
+				to = Vector3(from.x + p.feet[k].x, SOLE, from.z + p.feet[k].y)
 			b.limb(from, to, (p.body.basis * (all[k][1] as Vector3)).normalized(), arm, side, p.blood.y, 1.0 if p.moves == "arms" and arm else 0.0, sway if hangs else Callable())
 	return b.commit()
 
@@ -302,8 +327,9 @@ class _Bits:
 	var uv2 := PackedVector2Array()
 	var idx := PackedInt32Array()
 	var dressed := false
+	var flat := false
 
-	func add(mesh: ArrayMesh, xf: Transform3D, wear: Callable, cell := 0.032) -> void:
+	func add(mesh: ArrayMesh, xf: Transform3D, wear: Callable, cell := 0.032, without := Callable()) -> void:
 		var a := MeshForge._make_far(mesh, cell / xf.basis.get_scale().y).surface_get_arrays(0)
 		var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var out: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
@@ -313,6 +339,8 @@ class _Bits:
 		var to := {}
 		var tri: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		for f in range(0, tri.size(), 3):
+			if without.is_valid() and without.call(at[tri[f]]) and without.call(at[tri[f + 1]]) and without.call(at[tri[f + 2]]):
+				continue
 			for e: int in ([0, 2, 1] if flip else [0, 1, 2]):
 				var i := tri[f + e]
 				if not to.has(i):
@@ -383,12 +411,20 @@ class _Bits:
 		var wear := func(t: float) -> Vector2:
 			var m: float = sway.call(from.lerp(end, t)) if sway.is_valid() else moves * lerpf(0.12, 0.85, t)
 			return Vector2(m, blood * smoothstep(0.35, 1.0, t) if arm or t > 0.27 or from == Vector3.ZERO else -1.0)
+		if dressed and arm:
+			# A sleeve is sewn in, and rounded where it is.
+			var off: Vector3 = from.direction_to(knee) * float(thick[0])
+			for q: Array in [[0.45, 0.88], [0.80, 0.55], [0.98, 0.02]]:
+				way.insert(0, from - off * float(q[0]))
+				thick.insert(0, float(thick[-9]) * float(q[1]))
 		tube(way, thick, wear, from == Vector3.ZERO)
 		var along := knee.direction_to(end)
 		# The hand goes as far as the wrist does, or it is not theirs.
 		var m2: float = sway.call(end) if sway.is_valid() else moves * 0.85
 		if arm:
 			add(MeshForge.hand(), Transform3D(Creature._frame(along, pole) * Basis.from_scale(Vector3(side, 1, 1) * 0.19), end), func(_p: Vector3) -> Vector2: return Vector2(-1.0 - m2 if dressed else m2, blood), 0.016)
+		elif flat:
+			add(MeshForge.foot(), Transform3D(Creature._frame(Vector3(side * 0.14, 0, 1).normalized(), Vector3.UP) * Basis.from_scale(Vector3.ONE * 0.25), end), func(_p: Vector3) -> Vector2: return Vector2(-1.0 if dressed else m2, blood))
 		else:
 			add(MeshForge.foot(), Transform3D(Creature._frame(along * 0.8 + pole * 0.5, -along) * Basis.from_scale(Vector3.ONE * 0.25), end), func(_p: Vector3) -> Vector2: return Vector2(-1.0 if dressed else m2, blood))
 

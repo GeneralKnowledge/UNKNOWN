@@ -208,6 +208,10 @@ func _boiler() -> void:
 			w.gauge(Vector3(wall.x, at.y + 2.0, wall.z) - out_ * 0.22, atan2(-out_.x, -out_.z), 0.9, 0.24)
 	var sign_ := at + Vector3(-3.4, 2.3, -3.4)
 	w.plate("BOILER\nKEEP WARM", sign_, PI / 4, 0.22, Works.FLUIDS)
+	var facing := Basis(Vector3.UP, PI / 4)
+	for s: float in [-0.32, 0.32]:
+		var post := sign_ + facing * Vector3(s, 0, -0.045)
+		w.rod(w.bench, Vector3(post.x, w.floor_at(post), post.z), post, 0.03, w.iron)
 	w.close(AABB(at - Vector3(8, 1, 8), Vector3(16, 14, 16)))
 
 

@@ -108,7 +108,7 @@ func _chest() -> void:
 	for side: float in [-1.0, 1.0]:
 		_lobe(at + faces * Vector3(side * 2.75, 4.35, 0.75), Vector3(1.35, 1.55, 1.35), side, -0.22, _bellows, stage.hollow.pyre).basis = faces * Basis(Vector3.UP, 0.0 if side > 0.0 else PI) * Basis(Vector3.BACK, -0.22) * Basis.from_scale(Vector3(1.35, 1.55, 1.35))
 		w.pipe([at + faces * Vector3(side * 2.4, 5.6, 0.8), at + faces * Vector3(side * 1.6, 6.2, 0.6), at + faces * Vector3(side * 0.7, 6.5, 0.2)], 0.17, w.wet)
-	Staff.note(w, "Whoever is on nights:\nit likes the small ones first.", at + Vector3(-3.0, 1.55, -3.72), PI / 4)
+	Staff.note(w, "Whoever is on nights:\nit likes the small ones first.", at + Vector3(-3.4, 1.62, -3.4), PI / 4)
 	w.close(AABB(at - Vector3(8, 1, 8), Vector3(16, 14, 16)))
 
 
