@@ -156,7 +156,7 @@ if __name__ == "__main__":
         music = music + one.result() * 0.5 + beat.result() * 0.42
     music *= ramp((STOP - 0.006, 1.0), (STOP, 0.0))      # cut off dead: no echo either
     x = music * 0.55 + everything_else() * 0.5
-    x = np.tanh(x / np.percentile(np.abs(x), 99.95) * 0.95) * 0.89
+    x = np.tanh(x / np.percentile(np.abs(x), 99.95) * 0.95) * 0.56      # Reuben: "a little quieter" than 0.89
     for k in range(9):
         a, b = int(at(k) * SR), int(at(k + 1) * SR)
         print(f"line {k}: {20 * np.log10(np.std(x[:, a:b])):.1f} dB")
