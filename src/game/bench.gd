@@ -28,7 +28,6 @@ const PLACES := {
 	"nest": ["nest", Vector3(-5, 0.4, 2), -1.4, ["CHOIR", "ATTEMPT"]],
 	"mass": ["maw", Vector3(3, 0.4, 3), 0.8, ["MASS"]],
 	"hall": ["hall", Vector3(0, 1, 18), 0.0, []],
-	"fight": ["cathedral", Vector3(-6, 1, 5), 0.6, []],
 	"crowd": ["arena", Vector3(0, 0.8, 5), 0.0, []],
 	"cages": ["cells", Vector3(0, 0.6, -18), PI, []],
 	"heap": ["heap", Vector3(-1, 0.6, -5), PI, []],
@@ -125,8 +124,6 @@ func _measure(place: String) -> void:
 	var at: Vector3 = cave.layout.at(p[0]) + p[1]
 	observer.camera.position = at
 	_bring(p[3], cave.layout.at(p[0]))
-	if not deep and place == "fight":
-		director.feud.meet(Director.Part.CRAWLER, cave.layout.at("cathedral") + Vector3(-12, 0, -4))
 	if not deep and at.z > 40.0:
 		observer.stand_at(at, PLACES[place][2])
 		observer.camera.position = at

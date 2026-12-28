@@ -24,7 +24,7 @@ void fragment() {
 	vec2 g = (texture(rock_bump, run * 0.11 + TIME * 0.010).xy + texture(rock_bump, run.yx * 0.17 - TIME * 0.013).xy - 1.0) * (0.045 + 0.05 * thick);
 	for (int i = 0; i < 8; i++) {
 		float age = TIME - rings[i].z;
-		if (rings[i].w <= 0.0 || age > 7.0) {
+		if (rings[i].w <= 0.0 || age < 0.0 || age > 7.0) {
 			continue;
 		}
 		vec2 d = wp.xz - rings[i].xy;

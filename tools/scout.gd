@@ -96,11 +96,6 @@ func _built() -> void:
 			hollow.heart.along = float(_args.get("heart", "0"))
 			if k % 3 == 0:
 				vermin.tick(0.05, cam.position, -cam.basis.z, observer.torch)
-		if director.feud and _args.has("arena"):
-			for b in director.feud.beasts:
-				print("%v %s %s" % [b.pos, b.visible, BeastPlan.Do.keys()[b.act]])
-		if director.feud:
-			print("feud: bouts %d bites %d blows %d deaths %d, %.0f us" % [director.feud.bouts, director.feud.bites, director.feud.blows, director.feud.deaths, 0])
 		for c in creatures:
 			c.visible = true
 		if _args.has("face"):
@@ -208,7 +203,7 @@ func _look_at(who: String, from: Vector3) -> void:
 				best = h.body.centre().distance_to(cam.position)
 				at = h.body.centre()
 	else:
-		at = director.cast[Director.Part[who]].centre() if who != "BEAST" else director.feud._any().centre() if director.feud.on() else director.feud.beasts[0].centre()
+		at = director.cast[Director.Part[who]].centre()
 	var dir := from.normalized()
 	cam.position = at + dir * minf(from.length(), maxf(cave.trace(at + dir * 0.4, dir, from.length()), 0.3))
 	cam.look_at(at)

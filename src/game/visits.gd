@@ -84,8 +84,8 @@ func _list() -> void:
 	_stop("ritual", "The ring", "rites", h._landing("rites")[0], [Vector3(-30.5, 1, 92.6), Vector3(-35.4, 1, 92.4), f.rites._place], 62.0, true)
 	_stop("up", "The well", "well", h._landing("well")[0], [Vector3(-4, 1, 66)], 75.0, true)
 	_stop("fire", "The fire", "pyre", h._landing("pyre")[0], _line(h.lines[2]), 120.0, true)
-	_stop("fight", "The monsters fighting", "cathedral", l.at("cathedral") + Vector3(-6, 1, 5), [], 14.0, true)
-	stops[-1].before = func() -> void: stage.director.feud.meet(Director.Part.CRAWLER, l.at("cathedral") + Vector3(-12, 0, -4))
+	_stop("haul", "The Long One going by", "cathedral", l.at("cathedral") + Vector3(-6, 1, 5), [], 14.0, true)
+	stops[-1].before = func() -> void: stage.director.send(Director.Part.LONG, ["cathedral", "nest", "maw"])
 	# And the rest of them.
 	_stop("ledge", "The ledge", "loft", h._landing("loft")[0], _line(h.lines[1]))
 	_stop("under", "Taken by the river", "narrows", Vector3(-22.5, 0.5, -90), [River.middle(-94.0), River.middle(-102.0), River.middle(-112.0)], 45.0)

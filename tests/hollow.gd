@@ -97,49 +97,7 @@ func test_every_line_can_be_walked() -> void:
 			s += 1.0
 
 
-func test_beasts_have_nothing_human_and_stand_up() -> void:
-	var at := cave.layout.at("cathedral")
-	for kind in 4:
-		for s in 6:
-			var b := Creature.spawn(CreatureConfig.beast(s * 37 + kind, kind), cave, at, true) as BeastPlan
-			check(b.faces.is_empty() and b.torsos.is_empty() and b.limbs.all(func(l: Limb) -> bool: return not l.has_hand), "one has a person in it")
-			b.mind.command(at + Vector3(6, 0, 2))
-			for k in 240:
-				Senses.tick(DT)
-				b.advance(DT)
-			check(b.pos.is_finite() and b.eye().is_finite(), "kind %d seed %d is nowhere" % [kind, s])
-			check(absf(b.pos.y - b._ground(b.pos).y) < 0.3, "kind %d seed %d is not on the floor" % [kind, s])
-			check(b.pos.distance_to(at + Vector3.DOWN * 1.6) > 1.0, "kind %d seed %d has not gone anywhere" % [kind, s])
-			b.free()
-
-
-func test_a_beast_can_die_once() -> void:
-	var b := Creature.spawn(CreatureConfig.beast(5, 0), cave, cave.layout.at("cathedral"), true) as BeastPlan
-	for k in 5:
-		b.hurt(0.4, b.centre() + Vector3.RIGHT)
-	check(b.act == BeastPlan.Do.DEAD, "it is still alive")
-	b.set_act(BeastPlan.Do.ROAM)
-	check(b.act == BeastPlan.Do.DEAD, "it got up again")
-	b.free()
-
-
-func test_the_two_kinds_fight_and_it_ends() -> void:
-	var f := director.feud
-	observer.camera.position = cave.layout.at("cathedral") + Vector3(0, 0, 6)
-	f._rng.seed = 3
-	f.start_over()
-	f.meet(Director.Part.CRAWLER, cave.layout.at("cathedral") + Vector3(-12, 0, -4))
-	for k in 60 * 95:
-		director.tick(DT)
-		advance(DT)
-		if not f.on():
-			break
-	check(f.bites > 0 and f.blows > 0, "%d bites and %d blows" % [f.bites, f.blows])
-	check(not f.on(), "it is still going on")
-	check(not director.takes(f.beasts[0]), "a beast would take hold of you")
-
-
-func test_the_snake_keeps_to_the_river() -> void:
+func test_what_is_in_the_river_keeps_to_the_river() -> void:
 	var s := 0.0
 	while s < Serpent._round():
 		var p := Serpent.track(s)
@@ -182,7 +140,6 @@ func test_starting_over_puts_everything_back() -> void:
 	director.start_over()
 	check(hollow.wrong == 0 and camp.now == "", "it is not the camp")
 	check(not hollow.busy(), "something still has hold of you")
-	check(director.feud.beasts.all(func(b: BeastPlan) -> bool: return b.act != BeastPlan.Do.DEAD), "there is a dead one")
 
 
 func test_every_end_has_words_and_a_remark() -> void:

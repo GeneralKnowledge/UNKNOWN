@@ -126,7 +126,7 @@ func _look_about(dt: float, eye: Vector3) -> void:
 		# There was a way out of the queue. This is where it goes.
 		move("pyre", 2.0)
 	var feet := stage.observer.feet()
-	if absf(feet.y - stage.camp.hole().y) < 9.0 and Vector2(feet.x - stage.camp.hole().x, feet.z - stage.camp.hole().z).length() < 1.15:
+	if absf(feet.y - stage.camp.hole().y) < 9.0 and Vector2(feet.x - stage.camp.hole().x, feet.z - stage.camp.hole().z).length() < 1.02:
 		_go_down()
 		return
 	if wrong > 0:

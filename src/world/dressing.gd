@@ -23,6 +23,8 @@ func setup(cave: CaveField) -> void:
 		var area := r.radius * r.radius
 		for _i in int(area * 1.6 * lots):
 			var p := _somewhere(r)
+			if cave.layout.indoors(p):
+				continue
 			var up := cave.trace(p, Vector3.UP, 40.0)
 			if up >= 40.0:
 				continue
@@ -43,6 +45,8 @@ func setup(cave: CaveField) -> void:
 			hanging[_rng.randi() % 3].append(_stand(at - n * 0.18, Vector3.DOWN, wide, long))
 		for _i in int(area * 0.9 * lots):
 			var p := _somewhere(r)
+			if cave.layout.indoors(p):
+				continue
 			var at := p + Vector3.DOWN * cave.trace(p, Vector3.DOWN, 40.0)
 			var n := _normal(at)
 			if n.y < 0.6:

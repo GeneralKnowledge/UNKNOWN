@@ -62,6 +62,8 @@ func _hang(r: CaveLayout.Room, loops: Array) -> void:
 	if up >= 30.0:
 		return
 	var a := p + Vector3.UP * up
+	if stage.cave.layout.indoors(p):
+		return      # that one has a ceiling
 	# In places, not everywhere.
 	if sin(a.x * 0.37 + 1.0) * cos(a.z * 0.31 + 0.5) < 0.1:
 		return

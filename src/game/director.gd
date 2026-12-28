@@ -16,7 +16,6 @@ var _angry := {}              ## Part -> seconds it goes on hunting
 var seated := false            ## they are all somewhere, looking at something
 var _curious := {}             ## Part -> it has come to see who you are
 var _cues := {}
-var feud: Feud                ## between these and the others; only in the short game
 var _think := 0.0
 
 
@@ -63,7 +62,7 @@ func _next(part: Part) -> void:
 
 ## Is this one that ends things, if it gets hold of you?
 func takes(c: Creature) -> bool:
-	return c != cast[Part.ATTEMPT] and not c is BeastPlan
+	return c != cast[Part.ATTEMPT]
 
 
 func enter_room(room: String) -> void:
@@ -78,8 +77,6 @@ func enter_room(room: String) -> void:
 				send(Part.LONG, ["cathedral", "nest", "maw"])
 				send(Part.CRAWLER, ["cathedral"])
 				send(Part.ATTEMPT, ["cathedral"])
-				if feud:
-					feud.meet(Part.CRAWLER, stage.cave.layout.at("cathedral") + Vector3(-12, 0, -4))
 		"station":
 			if _once(room):
 				send(Part.CRAWLER, ["station"])
@@ -87,14 +84,9 @@ func enter_room(room: String) -> void:
 			# It is in the next passage, whichever way the player came.
 			if _once("deep"):
 				send(Part.MASS, [room, "cathedral", "nest", "maw"])
-				if feud:
-					feud.part_them()
-					feud.meet(Part.MASS, stage.cave.layout.at(room))
 
 
 func tick(dt: float) -> void:
-	if feud:
-		feud.tick(dt)
 	var eye := stage.observer.camera.global_position
 	var near := INF
 	_think -= dt
@@ -109,8 +101,6 @@ func tick(dt: float) -> void:
 		if part != Part.ATTEMPT and part != Part.CHOIR:
 			near = minf(near, d)
 		_angry[part] -= dt
-		if feud and feud.part == part:
-			continue
 		if part == Part.CHOIR:
 			continue
 		if _angry[part] > 0.0:
@@ -152,8 +142,6 @@ func _provoked(part: int, c: Creature, d: float, eye: Vector3) -> bool:
 ## Nobody has been anywhere yet.
 func start_over() -> void:
 	_cues.clear()
-	if feud:
-		feud.start_over()
 	dread = 0.0
 	calm()
 

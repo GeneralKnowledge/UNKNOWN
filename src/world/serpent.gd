@@ -1,67 +1,64 @@
 class_name Serpent
 extends Node3D
-## Something has always lived in the river. It goes down one side of it and
-## comes back up the other, and that is all it does.
+## What keeps the river clear. It goes down one side of it and comes back up the
+## other, and whatever has settled on the bottom comes along.
 ##
-## Every part of it passes through the same water the head did, so the way it
-## swims is a track laid along the channel and the body is only drawn along it.
-## If you stand in the water it lifts its head as it goes by, to see.
+## It is people, each with hold of the ankles of the one in front. Everybody
+## passes through the same water the first one did, so the way they swim is a
+## track laid along the channel. If you stand in the water the first one lifts
+## its head as it goes by, to see that you are not a blockage.
 
 const FROM := -64.0           ## z at each end of its round
 const TO := -99.0
 const APART := 1.35           ## from the middle of the channel to where it swims
+const LINK := 1.74            ## metres from one pair of hands to the next
 
 var stage: Stage
-var forge: BeastForge
 var head := Vector3.ZERO
 var regard := 0.0             ## how much it is looking at you, 0..1
 var _s := 0.0                 ## metres round the track, of the head
 var _pace := 1.3
-var _long := PackedFloat32Array()     ## of each joint, how far behind the head it is
-var _at := PackedVector3Array()
-var _view := MeshInstance3D.new()
-var _skin: ShaderMaterial
-var _pose := PackedVector4Array()
-var _undo: Array[Transform3D] = []
-var _look := Vector2.ZERO
-var _gape := 0.0
+var _at := PackedVector3Array()       ## where each has hold of the next, the first one first
+var _first := MeshInstance3D.new()
+var _rest := MultiMeshInstance3D.new()
+var _roll := PackedFloat32Array()
+var _look := 0.0
 var _wave_in := 0.0
 var _breath_in := 6.0
 
 
 func setup(p_stage: Stage, seed_value: int) -> void:
 	stage = p_stage
-	add_child(_view)
-	_view.top_level = true
+	var skin := Flock.body()
+	skin.set_shader_parameter("pale", Color(0.42, 0.33, 0.29))
+	_first.mesh = BodyForge.who("tows")
+	_first.material_override = skin
+	_rest.multimesh = MultiMesh.new()
+	_rest.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	_rest.multimesh.mesh = MeshForge.far(BodyForge.who("towed"), 0.05) if Quality.level == 0 else BodyForge.who("towed")
+	_rest.material_override = skin
+	for v: GeometryInstance3D in [_first, _rest]:
+		v.top_level = true
+		v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(v)
 	change(seed_value)
 
 
-## Another one. It is never quite the same animal.
+## Somebody has been added, or somebody has let go.
 func change(seed_value: int) -> void:
-	BeastForge.heft = 0.92
-	forge = BeastForge.of(seed_value, BeastForge.Kind.SERPENT)
-	BeastForge.heft = 1.0
-	var g := forge.genes
-	_skin = Tissue.material("hide")
-	for q: Array in [["dark", g.dark], ["pale", g.pale.lerp(Color(0.45, 0.16, 0.13), 0.35)], ["horn", g.horn], ["gleam", Color(1.0, 0.55, 0.30)], ["scales", g.scale], ["plates", g.plates], ["bands", g.bands], ["wet", 1.0], ["gore", 0.45]]:
-		_skin.set_shader_parameter(q[0], q[1])
-	_view.mesh = forge.mesh
-	_view.material_override = _skin
-	_undo.clear()
-	for r in forge.rest:
-		_undo.append(r.affine_inverse())
-	_pose.resize(BeastForge.MOST * 3)
-	var n := forge.trunk.size()
-	_long.resize(n)
-	_at.resize(n)
-	_long[n - 1] = 0.0
-	for k in range(n - 2, -1, -1):
-		_long[k] = _long[k + 1] + forge.trunk[k].distance_to(forge.trunk[k + 1])
-	_s = randf() * _round()
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_value
+	var n := r.randi_range(6, 9)
+	_at.resize(n + 1)
+	_roll.resize(n)
+	for k in n:
+		_roll[k] = r.randfn() * 0.35
+	_rest.multimesh.instance_count = n - 1
+	_s = r.randf() * _round()
 
 
 func length() -> float:
-	return _long[0]
+	return (_at.size() - 1) * LINK
 
 
 static func _round() -> float:
@@ -93,32 +90,31 @@ static func track(s: float) -> Vector3:
 func _lies(s: float) -> Vector3:
 	var p := track(s)
 	var on := (track(s + 0.3) - p).normalized()
-	var weave := sin(s * 0.95) * 0.42 + sin(s * 0.37) * 0.25
-	var rise := sin(s * 0.62 + 0.8 * sin(s * 0.13)) * 0.36 - 0.12
-	return p + on.cross(Vector3.UP) * weave + Vector3.UP * rise
+	var weave := sin(s * 0.55) * 0.40 + sin(s * 0.27) * 0.25
+	var rise := sin(s * 0.42 + 0.8 * sin(s * 0.13)) * 0.22
+	return p + on.cross(Vector3.UP) * weave + Vector3.UP * (rise + 0.02)
 
 
 func tick(dt: float) -> void:
 	var o := stage.observer
 	var eye := o.camera.global_position
-	visible = head.distance_to(eye) < 45.0 or head == Vector3.ZERO or _at[0].distance_to(eye) < 45.0
-	_view.visible = visible
+	visible = head.distance_to(eye) < 45.0 or head == Vector3.ZERO or _at[-1].distance_to(eye) < 45.0
+	_first.visible = visible
+	_rest.visible = visible
 	var near := clampf(inverse_lerp(9.0, 4.0, head.distance_to(eye)), 0.0, 1.0)
 	regard = move_toward(regard, near, dt * 0.35)
-	_pace = lerpf(1.45, 0.42, regard)
+	_pace = lerpf(1.25, 0.42, regard)
 	_s = fposmod(_s + _pace * dt, _round())
+	var n := _at.size()
 	if not visible:
 		head = _lies(_s)
-		_at[0] = _lies(_s - _long[0])
+		_at[n - 1] = _lies(_s - length())
 		return
-	var n := _at.size()
 	for k in n:
-		var p := _lies(_s - _long[k])
-		# The neck comes up out of it.
-		var up := clampf(1.0 - _long[k] / 2.4, 0.0, 1.0)
-		p.y = lerpf(p.y, River.LEVEL + 0.18 + 0.95 * regard * up, maxf(up * up * 0.8, regard * smoothstep(0.0, 1.0, up)))
-		_at[k] = p
-	head = _at[n - 1]
+		_at[k] = _lies(_s - k * LINK)
+	# The first of them comes up out of it.
+	_at[0].y = lerpf(_at[0].y, River.LEVEL + 0.55, smoothstep(0.0, 1.0, regard))
+	head = _at[0]
 	_wave_in -= dt
 	if _wave_in <= 0.0:
 		_wave_in = 0.34
@@ -129,35 +125,21 @@ func tick(dt: float) -> void:
 	_breath_in -= dt
 	if _breath_in <= 0.0 and head.distance_to(eye) < 26.0:
 		_breath_in = randf_range(5.0, 11.0)
-		stage.acoustics.play("exhale", head, -8.0, 0.42)
+		stage.acoustics.play("exhale", head, -8.0, 0.62)
 		stage.acoustics.play("splash", head, -17.0, 0.5)
-	_draw(dt, eye)
-
-
-func _draw(dt: float, eye: Vector3) -> void:
-	var n := _at.size()
-	for b in n - 1:
-		_set_bone(b, BeastForge.frame(_at[b], _at[b + 1], Vector3.UP))
-	var on := (_at[n - 1] - _at[n - 2]).normalized()
-	var yaw := atan2(-on.x, -on.z)
-	var to := (eye - Vector3(0, 0.2, 0) - head).rotated(Vector3.UP, -yaw)
-	var want := Vector2(clampf(atan2(-to.x, -to.z), -1.5, 1.5), clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.6, 0.6)) * smoothstep(0.1, 0.8, regard)
-	_look = _look.lerp(want, 1.0 - exp(-1.3 * dt))
-	_gape = lerpf(_gape, 0.06 + 0.22 * regard * (0.5 + 0.5 * sin(Senses.now * 0.7)), minf(dt * 2.0, 1.0))
-	var turn := Basis(Vector3.UP, yaw + _look.x) * Basis(Vector3.RIGHT, _look.y)
-	var skull := BeastForge.frame(head, head + turn * Vector3.FORWARD, turn * Vector3.UP)
-	_set_bone(forge.head, skull)
-	var hinge := forge.rest[forge.head].affine_inverse() * forge.rest[forge.jaw]
-	_set_bone(forge.jaw, skull * Transform3D(Basis(Vector3.RIGHT, -_gape * 0.85), Vector3.ZERO) * hinge)
-	_skin.set_shader_parameter("bones", _pose)
+	var on := (_at[0] - _at[1]).normalized()
+	var to := (eye - head).normalized()
+	_look = lerpf(_look, clampf(on.cross(to).y, -1.0, 1.0) * 0.8 * regard, 1.0 - exp(-1.3 * dt))
+	_first.global_transform = _between(_at[0], _at[1], _look + _roll[0] * (1.0 - regard))
 	var box := AABB(head, Vector3.ZERO)
-	for p in _at:
-		box = box.expand(p)
-	_view.custom_aabb = box.grow(1.5)
+	for k in range(1, n - 1):
+		_rest.multimesh.set_instance_transform(k - 1, _between(_at[k], _at[k + 1], _roll[k] + 0.12 * sin(_s * 0.8 - k * 0.9)))
+		box = box.expand(_at[k])
+	_rest.custom_aabb = box.expand(_at[n - 1]).grow(1.5)
 
 
-func _set_bone(b: int, now: Transform3D) -> void:
-	var m := now * _undo[b]
-	_pose[b * 3] = Vector4(m.basis.x.x, m.basis.y.x, m.basis.z.x, m.origin.x)
-	_pose[b * 3 + 1] = Vector4(m.basis.x.y, m.basis.y.y, m.basis.z.y, m.origin.y)
-	_pose[b * 3 + 2] = Vector4(m.basis.x.z, m.basis.y.z, m.basis.z.z, m.origin.z)
+## Lying on their front, with the hands here and the feet there.
+func _between(hands: Vector3, feet: Vector3, roll: float) -> Transform3D:
+	var y := (hands - feet).normalized()
+	var x := y.cross(Vector3.DOWN).normalized().rotated(y, roll)
+	return Transform3D(Basis(x, y, x.cross(y)), feet + y * 1.02)

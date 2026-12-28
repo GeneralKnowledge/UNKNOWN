@@ -74,6 +74,14 @@ var waters: Array = []
 var bounds := AABB(Vector3(-62, -6, -60), Vector3(124, 34, 116))
 
 
+## Somewhere with walls and a ceiling that somebody put there.
+func indoors(p: Vector3) -> bool:
+	for b: Array in built:
+		if AABB(b[0], b[1]).abs().grow(0.6).has_point(p):
+			return true
+	return false
+
+
 func room(p_name: String, x: float, floor_y: float, z: float, radius: float, flat := 1.0) -> int:
 	var r := Room.new()
 	r.name = p_name

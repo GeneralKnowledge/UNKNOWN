@@ -303,9 +303,6 @@ func _on_struck(p: Vector3, force: float) -> void:
 func _on_voiced(p: Vector3, distress: float) -> void:
 	if body.mind.state == Mind.LISTEN:
 		return
-	if body is BeastPlan:
-		out.play("snarl" if distress > 0.5 else "growl", p, -5.0 + distress * 7.0, randf_range(0.85, 1.15) * _low)
-		return
 	if distress > 0.72:
 		out.play("scream", p, 4.0, randf_range(0.55, 0.85) * _low)
 	else:

@@ -5,7 +5,7 @@ class_name SoundBank
 const DIR := "res://assets/audio/"
 ## Everything a body or the cave can do without warning, the commonest first.
 const SOON := ["boot", "boot_wet", "drip", "tap", "palm", "claw", "peel", "scrape", "splash", "squelch",
-		"creak", "crack", "thud", "pebbles", "spark", "switch", "inhale", "exhale", "gasp", "sigh", "growl", "snarl", "bite", "roar", "voice", "scream"]
+		"creak", "crack", "thud", "pebbles", "spark", "switch", "inhale", "exhale", "gasp", "sigh", "voice", "scream"]
 
 static var _shots := {}
 static var _loops := {}

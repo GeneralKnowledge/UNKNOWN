@@ -80,6 +80,18 @@ static func _pose(name: String) -> Pose:
 		"standing":  # arms at the sides, looking at you
 			p.body = Transform3D(Basis.IDENTITY, Vector3(0, up, 0))
 			p.moves = "none"
+		"towed":     # along +Y, holding on to whoever is in front, face to -Z
+			p.arms = [[Vector3(0.06, 0.54, 0.04), Vector3.BACK], [Vector3(-0.06, 0.54, 0.0), Vector3.BACK]]
+			p.legs = [[Vector3(0.05, -0.86, 0.02), Vector3.BACK], [Vector3(-0.05, -0.86, -0.02), Vector3.BACK]]
+			p.nod = Vector3(-0.5, 0.2, 0.1)
+			p.moves = "none"
+			p.blood = Vector2(0.6, 0.6)
+		"tows":      # and whoever that is
+			p.arms = [[Vector3(-0.16, 0.50, 0.16), Vector3.DOWN], [Vector3(0.20, 0.26, 0.40), Vector3.DOWN]]
+			p.legs = [[Vector3(0.05, -0.86, 0.02), Vector3.BACK], [Vector3(-0.05, -0.86, -0.02), Vector3.BACK]]
+			p.nod = Vector3(-0.85, 0.0, 0.12)
+			p.moves = "none"
+			p.blood = Vector2(0.5, 0.5)
 		"half":      # what the mill has had some of
 			p.body = Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, 0.34, 0))
 			p.arms = [[Vector3(-0.14, -0.20, 0.50), Vector3.UP], [Vector3(0.18, 0.06, 0.52), Vector3.UP]]

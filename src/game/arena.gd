@@ -32,7 +32,7 @@ var _stood := INF             ## where the front of them was when they were last
 var _seated := false
 var _close := Camera3D.new()
 var _near_light := OmniLight3D.new()
-var _great: Array[BeastPlan] = []
+var _great: Array[Creature] = []
 var _faces: Array[Callable] = []
 var _next := 0.0
 var _held := 0.0              ## of the face that is up now
@@ -359,35 +359,18 @@ func _seat() -> void:
 	stage.audience = true
 	var d := stage.director
 	_faces.clear()
-	if d.feud == null:
-		return
 	d.seated = true
-	d.feud.part_them()
-	d.feud.lent = true
-	d.feud.fill()
-	# The big ones never leave this room.
-	if _great.is_empty():
-		BeastForge.heft = 1.9
-		for k in 1 if stage.lite else 2:
-			var kind: int = [BeastForge.Kind.STAG, BeastForge.Kind.HOUND, BeastForge.Kind.DRAKE][_rng.randi() % 3]
-			var g := stage.grow(CreatureConfig.beast(_rng.randi() & 0xffffff, kind), _floor + Vector3(-14.4, 5.0, 8.0)) as BeastPlan
-			g.mind.command(g.pos)
-			_great.append(g)
-		BeastForge.heft = 1.0
+	# The other side has sent its own, and they never leave this room.
 	var i := 0
-	var row: Array[BeastPlan] = []
-	row.append_array(_great)
-	row.append_array(d.feud.beasts)
-	for b in row:
-		b.visible = true
-		var at := _floor + Vector3(-14.4, 5.0, [8.0, 1.5, 13.5, 4.8, 17.0][i])
-		b.place(at)
-		b.yaw = -PI / 2
-		b.place(at)
-		b.angry = 0.0
-		b.gore = maxf(b.gore, 0.3)
-		b.set_act(BeastPlan.Do.WATCH if i != 2 else BeastPlan.Do.LIE, _floor + Vector3(0, 1, 16))
-		_faces.append(_beast_face.bind(b))
+	if _great.is_empty():
+		for cfg: CreatureConfig in [CreatureConfig.wall_walker(), CreatureConfig.six(), CreatureConfig.upright()].slice(0, 2 if stage.lite else 3):
+			_great.append(stage.grow(cfg.sibling(_rng.randi() & 0xffffff), _floor + Vector3(-13.6, 4.4, 4.5 + _great.size() * 4.5)))
+	for c in _great:
+		c.visible = true
+		c.place(_floor + Vector3(-13.6, 4.4, 4.5 + i * 4.5))
+		c.mind.command(c.centre())
+		c.mind.attention = _floor + Vector3(0, 1, 16)
+		_faces.append(_made_face.bind(c))
 		i += 1
 	i = 0
 	for part: int in [Director.Part.MASS, Director.Part.CRAWLER, Director.Part.ATTEMPT]:
@@ -399,13 +382,6 @@ func _seat() -> void:
 		if part != Director.Part.ATTEMPT:
 			_faces.append(_made_face.bind(c))
 		i += 1
-
-
-func _beast_face(b: BeastPlan) -> Array:
-	var e := b.eye()
-	b.gape = 1.0
-	var ahead := (stage.observer.camera.global_position - e).normalized()
-	return [e + ahead * _rng.randf_range(0.75, 1.2) + Vector3(0, _rng.randf_range(-0.15, 0.2), 0), e + Vector3.DOWN * 0.05]
 
 
 func _made_face(c: Creature) -> Array:
@@ -427,8 +403,8 @@ func _made_face(c: Creature) -> Array:
 func _watch(dt: float) -> void:
 	var d := stage.director
 	var eye := stage.observer.camera.global_position
-	for b in _great + d.feud.beasts:
-		b.target = eye
+	for b in _great:
+		b.mind.attention = eye
 		b.distress = maxf(b.distress, fever * 0.9)
 	for part: int in [Director.Part.MASS, Director.Part.CRAWLER, Director.Part.ATTEMPT]:
 		var c: Creature = d.cast[part]
@@ -439,7 +415,7 @@ func _watch(dt: float) -> void:
 		_since = 0.0
 		var red := _rng.randf() < 0.5
 		var from := _floor + Vector3(13.0 if red else -13.0, 4.5, _rng.randf_range(2.0, 14.0))
-		stage.acoustics.play(("scream" if fever > 0.45 else "voice") if red else ("roar" if fever > 0.45 else "growl"), from, lerpf(-12.0, 0.0, fever), _rng.randf_range(0.75, 1.05))
+		stage.acoustics.play("scream" if fever > 0.45 else "voice", from, lerpf(-12.0, 0.0, fever), _rng.randf_range(0.75, 1.05) * (1.0 if red else 0.62))
 
 
 ## One of the faces, much too near, for less time than it takes to be sure. They
@@ -518,5 +494,3 @@ func forget() -> void:
 	for i in _lamps.size():
 		_lamps[i].power = 0.22 if i % 2 == 0 else 0.4
 	stage.director.seated = false
-	if stage.director.feud:
-		stage.director.feud.lent = false

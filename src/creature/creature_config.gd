@@ -3,7 +3,7 @@ extends Resource
 ## Everything that makes one organism different from another.
 ## A creature is a body plan plus these numbers; there are no animations.
 
-enum Plan { MASS, SPINE, HUB, GRAFT, UPRIGHT, BURROW, BEAST }
+enum Plan { MASS, SPINE, HUB, GRAFT, UPRIGHT, BURROW }
 enum Gait { ALTERNATING, WAVE, RIPPLE, FREE }
 enum Habit { NONE, HIDING, HUNTING, SCAVENGING }
 
@@ -180,14 +180,6 @@ static func multitude() -> CreatureConfig:
 		speed = 1.7, gait = Gait.WAVE, step_height = 0.16, step_time = 0.24, ride_height = 0.55,
 		flexibility = 0.8, grip = 1.0, curiosity = 0.8, hearing = 1.0, sight = 0.8,
 		light_response = 0.6, climbing = 0.8,
-	})
-
-
-## Not one of them. `kind` is a BeastForge.Kind, or -1 to let the seed choose.
-static func beast(p_seed: int, kind := -1) -> CreatureConfig:
-	return CreatureConfig.new()._make({
-		title = "The Other Kind", plan = Plan.BEAST, rng_seed = p_seed, body_length = float(kind) if kind >= 0 else 99.0,
-		limb_count = 0, face_count = 0, hands = 0.0, speed = 1.7, hearing = 1.1, sight = 1.2,
 	})
 
 

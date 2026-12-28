@@ -1,12 +1,15 @@
 class_name FirstRoom
 extends Camp
-## Where you wake, whichever way it went the last time. Two beds, two robes, two
-## doors, and between the doors a hole.
+## Where you wake, whichever way it went the last time: an office. A desk, a form
+## to fill in, two doors, and between the doors the stairs down.
 ##
-## It is square and plain and always laid out the same, so that anybody who has
-## seen it twice knows it. Then one thing is different. Take a door out of a room
-## that is not yours and you come round to another that is less so. The way out
-## of it is down.
+## It is clean and plain and always laid out the same, so that anybody who has
+## seen it twice knows it. Then one thing is different. Take a door out of an
+## office that is not yours and you come round to another that is less so. The
+## way out of it is down.
+##
+## The form asks a few things and answers them for you. Then it suggests a door.
+## You may have either, and it is noted which.
 
 const SIDE := 4.82            ## metres from the middle to the walls
 const BACK := 5.32
@@ -16,16 +19,37 @@ const LOOK := -0.02
 const DOOR := 3.1                          ## each side of the middle
 const COT := Vector3(-4.2, 0, -0.5)
 const COT2 := Vector3(4.2, 0, -0.5)
-const TABLE := Vector3(4.3, 0, -3.3)
-const SEAT := Vector3(3.55, 0, -3.1)
-const PAIR := Vector3(-2.75, 0, -0.2)       ## of boots
-const PENDANT := Vector3(0, 0, 1.5)
+const DESK := Vector3(0, 0, 1.25)
+const SEAT := Vector3(0, 0, 0.35)
+const FILES := Vector3(4.46, 0, -3.1)
+const COOLER := Vector3(-4.45, 0, -3.2)
+const GREEN := Vector3(-4.35, 0, 1.9)
+const PAIR := Vector3(-3.35, 0, -0.4)       ## of shoes
+const PENDANT := Vector3(0, 0, 0.6)
 const SHAFT := Vector3(0, 0, -3.3)
-const RULE := "If this is your room,\nchoose a door.\n\nIf anything is different it is not your room.\nDo not choose a door.\n\nGo down."
-const ON_THE_WALL := "IF THIS IS YOUR ROOM\nCHOOSE A DOOR\nIF IT IS NOT\nGO DOWN"
+const NOTICE := "IF ANYTHING HERE HAS CHANGED\nTHIS IS NOT YOUR OFFICE\nPLEASE GO DOWN"
+const TURNED := "IF THIS IS YOUR OFFICE\nPLEASE GO DOWN\nIF ANYTHING HAS CHANGED\nCHOOSE A DOOR"
+const CLEAN := -1.0
+const INK := Color(0.05, 0.06, 0.07)
+const BLOOD := Color(0.36, 0.02, 0.012)
+## What is asked, what can be said to it, and which of them has been said.
+const ASKED := [
+	["Do you tire easily?", "yes", "no", 1], ["Would anyone notice?", "yes", "no", 1], ["Which hand do you prefer?", "left", "right", 0],
+	["Which hand could you spare?", "left", "right", 1], ["Have you worked here before?", "yes", "no", 0], ["Can you stand for long periods?", "yes", "no", 0],
+	["Are you alone?", "yes", "no", 1], ["Do you know your blood group?", "yes", "we do", 1], ["Are you warm enough?", "yes", "not yet", 1],
+	["Do you sing?", "yes", "you will", 1], ["Is all of this you?", "yes", "most", 1], ["Do you mind?", "yes", "no", 1],
+	["Can you hear it from here?", "yes", "no", 0], ["Did you sleep?", "yes", "is that what it was", 1],
+]
+## What they were, each time, as far as the file is concerned.
+const HELD := {
+	"kneel": "WITNESS", "leave": "RETURNED", "queue": "NEXT", "ledge": "COUNTERWEIGHT", "fire": "FUEL", "heart": "PUMP", "red": "FLUIDS", "blue": "PARTS",
+	"tent": "SPARE", "company": "COMPANY", "mill": "RAW MATERIAL", "cage": "STOCK", "held": "HANDLING", "heads": "SURPLUS", "nails": "FIXTURE",
+	"niche": "MASONRY", "round": "BEARING", "ritual": "SEAL", "pattern": "PATTERN", "small": "GASKET", "up": "BALLAST", "copy": "DUPLICATE",
+	"original": "ORIGINAL", "dark": "STORAGE", "last": "MANAGEMENT",
+}
 ## By how much: hardly, plainly, altogether.
 const ODD := [
-	["third bed", "one bed", "tally short", "tally across", "chair turned", "boots turned", "no boots", "lamp moved", "lamp green", "wrong time", "doors changed", "robes changed", "one robe", "rule turned"],
+	["third bed", "one bed", "tally short", "tally across", "chair turned", "boots turned", "no boots", "lamp moved", "lamp green", "wrong time", "cooler red", "plant grown", "doors changed", "robes changed", "one robe", "rule turned"],
 	["every boot", "third door", "come back", "somebody ahead", "tally all round", "both beds", "every robe"],
 	["overhead", "sitting with it", "nothing", "stay in bed"],
 ]
@@ -34,11 +58,18 @@ const TALL := 3.4
 var _seen := {}
 var _glow: Array[Lamp] = []    ## over the left door, and the right
 var _tick := 0.0
+var suggested := 0             ## 0: the left door. 1: the right one
+var minded := 0                ## 1: you took the one they said. -1: the other one
+var _asked: Array = []
+var _answered := 0
+var _pen := 0.0
+var _hands: Array[MeshInstance3D] = []
 
 
 func setup(p_stage: Descent) -> void:
 	super(p_stage)
-	rule[1] = RULE
+	stage.hollow.rng.randomize()
+	_ask()
 
 
 func hole() -> Vector3:
@@ -79,6 +110,14 @@ func fence(p: Vector3) -> Vector3:
 			q.x = side * (DOOR + clampf(over, OFF - 0.90, 0.90 - OFF))
 	q.x = clampf(q.x, OFF - SIDE, SIDE - OFF)
 	q.z = minf(q.z, BACK - OFF)
+	if _things.desk.visible and now != "overhead":
+		var off := q - DESK
+		var over := Vector2(0.80 + 0.26 - absf(off.x), 0.42 + 0.26 - absf(off.z))
+		if over.x > 0.0 and over.y > 0.0:
+			if over.x < over.y:
+				q.x += over.x * signf(off.x + 0.001)
+			else:
+				q.z += over.y * signf(off.z + 0.001)
 	return centre + q
 
 
@@ -114,6 +153,8 @@ func _process(dt: float) -> void:
 	if stage == null or not stage.playing or not _things.clock.visible:
 		return
 	# When it is not your room the clock is in more of a hurry.
+	_write_for_you(dt)
+	_see_which()
 	_tick -= dt
 	if _tick <= 0.0:
 		_tick = 1.0 if now == "" else 0.82
@@ -125,24 +166,29 @@ func _process(dt: float) -> void:
 # --- What it is made of ------------------------------------------------------------------
 
 func _lay_out() -> void:
-	lamp = Lamp.make(Lamp.Kind.STEADY, Color(1.0, 0.84, 0.60), 4.2, 13.0)
+	lamp = Lamp.make(Lamp.Kind.STEADY, Color(0.92, 0.98, 1.0), 2.5, 14.0)
 	_put("shell", _wall_in)
 	_things.erase("shell")
 	_put("bed", func(p: Props) -> void: _cot(p, COT))
 	_put("bed2", func(p: Props) -> void: _cot(p, COT2))
-	_put("table", func(p: Props) -> void:
-		p.table(centre + TABLE, PI / 2)
-		rule[0] = _sheet(p, _at(TABLE.x - 0.05, 0.815, TABLE.z - 0.35), 0.2)
-		other[0] = _sheet(p, _at(TABLE.x + 0.05, 0.815, TABLE.z + 0.40), 1.9))
-	_put("chair", func(p: Props) -> void: p.chair(centre + SEAT, -PI / 2))
-	_put("boots", func(p: Props) -> void: p.boots(centre + PAIR, 0.2))
+	_put("desk", _desk)
+	_put("table", _files)
+	_put("chair", func(p: Props) -> void: _seat(p, SEAT, PI))
+	_put("boots", func(p: Props) -> void: _shoes(p, PAIR, 0.2))
+	_put("cooler", func(p: Props) -> void: _cooler(p, Color(0.30, 0.52, 0.62)))
+	_put("plant", func(p: Props) -> void: _plant(p, 1.0))
+	_put("waiting", func(p: Props) -> void:
+		for k in 3:
+			_seat(p, Vector3(4.35, 0, 1.6 + k * 0.62), -PI / 2, false))
 	_put("lamp", func(p: Props) -> void: _hang(p, PENDANT))
 	_put("tally", func(p: Props) -> void: _chalk(p, 1, 87))
 	_put("clock", func(p: Props) -> void: _clock(p, 3.0, 40.0))
-	_put("robe left", func(p: Props) -> void: _robe_on(p, -1.0, Arena.BLUE))
-	_put("robe right", func(p: Props) -> void: _robe_on(p, 1.0, Arena.RED))
-	_put("rule", func(p: Props) -> void: _say(p, ON_THE_WALL))
+	_put("robe left", func(p: Props) -> void: _robe_on(p, -1.0, Arena.RED))
+	_put("robe right", func(p: Props) -> void: _robe_on(p, 1.0, Arena.BLUE))
+	_put("rule", func(p: Props) -> void: _notice(p, NOTICE))
 	_put("rope", _hang_rope)
+	_put("suggest left", func(p: Props) -> void: _suggest(p, -1.0))
+	_put("suggest right", func(p: Props) -> void: _suggest(p, 1.0))
 	for side: float in [-1.0, 1.0]:
 		var l := Lamp.make(Lamp.Kind.STEADY, Color.WHITE, 3.6, 8.5)
 		l.plain = true
@@ -152,31 +198,32 @@ func _lay_out() -> void:
 	_light_doors(1.0)
 
 
-## Plaster over green boards, and a floor somebody was proud of.
+## Painted board, vinyl on the floor, and tiles overhead. It is wiped down daily.
 func _wall_in(p: Props) -> void:
-	var green := p.paint(Color(0.115, 0.165, 0.135), 0.0, -0.05)
-	var plaster := p.paint(Color(0.47, 0.44, 0.35), 0.0, -0.28)
-	var above := p.paint(Color(0.34, 0.32, 0.25), 0.0, -0.28)
-	var wood := p.paint(Color(0.115, 0.062, 0.035), 0.0, 0.40)
-	var pale := p.paint(Color(0.44, 0.41, 0.33), 0.0, -0.15)
-	var dark := p.paint(Color(0.045, 0.042, 0.045), 0.0, -0.2)
+	var low_ := p.paint(Color(0.36, 0.44, 0.42), 0.0, CLEAN)
+	var white := p.paint(Color(0.66, 0.68, 0.65), 0.0, CLEAN)
+	var above := p.paint(Color(0.60, 0.62, 0.60), 0.0, CLEAN)
+	var trim := p.paint(Color(0.20, 0.23, 0.23), 0.0, CLEAN)
+	var steel := p.paint(Color(0.42, 0.45, 0.46), 0.6, CLEAN)
+	var pale := p.paint(Color(0.55, 0.57, 0.54), 0.0, CLEAN)
+	var grey := p.paint(Color(0.43, 0.47, 0.46), 0.0, CLEAN)
 	var n := Node3D.new()
 	p.add_child(n)
 	# One stretch of wall: from a to b on the floor, as thick as a board.
 	var wall := func(a: Vector2, b: Vector2, low: float, high: float) -> void:
 		var long := a.distance_to(b)
 		var turn := -(b - a).angle()
-		var bays := maxi(roundi(long / 1.0), 1)
+		var bays := maxi(roundi(long / 1.6), 1)
 		for k in bays:
 			var m := a.lerp(b, (k + 0.5) / bays)
 			var w := long / bays
 			if low < 1.0:
-				p.box(n, Vector3(w - 0.02, 1.02, 0.06), green, _at(m.x, 0.61, m.y), Vector3(0, turn, 0))
-				p.box(n, Vector3(w, 0.16, 0.10), wood, _at(m.x, 0.08, m.y), Vector3(0, turn, 0))
-				p.box(n, Vector3(w, 0.07, 0.11), wood, _at(m.x, 1.15, m.y), Vector3(0, turn, 0))
-			var from := maxf(low, 1.18)
+				p.box(n, Vector3(w + 0.01, 1.08, 0.06), low_, _at(m.x, 0.58, m.y), Vector3(0, turn, 0))
+				p.box(n, Vector3(w + 0.02, 0.12, 0.09), trim, _at(m.x, 0.06, m.y), Vector3(0, turn, 0))
+				p.box(n, Vector3(w + 0.02, 0.035, 0.08), trim, _at(m.x, 1.13, m.y), Vector3(0, turn, 0))
+			var from := maxf(low, 1.14)
 			if high > from:
-				p.box(n, Vector3(w + 0.01, high - from, 0.05), plaster, _at(m.x, (high + from) * 0.5, m.y), Vector3(0, turn, 0))
+				p.box(n, Vector3(w + 0.01, high - from, 0.05), white, _at(m.x, (high + from) * 0.5, m.y), Vector3(0, turn, 0))
 	var x := SIDE
 	var back := BACK
 	var front := FRONT
@@ -190,84 +237,312 @@ func _wall_in(p: Props) -> void:
 		var d := DOOR * side
 		wall.call(Vector2(d - 0.95, front), Vector2(d + 0.95, front), 2.5, TALL)
 		for hand: float in [-1.0, 1.0]:
-			p.box(n, Vector3(0.16, 2.5, 0.24), wood, _at(d + 0.88 * hand, 1.25, front + 0.02))
+			p.box(n, Vector3(0.12, 2.5, 0.20), steel, _at(d + 0.89 * hand, 1.25, front + 0.02))
 			# The passage behind it is lined for as long as it is straight.
 			wall.call(Vector2(d + 0.90 * hand, front), Vector2(d + 0.90 * hand, front - 6.0), 0.0, 2.45)
-		p.box(n, Vector3(2.06, 0.20, 0.26), wood, _at(d, 2.52, front + 0.02))
-		p.box(n, Vector3(2.30, 0.07, 0.34), wood, _at(d, 2.65, front + 0.04))
+		p.box(n, Vector3(1.90, 0.10, 0.20), steel, _at(d, 2.50, front + 0.02))
+		p.box(n, Vector3(1.30, 0.26, 0.03), p.paint(Color(0.045, 0.075, 0.20) if side > 0.0 else Color(0.22, 0.030, 0.025), 0.0, CLEAN), _at(d, 2.70, front + 0.05))
+		_say(p, "FLUIDS" if side < 0.0 else "PARTS", 0.19, Color(0.75, 0.76, 0.72), _at(d, 2.70, front + 0.072))
 		for k in 6:
-			p.box(n, Vector3(1.9, 0.06, 0.98), wood, _at(d, 2.46, front - 0.5 - k))
+			p.box(n, Vector3(1.9, 0.06, 0.98), above, _at(d, 2.46, front - 0.5 - k))
 			for i in 2:
-				p.box(n, Vector3(0.93, 0.03, 0.98), dark if (i + k) % 2 else pale, _at(d - 0.47 + 0.94 * i, 0.012, front - 0.5 - k))
-	# Black and white, but not where the floor went.
+				p.box(n, Vector3(0.94, 0.03, 0.99), grey if (i + k) % 2 else pale, _at(d - 0.47 + 0.94 * i, 0.012, front - 0.5 - k))
+	# Squares, but not where the stairs are.
 	var step := 0.88
 	for i in 11:
 		for j in 12:
 			var at := Vector2(-4.4 + i * step, 4.9 - j * step)
-			var gone := at.distance_to(Vector2(SHAFT.x, SHAFT.z))
-			if gone < 1.75 or at.y < front + 0.3:
+			if at.y < front + 0.3 or absf(at.x - SHAFT.x) < 1.7 and absf(at.y - SHAFT.z) < 1.7:
 				continue
-			var tilt := Vector3.ZERO if gone > 2.3 else Vector3(sin(i * 5.0), 0, sin(j * 7.0)) * 0.05
-			p.box(n, Vector3(step - 0.015, 0.03, step - 0.015), dark if (i + j) % 2 else pale, _at(at.x, 0.012, at.y), tilt)
-	# Boards overhead. Some of them have given way.
-	for k in 6:
-		p.box(n, Vector3(9.8, 0.24, 0.20), wood, _at(0, TALL - 0.14, 4.6 - k * 1.9))
-	for i in 10:
-		for j in 11:
-			if sin(i * 12.9 + j * 78.2) < 0.72:
-				p.box(n, Vector3(0.96, 0.03, 0.99), above, _at(-4.5 + i, TALL - 0.01, 4.9 - j), Vector3(0.0, 0, 0.03 * sin(i * 3.0 + j)))
+			p.box(n, Vector3(step - 0.006, 0.03, step - 0.006), grey if (i + j) % 2 else pale, _at(at.x, 0.012, at.y))
+	# Round them the squares are cut to fit, and there is a kerb.
+	const WELL := 0.92
+	for q: Array in [[-1.76, -WELL, -1.9, 1.9], [WELL, 1.76, -1.9, 1.9], [-WELL, WELL, WELL, 1.9], [-WELL, WELL, -1.9, -WELL]]:
+		p.box(n, Vector3(q[1] - q[0], 0.035, q[3] - q[2]), pale, _at(SHAFT.x + (q[0] + q[1]) * 0.5, 0.012, SHAFT.z + (q[2] + q[3]) * 0.5))
+	for side: float in [-1.0, 1.0]:
+		p.box(n, Vector3(0.08, 0.10, WELL * 2.0 + 0.08), steel, _at(SHAFT.x + side * WELL, 0.05, SHAFT.z))
+		p.box(n, Vector3(WELL * 2.0 + 0.08, 0.10, 0.08), steel, _at(SHAFT.x, 0.05, SHAFT.z + side * WELL))
+		p.box(n, Vector3(0.05, 3.0, WELL * 2.0), low_, _at(SHAFT.x + side * WELL, -1.5, SHAFT.z))
+		p.box(n, Vector3(WELL * 2.0, 3.0, 0.05), low_, _at(SHAFT.x, -1.5, SHAFT.z + side * WELL))
+		# Rails on the sides nobody is meant to come from.
+		for z: float in [-WELL, 0.0, WELL]:
+			p.rod(n, _at(SHAFT.x + side * WELL, 0.05, SHAFT.z + z), _at(SHAFT.x + side * WELL, 0.95, SHAFT.z + z), 0.018, steel)
+		for y: float in [0.50, 0.95]:
+			p.rod(n, _at(SHAFT.x + side * WELL, y, SHAFT.z - WELL), _at(SHAFT.x + side * WELL, y, SHAFT.z + WELL), 0.018, steel)
+	# Tiles in a grid. One of them has something above it.
+	var stain := p.paint(Color(0.30, 0.20, 0.15), 0.0, -0.3)
+	for i in 8:
+		for j in 9:
+			p.box(n, Vector3(1.19, 0.03, 1.19), stain if i == 5 and j == 5 else above, _at(-4.2 + i * 1.2, TALL + 0.01, 4.8 - j * 1.2))
+	for i in 9:
+		p.box(n, Vector3(0.03, 0.02, 10.8), white, _at(-4.8 + i * 1.2, TALL - 0.01, 0.0))
+	for j in 10:
+		p.box(n, Vector3(9.7, 0.02, 0.03), white, _at(0, TALL - 0.01, 5.4 - j * 1.2))
 
 
-## Iron, and a mattress with somebody's shape in it.
+## A couch, and paper to lie on.
 func _cot(p: Props, where: Vector3) -> void:
 	var n := p.ground(centre + where)
-	var iron := p.paint(Color(0.16, 0.16, 0.15), 1.0, 0.55)
-	var tick := p.paint(Color(0.38, 0.35, 0.28), 0.0, 0.1)
-	var wool := p.paint(Color(0.12, 0.13, 0.13), 0.0, 0.0)
-	for z: float in [-0.98, 0.98]:
-		var top := 1.05 if z > 0.0 else 0.78
-		for x: float in [-0.42, 0.42]:
-			p.rod(n, Vector3(x, 0, z), Vector3(x, top, z), 0.022, iron)
-		p.rod(n, Vector3(-0.42, top, z), Vector3(0.42, top, z), 0.022, iron)
-		for x: float in [-0.21, 0.0, 0.21]:
-			p.rod(n, Vector3(x, 0.40, z), Vector3(x, top, z), 0.011, iron)
-	for x: float in [-0.42, 0.42]:
-		p.rod(n, Vector3(x, 0.40, -0.98), Vector3(x, 0.40, 0.98), 0.02, iron)
-	p.box(n, Vector3(0.82, 0.13, 1.90), tick, Vector3(0, 0.48, 0))
-	p.box(n, Vector3(0.88, 0.05, 1.15), wool, Vector3(0.0, 0.565, -0.34), Vector3(0, 0.02, 0))
-	p.box(n, Vector3(0.90, 0.30, 0.03), wool, Vector3(0.0, 0.43, -0.93))
-	p.box(n, Vector3(0.52, 0.10, 0.34), tick, Vector3(0.02, 0.59, 0.72), Vector3(0.10, 0.08, 0))
+	var steel := p.paint(Color(0.45, 0.47, 0.48), 0.7, CLEAN)
+	var vinyl := p.paint(Color(0.12, 0.25, 0.24), 0.0, CLEAN)
+	var paper := p.paint(Color(0.70, 0.71, 0.68), 0.0, CLEAN)
+	for x: float in [-0.32, 0.32]:
+		for z: float in [-0.80, 0.80]:
+			p.rod(n, Vector3(x, 0, z), Vector3(x, 0.56, z), 0.02, steel)
+		p.rod(n, Vector3(x, 0.20, -0.80), Vector3(x, 0.20, 0.80), 0.014, steel)
+	p.box(n, Vector3(0.74, 0.06, 1.90), steel, Vector3(0, 0.55, 0))
+	p.box(n, Vector3(0.78, 0.10, 1.34), vinyl, Vector3(0, 0.62, -0.29))
+	p.box(n, Vector3(0.78, 0.10, 0.60), vinyl, Vector3(0, 0.70, 0.66), Vector3(-0.32, 0, 0))
+	p.box(n, Vector3(0.52, 0.008, 1.36), paper, Vector3(0, 0.675, -0.29))
+	p.box(n, Vector3(0.52, 0.008, 0.62), paper, Vector3(0, 0.757, 0.66), Vector3(-0.32, 0, 0))
 
 
 func _sheet(p: Props, at: Vector3, turn: float) -> Vector3:
-	p.box(p, Vector3(0.24, 0.006, 0.32), p.paint(Color(0.62, 0.58, 0.46), 0.0, 0.25), at, Vector3(0, turn, 0))
+	p.box(p, Vector3(0.22, 0.004, 0.31), p.paint(Color(0.78, 0.78, 0.74), 0.0, CLEAN), at, Vector3(0, turn, 0))
 	return at
 
 
-## On its flex, from the middle of the ceiling.
+## Nobody is behind it. There is a pen.
+func _desk(p: Props) -> void:
+	var n := Node3D.new()
+	n.position = _at(DESK.x, 0, DESK.z)
+	p.add_child(n)
+	var top := p.paint(Color(0.50, 0.44, 0.35), 0.0, CLEAN)
+	var steel := p.paint(Color(0.30, 0.33, 0.33), 0.4, CLEAN)
+	var dark := p.paint(Color(0.05, 0.055, 0.06), 0.0, CLEAN)
+	p.box(n, Vector3(1.60, 0.04, 0.80), top, Vector3(0, 0.76, 0))
+	p.box(n, Vector3(1.50, 0.58, 0.03), steel, Vector3(0, 0.45, 0.30))
+	for side: float in [-1.0, 1.0]:
+		p.box(n, Vector3(0.40, 0.70, 0.62), steel, Vector3(0.56 * side, 0.39, -0.04))
+	# A tray for in and a tray for out, and only one of them has anything in it.
+	for k in 2:
+		p.box(n, Vector3(0.26, 0.015, 0.34), dark, Vector3(0.60, 0.80 + k * 0.09, -0.12))
+	for k in 9:
+		p.box(n, Vector3(0.22, 0.006, 0.30), p.paint(Color(0.72, 0.72, 0.68), 0.0, CLEAN), Vector3(0.60 + 0.006 * sin(k * 3.0), 0.815 + k * 0.006, -0.12), Vector3(0, 0.04 * sin(k * 5.0), 0))
+	# A bell.
+	var bell := SphereMesh.new()
+	bell.radius = 0.045
+	bell.height = 0.045
+	bell.is_hemisphere = true
+	bell.radial_segments = 14
+	bell.rings = 5
+	p.add(n, bell, p.paint(Color(0.62, 0.62, 0.58), 0.9, CLEAN), Vector3(-0.58, 0.785, 0.20))
+	p.box(n, Vector3(0.30, 0.012, 0.40), p.paint(Color(0.20, 0.13, 0.08), 0.0, CLEAN), Vector3(-0.20, 0.786, 0.12), Vector3(0, 0.06, 0))
+	p.box(n, Vector3(0.10, 0.018, 0.03), p.paint(Color(0.6, 0.6, 0.6), 0.9, CLEAN), Vector3(-0.21, 0.798, -0.05), Vector3(0, 0.06, 0))
+	p.rod(n, Vector3(0.03, 0.79, 0.24), Vector3(0.06, 0.79, 0.10), 0.005, dark)
+	var sheet := p.box(n, Vector3(0.24, 0.004, 0.32), p.paint(Color(0.80, 0.80, 0.76), 0.0, CLEAN), Vector3(-0.20, 0.796, 0.13), Vector3(0, 0.06, 0))
+	for k in 9:
+		p.box(n, Vector3(0.10 + 0.06 * fposmod(k * 0.618, 1.0), 0.002, 0.005), dark, Vector3(-0.24, 0.7985, 0.02 + k * 0.026), Vector3(0, 0.06, 0))
+	rule[0] = n.position + sheet.position
+	p.box(n, Vector3(0.34, 0.09, 0.02), dark, Vector3(0.24, 0.83, 0.32), Vector3(-0.3, 0, 0))
+	_say(p, "INTAKE", 0.075, Color(0.75, 0.76, 0.72), n.position + Vector3(0.24, 0.832, 0.333))
+	(p.get_child(-1) as Label3D).rotation.x = -0.3
+
+
+## Everybody who has been, in order. Yours is the one on top.
+func _files(p: Props) -> void:
+	var n := Node3D.new()
+	n.position = _at(FILES.x, 0, FILES.z)
+	p.add_child(n)
+	var steel := p.paint(Color(0.34, 0.39, 0.38), 0.2, CLEAN)
+	var dark := p.paint(Color(0.12, 0.14, 0.14), 0.4, CLEAN)
+	for k in 3:
+		var z := (k - 1) * 0.50
+		p.box(n, Vector3(0.62, 1.10, 0.48), steel, Vector3(0, 0.55, z))
+		for i in 3:
+			p.box(n, Vector3(0.02, 0.33, 0.43), dark if k == 2 and i == 0 else steel, Vector3(-0.315, 0.20 + i * 0.355, z))
+			p.box(n, Vector3(0.03, 0.02, 0.12), dark, Vector3(-0.335, 0.26 + i * 0.355, z))
+	other[0] = _sheet(p, n.position + Vector3(-0.06, 1.106, 0.1), 1.45)
+
+
+func _seat(p: Props, where: Vector3, turn: float, arms := true) -> void:
+	var n := p.ground(centre + where, turn)
+	var steel := p.paint(Color(0.40, 0.42, 0.43), 0.7, CLEAN)
+	var cloth := p.paint(Color(0.09, 0.13, 0.16), 0.0, CLEAN)
+	p.box(n, Vector3(0.46, 0.06, 0.44), cloth, Vector3(0, 0.46, 0))
+	p.box(n, Vector3(0.44, 0.40, 0.05), cloth, Vector3(0, 0.80, 0.22), Vector3(0.12, 0, 0))
+	for x: float in [-0.21, 0.21]:
+		p.rod(n, Vector3(x, 0, -0.18), Vector3(x, 0.45, -0.16), 0.014, steel)
+		p.rod(n, Vector3(x, 0, 0.20), Vector3(x, 0.70, 0.20), 0.014, steel)
+		if arms:
+			p.box(n, Vector3(0.05, 0.03, 0.34), cloth, Vector3(x * 1.25, 0.68, 0.02))
+
+
+## Taken off, and put side by side.
+func _shoes(p: Props, where: Vector3, turn: float) -> void:
+	var n := p.ground(centre + where, turn)
+	var black := p.paint(Color(0.030, 0.026, 0.024), 0.0, CLEAN)
+	for s: float in [-0.07, 0.07]:
+		p.box(n, Vector3(0.085, 0.055, 0.27), black, Vector3(s, 0.028, 0))
+		p.box(n, Vector3(0.080, 0.05, 0.13), black, Vector3(s, 0.075, 0.06))
+
+
+func _cooler(p: Props, what: Color) -> void:
+	var n := Node3D.new()
+	n.position = _at(COOLER.x, 0, COOLER.z)
+	p.add_child(n)
+	var white := p.paint(Color(0.62, 0.64, 0.62), 0.0, CLEAN)
+	p.box(n, Vector3(0.34, 0.98, 0.34), white, Vector3(0, 0.49, 0))
+	p.box(n, Vector3(0.02, 0.18, 0.22), p.paint(Color(0.08, 0.09, 0.10), 0.0, CLEAN), Vector3(0.17, 0.76, 0))
+	for s: float in [-0.05, 0.05]:
+		p.box(n, Vector3(0.05, 0.03, 0.03), p.paint(Color(0.10, 0.22, 0.45) if s < 0.0 else Color(0.45, 0.06, 0.05), 0.0, CLEAN), Vector3(0.19, 0.80, s))
+	var bottle := CylinderMesh.new()
+	bottle.top_radius = 0.135
+	bottle.bottom_radius = 0.135
+	bottle.height = 0.36
+	bottle.radial_segments = 16
+	var neck := CylinderMesh.new()
+	neck.top_radius = 0.135
+	neck.bottom_radius = 0.05
+	neck.height = 0.10
+	neck.radial_segments = 16
+	var water := p.paint(what, 0.0, CLEAN)
+	p.add(n, neck, water, Vector3(0, 1.03, 0))
+	p.add(n, bottle, water, Vector3(0, 1.26, 0))
+
+
+## It does well in here. There is something in the soil.
+func _plant(p: Props, size: float) -> void:
+	var n := Node3D.new()
+	n.position = _at(GREEN.x, 0, GREEN.z)
+	p.add_child(n)
+	var pot := CylinderMesh.new()
+	pot.top_radius = 0.20
+	pot.bottom_radius = 0.15
+	pot.height = 0.36
+	pot.radial_segments = 14
+	p.add(n, pot, p.paint(Color(0.62, 0.63, 0.60), 0.0, CLEAN), Vector3(0, 0.18, 0))
+	p.box(n, Vector3(0.26, 0.02, 0.26), p.paint(Color(0.03, 0.02, 0.015), 0.0, CLEAN), Vector3(0, 0.35, 0))
+	for k in int(13 * size):
+		var a := k * 2.4
+		var up := (0.45 + 0.35 * fposmod(k * 0.618, 1.0)) * size
+		var out_ := Vector3(cos(a), 0, sin(a)) * (0.16 + 0.24 * fposmod(k * 0.38, 1.0)) * size
+		var leaf := SphereMesh.new()
+		leaf.radius = 0.5
+		leaf.height = 1.0
+		leaf.radial_segments = 6
+		leaf.rings = 4
+		var mi := p.add(n, leaf, p.paint(Color(0.035, 0.12 + 0.04 * (k % 3), 0.045), 0.0, CLEAN), Vector3(0, 0.36 + up * 0.5, 0) + out_ * 0.6)
+		mi.basis = Basis(Vector3.UP.cross(out_).normalized(), (Vector3.UP * up + out_).normalized(), out_.normalized()) * Basis.from_scale(Vector3(0.10, up, 0.02))
+		mi.visibility_range_end = 30.0
+
+
+## A light with a cover, flush with the tiles.
 func _hang(p: Props, where: Vector3) -> void:
 	var n := Node3D.new()
-	n.position = _at(where.x, 2.72, where.z)
+	n.position = _at(where.x, TALL - 0.03, where.z)
 	p.add_child(n)
-	p.rod(n, Vector3.ZERO, Vector3(0, TALL - 2.72, 0), 0.012, p.paint(Color(0.05, 0.05, 0.05), 0.0, 0.3))
-	var shade := CylinderMesh.new()
-	shade.top_radius = 0.06
-	shade.bottom_radius = 0.27
-	shade.height = 0.16
-	shade.cap_bottom = false
-	p.add(n, shade, p.paint(Color(0.14, 0.17, 0.15), 0.6, 0.4), Vector3(0, 0.02, 0))
-	var glass := p.paint(Color(0.5, 0.45, 0.3), 0.0, 0.2).duplicate()
-	var bulb := SphereMesh.new()
-	bulb.radius = 0.055
-	bulb.height = 0.12
-	bulb.radial_segments = 12
-	bulb.rings = 6
-	p.add(n, bulb, glass, Vector3(0, -0.07, 0))
+	p.box(n, Vector3(0.70, 0.05, 1.90), p.paint(Color(0.55, 0.57, 0.56), 0.3, CLEAN), Vector3.ZERO)
+	var glass := p.paint(Color(0.5, 0.5, 0.5), 0.0, CLEAN).duplicate()
+	p.box(n, Vector3(0.58, 0.03, 1.78), glass, Vector3(0, -0.02, 0))
 	lamp.bulb = glass
-	lamp.position = Vector3(0, -0.20, 0)
+	lamp.position = Vector3(0, -0.55, 0)
 	n.add_child(lamp)
 	lamp.wire(stage.acoustics)
-	n.add_child(Shaft.make(Vector3(0, 0.0, 0), Vector3(0, -2.7, 0), 0.24, 1.55, Color.WHITE, 0.16, lamp, 0.35, 0.8))
+
+
+## Black on white, in a frame.
+func _notice(p: Props, text: String) -> void:
+	var n := Node3D.new()
+	n.position = _at(0, 2.02, -5.25)
+	p.add_child(n)
+	p.box(n, Vector3(2.50, 0.86, 0.02), p.paint(Color(0.12, 0.14, 0.14), 0.0, CLEAN), Vector3.ZERO)
+	p.box(n, Vector3(2.44, 0.80, 0.02), p.paint(Color(0.78, 0.78, 0.74), 0.0, CLEAN), Vector3(0, 0, 0.008))
+	_say(p, text, 0.155 if text.count("\n") < 3 else 0.135, INK, _at(0, 2.02, -5.225))
+	(p.get_child(-1) as Label3D).line_spacing = 2.0
+
+
+## A lit sign over one of the doors. It is only a suggestion.
+func _suggest(p: Props, side: float) -> void:
+	var n := Node3D.new()
+	n.position = _at(DOOR * side, 3.06, -5.22)
+	p.add_child(n)
+	var lit := p.paint(Color(0.05, 0.30, 0.14), 0.0, CLEAN).duplicate() as ShaderMaterial
+	lit.set_shader_parameter("shine", Color(0.10, 0.62, 0.30))
+	lit.set_shader_parameter("shine_power", 0.55)
+	p.box(n, Vector3(1.44, 0.32, 0.05), p.paint(Color(0.10, 0.11, 0.11), 0.0, CLEAN), Vector3.ZERO)
+	p.box(n, Vector3(1.36, 0.25, 0.05), lit, Vector3(0, 0, 0.01))
+	_say(p, "SUGGESTED", 0.19, Color(0.90, 1.0, 0.92), n.position + Vector3(0, 0, 0.04))
+
+
+# --- The form --------------------------------------------------------------------------------
+
+## A few questions out of all there are, for this time round.
+func _ask() -> void:
+	var rng := stage.hollow.rng
+	_asked.clear()
+	while _asked.size() < 4:
+		var q: Array = ASKED[rng.randi() % ASKED.size()]
+		if not _asked.has(q):
+			_asked.append(q)
+	_answered = 0
+	_pen = 0.0
+	suggested = rng.randi() % 2
+	minded = 0
+	_show_suggestion()
+	rule[1] = _form()
+	other[1] = _file()
+
+
+func _show_suggestion() -> void:
+	_things["suggest left"].visible = suggested == 0
+	_things["suggest right"].visible = suggested == 1
+
+
+func _form() -> String:
+	var t := "INTAKE FORM\n\n"
+	for i in _asked.size():
+		var q: Array = _asked[i]
+		t += "%d.  %s\n" % [i + 1, q[0]]
+		for k in 2:
+			t += "      [%s]  %s" % ["x" if i < _answered and int(q[3]) == k else "  ", q[1 + k]]
+		t += "\n"
+	t += "\n5.  Which door would you like?\n      We suggest the %s. You may have either.\n" % ["left", "right"][suggested]
+	if now == "rule turned":
+		return t + "\nIf this is your office, go down.\nIf anything has changed, choose a door."
+	return t + "\nOnly our suggestion changes. If anything else has, this is not your office. Go down."
+
+
+func _file() -> String:
+	var held := Endings.found()
+	var last := stage.hollow.last
+	var t := "PERSONNEL FILE\n\n"
+	if last == "" and held.is_empty():
+		return t + "Name:  the same\nPosition held:  none yet\nReturned:  0 times\n\nPlease keep this file. You will need it again."
+	var others: Array[String] = []
+	for key: String in held:
+		if key != last:
+			others.append(HELD[key])
+	t += "Name:  the same\n"
+	t += "Position last held:  %s\n" % (HELD[last] if last != "" else others.back())
+	if not others.is_empty():
+		t += "Before that:  %s\n" % ", ".join(others.slice(-6)).to_lower()
+	return t + "\nPositions still open:  %d\nCondition on return:  %s" % [HELD.size() - held.size(), ["good", "as before", "complete", "one more than was sent"][stage.hollow.round_number % 4]]
+
+
+## You only have to read it.
+func _write_for_you(dt: float) -> void:
+	if _answered >= _asked.size() or not stage.hud.reading() or stage.hud._paper_text.text != rule[1]:
+		return
+	_pen += dt
+	if _pen > 1.5:
+		_pen = 0.0
+		_answered += 1
+		rule[1] = _form()
+
+
+## It is noted.
+func _see_which() -> void:
+	var q := stage.observer.camera.global_position - centre
+	if minded != 0 or now != "" or q.z > -6.3 or q.z < -12.0 or absf(absf(q.x) - DOOR) > 1.4:
+		return
+	minded = 1 if (q.x > 0.0) == (suggested == 1) else -1
+	if minded < 0:
+		# Behind you somebody puts the light out.
+		lamp.power = 0.0
+		_things["suggest left"].visible = false
+		_things["suggest right"].visible = false
+		stage.acoustics.play("switch", centre + Vector3(0, 1, -4), -8.0, 0.7)
 
 
 ## Days, on one of the walls: 0 left, 1 right, 2 behind you.
@@ -275,9 +550,12 @@ func _chalk(p: Props, wall: int, count: int, along := 0.0) -> void:
 	var out: Vector3 = [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD][wall]
 	var side := Vector3.UP.cross(out)
 	var from: Vector3 = [_at(-4.79, 1.95, -0.6), _at(4.79, 1.95, -0.6), _at(0, 1.95, 5.29)][wall] + side * along
-	var chalk := p.paint(Color(0.05, 0.045, 0.045), 0.0, 0.2)
+	var chalk := p.paint(Color(0.045, 0.05, 0.10), 0.0, CLEAN)
 	var n := Node3D.new()
 	p.add_child(n)
+	var board := p.box(n, Vector3(2.06, 1.62, 0.02), p.paint(Color(0.74, 0.75, 0.72), 0.0, CLEAN), from + side * -0.02 - Vector3.UP * 0.02 - out * 0.012)
+	board.basis = Basis(side, Vector3.UP, out)
+	_say(p, "DAYS ATTENDED", 0.105, INK, from + Vector3.UP * 0.69 + out * 0.004, atan2(out.x, out.z))
 	for i in count:
 		var col := i % 20
 		var mi := p.box(n, Vector3(0.016, 0.20 + 0.03 * sin(i * 3.0), 0.012), chalk, from + side * (col * 0.075 + (col / 5) * 0.07 - 0.9) + Vector3.UP * (0.45 - (i / 20) * 0.27))
@@ -295,8 +573,8 @@ func _clock(p: Props, hour: float, minute: float) -> void:
 	var rim := face.duplicate() as CylinderMesh
 	rim.top_radius = 0.26
 	rim.bottom_radius = 0.27
-	p.add(n, rim, p.paint(Color(0.08, 0.05, 0.03), 0.0, 0.3), Vector3.ZERO, Vector3(PI / 2, 0, 0))
-	p.add(n, face, p.paint(Color(0.66, 0.63, 0.52), 0.0, 0.15), Vector3(0, 0, 0.012), Vector3(PI / 2, 0, 0))
+	p.add(n, rim, p.paint(Color(0.05, 0.055, 0.06), 0.0, CLEAN), Vector3.ZERO, Vector3(PI / 2, 0, 0))
+	p.add(n, face, p.paint(Color(0.76, 0.77, 0.74), 0.0, CLEAN), Vector3(0, 0, 0.012), Vector3(PI / 2, 0, 0))
 	var ink := p.paint(Color(0.02, 0.02, 0.02), 0.0, 0.0)
 	for k in 12:
 		var a := TAU * k / 12.0
@@ -329,14 +607,14 @@ func _say(p: Props, text: String, size := 0.36, colour := Color(0.36, 0.02, 0.01
 ## 1: blue on the left and red on the right. -1: not.
 func _light_doors(way: float) -> void:
 	for k in 2:
-		_glow[k].light_color = Arena.BLUE if (k == 0) == (way > 0.0) else Arena.RED
+		_glow[k].light_color = Arena.RED if (k == 0) == (way > 0.0) else Arena.BLUE
 
 
 ## An iron ladder, and somebody has left a light on at the bottom of it.
 func _hang_rope(p: Props) -> void:
-	var iron := p.paint(Color(0.30, 0.27, 0.22), 1.0, 0.25)
+	var iron := p.paint(Color(0.42, 0.45, 0.46), 0.7, CLEAN)
 	var n := Node3D.new()
-	n.position = Vector3(hole().x, 1.0, hole().z - 1.22)
+	n.position = Vector3(hole().x, 1.0, hole().z - 0.82)
 	p.add_child(n)
 	for x: float in [-0.27, 0.27]:
 		p.rod(n, Vector3(x, -6.0, 0.12), Vector3(x, 0.92, 0.0), 0.026, iron)
@@ -356,6 +634,7 @@ func _hang_rope(p: Props) -> void:
 func right() -> void:
 	_strip()
 	now = ""
+	_ask()
 
 
 func _strip() -> void:
@@ -373,10 +652,11 @@ func _strip() -> void:
 		_turned.clear()
 	for p: Props in _things.values():
 		p.visible = true
-	lamp.light_color = Color(1.0, 0.84, 0.60)
+	lamp.light_color = Color(0.92, 0.98, 1.0)
 	lamp.power = 1.0
 	_light_doors(1.0)
-	rule[1] = RULE
+	_show_suggestion()
+	rule[1] = _form()
 	sleeper = Vector3.INF
 
 
@@ -399,27 +679,29 @@ func wrong(how: int, rng: RandomNumberGenerator, which := "") -> void:
 		"no boots": _things.boots.visible = false
 		"tally short": _instead("tally", func(p: Props) -> void: _chalk(p, 1, 43))
 		"tally across": _instead("tally", func(p: Props) -> void: _chalk(p, 0, 87))
-		"chair turned": _instead("chair", func(p: Props) -> void: p.chair(centre + Vector3(1.9, 0, -0.4), 0.0))
-		"boots turned": _instead("boots", func(p: Props) -> void: p.boots(centre + Vector3(-DOOR, 0, -4.6), PI))
+		"chair turned": _instead("chair", func(p: Props) -> void: _seat(p, Vector3(1.9, 0, -0.4), 0.0))
+		"boots turned": _instead("boots", func(p: Props) -> void: _shoes(p, Vector3(-DOOR, 0, -4.6), PI))
 		"lamp moved":
 			lamp.get_parent().remove_child(lamp)
 			_instead("lamp", func(p: Props) -> void: _hang(p, Vector3(-2.6, 0, -1.6)))
 		"lamp green": lamp.light_color = Color(0.55, 0.95, 0.62)
 		"wrong time": _instead("clock", func(p: Props) -> void: _clock(p, 9.0, 5.0))
+		"cooler red": _instead("cooler", func(p: Props) -> void: _cooler(p, Color(0.34, 0.012, 0.010)))
+		"plant grown": _instead("plant", func(p: Props) -> void: _plant(p, 2.6))
 		"doors changed": _light_doors(-1.0)
 		"robes changed":
 			_things["robe left"].visible = false
 			_instead("robe right", func(p: Props) -> void:
-				_robe_on(p, -1.0, Arena.RED)
-				_robe_on(p, 1.0, Arena.BLUE))
+				_robe_on(p, -1.0, Arena.BLUE)
+				_robe_on(p, 1.0, Arena.RED))
 		"one robe": _things["robe left"].visible = false
 		"rule turned":
-			rule[1] = "If this is your room, go down.\n\nIf anything is different it is not your room.\n\nChoose a door."
-			_instead("rule", func(p: Props) -> void: _say(p, "IF THIS IS YOUR ROOM\nGO DOWN\nIF IT IS NOT\nCHOOSE A DOOR"))
+			rule[1] = _form()
+			_instead("rule", func(p: Props) -> void: _notice(p, TURNED))
 		"every boot": _instead("boots", func(p: Props) -> void:
 			for i in 14:
 				var a := TAU * i / 14.0
-				p.boots(centre + Vector3(sin(a) * 2.6, 0, 0.6 + cos(a) * 1.9), a + PI))
+				_shoes(p, Vector3(sin(a) * 2.6, 0, 0.6 + cos(a) * 1.9), a + PI))
 		"third door": _put("", _false_door)
 		"come back": _put("", func(p: Props) -> void: _say(p, "WE HAVE ALL\nCOME BACK", 0.42, Color(0.36, 0.02, 0.012), _at(-4.77, 2.05, -1.2), PI / 2))
 		"somebody ahead":
@@ -436,10 +718,10 @@ func wrong(how: int, rng: RandomNumberGenerator, which := "") -> void:
 			_instead("robe right", func(p: Props) -> void:
 				for side: float in [-1.0, 1.0]:
 					for k in 6:
-						_robe_on(p, side, Arena.RED if (k % 2 == 0) == (side > 0.0) else Arena.BLUE, _at(side * 4.62, 0.42, -4.6 + k * 1.05 if k < 5 else 4.4), PI + side * PI / 2))
+						_robe_on(p, side, Arena.BLUE if (k % 2 == 0) == (side > 0.0) else Arena.RED, _at(side * 4.62, 0.42, -4.6 + k * 1.05 if k < 5 else 4.4), PI + side * PI / 2))
 		"overhead":
 			# Everything where it was, only not on the floor.
-			for what: String in ["bed", "bed2", "table", "chair", "boots"]:
+			for what: String in ["bed", "bed2", "desk", "table", "chair", "boots", "cooler", "plant", "waiting"]:
 				for n: Node3D in _things[what].get_children():
 					_turned.append([n, n.transform])
 					n.transform = Transform3D(Basis(Vector3.BACK, PI), Vector3(centre.x * 2.0, 2.0 + TALL - 0.28, 0)) * n.transform
@@ -453,10 +735,10 @@ func wrong(how: int, rng: RandomNumberGenerator, which := "") -> void:
 		"stay in bed":
 			lamp.light_color = Color(1.0, 0.16, 0.08)
 			_instead("rule", func(p: Props) -> void:
-				_say(p, "STAY\nIN BED", 0.66)
+				_say(p, "PLEASE\nLIE DOWN", 0.66)
 				for k in 3:
-					_say(p, "STAY IN BED", 0.36, Color(0.36, 0.02, 0.012), _at(4.77, 1.5 + 0.55 * k, 0.3), -PI / 2)
-					_say(p, "STAY IN BED", 0.36, Color(0.36, 0.02, 0.012), _at(-4.77, 1.5 + 0.55 * k, -0.6), PI / 2))
+					_say(p, "PLEASE LIE DOWN", 0.36, Color(0.36, 0.02, 0.012), _at(4.77, 1.5 + 0.55 * k, 0.3), -PI / 2)
+					_say(p, "PLEASE LIE DOWN", 0.36, Color(0.36, 0.02, 0.012), _at(-4.77, 1.5 + 0.55 * k, -0.6), PI / 2))
 	if how >= 2 and now != "overhead" and now != "nothing":
 		sleeper = centre + COT
 		_lie_on(COT)
@@ -469,7 +751,7 @@ func _instead(what: String, how: Callable) -> void:
 
 ## Not one of the two, and not a way anywhere.
 func _false_door(p: Props) -> void:
-	var wood := p.paint(Color(0.115, 0.062, 0.035), 0.0, 0.40)
+	var wood := p.paint(Color(0.42, 0.45, 0.46), 0.6, CLEAN)
 	var n := Node3D.new()
 	n.transform = Transform3D(Basis(Vector3.UP, PI / 2), _at(-4.80, 0, -1.6))
 	p.add_child(n)

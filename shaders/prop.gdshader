@@ -42,14 +42,16 @@ void fragment() {
 	vec3 mould = vec3(0.035, 0.045, 0.028);
 	// Below nothing it is a wall or a floor: it does not rot in spots, it has
 	// been damp, and that has run down.
+	// And far below nothing somebody still cleans it.
+	float clean = step(wear.y, -0.5);
 	float kept = clamp(-wear.y * 6.0, 0.0, 1.0);
 	rot *= 1.0 - kept;
 	float run = texture(rock_noise, vec2(wp.x + wp.z, wp.y * 0.11) * 0.31).r * 0.65 + texture(rock_noise, vec2(wp.x - wp.z, wp.y * 0.6 + wp.x) * 0.13).r * 0.35;
-	float damp = smoothstep(0.46, 0.68, run) * kept;
-	vec3 whole = coat * mix(0.45 + 0.7 * b, 0.74 + 0.22 * b, kept) * mix(vec3(1.0), vec3(0.42, 0.36, 0.25), damp * 0.8);
+	float damp = smoothstep(0.46, 0.68, run) * kept * (1.0 - clean);
+	vec3 whole = coat * mix(mix(0.45 + 0.7 * b, 0.74 + 0.22 * b, kept), 0.94 + 0.10 * b, clean) * mix(vec3(1.0), vec3(0.42, 0.36, 0.25), damp * 0.8);
 	ALBEDO = mix(whole, mix(mould, rust, wear.x), rot);
 	METALLIC = wear.x * (1.0 - rot) * 0.7;
-	ROUGHNESS = settled(mix(0.45, 0.9, max(rot, b * 0.6)), NORMAL);
+	ROUGHNESS = settled(mix(mix(0.45, 0.9, max(rot, b * 0.6)), 0.34, clean), NORMAL);
 	EMISSION = lit;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, SCREEN_UV);
