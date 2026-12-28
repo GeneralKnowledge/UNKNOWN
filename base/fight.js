@@ -34,12 +34,14 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   #ring(x, z, k) { const { eye } = this.stage, dx = x - eye.x, dz = z - eye.z, d = Math.hypot(dx, dz); this.sound.clang?.(k / (1 + (d / 14) ** 2), Math.sin(Math.atan2(dx, -dz) + eye.yaw) * 0.7); }
   strike() {
     if (this.t < this.time || this.st.out) return; if (this.stage.moves) { const c = Fight.CHAINS[this.st.sword]; this.link = this.t < this.time + 0.6 ? ((this.link ?? -1) + 1) % c.length : 0; const [name, time, lands, more] = c[this.link]; this.time = time; this.lands = lands; this.more = more; this.one.play(name, { lands }); } this.t = 0; this.hit = false; this.sound.swish?.(); if (this.st.sword === 2) this.sound.whoosh?.(); }
-  #hurt(o, n) { const { st } = this; if (st.out || this.gone) return; if (Math.hypot(o.x - st.x, o.z - st.z) > 2.5) return; st.hp -= n * (st.wear & 32 ? 0.5 : 1) * (st.wear & 16 ? 0.75 : 1); this.sore = 1; if (this.t > this.time) this.one.play('hit-chest', { arms: true }); this.#ring(st.x, st.z, st.wear ? 0.9 : 0.4); if (st.hp <= 0) { st.hp = 0; st.out = true; this.onOut(o); } }
+  #hurt(o, n) { const { st } = this; if (st.out || this.gone) return; if (Math.hypot(o.x - st.x, o.z - st.z) > 2.5) return; st.hp -= n * (st.wear & 32 ? 0.5 : 1) * (st.wear & 16 ? 0.75 : 1) * (st.wear && st.coat?.soft || 1); this.sore = 1; if (this.t > this.time) this.one.play('hit-chest', { arms: true }); this.#ring(st.x, st.z, st.wear ? 0.9 : 0.4); if (st.hp <= 0) { st.hp = 0; st.out = true; this.onOut(o); } }
+  // Hurt by something that is not a person: b { x, z }.
+  bitten(b, n) { this.#hurt(b, n); }
   wake(hp = 0.45) { this.st.out = false; this.st.hp = hp; this.sore = 0; this.people.fray.clear(); }
   // reach: with a sword one hits from further off, and harder.
   update(dt) {
     const { st, one, mesh } = this; this.t += dt; this.sore = Math.max(0, this.sore - dt * 0.7); if (!st.out) st.hp = Math.min(1, st.hp + dt * (this.people.hunted ? 0.004 : 0.022)); one.swing = this.t < this.time ? this.t / this.time : 0; one.held = st.sword === 2; one.wary = this.people.hunted > 0; one.armed = !!st.sword; const red = Math.min(0.95, this.sore * 0.5 + Math.max(0, 0.75 - st.hp) * 0.9); if (Math.abs(red - (this.was ?? 0)) > 0.02) this.red.style.opacity = this.was = red;
-    if (!this.hit && this.t > this.lands) { this.hit = true; const r = this.people.struck(st, st.first ? st.yaw : one.yaw, HANDS[st.sword].reach, (HANDS[st.sword].hit + HANDS[st.sword].more * Math.random()) * this.more); if (r) { this.#ring(st.x, st.z, r.who.wear || r.who.world.kin(r.who.p) === 'machine' ? 1 : 0.35); if (r.dead) this.onKill?.(r); } }
+    if (!this.hit && this.t > this.lands) { this.hit = true; const r = this.people.struck(st, st.first ? st.yaw : one.yaw, HANDS[st.sword].reach, (st.blade?.hit ?? 1) * (HANDS[st.sword].hit + HANDS[st.sword].more * Math.random()) * this.more); if (r) { this.#ring(st.x, st.z, r.who.wear || r.who.world.kin(r.who.p) === 'machine' ? 1 : 0.35); if (r.dead) this.onKill?.(r); } else this.onAir?.(st.first ? st.yaw : one.yaw, HANDS[st.sword], this.more); }
 this.carry(dt);
   }
   // Puts what is carried into the hand. By itself for places where nobody fights, such as a room.

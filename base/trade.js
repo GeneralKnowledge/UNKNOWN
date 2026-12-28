@@ -57,9 +57,14 @@ export class Trade {
   hidden(p) { return p.kind === 'gang' && p.lying && !p.fight; }
   back(p) { if (p.gang) { const g = this.gang(p.gang); if (g) { p.goal = [g.x, g.z]; p.legs = null; p.lying = false; p.homeward = true; return; } } p.homeward = true; p.after = null; const home = this.node[p.from] ?? this.nearNode(p, n => this.s.nodes[n.id].side === p.side); if (p.legs && p.leg >= p.legs.length && p.at) { const l = this.route(p.at, home.id); if (l) { p.legs = l; p.leg = 0; p.gone = 0; p.goal = null; p.to = home.id; return; } } p.legs = null; p.goal = [home.x, home.z]; p.to = home.id; }
   #walk(p, far) {
-    p.px = p.x; p.pz = p.z; if (p.legs && !p.goal) { const L = p.legs[p.leg]; if (!L) return this.#arrive(p); const w = this.ways[L[0]]; p.gone += far; const q = this.on(L[0], L[1] ? p.gone : w.long - p.gone); p.x = q.x; p.z = q.z; if (p.gone >= w.long) { p.gone = 0; p.leg++; p.at = L[1] ? w.b : w.a; this.s.busy[L[0]] = (this.s.busy[L[0]] ?? 0) + (p.kind === 'cart' ? 1 : 0); if (p.leg >= p.legs.length) this.#arrive(p); } return; }
+    p.px = p.x; p.pz = p.z; if (p.legs && !p.goal) { const L = p.legs[p.leg]; if (!L) return this.#arrive(p); const w = this.ways[L[0]]; p.gone += far; const q = this.on(L[0], L[1] ? p.gone : w.long - p.gone); p.x = q.x; p.z = q.z; if (p.kind === 'cart') this.#ford(L, w, p, far); if (p.gone >= w.long) { p.gone = 0; p.leg++; p.at = L[1] ? w.b : w.a; this.s.busy[L[0]] = (this.s.busy[L[0]] ?? 0) + (p.kind === 'cart' ? 1 : 0); if (p.leg >= p.legs.length) this.#arrive(p); } return; }
     if (!p.goal) return; let dx = p.goal[0] - p.x, dz = p.goal[1] - p.z; const d = Math.hypot(dx, dz); if (d <= far) { p.x = p.goal[0]; p.z = p.goal[1]; return this.#arrive(p); } dx /= d; dz /= d; let x = p.x + dx * far, z = p.z + dz * far;
     for (const [a, b, r] of this.set.solid) { const u = x - a, v = z - b, e = Math.hypot(u, v); if (e < r && Math.hypot(p.goal[0] - a, p.goal[1] - b) > r) { const s = u * dz - v * dx > 0 ? 1 : -1, t = Math.atan2(v, u) - s * far / r; x = a + Math.cos(t) * (r + 0.5); z = b + Math.sin(t) * (r + 0.5); } } p.x = x; p.z = z;
+  }
+
+  // Water across a road (set.fords: [{ x, z }]). Without a bridge a cart is unloaded, carried through and loaded again, and some of the grain gets wet.
+  #ford(L, w, p, far) {
+    this.fords ??= (this.set.fords ?? []).map(f => ({ ...f, ...this.nearest(f.x, f.z) })); for (const f of this.fords) { if (f.i !== L[0]) continue; const m = L[1] ? f.m : w.long - f.m; if (m > p.gone || m <= p.gone - far) continue; if (this.bridged?.(f, p)) continue; p.wait = 10; p.load.food *= 0.9; }
   }
 
   // ---------------------------------------------------------------- time
@@ -75,7 +80,7 @@ export class Trade {
   #mind(p, light) {
     const { s } = this, slow = p.kind === 'cart' ? 24 : p.kind === 'host' ? 25 : p.kind === 'flight' ? 60 : 29; if (p.held) { p.px = p.x; p.pz = p.z; return; } // held: somebody near is dealing with them, and the game says where they are
     if (p.wait > 0) { p.wait--; p.px = p.x; p.pz = p.z; if (p.lying && p.wait <= 0) this.back(p); return; }
-    if (p.kind === 'hunters' || p.kind === 'gang' || p.kind === 'flight' || light) { if (p.after) this.#track(p); this.#walk(p, slow); } else { p.px = p.x; p.pz = p.z; } p.camp = !light && !['hunters', 'gang', 'flight'].includes(p.kind);
+    if (p.kind === 'hunters' || p.kind === 'gang' || p.kind === 'flight' || light) { if (p.after) this.#track(p); const you = p.after === 'you' && this.you && !p.homeward && Math.hypot(this.you.x - p.x, this.you.z - p.z) < 170; this.#walk(p, you ? 62 : slow); } else { p.px = p.x; p.pz = p.z; } p.camp = !light && !['hunters', 'gang', 'flight'].includes(p.kind);
   }
   // After somebody: to where they were last seen, and from there wherever they are to be found, if they are near enough to be found.
   #track(p) {
