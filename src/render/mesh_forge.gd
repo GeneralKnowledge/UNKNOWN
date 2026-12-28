@@ -421,20 +421,28 @@ static func pilgrim_sdf(q: Vector3, standing: bool) -> float:
 	return d - 0.013 * hang * sin(atan2(q.x, q.z + 0.03) * 13.0 + q.y * 5.0) - 0.006 * sin(q.y * 34.0 + q.x * 9.0) * (1.0 - hang)
 
 
-static func pilgrim(standing: bool) -> ArrayMesh:
-	if not _pilgrims.has(standing):
-		var name := ("pilgrim_up" if standing else "pilgrim_down") + ("_lite" if Quality.lite() else "")
-		_pilgrims[standing] = Forms.mesh(name, _make_pilgrim.bind(standing))
-	return _pilgrims[standing]
+## `close`: for whoever is near enough to touch, wherever it is drawn.
+static func pilgrim(standing: bool, close := false) -> ArrayMesh:
+	var few := Quality.lite() and not close
+	var key := [standing, few]
+	if not _pilgrims.has(key):
+		var name := ("pilgrim_up" if standing else "pilgrim_down") + ("_lite" if few else "")
+		_pilgrims[key] = Forms.mesh(name, _make_pilgrim.bind(standing, few))
+	return _pilgrims[key]
 
 
-static func _make_pilgrim(standing: bool) -> ArrayMesh:
+## One of hundreds. Still round, only not very.
+static func one_of_many() -> ArrayMesh:
+	return Forms.mesh("pilgrim_many", _make_pilgrim.bind(true, true, 16, 12))
+
+
+static func _make_pilgrim(standing: bool, few: bool, rings := 0, sides := 0) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var idx := PackedInt32Array()
 	var top := 1.27 + (0.42 if standing else 0.0)
-	_wrap_rings(pilgrim_sdf.bind(standing), 0.0, top, func(y: float) -> float: return lerpf(-0.12, 0.07, smoothstep(0.1, 0.9, y)) if not standing else lerpf(-0.02, 0.07, smoothstep(1.0, 1.4, y)), 0.72, 26 if Quality.lite() else 46, 18 if Quality.lite() else 30, v, n, uv, idx, 1.0)
+	_wrap_rings(pilgrim_sdf.bind(standing), 0.0, top, func(y: float) -> float: return lerpf(-0.12, 0.07, smoothstep(0.1, 0.9, y)) if not standing else lerpf(-0.02, 0.07, smoothstep(1.0, 1.4, y)), 0.72, rings if rings else (26 if few else 46), sides if sides else (18 if few else 30), v, n, uv, idx, 1.0)
 	return _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv})
 
 
@@ -482,10 +490,12 @@ static var _far := {}
 ## off. Points that share a cell become one of them, so whatever a shader
 ## expects to find in the vertices is still there.
 static func far(mesh: ArrayMesh, cell := 0.055) -> ArrayMesh:
-	if not _far.has(mesh):
+	var key := [mesh, cell]
+	if not _far.has(key):
 		var make := _make_far.bind(mesh, cell)
-		_far[mesh] = Forms.mesh(mesh.resource_name + "_far", make) if mesh.resource_name else make.call()
-	return _far[mesh]
+		var name := mesh.resource_name + "_far" + ("" if is_equal_approx(cell, 0.055) else "_%d" % roundi(cell * 1000.0))
+		_far[key] = Forms.mesh(name, make) if mesh.resource_name else make.call()
+	return _far[key]
 
 
 static func _make_far(mesh: ArrayMesh, cell: float) -> ArrayMesh:

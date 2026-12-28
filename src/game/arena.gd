@@ -27,6 +27,8 @@ var _front := 0.0             ## z the first row has reached
 var _floor := Vector3.ZERO
 var _lamps: Array[Lamp] = []
 var _mobs: Array[MultiMesh] = []
+var _fronts: Array[MultiMesh] = []
+var _stood := INF             ## where the front of them was when they were last put there
 var _seated := false
 var _close := Camera3D.new()
 var _near_light := OmniLight3D.new()
@@ -61,6 +63,7 @@ func setup(p_stage: Descent) -> void:
 	_floor += Vector3.DOWN * stage.cave.trace(_floor, Vector3.DOWN, 12.0)
 	_raise_him()
 	_gather()
+	_offer()
 	add_child(_close)
 	_close.fov = 52.0
 	_close.near = 0.03
@@ -131,6 +134,7 @@ func _raise_him() -> void:
 		lamp.omni_attenuation = 0.9
 		lamp.light_volumetric_fog_energy = 0.5
 		lamp.power = 0.22
+		lamp.plain = Quality.lite()
 		add_child(lamp)
 		_lamps.append(lamp)
 		var low := Lamp.make(Lamp.Kind.LIVING, BLUE if side < 0.0 else RED, 5.0, 13.0)
@@ -201,6 +205,41 @@ func _gather() -> void:
 		var mob := _many(MeshForge.pilgrim(true), cloth, ROWS * ABREAST)
 		mob.visible_instance_count = 0
 		_mobs.append(mob)
+		var front := _many(MeshForge.pilgrim(true, true), cloth, ABREAST)
+		front.visible_instance_count = 0
+		_fronts.append(front)
+
+
+## What has been brought to him.
+func _offer() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 21
+	var heads: Array[Transform3D] = []
+	for i in 74:
+		var a := r.randf_range(-1.5, 1.5)
+		var out := 3.7 + 0.9 * r.randf() * r.randf()
+		var p := _floor + Vector3(sin(a) * out, 1.2, cos(a) * out)
+		p += Vector3.DOWN * stage.cave.trace(p, Vector3.DOWN, 4.0)
+		heads.append(Transform3D(Basis(Vector3.UP, a + r.randfn() * 0.5) * Basis(Vector3.BACK, r.randfn() * 0.4), p + Vector3.UP * (0.02 + 0.5 * maxf(0.0, 4.2 - out) * r.randf())))
+	Flock.of(stage, self, BodyForge.head(), Flock.body("alike"), heads, 3.0, 40.0, 0.05)
+	var hung: Array[Transform3D] = []
+	for i in 14:
+		var side := -1.0 if i % 2 else 1.0
+		var p := _floor + Vector3(side * (6.3 + 1.5 * (i % 3)), 4.0, -1.5 + i * 1.15)
+		var up := stage.cave.trace(p, Vector3.UP, 20.0)
+		if stage.cave.dist(p) < 0.8 or up > 18.0:
+			continue
+		var at := Vector3(p.x, minf(p.y + up - 0.6, _floor.y + r.randf_range(5.2, 6.8)), p.z)
+		hung.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU), at))
+		var down := stage.cave.trace(at + Vector3.DOWN * 2.0, Vector3.DOWN, 20.0)
+		if i % 2 == 0:
+			stage.gore._drips.append([at + Vector3.DOWN * 1.9, at + Vector3.DOWN * (2.0 + down), r.randf()])
+	Flock.of(stage, self, BodyForge.who("hung"), Flock.body("swings"), hung, 7.0, 45.0)
+	var cord := Tissue.material("prop")
+	cord.set_shader_parameter("paint", Color(0.16, 0.12, 0.08))
+	Flock.of(stage, self, Flock.boxes([[Vector3(0, 4.0, 0), Vector3(0.03, 8.0, 0.03)]]), cord, hung, 99.0, 45.0, 0.0)
+	# It all runs towards him.
+	stage.gore.spill(_floor, 11.0)
 
 
 # --- What happens -----------------------------------------------------------------------------
@@ -260,11 +299,15 @@ func _press(dt: float, feet: Vector3) -> void:
 		stage.acoustics.play("boot", Vector3(_middle(_front) + _rng.randf_range(-1.5, 1.5), feet.y, _front + 0.5), -14.0, _rng.randf_range(0.65, 0.85))
 	stage.rite.at = Vector3(_middle(_front), feet.y + 1.3, _front + 1.0)
 	stage.rite.along = clampf(inverse_lerp(CLOSES, INSIDE, feet.z) * 0.6 + maxf(t, 0.0) * 0.045, 0.0, 1.0)
+	if _front == _stood and pace <= 0.0:
+		return
+	_stood = _front if pace <= 0.0 else INF
 	var beat := stage.rite.clock() / Litany.BEAT
 	var open := smoothstep(-118.0, INSIDE, _front)
 	for s in 2:
 		var side := -1.0 if s == 0 else 1.0
 		var n := 0
+		var first := 0
 		for row in ROWS:
 			for k in ABREAST:
 				# Half of each, down the middle, and no gap between.
@@ -276,9 +319,15 @@ func _press(dt: float, feet: Vector3) -> void:
 				var ground := stage.cave.trace(p, Vector3.DOWN, 4.0)
 				var lift := sin(PI * fposmod(beat * 0.5 + 0.5 * float(k % 2), 1.0)) * float(pace > 0.0)
 				var b := Basis(Vector3.UP, PI + sin(k * 2.4 + row) * 0.08) * Basis(Vector3.BACK, 0.05 * lift * side) * Basis(Vector3.RIGHT, 0.05)
-				_mobs[s].set_instance_transform(n, Transform3D(b, p + Vector3.DOWN * (ground - 0.02 * lift)))
-				n += 1
+				var there := Transform3D(b, p + Vector3.DOWN * (ground - 0.02 * lift))
+				if row == 0:
+					_fronts[s].set_instance_transform(first, there)
+					first += 1
+				else:
+					_mobs[s].set_instance_transform(n, there)
+					n += 1
 		_mobs[s].visible_instance_count = n
+		_fronts[s].visible_instance_count = first
 
 
 ## The way they come, at this z.
@@ -289,6 +338,7 @@ func _middle(z: float) -> float:
 ## Everything that will be in the front row.
 func _seat() -> void:
 	_seated = true
+	stage.audience = true
 	var d := stage.director
 	_faces.clear()
 	if d.feud == null:
@@ -443,7 +493,9 @@ func forget() -> void:
 	_great.clear()
 	_since = INF
 	shows_faces_now = shows_faces()
-	for m in _mobs:
+	stage.audience = false
+	_stood = INF
+	for m in _mobs + _fronts:
 		m.visible_instance_count = 0
 	for i in _lamps.size():
 		_lamps[i].power = 0.22 if i % 2 == 0 else 0.4

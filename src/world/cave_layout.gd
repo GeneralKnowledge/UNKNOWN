@@ -57,6 +57,11 @@ var rocks: Array = []
 var pits: Array = []
 ## Openings that lead nowhere, and are on nobody's way: [a, b, radius, flat].
 var hollows: Array = []
+## Cut by somebody with a square: floors are level and walls are straight.
+## [corner, size], or [a, b, radius at a, radius at b] with one floor for all of it.
+var built: Array = []
+## Where the roof is left out, because there is more above: [centre, radius, from what height].
+var skylights: Array = []
 var water_level := -INF
 ## A place that is not made of rooms: p -> metres of open air. Optional.
 var sculpt := Callable()
@@ -145,6 +150,8 @@ func key() -> String:
 		s += ";%v %.3f %.3f %.3f %.3f %.3f %.3f" % [r.pos, r.radius, r.flat, r.fog, r.mist, r.damp, r.growth]
 	for t in tunnels:
 		s += ";%v %v %.3f %.3f" % [t.from, t.to, t.radius, t.flat]
+	if not built.is_empty():
+		s += str(built) + str(skylights)
 	return (s + str(rocks) + str(hollows) + str(pits) + str(waters) + str(water_level)).md5_text()
 
 
@@ -233,8 +240,9 @@ static func laboratory() -> CaveLayout:
 static func hollow() -> CaveLayout:
 	var l := CaveLayout.new()
 	l.name = "hollow"
-	l.bounds = AABB(Vector3(-62, -7, -156), Vector3(124, 48, 212))
+	l.bounds = AABB(Vector3(-62, -7, -156), Vector3(124, 48, 292))
 	l._hollow()
+	l._further()
 	return l
 
 
@@ -437,6 +445,39 @@ func _hollow() -> void:
 		[Vector3(46, -2, -14), Vector3(47, 8, -13), 1.1],
 		[Vector3(14, -2, -50), Vector3(14, 8, -51), 0.9],
 		[Vector3(-22, -1, -49), Vector3(-22, 7, -50), 0.9],
+	]
+
+
+## Places that are only in The Hollow. They go round from the station to the
+## great cavern again, so nobody has to come back the way they went.
+func _further() -> void:
+	var l := self
+	var cells := l.room("cells", 34, 1, 64, 4.0, 1.0)
+	l.mood(cells, 0.30, 0.45, 0.5, 0.05)
+	var heap := l.room("heap", 34, 1, 98, 7.5, 0.9)
+	l.mood(heap, 0.20, 0.4, 0.6, 0.35)
+	var mill := l.room("mill", 34, 1, 117, 4.0, 1.0)
+	l.mood(mill, 0.16, 0.4, 0.5, 0.2)
+	var ossuary := l.room("ossuary", 1, 1, 98, 2.0, 1.0)
+	l.mood(ossuary, 0.62, 0.3, 0.2)
+	var rite_room := l.room("rites", -34, 1, 98, 9.5, 0.8)
+	l.mood(rite_room, 0.12, 0.4, 0.6, 0.3)
+	var well := l.room("well", -4, 0, 66, 10.5, 1.0)
+	l.mood(well, 0.10, 0.5, 0.7, 0.1)
+	var twin := l.room("twin", -4, 1, 122, 3.0, 1.0)
+	l.mood(twin, 0.15, 0.2, 0.2)
+	for q: Array in [["station", cells, 2.9], ["cells", heap, 2.6], ["heap", mill, 2.6], ["heap", ossuary, 1.5], ["ossuary", rite_room, 1.5], ["rites", well, 2.7], ["well", l.find("cathedral"), 3.2]]:
+		l.tunnels[l.tunnel(l.find(q[0]), q[1], q[2])].climb = true      # only people come here
+	# As far up as this is drawn, and then further.
+	l.hollows.append([Vector3(-4, 6, 66), Vector3(-4, 44, 66), 8.6, 1.0])
+	l.skylights = [[Vector3(-4, 0, 66), 12.0, 35.0]]
+	l.built = [
+		[Vector3(22.4, 1, 41), Vector3(23.2, 7.4, 46)],        # cells
+		[Vector3(22, 1, 111), Vector3(24, 11, 21)],            # mill
+		[Vector3(-26, 1, 95.8), Vector3(53, 4.3, 4.4)],        # ossuary
+		[Vector3(-10, 1, 116), Vector3(12, 4.2, 12)],          # twin
+		[Vector3(-19, 1, 120.8), Vector3(26, 2.9, 2.4)],       # and its two doors
+		[Vector3(-36, 1, 91), Vector3(-36, 1, 70), 2.5, 0.75], # the way that is not as long as it looks
 	]
 
 
