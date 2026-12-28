@@ -7,7 +7,7 @@ import { hash, noise, smooth, lerp } from 'base/random.js';
 
 export const ERG = 0, ASHLAR = 1, VERDURE = 2, WEALD = 3, NAMES = ['erg', 'ashlar', 'verdure', 'weald'];
 export const AT = { erg: [8960, -1536], ashlar: [0, 3200], weald: [-2560, 2560] };
-export const LAKE = { x: 92, z: 2150, r: 175 };
+export const LAKE = { x: 92, z: 2150, r: 175 }, RING = { x: 920, z: 2180, flat: 36, wide: 95 }; // RING: where the storm circle stands, on ground made level for it
 const LAND = 12800, HALF = 330, STRAY = 250; // how wide a land is, half the width of a border, and how far a border strays from its line
 const LINE = 3200; // the old desert and the lived-in one meet here, in the first land to the east
 const step = (d, w) => smooth(-w, w, d), middle = z => 190 * Math.sin(z / 790 + 0.3) + 70 * Math.sin(z / 311 + 1);
