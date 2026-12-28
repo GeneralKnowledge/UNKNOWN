@@ -1,5 +1,6 @@
 // Hinterland: every land there is so far, on one map that can be walked across. What every game shares is in base/. The lands are the
 // four games' own (desert/, ashlar/, valley/, weald/); this file is the one traveller, the one sky and the one day they all share.
+import { Vector2 } from 'base/vendor/three.module.min.js';
 import { Stage, TOUCH } from 'base/stage.js';
 import { Shell } from 'base/shell.js';
 import { Walker } from 'base/walker.js';
@@ -17,10 +18,11 @@ import { Quality } from 'base/quality.js';
 import { Bench, show } from 'base/bench.js';
 import { Tour } from 'base/tour.js';
 import { YEAR } from 'base/world.js';
+import { Moves } from 'base/moves.js';
 import { Fight } from 'base/fight.js';
 import { GEAR, WEAR } from 'base/crowd.js';
 import { smooth } from 'base/random.js';
-import { shares, reach, most, ERG, ASHLAR, VERDURE, WEALD, LAKE, RING } from './lands.js';
+import { shares, reach, most, ERG, ASHLAR, VERDURE, WEALD, LAKE, RING, CITIES } from './lands.js';
 import { sample, out, clock as dunes, water, linkWays, home } from './map.js';
 import { ground as cover } from './shade.js';
 import { forest, growing } from './grows.js';
@@ -34,28 +36,35 @@ import { shiresNear, shire, mine as shireAt, SIZE as SHIRE } from 'weald/js/shir
 import { Flight, Signs } from 'base/fly.js';
 import { Chart } from 'base/chart.js';
 import * as atlas from './atlas.js';
+import { City } from './city.js';
+import { POWERS } from './powers.js';
+import { Standing } from 'base/standing.js';
+import { bearing } from 'base/world.js';
+import { Ledger } from 'base/ledger.js';
+import { Wayfarers } from './wayfarers.js';
 import { StormRing } from 'base/stormring.js';
 import { START, stops, scenes, tour } from './visit.js';
 import { Friends } from './friends.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
-const st = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0.04, T: 0.09, walked: 0, played: 0, era: 0, seed: 1, first: false, back: 6.5, high: 0, hp: 1, sword: 2, axe: 1, wear: 0, night: null, alone: 0, far: 0, seen: {}, stir: {}, open: {}, taken: { ashlar: {}, weald: {} } }; // alone, far: how long and how far somebody has walked in the old desert
-const stage = new Stage(document.getElementById('view'), { sample, out, wind: WIND, land: cover, tall: 1500, torch: true, dust: [0.5, 0.55, 0.58], haze: 0.009, gain: 1.8, moss: 'mixed', uniforms: { ...Ways.uniforms(), ...greenery({ snow: 900 }) } }), { eye, U, sky } = stage; U.uBreeze.value.set(WIND[0], WIND[1], 0.5, 0);
+const st = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0.04, T: 0.09, walked: 0, played: 0, era: 0, seed: 1, first: false, back: 6.5, high: 0, hp: 1, sword: 2, axe: 1, wear: 0, fame: {}, evil: 0, cityDead: {}, bag: { food: 0, wood: 0, coin: 0 }, book: {}, task: null, night: null, alone: 0, far: 0, seen: {}, stir: {}, open: {}, taken: { ashlar: {}, weald: {} } }; // alone, far: how long and how far somebody has walked in the old desert
+const stage = new Stage(document.getElementById('view'), { sample, out, wind: WIND, land: cover, tall: 1500, torch: true, dust: [0.5, 0.55, 0.58], haze: 0.009, gain: 1.8, moss: 'mixed', uniforms: { uPave: { value: CITIES.map(() => new Vector2()) }, ...Ways.uniforms(), ...greenery({ snow: 900 }) } }), { eye, U, sky } = stage; U.uBreeze.value.set(WIND[0], WIND[1], 0.5, 0); stage.before.push(() => CITIES.forEach((c, i) => U.uPave.value[i].set(c.x - eye.x, c.z - eye.z)));
 const sound = new Sound(), body = new Walker(st), prints = new Prints(stage), scatter = new Scatter(stage, sample, out), plants = growing(stage), FAR = TOUCH ? [1500, 620] : [1900, 900], grove = forest(stage, FAR[0]);
 const lanes = (x, z, r) => { const w = shares(x, z), l = linkWays(x, z, r); return w[ERG] > 0.99 || w[VERDURE] > 0.99 ? l : w[ASHLAR] > 0 ? waysNear(x, z, r).concat(l) : l; }, ways = new Ways(stage, lanes);
-const one = new Traveller(stage), camera = new Follow(eye); stage.body = one.mesh; stage.put(one.mesh, st);
+stage.moves ??= new Moves(); const one = new Traveller(stage), camera = new Follow(eye); stage.body = one.mesh; stage.put(one.mesh, st);
 const air = new Air(stage, sound, body, { wind: WIND, tall: (x, z) => old.on ? builtNear(eye.x, eye.z, 1800).filter(b => ['needle', 'temple', 'ring', 'blades'].includes(b.type)).find(b => Math.hypot(b.x - x, b.z - z) < 700) : [...sands.ruined.values()].map(e => e.d).find(d => Math.hypot(d.x - x, d.z - z) < 500), under: (x, z) => { sample(x, z); return Math.abs(out.rock) < 0.2 ? Math.max(0, out.hue) * 0.85 : 0; } }), { weather, skies } = air;
 const date = () => st.era + st.T, forested = (x, z) => shares(x, z)[WEALD] > 0.9;
 
 // ------------------------------------------------------------------ the lands, each asleep unless somebody is near
 const dazzle = () => { look.inside = 0; hour = null; update(0); fresh = true; stage.exposure *= sky.sun.y > 0 ? 2.2 : 0.5; };
 const redraw = (homes, now) => { if (now) stage.settle(landT); else stage.clip.stale(); for (const h of homes) if (Math.hypot(h.x - eye.x, h.z - eye.z) < 2000) grove.renew(h.x, h.z, 95); };
-const g = { stage, st, body, one, sound, weather, prints, grove, date, forested, redraw, dazzle, update: dt => update(dt), out: () => { camera.snap(); settle(true); stage.settle(landT); draw(true); stage.exposure *= sky.sun.y > 0 ? 2.2 : 0.5; } };
+const standing = bearing.of = new Standing(POWERS, st);
+const ledger = new Ledger(st.book), g = { ledger, sample, lift: () => lift(), crowd: () => crowd.list, stage, st, body, one, sound, weather, prints, grove, date, forested, redraw, dazzle, update: dt => update(dt), out: () => { camera.snap(); settle(true); stage.settle(landT); draw(true); stage.exposure *= sky.sun.y > 0 ? 2.2 : 0.5; } };
 const ring = new StormRing(stage, { ...RING, y: sample(RING.x, RING.z) }, { bolts: weather.bolts, sound }); air.ring = ring;
-const old = new OldDesert(g), sands = new Sands(g), vale = new Valley(g), woods = new Forest(g), peopled = [sands, vale, woods], lands = [old, ...peopled, ring], here = p => p.stage.on, folk = () => peopled.filter(here);
+const old = new OldDesert(g), sands = new Sands(g), vale = new Valley(g), woods = new Forest(g), cities = CITIES.map(c => new City(g, { day: DAY, id: c.id })), roads = new Wayfarers(g, { day: DAY }), peopled = [sands, vale, woods, ...cities, roads], lands = [old, ...peopled, ring], here = p => p.stage.on, folk = () => peopled.filter(here);
 const inside = () => old.deep || vale.rooms.now, lift = () => flight?.on ? flight.lift : 0; let flight = null;
 const LOW = 1500; // higher up than this, houses and whoever lives in them are too small to be seen
-const NEAR = [() => builtNear(eye.x, eye.z, 2600, lift() ? 17000 : 7000).length > 0 || reach(eye.x, eye.z)[ERG] > 0, () => lift() < LOW && (reach(eye.x, eye.z)[ASHLAR] > 0 || realmsNear(eye.x, eye.z, 1700).length > 0), () => { const r = lift() * 5; return Math.abs(eye.x) < 2600 + r && eye.z > -4200 - r && eye.z < LAKE.z + 1500 + r; }, () => lift() < LOW && (reach(eye.x, eye.z)[WEALD] > 0 || shiresNear(eye.x, eye.z, 1100).length > 0), () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()];
+const NEAR = [() => builtNear(eye.x, eye.z, 2600, lift() ? 17000 : 7000).length > 0 || reach(eye.x, eye.z)[ERG] > 0, () => lift() < LOW && (reach(eye.x, eye.z)[ASHLAR] > 0 || realmsNear(eye.x, eye.z, 1700).length > 0), () => { const r = lift() * 5; return Math.abs(eye.x) < 2600 + r && eye.z > -4200 - r && eye.z < LAKE.z + 1500 + r; }, () => lift() < LOW && (reach(eye.x, eye.z)[WEALD] > 0 || shiresNear(eye.x, eye.z, 1100).length > 0), ...CITIES.map((c, i) => () => Math.hypot(eye.x - c.x, eye.z - c.z) < (i ? 1500 : 3400) + 2 * lift()), () => lift() < LOW, () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()];
 // The country ahead is drawn up a square at a time before anybody gets there: several at once would be felt.
 const drawn = new Set(); function ahead() { for (const [name, size, mine, make] of [['a', REALM, realmAt, realm], ['w', SHIRE, shireAt, shire]]) { let next = null, d = 4300; const u = Math.floor(eye.x / size), v = Math.floor(eye.z / size); for (let i = u - 2; i <= u + 2; i++) for (let j = v - 2; j <= v + 2; j++) { const q = Math.hypot(Math.max(0, i * size - eye.x, eye.x - (i + 1) * size), Math.max(0, j * size - eye.z, eye.z - (j + 1) * size)); if (q < d && !drawn.has(name + i + ',' + j)) { d = q; next = [i, j]; } } if (!next) continue; if (drawn.size > 60) drawn.clear(); drawn.add(name + next); if (mine(...next)) return make(...next); } }
 let looking = 0, landT = 0, w = [0, 0, 0, 1];
@@ -67,6 +76,7 @@ function wake(dt, all) {
 }
 function tend(dt, all) { if (all || stage.frame % 20 === 0) if (old.on) old.tend(all, w[ERG]); for (const p of folk()) p.tend(dt, all); }
 const hush = () => { for (const p of peopled) { p.people.lying.length = 0; p.people.fray.clear(); } };
+roads.onNews = (line, s = 6) => shell.hint(line, s);
 for (const p of peopled) p.people.onSay = (line, s) => shell.hint(`“${line}”`, s);
 // Everybody within reach, whichever land they are of, as one crowd: for a fight.
 const crowd = { struck: (...a) => { for (const p of folk()) { const r = p.people.struck(...a); if (r) return r; } }, get hunted() { return folk().reduce((n, p) => n + (p.people.hunted || 0), 0); }, get list() { return folk().flatMap(p => p.people.list); }, get lying() { return folk().flatMap(p => p.people.lying); }, fray: { clear: hush }, clear: hush, set onBlow(f) { for (const p of peopled) p.people.onBlow = f; }, set onClash(f) { for (const p of peopled) p.people.onClash = f; } };
@@ -97,14 +107,14 @@ function within(dt) {
   if (flight.on) return;
   if ((grasp -= dt) > 0) return; grasp = 0.2; hand = null; if (inside()) return shell.offer('take', null); const want = k => k === 'sword' ? !st.sword : k === 'helmet' ? !(st.wear & WEAR.helmet) : k === 'armour' ? !(st.wear & WEAR.plates) : false; let best = 2.4;
   for (const { things } of [sands, woods].filter(here)) for (const o of things.near(st.x, st.z, 2.4)) if (o.can && want(o.can)) { const d = Math.hypot(o.x - st.x, o.z - st.z); if (d < best) { best = d; hand = { kind: o.can, act: () => things.take(o) }; } }
-  for (const l of crowd.lying) { const d = Math.hypot(l.x - st.x, l.z - st.z), h = l.how, k = want('sword') && h.gear === GEAR.sword ? 'sword' : want('armour') && h.wear & WEAR.plates ? 'armour' : want('helmet') && h.wear & WEAR.helmet ? 'helmet' : null; if (k && d < best) { best = d; hand = { kind: k, act: () => { if (k === 'sword') h.gear = GEAR.none; else h.wear -= k === 'helmet' ? WEAR.helmet : WEAR.plates; } }; } } shell.offer('take', hand && LABEL[hand.kind]);
+  for (const l of crowd.lying) { const d = Math.hypot(l.x - st.x, l.z - st.z), h = l.how, k = want('sword') && h.gear === GEAR.sword ? 'sword' : want('armour') && h.wear & WEAR.plates ? 'armour' : want('helmet') && h.wear & WEAR.helmet ? 'helmet' : null; if (k && d < best) { best = d; hand = { kind: k, act: () => { if (k === 'sword') h.gear = GEAR.none; else h.wear -= k === 'helmet' ? WEAR.helmet : WEAR.plates; } }; } } for (const o of [...roads.hands(st)]) if (o.d < best) { best = o.d; hand = { kind: 'do', label: o.label, act: o.act }; } shell.offer('take', hand && (hand.label ?? LABEL[hand.kind]));
 }
-function pick() { if (!hand) return; hand.act(); sound.clang(0.4); if (hand.kind === 'sword') st.sword = 1; else st.wear |= hand.kind === 'helmet' ? WEAR.helmet : WEAR.plates; hand = null; grasp = 0; shell.offer('take', null); }
+function pick() { if (!hand) return; hand.act(); if (hand.kind === 'do') { hand = null; grasp = 0; return shell.offer('take', null); } sound.clang(0.4); if (hand.kind === 'sword') st.sword = 1; else st.wear |= hand.kind === 'helmet' ? WEAR.helmet : WEAR.plates; hand = null; grasp = 0; shell.offer('take', null); }
 const WAKE = { [ERG]: 'You wake in the sand.', [ASHLAR]: 'You wake in the sand. Whoever it was has lost interest.', [VERDURE]: 'You wake in the long grass. Somebody dragged you out here.', [WEALD]: 'You wake among the ferns. Somebody has dragged you off the path and left you.' };
 const fight = new Fight(stage, crowd, st, one, { frag: FRAG, sound, onOut: o => shell.blink(() => { // whoever did it takes what they want and leaves
-  st.T += 0.35 + 0.3 * Math.random(); const lost = []; if (st.sword === 1 && Math.random() < 0.6) { st.sword = 0; lost.push('sword'); } if (st.wear && Math.random() < 0.4) { st.wear = 0; lost.push('armour'); } for (const p of folk()) p.advance(); fight.wake();
+  st.T += 0.35 + 0.3 * Math.random(); const lost = []; if (st.sword === 1 && Math.random() < 0.6) { st.sword = 0; lost.push('sword'); } if (st.wear && Math.random() < 0.4) { st.wear = 0; lost.push('armour'); } const words = roads.beaten(o); for (const p of folk()) p.advance(); fight.wake();
   const homes = folk().flatMap(p => p.name === 'verdure' ? vale.villages : p.homes.list), h = homes.reduce((a, b) => !a || Math.hypot(b.x - st.x, b.z - st.z) < Math.hypot(a.x - st.x, a.z - st.z) ? b : a, null), a = h && Math.hypot(h.x - st.x, h.z - st.z) < 110 ? Math.atan2(st.x - h.x, st.z - h.z) : null, r = Math.random() * 6.283; visit(a === null ? { x: st.x + Math.sin(r) * 60, z: st.z + Math.cos(r) * 60, yaw: r, pitch: 0 } : { x: h.x + Math.sin(a) * 118, z: h.z + Math.cos(a) * 118, yaw: a + Math.PI, pitch: 0 });
-  shell.hint(lost.length ? `${WAKE[most(st.x, st.z)].split('.')[0]}. Your ${lost.join(' and ')} ${lost.length > 1 ? 'are' : 'is'} gone.` : o?.world?.kin(o.p) === 'machine' ? 'You wake where you fell. You have been put down neatly, with your hands folded.' : WAKE[most(st.x, st.z)], 7);
+  shell.hint(words ? `You wake where they left you. ${words}` : lost.length ? `${WAKE[most(st.x, st.z)].split('.')[0]}. Your ${lost.join(' and ')} ${lost.length > 1 ? 'are' : 'is'} gone.` : o?.world?.kin(o.p) === 'machine' ? 'You wake where you fell. You have been put down neatly, with your hands folded.' : WAKE[most(st.x, st.z)], 7);
 }) });
 
 // ------------------------------------------------------------------ one frame
@@ -169,7 +179,7 @@ function meeting(land, at) { visit(at); const p = land.realms.meeting(st, DAY); 
 function pass(days) { st.T += days; for (const p of peopled) p.advance(); hush(); visit({ x: st.x, z: st.z, yaw: st.yaw, pitch: st.pitch }); }
 
 // ------------------------------------------------------------------ title, menu, saving
-const kit = { st, one, body, stage, U, air, weather, skies, quality, old, sands, vale, woods, crowd, fight, update, settle, sample, visit, view, pass, deer, meeting, ground, hands: () => shell.hands }, places = stops(kit);
+const kit = { st, one, body, stage, U, air, weather, skies, quality, old, sands, vale, woods, roads, cities, ledger, standing, crowd, fight, update, settle, sample, visit, view, pass, deer, meeting, ground, hands: () => shell.hands }, places = stops(kit);
 const list = l => l.map(([n, f]) => [n, () => shell.blink(() => { const p = f(); if (p) visit(p); })]), clock1 = T => { st.T = Math.floor(st.T) + T + (T < st.T % 1 ? 1 : 0); st.night = null; hour = null; stage.frame = 0; update(0); fresh = true; };
 const call = l => l.map(([n, k]) => [n, () => { if (air.dry < 0.75) return shell.hint('That only comes where there is sand.', 5); weather.start(k, true); }]);
 const shell = new Shell({ id: 'hinterland-1', title: 'Hinterland', line: 'Every road you have not taken starts here.', touchHow: 'Left thumb walks, and further out goes faster. Right thumb looks. Tap the left side twice to keep walking. Stop beside people and they may talk. Strike when you have to. Hold Rest and time passes.', keysHow: 'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes. T takes what lies at your feet. V changes the view, M is the map and G flies. Hold R to rest while time passes. Escape pauses.',
@@ -192,10 +202,10 @@ const chart = new Chart({ paint: atlas.paint, things: (...a) => { const t = atla
 let kept = false; const friends = Friends.wanted() ? new Friends({ st, one, body, stage, skies, ground, sample, visit, soar, walls, flight, fight, shell, old, vale, about: atlas.about, saved: () => kept, wind: () => [WIND[0] * (1 + 6 * air.gust * air.dry), WIND[1] * (1 + 6 * air.gust * air.dry)] }) : null;
 shell.hands.runAt = PACE[0].runAt; shell.hands.wheel = k => { if (!st.first) st.back = Math.max(3, Math.min(16, st.back * (k > 0 ? 1.1 : 0.91))); }; addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && shell.playing) view(!st.first); });
 function view(first) { st.first = first; shell.hands.runAt = PACE[+first].runAt; camera.snap(); one.lastYaw = undefined; if (!first) one.yaw = st.yaw; }
-const saved1 = () => { const { out: gone, ...o } = st; return { ...o, ...flight.on && { ...foothold(st.x, st.z), y: undefined, pitch: 0 }, ...old.place(), ...vale.rooms.place() }; }, worlds = () => ({ ashlar: sands.save(), verdure: vale.save(), weald: woods.save() });
+const saved1 = () => { const { out: gone, ...o } = st; return { ...o, ...flight.on && { ...foothold(st.x, st.z), y: undefined, pitch: 0 }, ...old.place(), ...vale.rooms.place() }; }, worlds = () => ({ ashlar: sands.save(), verdure: vale.save(), weald: woods.save(), cities: cities.map(c => c.save()), roads: roads.save() });
 shell.onVolume = v => sound.setVolume(v); shell.state = () => ({ ...saved1(), worlds: worlds() });
-function afresh() { for (const p of [sands, woods]) p.clear(); st.seed = friends?.seed ?? (window.BASE_TEST ? 5 : Math.floor(Math.random() * 1e6)); st.era = HISTORY * 2; st.T = 0.09; for (const k of ['ashlar', 'weald']) for (const i in st.taken[k]) delete st.taken[k][i]; Object.assign(st, { walked: 0, played: 0, hp: 1, sword: 2, axe: 1, wear: 0, night: null, alone: 0, far: 0, seen: {}, stir: {}, open: {}, out: false }); vale.begin(window.BASE_TEST && !friends?.world ? 10 : st.seed); weather.n = 0; friends?.settle(); }
-function recall({ worlds: l, taken, ...o }) { for (const k of Object.keys(st)) if (k !== 'taken') st[k] = o[k] ?? st[k]; if (!o.axe) st.sword = 2; for (const k of ['ashlar', 'weald']) { for (const i in st.taken[k]) delete st.taken[k][i]; Object.assign(st.taken[k], taken?.[k]); } st.out = false; for (const p of [sands, woods]) { p.clear(); p.load(l?.[p.name]); } vale.load(l?.verdure); if (!vale.world) vale.begin(st.seed); hush(); }
+function afresh() { for (const p of [sands, woods]) p.clear(); st.seed = friends?.seed ?? (window.BASE_TEST ? 5 : Math.floor(Math.random() * 1e6)); st.era = HISTORY * 2; st.T = 0.09; for (const k of ['ashlar', 'weald']) for (const i in st.taken[k]) delete st.taken[k][i]; Object.assign(st, { walked: 0, played: 0, hp: 1, sword: 2, axe: 1, wear: 0, night: null, alone: 0, far: 0, seen: {}, stir: {}, open: {}, out: false, fame: {}, evil: 0, cityDead: {}, bag: { food: 0, wood: 0, coin: 0 }, task: null, book: {} }); ledger.take(st.book); for (const c of cities) c.load({}); standing.begin(); roads.begin(st.seed); vale.begin(window.BASE_TEST && !friends?.world ? 10 : st.seed); weather.n = 0; friends?.settle(); }
+function recall({ worlds: l, taken, ...o }) { for (const k of Object.keys(st)) if (k !== 'taken') st[k] = o[k] ?? st[k]; if (!o.axe) st.sword = 2; for (const k of ['ashlar', 'weald']) { for (const i in st.taken[k]) delete st.taken[k][i]; Object.assign(st.taken[k], taken?.[k]); } st.out = false; for (const p of [sands, woods]) { p.clear(); p.load(l?.[p.name]); } vale.load(l?.verdure); cities.forEach((c, i) => c.load(l?.cities?.[i])); standing.begin(); ledger.take(st.book); roads.begin(st.seed, l?.roads); if (!vale.world) vale.begin(st.seed); hush(); }
 const teach = () => setTimeout(() => shell.hint(shell.how, 12), 2500), rest = () => new Promise(r => setTimeout(r));
 async function begin() {
   await friends?.meet(); const s = shell.load(), saved = kept = !!s && (friends?.seed === undefined || s.seed === friends.seed && s.T < friends.world.T + 0.5) && Number.isFinite(s.x) && Number.isFinite(s.z) && s.played > 20; afresh(); if (saved) { recall(s); friends?.settle(); } else { Object.assign(st, START()); st.y = sample(st.x, st.z); } view(st.first); eye.x = st.x; eye.z = st.z; landT = dunes.T = reach(st.x, st.z)[ERG] > 0 ? st.T : 0; const programs = stage.compile();
