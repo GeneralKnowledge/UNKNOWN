@@ -1,5 +1,5 @@
 // Animals on four legs that mind their own business: deer that graze, look up and are gone; wolves that keep level with a walker
-// after dark and never come closer. Each is a body, a head on a neck and four legs, drawn all together.
+// after dark and never come closer, unless a game lets them (`hunt`). Each is a body, a head on a neck and four legs, drawn all together.
 import * as THREE from './vendor/three.module.min.js';
 import { all, skin, capsule as cap, egg } from './forms.js';
 import { hash } from './random.js';
@@ -17,6 +17,9 @@ const KINDS = {
 };
 export class Beasts {
   // land: { h(x, z), trunks(x, z, r): [{ x, z }], dark(): 0..1 how dark it is, home(i, j): whether a herd lives in that square of 420 m, or where: { x, z } }
+  // hunt, for a game where wolves are to be feared and deer can be hunted: { fire(x, z): how far the nearest fire is, bite(b, n), brave: 0..1 how
+  // quickly they dare, smell(): whether the walker carries meat }. Then struck() hits what is near, and `dead` holds what lies there, with `meat` on it.
+  hunt = null; dead = [];
   constructor(stage, homes, land) {
     const coats = Array.from({ length: 16 }, (_, i) => new THREE.Color(COATS[i % 4])), mat = stage.mat(homeV, homeF, { ...homes.U, uFolk: { value: coats } }, { defines: { FOLKS: 16 } });
     this.stage = stage; this.land = land; this.herds = new Map(); this.pack = null; this.packIn = 40; this.at = { x: 0, y: 0, z: 0 }; this.sets = {};
@@ -38,15 +41,27 @@ export class Beasts {
       for (const b of h.list) { const K = KINDS.deer; let v = 0, to = b.yaw, low = 1;
         if (h.mood === 'flee') { v = K.run * (0.85 + 0.3 * b.seed); to = h.way + (b.seed - 0.5) * 0.7; low = 0; } else if (h.mood === 'look') { low = 0; to = b.yaw + Math.max(-1, Math.min(1, wrap(Math.atan2(b.x - who.x, b.z - who.z) - b.yaw))) * 0.3; } else { if ((b.wait -= dt) < 0) { b.goal = b.goal ? null : [h.x + 22 * (Math.random() - 0.5), h.z + 22 * (Math.random() - 0.5)]; b.wait = b.goal ? 9 : 5 + 14 * Math.random(); } if (b.goal) { const dx = b.x - b.goal[0], dz = b.z - b.goal[1]; if (Math.hypot(dx, dz) > 1) { v = K.walk; to = Math.atan2(dx, dz); low = 0.75; } else { b.goal = null; b.wait = 8; } } }
         this.#move(b, dt, v, to, low); if (near < 260) out.push(b); } }
-    this.#wolves(dt, who, out); this.#draw(out); this.shown = out;
+    this.#wolves(dt, who, out); for (const b of this.dead) { b.gone += dt; b.fall = Math.min(1, (b.fall ?? 0) + dt * 2.6); if (Math.hypot(b.x - who.x, b.z - who.z) < 260) out.push(b); } if (this.dead.length && (this.dead[0].gone > 900 || this.dead.length > 8)) this.dead.shift(); this.#draw(out); this.shown = out;
   }
   // Three or four of them, after dark, some way off to one side. They stop when one stops, and look.
   #wolves(dt, who, out) {
     const dark = this.land.dark(); if (!this.pack) { if (dark > 0.7 && (this.packIn -= dt) < 0) { const a = Math.random() * 6.283; this.pack = { side: Math.random() < 0.5 ? 1 : -1, list: Array.from({ length: 3 + Math.floor(2 * Math.random()) }, (_, i) => this.#beast('wolf', who.x + Math.sin(a) * (85 + 5 * i), who.z + Math.cos(a) * (85 + 5 * i), Math.random())) }; } return; }
-    let gone = true; this.pack.list.forEach((b, i) => { const dx = b.x - who.x, dz = b.z - who.z, d = Math.hypot(dx, dz) || 1, a = Math.atan2(dx, dz), want = dark > 0.5 ? 36 + 9 * i : 400, face = Math.atan2(dx, dz); let v = 0, to = face;
+    if (this.hunt && this.#stalk(dt, who, out, dark)) return; let gone = true; this.pack.list.forEach((b, i) => { const dx = b.x - who.x, dz = b.z - who.z, d = Math.hypot(dx, dz) || 1, a = Math.atan2(dx, dz), want = dark > 0.5 ? 36 + 9 * i : 400, face = Math.atan2(dx, dz); let v = 0, to = face;
       if (d < want - 7) { to = face + Math.PI + 0.4; v = d < want - 16 ? 6.5 : 2.2; } else if (d > want + 9) { to = face; v = d > want + 25 ? 5.5 : 1.8; } else if ((b.wait -= dt) < 0) { b.wait = 5 + 9 * Math.random(); b.stroll = !b.stroll; } if (!v && b.stroll) { to = a + this.pack.side * 1.57; v = 1.3; }
       this.#move(b, dt, v, to, v ? 0.35 : 0); if (d < 260) gone = false; out.push(b); }); if (gone) { this.pack = null; this.packIn = 120 + 200 * Math.random(); }
   }
+  // They come closer ring by ring, as long as nothing burns near by; then one at a time they run in, bite and turn away. Once half are dead the rest are gone.
+  #stalk(dt, who, out, dark) {
+    const { hunt, pack } = this, fire = hunt.fire(who.x, who.z), safe = fire < 13 || dark < 0.5 || hunt.off?.(), beaten = pack.lost > 0 && pack.list.length <= Math.max(1, pack.lost); pack.dare = Math.max(0, Math.min(1, (pack.dare ?? 0) + dt * (safe ? -0.12 : beaten ? -1 : (hunt.brave ?? 0.02) * (hunt.smell?.() ? 2 : 1)))); this.near = 1e9; if (!pack.dare && !pack.run) { this.closing = false; return false; }
+    this.closing = pack.dare > 0.25; if (beaten) pack.run = (pack.run ?? 0) + dt; pack.t = (pack.t ?? 3) - dt; const ring = 34 - 25 * Math.min(1, pack.dare * 1.3), go = pack.dare > 0.75 && pack.t < 0 && !pack.list.some(b => b.rush); if (go) { const b = pack.list.reduce((a, q) => Math.hypot(q.x - who.x, q.z - who.z) < Math.hypot(a.x - who.x, a.z - who.z) ? q : a); b.rush = 3.2; pack.t = 1.6 + 2.2 * Math.random(); this.onRush?.(b); }
+    let all = true; pack.list.forEach((b, i) => { const dx = b.x - who.x, dz = b.z - who.z, d = Math.hypot(dx, dz) || 1, face = Math.atan2(dx, dz); this.near = Math.min(this.near, d); let v = 0, to = face; if (beaten || pack.run) { to = face + Math.PI; v = 8; } else if (b.rush > 0) { b.rush -= dt; v = 8.6; if (d < 1.5) { b.rush = 0; b.off = 2.4; if (!safe) hunt.bite(b, 0.11 + 0.06 * Math.random()); } if (safe) b.rush = 0; } else if (b.off > 0) { b.off -= dt; to = face + Math.PI - 0.7 * pack.side; v = 6; } else { const want = safe ? Math.max(32 - fire * 0.5, 24) + 4 * i : ring + 2.5 * i, e = d - want; to = face + pack.side * (1.57 - Math.max(-1, Math.min(1, e / 6)) * 1.3); v = Math.abs(e) > 14 ? 6 : 2.1; }
+      this.#move(b, dt, v, to, v > 5 ? 0.3 : 0.45); if (d < 200) all = false; out.push(b); }); if (all) { this.pack = null; this.packIn = 200 + 260 * Math.random(); this.closing = false; } return true;
+  }
+  // A blow at whatever stands in front, or an arrow's worth of luck: returns the beast that was hit, or null.
+  struck(st, yaw, reach, hurt) {
+    if (!this.hunt) return null; let who = null, best = reach + 0.5; for (const b of this.shown ?? []) { if (b.fall) continue; const dx = b.x - st.x, dz = b.z - st.z, d = Math.hypot(dx, dz), a = Math.abs(wrap(Math.atan2(-dx, -dz) - yaw)); if (d < best && (a < 0.95 || d < 1)) { best = d; who = b; } } if (!who) return null; who.hp = (who.hp ?? (who.kind === 'wolf' ? 0.7 : 0.5)) - hurt; who.rush = 0; who.off = 1.8; if (who.hp > 0) return who; this.kill(who); return who;
+  }
+  kill(b) { for (const h of this.herds.values()) { const i = h.list.indexOf(b); if (i >= 0) { h.list.splice(i, 1); h.mood = 'flee'; h.t = 8; h.way = Math.random() * 6.283; } } const l = this.pack?.list, i = l?.indexOf(b) ?? -1; if (i >= 0) { l.splice(i, 1); this.pack.lost = (this.pack.lost ?? 0) + 1; if (!l.length) { this.pack = null; this.packIn = 400; this.closing = false; } } b.fall = 0.01; b.gone = 0; b.v = 0; b.meat = b.kind === 'deer' ? 5 : 1; this.dead.push(b); }
   #move(b, dt, v, to, low) {
     const { land } = this; if (v > 0.1) { if ((b.see = (b.see ?? 0) - dt) < 0) { b.see = 0.15; let turn = 0; for (const t of land.trunks(b.x - Math.sin(b.yaw) * 3, b.z - Math.cos(b.yaw) * 3, v > 3 ? 4.5 : 1.8)) { const a = wrap(Math.atan2(b.x - t.x, b.z - t.z) - b.yaw); if (Math.abs(a) < 1.3) turn -= Math.sign(a || 1) * (1.3 - Math.abs(a)) * 0.9; } b.turn = Math.max(-1.2, Math.min(1.2, turn)); } to += b.turn ?? 0; }
     const off = wrap(to - b.yaw); b.yaw += off * (1 - Math.exp(-dt * (v > 3 ? 4 : 2))); b.bank += ((v > 3 ? -off * 0.25 : 0) - b.bank) * (1 - Math.exp(-dt * 4)); b.v += (v - b.v) * (1 - Math.exp(-dt * (v > b.v ? 2.6 : 2))); b.x -= Math.sin(b.yaw) * b.v * dt; b.z -= Math.cos(b.yaw) * b.v * dt; b.y += (land.h(b.x, b.z) - b.y) * (1 - Math.exp(-dt * 14)); b.low += (low - b.low) * (1 - Math.exp(-dt * (low < b.low ? 5 : 1.6))); b.step += dt * (b.v < 3 ? b.v * 4.2 : 11 + b.v * 0.4);
@@ -54,7 +69,7 @@ export class Beasts {
   #draw(list) {
     const { at, m, b: B, q, e, p, s } = this, n = {}; at.x = Math.round(this.stage.eye.x); at.y = Math.round(this.stage.eye.y); at.z = Math.round(this.stage.eye.z); for (const k in this.sets) n[k] = [0, 0, 0];
     for (const o of list) { const S = this.sets[o.kind], { K } = S, c = n[o.kind]; if (c[0] >= 24) continue; const run = Math.min(1, Math.max(0, (o.v - 2.6) / 3)), t = o.step, g = 0.6, sl = Math.atan2(this.land.h(o.x - Math.sin(o.yaw) * g, o.z - Math.cos(o.yaw) * g) - this.land.h(o.x + Math.sin(o.yaw) * g, o.z + Math.cos(o.yaw) * g), 2 * g), hop = run * Math.max(0, Math.sin(t)) * 0.32;
-      B.compose(p.set(o.x - at.x, o.y - at.y + hop, o.z - at.z), q.setFromEuler(e.set(sl * 0.9 + run * 0.16 * Math.cos(t), o.yaw, o.bank)), s.setScalar(o.size)); S.body.setMatrixAt(c[0]++, B);
+      if (o.fall) B.compose(p.set(o.x - at.x, o.y - at.y + K.wide * o.size * o.fall * 0.9, o.z - at.z), q.setFromEuler(e.set(sl, o.yaw, 1.5 * o.fall)), s.setScalar(o.size)); else B.compose(p.set(o.x - at.x, o.y - at.y + hop, o.z - at.z), q.setFromEuler(e.set(sl * 0.9 + run * 0.16 * Math.cos(t), o.yaw, o.bank)), s.setScalar(o.size)); S.body.setMatrixAt(c[0]++, B);
       const antlers = o.stag && S.heads[1] && c[2] < 8, H = S.heads[+antlers], nod = K.up + (K.down - K.up) * o.low + (o.low > 0.6 ? 0.05 * Math.sin(t * 0.6 + performance.now() / 260 + o.seed * 9) : 0) + run * 0.35; m.compose(p.set(...K.neck), q.setFromEuler(e.set(-nod, 0, 0)), s.setScalar(1)); m.premultiply(B); H.setMatrixAt(antlers ? c[2]++ : c[1]++, m);
       const [w, f, r] = K.legs, amp = Math.min(0.55, o.v * 0.3) * (1 - run) + run * 0.85; for (let i = 0; i < 4; i++) { const front = i < 2, side = i % 2 ? 1 : -1, ph = run ? (front ? 0 : 2.5) + side * 0.25 : front === (side > 0) ? 0 : Math.PI; m.compose(p.set(side * w, K.tall, front ? -f : r), q.setFromEuler(e.set(amp * Math.sin(t + ph), 0, 0)), s.setScalar(1)); m.premultiply(B); S.leg.setMatrixAt((c[0] - 1) * 4 + i, m); } }
     for (const k in this.sets) { const S = this.sets[k], c = n[k]; for (const [M, v] of [[S.body, c[0]], [S.leg, c[0] * 4], [S.heads[0], c[1]], [S.heads[1], c[2]]]) if (M) { M.count = v; M.visible = v > 0; if (v) M.instanceMatrix.needsUpdate = true; } }

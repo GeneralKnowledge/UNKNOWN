@@ -14,7 +14,7 @@ const page = async () => {
       g.shell.hands.want = old; return { z: g.vale.rooms.now ? st.z - g.vale.rooms.now.at.z : null, t, blows, sunk, hp: st.hp }; };
     window.rest = t => { const g = game; g.shell.playing = true; g.shell.hands.resting = true; for (let i = 0; i < t * 30; i++) frame(1 / 30); g.shell.hands.resting = false; };
   });
-  await p.goto(s.url + 'hinterland/'); await p.waitForFunction(() => window.game && document.getElementById('go')?.disabled === false, null, { timeout: 100000 }); return p;
+  await p.goto(s.url + 'hinterland/', { timeout: 100000 }); await p.waitForFunction(() => window.game && document.getElementById('go')?.disabled === false, null, { timeout: 100000 }); return p;
 };
 const runs = [], run = (name, fn) => (!process.argv[2] || new RegExp(process.argv[2]).test(name)) && runs.push([name, fn]);
 run('in at the door on foot, and out again', () => { stop('Secret: the hill'); const g = game, { st } = g, d = den(); g.shell.playing = true; const old = g.shell.hands.want; g.shell.hands.want = () => ({ x: 0, z: -1, jog: false }); let i = 0; for (; i < 900 && !g.cult.here; i++) { st.yaw = Math.atan2(st.x - d.q.x, st.z - d.q.z); st.hp = 1; frame(1 / 30); } const inside = !!g.cult.here; g.shell.hands.want = old; const deep = down(8, 30); const up = down(-5, 60); const e = Math.hypot(st.x - d.x, st.z - d.z); return { ok: inside && deep.z > 7.9 && !g.cult.here && e < 5 && !deep.sunk, secs: i / 30, deep, up, e }; });
