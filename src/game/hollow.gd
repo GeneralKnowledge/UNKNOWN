@@ -57,6 +57,7 @@ func setup(p_stage: Descent, p_rite: Litany) -> void:
 		var p := Procession.new()
 		add_child(p)
 		p.setup(stage.cave, stage.acoustics, rite, stage.observer, q[1])
+		p.open_wall(stage)
 		p.gone.connect(_walked.bind(p, q[0]))
 		lines.append(p)
 	if l.find("cells") >= 0:
