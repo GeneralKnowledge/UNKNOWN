@@ -104,7 +104,10 @@ func remark(last: String) -> void:
 	_wall = Props.new()
 	add_child(_wall)
 	_wall.setup(stage.cave, stage.acoustics)
-	_wall.writing(stage.cave.layout.at("kink") + Vector3.UP * 0.55, _faces_you, REMARKS.get(last, REMARKS[""]), 0.17, Color(0.42, 0.02, 0.012))
+	_wall.writing(stage.cave.layout.at("kink") + Vector3.UP * 0.55, _faces_you, REMARKS.get(last, REMARKS[""]), 0.20, Color(0.42, 0.02, 0.012))
+	# The wall is not flat, and every word of it is wanted.
+	var l := _wall.get_child(-1) as Label3D
+	l.position += l.basis.z.normalized() * 0.22
 
 
 func _write() -> void:
