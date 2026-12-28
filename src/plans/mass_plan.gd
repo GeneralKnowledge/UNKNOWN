@@ -155,6 +155,27 @@ func _grow(at: Vector3) -> void:
 		f.roll = rng.randf() * TAU
 
 
+func place(at: Vector3) -> void:
+	var to := at + Vector3.DOWN * maxf(cave.trace(at, Vector3.DOWN, 20.0) - cfg.body_size * 1.15, 0.0)
+	com = to
+	com_v = Vector3.ZERO
+	spin = Vector3.ZERO
+	for i in N:
+		p[i] = to + _rest[i]
+		v[i] = Vector3.ZERO
+		_air[i] = 0.0
+	_q = p.duplicate()
+	_before = p.duplicate()
+	_speed_log.clear()
+	for l in limbs:
+		l.state = Limb.FOLDED
+		l.tuck = 1.0
+		l.root = p[l.group]
+		l.tip = l.root
+		l.target = l.root
+	nav.invalidate()
+
+
 ## Choose how a limb lies when it is folded away: along the skin from the
 ## shoulder, back on itself at the elbow, back again at the wrist.
 func _plan_fold(l: Limb) -> void:

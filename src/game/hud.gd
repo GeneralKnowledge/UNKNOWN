@@ -123,6 +123,13 @@ func _build_title() -> void:
 	measure.custom_minimum_size.y = 44
 	measure.pressed.connect(func() -> void: begun.emit("measure"))
 	row.add_child(measure)
+	var faces := CheckButton.new()
+	faces.text = "Flashing images, in one room"
+	faces.tooltip_text = "One room ends in quick flashes of faces. Off, it does without them."
+	faces.button_pressed = Arena.shows_faces()
+	faces.custom_minimum_size.y = 44
+	faces.toggled.connect(func(yes: bool) -> void: Arena.show_faces(yes))
+	row.add_child(faces)
 	var thanks := Label.new()
 	thanks.text = "Choir recordings: MuseScore General, S. Christian Collins, Michael Cowgill, Frank Wen"
 	thanks.add_theme_font_size_override("font_size", 10)

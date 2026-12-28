@@ -62,6 +62,15 @@ func _come(i: int) -> void:
 	_idle[b] = _rng.randf_range(2.0, 9.0)
 
 
+## As many as there ought to be, and all of them alive.
+func fill() -> void:
+	for b: BeastPlan in beasts.duplicate():
+		if b.act == BeastPlan.Do.DEAD:
+			_go(b)
+	while beasts.size() < (2 if stage.lite else 3):
+		_come(0)
+
+
 func _go(b: BeastPlan) -> void:
 	stage.ungrow(b)
 	beasts.erase(b)

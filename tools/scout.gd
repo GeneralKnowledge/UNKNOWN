@@ -65,6 +65,7 @@ func _built() -> void:
 		cam.basis = Basis(Vector3.UP, float(f[2])) * Basis(Vector3.RIGHT, float(f[3]))
 		if f[0].begins_with("@"):
 			_look_at(f[0].substr(1), Vector3(o[0], o[1], o[2]))
+		observer.stand_at(cam.position, float(f[2]))
 		observer.torch.transform = cam.transform.translated_local(Vector3(0.18, -0.16, 0))
 		observer.spill.position = cam.position - cam.basis.z
 		observer.spill.visible = observer.torch.visible
@@ -79,14 +80,29 @@ func _built() -> void:
 		for k in (0 if f[0].begins_with("@") else int(float(_args.get("seconds", "0")) * 60.0)):
 			director.tick(1.0 / 60.0)
 			advance(1.0 / 60.0)
+			if _args.has("arena"):
+				hollow.arena.t = float(_args.arena)
+				hollow.arena.on = true
+				hollow.arena._front = observer.feet().z + 1.6
 			hollow.tick(1.0 / 60.0)
 			hollow.heart.along = float(_args.get("heart", "0"))
 			if k % 3 == 0:
 				vermin.tick(0.05, cam.position, -cam.basis.z, observer.torch)
+		if director.feud and _args.has("arena"):
+			for b in director.feud.beasts:
+				print("%v %s %s" % [b.pos, b.visible, BeastPlan.Do.keys()[b.act]])
 		if director.feud:
 			print("feud: bouts %d bites %d blows %d deaths %d, %.0f us" % [director.feud.bouts, director.feud.bites, director.feud.blows, director.feud.deaths, 0])
 		for c in creatures:
 			c.visible = true
+		if _args.has("face"):
+			hollow.arena._held = 0.0
+			for k in 60:
+				hollow.arena._next = 0.0
+				hollow.arena.last_gap = 1.0
+				hollow.arena._show(0.01)
+				if hollow.arena._held > 0.0:
+					break
 		var frames := int(_args.get("wait", "6"))
 		var began := 0
 		for k in frames:

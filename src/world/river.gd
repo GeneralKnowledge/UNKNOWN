@@ -49,7 +49,7 @@ static func middle(z: float) -> Vector3:
 
 
 static func near(p: Vector3) -> bool:
-	return p.x < -19.0 and p.x > -34.0 and p.z < TOP + 2.0 and p.z > -116.0 and p.y < 5.0
+	return p.x < (-19.0 if p.z > -103.0 else -25.0) and p.x > -34.0 and p.z < TOP + 2.0 and p.z > -116.0 and p.y < 5.0
 
 
 func tick(dt: float) -> void:
