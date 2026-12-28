@@ -33,7 +33,7 @@ export class Wayfarers {
   // What somebody on the road makes of the traveller: their side's opinion, and whether they are wanted there.
   opinion(f) { const { world, trade } = this, w = (world.s.you[f] ?? 0) + (bearing.of?.sway(DEF[f]) ?? 0) - (f === 'gang' ? 0 : Math.min(1.2, (trade?.heat(f) ?? 0) * 0.3)); return Math.max(-1, Math.min(1, w)); }
   sideOf(id) { return this.trade.s.nodes[id]?.side; }
-  name1(id) { const { trade } = this; return id === 'you' ? 'you' : trade.node[id]?.name ?? trade.set.sides[id]?.name ?? trade.gang(id)?.name ?? 'somebody'; }
+  name1(id) { const { trade } = this; return id === 'you' ? 'you' : trade.node[id]?.name ?? trade.set.sides[id]?.name ?? trade.s.names?.[id] ?? trade.gang(id)?.name ?? 'somebody'; }
 
   // ---- bodies
   #body(party, m) { let b = this.bodies.get(m.i); if (!b) { const gang = !!party.gang; b = { p: { id: m.i, name: m.n, folk: gang ? 'gang' : party.side, job: m.tier ? 'guard' : 'merchant', home: null, bold: 0.9, born: -22 - 24 * hash(m.i, 1, 972), grudge: {}, parents: [], away: party.id, dye: party.feud ? 11 : gang ? [8, 10, 11, 9][m.i % 4] : undefined }, m }; this.bodies.set(m.i, b); this.world.s.people[m.i] = b.p; } b.party = party; b.p.health = Math.max(0, m.hp / TIERS[m.tier].hp); return b; }
