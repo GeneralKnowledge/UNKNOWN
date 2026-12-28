@@ -369,7 +369,9 @@ func _process(dt: float) -> void:
 
 func _check_caught(dt: float) -> void:
 	var near := INF
-	for c in creatures if not hollow.busy() else ([] as Array[Creature]):
+	# This close to the doors they have not come for you.
+	var spared := hollow.busy() or not deep and observer.camera.position.distance_to(sanctum.threshold()) < 24.0
+	for c in creatures if not spared else ([] as Array[Creature]):
 		if c.visible and director.takes(c):
 			near = minf(near, c.distance_to(observer.camera.position))
 	_grip = clampf(_grip + (dt * 1.1 if near < 0.55 and not finale else -dt * 0.5), 0.0, 1.0)
