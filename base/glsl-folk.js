@@ -95,6 +95,21 @@ attribute vec4 aSkin; // bone, stuff, across, along
 attribute vec4 aAt,aHow,aDo,aWho; // where, how tall | heading, where in the step, how fast 0..1.6, stoop | working, sitting, what is carried, seed | people, tone, hood, turn of the head
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
 void rot(inout vec3 p,inout vec3 n,vec2 at,float a){float c=cos(a),s=sin(a);p.yz-=at;p.yz=vec2(c*p.y-s*p.z,s*p.y+c*p.z);p.yz+=at;n.yz=vec2(c*n.y-s*n.z,s*n.y+c*n.z);} // above 0 swings what hangs forward
+#ifdef MOVES
+uniform highp sampler2D tPose;attribute vec3 aTwo; // the parts that carry this point, and how much the second does
+void part(float b,int row,vec3 p,vec3 n,out vec3 P,out vec3 N){int c=int(b+.5)*2;vec4 q=texelFetch(tPose,ivec2(c,row),0);P=p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p)+texelFetch(tPose,ivec2(c+1,row),0).xyz;N=n+2.*cross(q.xyz,cross(q.xyz,n)+q.w*n);}
+bool pose(out vec3 P,out vec3 N){
+  float b=aSkin.x,wear=floor((aDo.z+1.)/16.),g=aDo.z-wear*16.;if(b>9.5&&b<19.5&&abs(b-10.-g)>.5)return false;if(b>19.5&&mod(floor(wear/exp2(b-20.)),2.)<.5)return false;
+  vec3 p=position,n=normal,q,m;if(b>8.5&&b<9.5&&abs(aWho.z-1.)>.5&&aSkin.y>4.5&&aSkin.y<5.5)p=mix(p,vec3(0.,1.62,.01),.12);
+  #ifdef TABLE
+  int row=int(aHow.y+.5);
+  #else
+  int row=gl_InstanceID;
+  #endif
+  part(aTwo.x,row,p,n,q,m);if(aTwo.z>0.){vec3 q2,m2;part(aTwo.y,row,p,n,q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
+  vL=p;q*=aAt.w;float y=aHow.x,cy=cos(y),sy=sin(y);P=vec3(cy*q.x+sy*q.z,q.y,-sy*q.x+cy*q.z)+aAt.xyz+uFrom;N=vec3(cy*m.x+sy*m.z,m.y,-sy*m.x+cy*m.z);return true;
+}
+#else
 bool pose(out vec3 P,out vec3 N){
   vec3 p=position,n=normal;float b=aSkin.x,w=aHow.z,ph=aHow.y,W=min(aDo.x,1.),D=max(0.,aDo.x-1.),S=aDo.y,wear=floor((aDo.z+1.)/16.),g=aDo.z-wear*16.; // D: down on the ground
   if(b>9.5&&b<19.5&&abs(b-10.-g)>.5)return false;if(b>19.5){float bit=b-20.;if(mod(floor(wear/exp2(bit)),2.)<.5)return false;b=bit>.5&&bit<1.5?0.:9.;}W*=1.-D;
@@ -110,7 +125,9 @@ bool pose(out vec3 P,out vec3 N){
     float le=aHow.w+.05*w+.10*max(0.,w-1.)+W*mix(.62,.12,up)+.18*S;rot(p,n,vec2(.92,0.),-le);
   }
   p.y+=.022*w*abs(cos(ph))-.02*w-.50*S;if(D>0.){float a=1.45*D,c=cos(a),s=sin(a);p.yz=vec2(c*p.y-s*p.z,s*p.y+c*p.z);p.y+=.12*D;n.yz=vec2(c*n.y-s*n.z,s*n.y+c*n.z);}p*=aAt.w;float q=aHow.x,cy=cos(q),sy=sin(q);P=vec3(cy*p.x+sy*p.z,p.y,-sy*p.x+cy*p.z)+aAt.xyz+uFrom;N=vec3(cy*n.x+sy*n.z,n.y,-sy*n.x+cy*n.z);vL=p;return true;
-}`;
+}
+#endif
+`;
 export const crowdV = POSE + /* glsl */`
 void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}vP=P;vN=N;vF=vec4(aSkin.zw,aWho.y,aDo.w);vM=vec4(aSkin.y,aWho.x,aWho.z,0.);gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
 export const crowdF = /* glsl */`
