@@ -1,11 +1,16 @@
 // The brooks, laid a square at a time as one comes near: a line is walked along the bottom of each little valley and water put in it.
 import { Water } from 'base/water.js';
 import { smooth } from 'base/random.js';
-import { bed, brook } from './shire.js';
+import { bed, brook, mere, meresNear } from './shire.js';
 
 const TILE = 160, STEP = 8, REACH = 300;
 export class Brooks {
-  constructor(stage) { this.stage = stage; this.water = new Water(stage); this.water.trees.value.set(0.62, 0); this.tiles = new Map(); this.key = null; this.queue = []; this.loud = []; }
+  constructor(stage) { this.stage = stage; this.water = new Water(stage); this.water.trees.value.set(0.62, 0); this.tiles = new Map(); this.key = null; this.queue = []; this.loud = []; this.meres = new Map(); }
+  // The meres are seen from further off than a brook is, so they come and go by themselves, each as wide as its own shore in every direction.
+  #still() {
+    const { eye } = this.stage, near = meresNear(eye.x, eye.z, 1500 + 3 * Math.min(1500, Math.max(0, eye.y - 100))), keep = new Set(near.map(m => m.id)); for (const [k, e] of this.meres) if (!keep.has(k)) { this.stage.take(e); e.object.geometry.dispose(); this.meres.delete(k); }
+    for (const m of near) if (!this.meres.has(m.id)) { this.meres.set(m.id, this.water.disc(m.x, m.y - 0.02, m.z, a => { const c = Math.cos(a), s = Math.sin(a); let q = m.r * 0.5; while (q < m.r * 2.4 && mere(m.x + c * q, m.z + s * q).e < m.r + 7) q += 2; return q; }, undefined, 14)); return; }
+  }
   // The lines where `bed` crosses nothing inside one square, each from high to low.
   #lines(X, Z) {
     const n = TILE / STEP, V = [], cut = new Map(), link = new Map(); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) V.push(bed(X + i * STEP, Z + j * STEP));
@@ -21,6 +26,7 @@ export class Brooks {
     } return on;
   }
   tend(all) {
+    this.#still();
     const { eye } = this.stage, ci = Math.floor(eye.x / TILE), cj = Math.floor(eye.z / TILE), key = ci + ',' + cj; if (key !== this.key) { this.key = key; const n = Math.ceil(REACH / TILE); for (const [k, t] of this.tiles) if (Math.abs(t.i - ci) > n || Math.abs(t.j - cj) > n) { for (const e of t.on) { this.stage.take(e); e.object.geometry.dispose(); } this.tiles.delete(k); } this.queue = []; for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) if (!this.tiles.has(i + ',' + j)) this.queue.push([Math.hypot(i - ci, j - cj), i, j]); this.queue.sort((a, b) => b[0] - a[0]); this.loud = this.loud.filter(q => Math.hypot(q[0] - eye.x, q[1] - eye.z) < REACH * 1.6); }
     for (let k = all ? 1e9 : 1; k > 0 && this.queue.length; k--) { const [, i, j] = this.queue.pop(); this.tiles.set(i + ',' + j, { i, j, on: this.#lay(i, j) }); }
   }

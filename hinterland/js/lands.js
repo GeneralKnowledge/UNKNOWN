@@ -41,5 +41,6 @@ export const most = (x, z) => { const w = shares(x, z); let b = 0; for (let i = 
 
 where.at = AT; where.more = { verdure: { end: LAKE.z - 120, open: [1250, 2050] } };
 where.fits = (game, x, z, r) => { const g = NAMES.indexOf(game), ok = (a, b) => shares(a, b)[g] > 0.97; return ok(x, z) && (!r || ok(x + r, z) && ok(x - r, z) && ok(x, z + r) && ok(x, z - r)); };
+where.taken = (x, z, r) => CITIES.some(c => Math.hypot(x - c.x, z - c.z) < c.wide + r + 30) || Math.hypot(x - RING.x, z - RING.z) < RING.wide + r; // no lake there
 // 1 well inside a land, 0 before its border begins. A border is 330 m either way, and at that distance the wide one still holds back a fifth.
 where.inner = (game, x, z) => { const g = NAMES.indexOf(game); if (shares(x, z)[g] < 0.9999) return 0; return smooth(0.80, 0.93, reach(x, z)[g]); };

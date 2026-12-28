@@ -55,7 +55,7 @@ const WORK = { farmer: ['shovel-dig', 'farm-harvest', 'farm-plantseed', 'farm-wa
 // p: someone as the crowd is told of them; v: how fast they go; t: the time. Returns [clip, how fast it runs, how far the steps stretch, how upright the spear].
 export function habit(p, v, t) {
   const g = p.gear ?? -1, id = p.id, tall = p.tall ?? 1, bad = (p.p?.health ?? 1) < 0.5; if (p.down) return [of(id, 1, ['death-a', 'death-b', 'death-c', 'death-d']), 1, 1, 0];
-  if (v > 0.25) {
+  if (v > 0.25 && !p.rides) { // rides: carried along by something, so it is not their legs that move them
     const s = v / tall; if (s > 2.3) { const c = g === SPEAR ? 'polearm-run' : s > 3.4 ? 'sprint' : 'jog', k = s / CLIPS[c][3], q = Math.min(1.4, Math.sqrt(k)); return [c, k / q, q, 0]; }
     const c = g === BASKET ? 'walk-carry' : bad ? 'walk-injured' : p.act === 'march' ? 'walk-formal' : of(id, 2, ['walk', 'walk-relaxed', 'walk-relaxed', 'walk-female', 'walk']), k = s / CLIPS[c][3], q = Math.max(0.8, Math.min(1.5, Math.sqrt(k))); return [c, k / q, q, 1];
   }
