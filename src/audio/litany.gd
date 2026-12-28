@@ -63,6 +63,12 @@ func climb() -> void:
 		_end.play()
 
 
+## All of it at once.
+func hush() -> void:
+	over = true
+	_end.stop()
+
+
 ## Whoever was in the line is not in it any more.
 func relent() -> void:
 	ending = -1.0

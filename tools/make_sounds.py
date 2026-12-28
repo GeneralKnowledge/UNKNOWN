@@ -321,6 +321,43 @@ def scream(i):
     return np.tanh(x / np.std(x) * 1.3)
 
 
+def beast(s, curve, rough, tract, shape):
+    """One animal: a long throat, folds that beat rather than sing. Nobody's voice."""
+    n = int(SR * s)
+    p = np.arange(n) / n
+    f0 = curve(p) * (1 + 0.05 * np.cumsum(noise(n)) / np.sqrt(n))
+    phase = np.cumsum(f0) / SR
+    pulse = np.exp(-(phase % 1.0) * 9) - 0.11
+    rattle = 0.5 + 0.5 * np.sin(2 * np.pi * np.cumsum(f0 * 0.31 + 11 * p) / SR + u(0, 6))
+    src = pulse * (1 - rough * 0.8 * rattle) + noise(n) * 0.05 * (0.3 + rattle * rough)
+    y = resonate(src, [(210 * tract, 4, 1), (540 * tract, 5, 0.9), (980 * tract, 6, 0.6), (1750 * tract, 6, 0.35), (2900 * tract, 5, 0.15)])
+    y = np.tanh(y / np.std(y) * 1.4)
+    return y * shape(p)
+
+
+def growl(_):
+    a, b = u(38, 62), u(34, 58)
+    return beast(u(1.1, 2.2), lambda p: a + (b - a) * p + 6 * np.sin(p * 5), 1.0, u(0.85, 1.15), lambda p: np.sin(np.pi * p ** 0.7) ** 0.8)
+
+
+def snarl(_):
+    a = u(95, 150)
+    return beast(u(0.4, 0.8), lambda p: a * (1.25 - 0.6 * p), 0.8, u(1.0, 1.35), lambda p: np.minimum(p * 14, 1) * (1 - p) ** 0.8)
+
+
+def roar(_):
+    a = u(62, 88)
+    return beast(u(1.7, 2.7), lambda p: a * (0.75 + 0.9 * np.sin(np.pi * np.minimum(p * 1.25, 1)) ** 0.8), 0.7, u(0.8, 1.0), lambda p: np.minimum(p * 7, 1) * (1 - p) ** 0.55)
+
+
+def bite(_):
+    x = np.zeros(int(SR * 0.5))
+    add(x, crack(0) * 0.8, 0.02)
+    add(x, squelch(0) * 0.9, 0.0)
+    add(x, ring([1900, 2700, 3900], [60, 80, 90], [1, 0.7, 0.4], 0.08), 0.0)
+    return x
+
+
 def breath(inward, _):
     s = u(1.2, 1.9) if inward else u(1.5, 2.6)
     t = t_of(s)
@@ -459,6 +496,9 @@ def loops():
     yield "moan", x + w * 0.35 * slow(s, (2, 3))
     yield "hollow", shaped_noise(s, lambda f: np.exp(-((f - 41) / 5) ** 2) + 0.6 * np.exp(-((f - 61.5) / 4) ** 2) + 0.12 * np.exp(-((f - 97) / 6) ** 2)) * slow(s, (1, 2), 0.35)
     yield "lap", (bub_loop(s, 260, 160, 1100) * 0.6 + shaped_noise(s, lambda f: f ** -0.6 * (f > 150) / (1 + (f / 1800) ** 2)) * 0.12) * slow(s, (3, 4, 5, 7), 0.2)
+    # Fat burning: a low draught, and what bursts in it.
+    pops = scatter(s, 260, lambda _: band(rng.normal(size=int(SR * 0.012)) * np.exp(-np.linspace(0, 9, int(SR * 0.012))), 700, 9000))
+    yield "fire", shaped_noise(s, lambda f: (f > 50) * f ** -0.75 / (1 + (f / 900) ** 2)) * slow(s, (3, 5, 11, 17), 0.35) + pops * 2.2
     s = 8.0
     yield "rustle", scatter(s, 1500, claw) + scatter(s, 300, scrape) * 0.4
     yield "drag", drag_loop(s)
@@ -504,9 +544,10 @@ SHOTS = {
     "squelch": (7, squelch), "thud": (5, thud), "crack": (6, crack), "creak": (6, creak), "splash": (4, splash), "heart": (3, heart),
     "voice": (8, voice), "scream": (3, scream),
     "inhale": (4, lambda i: breath(True, i)), "exhale": (4, lambda i: breath(False, i)),
+    "growl": (5, growl), "snarl": (5, snarl), "roar": (4, roar), "bite": (4, bite),
     "drip": (9, drip), "pebbles": (5, pebbles), "rock": (5, rock_crack), "spark": (5, spark),
 }
-FAR = {"thud": 3.2, "voice": 3.0, "scream": 3.4, "rock": 3.2, "crack": 2.0, "drip": 1.8}
+FAR = {"thud": 3.2, "voice": 3.0, "scream": 3.4, "roar": 3.4, "growl": 2.4, "rock": 3.2, "crack": 2.0, "drip": 1.8}
 
 if __name__ == "__main__":
     want = set(sys.argv[1:])

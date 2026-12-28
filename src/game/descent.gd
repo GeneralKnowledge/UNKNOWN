@@ -34,7 +34,7 @@ var hud := Hud.new()
 var chant := Chant.new()
 var sanctum := Sanctum.new()
 var rite := Litany.new()        ## the other singing
-var queue := Procession.new()
+var hollow := Hollow.new()    ## the ways it can go
 var census := Census.new()
 var director: Director
 var props := Props.new()
@@ -49,6 +49,7 @@ var _safe := "camp"
 var _silence := 0.0
 var _ending := false
 var _warmth := 0.0
+var _odd_last := false        ## the first beginning is always the real one, and never two wrong ones together
 var _start := "camp"
 var _offered := ""
 var _rehearsal: Rehearsal     ## only where drawing something new is slow
@@ -80,14 +81,13 @@ func _ready() -> void:
 	sanctum.setup(cave, acoustics, chant)
 	add_child(rite)
 	rite.setup(acoustics, chant)
-	add_child(queue)
-	queue.setup(cave, acoustics, rite, observer)
-	queue.gone.connect(_walked_in)
 	observer.barrier = _blocks
 	add_child(props)
 	props.sight = sight
 	props.setup(cave, acoustics)
 	_furnish()
+	add_child(hollow)
+	hollow.setup(self, rite)
 	director = Ecology.new() if deep else Director.new()
 	add_child(director)
 	director.setup(self)
@@ -220,7 +220,7 @@ func _begin() -> void:
 
 ## Rock is not the only thing in the way.
 func _blocks(p: Vector3) -> bool:
-	return sanctum.blocks(p) or over_a_drop(p, 0.0)
+	return sanctum.blocks(p) or hollow.blocks(p) or over_a_drop(p, 0.0)
 
 
 ## Would somebody at p be stepping off an edge?
@@ -325,13 +325,14 @@ func _physics_process(dt: float) -> void:
 		director.enter_room(_room)
 		if _room in ["camp", "cathedral", "station", "nest", "maw"] or trip and Expedition.STATIONS.has(_room):
 			_safe = _room
-	observer.fear = director.dread
+	hollow.tick(dt)
+	if not hollow.grasp.holds() and not hollow.moving:
+		observer.fear = maxf(director.dread, clampf(hollow.heart.along * 1.2 - 0.2, 0.0, 1.0) if hollow.heart.awake else 0.0)
 	ambience.dread = maxf(director.dread, chant.nearness * 0.6)
 	_mix(dt)
-	queue.tick(dt)
 	hud.feel(maxf(director.dread * 0.6, _grip))
-	if queue.dark > 0.0 or hud.dimmed > 0.0:
-		hud.dim(smoothstep(0.35, 1.0, queue.dark))
+	if hollow.dark > 0.0 or hud.dimmed > 0.0:
+		hud.dim(hollow.dark)
 	_check_caught(dt)
 	_check_paper(eye)
 	_finish(dt, eye)
@@ -341,7 +342,7 @@ func _physics_process(dt: float) -> void:
 ## stops there is almost nothing: water, somewhere, and you.
 func _mix(dt: float) -> void:
 	var back := 3.0 * smoothstep(0.05, 0.3, chant.nearness) + 4.0 * smoothstep(0.55, 0.9, chant.nearness)
-	if queue.inside:
+	if hollow.in_line():
 		back = 6.0 + 6.0 * rite.along
 	if rite.over:
 		back = 40.0
@@ -360,11 +361,17 @@ func _process(dt: float) -> void:
 
 func _check_caught(dt: float) -> void:
 	var near := INF
-	for c in creatures if not queue.inside else ([] as Array[Creature]):
+	for c in creatures if not hollow.busy() else ([] as Array[Creature]):
 		if c.visible and director.takes(c):
 			near = minf(near, c.distance_to(observer.camera.position))
 	_grip = clampf(_grip + (dt * 1.1 if near < 0.55 and not finale else -dt * 0.5), 0.0, 1.0)
 	if _grip < 1.0 or _ending:
+		return
+	if not deep:
+		# It does not want to hurt you. It wants to show you something.
+		_grip = 0.0
+		director.calm()
+		hollow.grasp.take(observer.feet() + observer.camera.global_basis.z * 1.2)
 		return
 	# Taken, and made again.
 	_grip = 0.0
@@ -392,6 +399,8 @@ func _check_paper(eye: Vector3) -> void:
 	var o := trip.offer(eye) if trip else []
 	if not o.is_empty():
 		text = ("Use  " if touch else "E  ") + o[0]
+	elif hollow.offer(eye):
+		text = ("Use  " if touch else "E  ") + "lie down"
 	elif _papers.any(func(p: Array) -> bool: return p[0].distance_to(eye) < 2.3):
 		text = ("Use  " if touch else "E  ") + "read"
 	elif trip:
@@ -416,6 +425,9 @@ func use() -> void:
 	var o := trip.offer(observer.camera.global_position) if trip else []
 	if not o.is_empty():
 		o[1].call()
+		return
+	if hollow.offer(observer.camera.global_position):
+		hollow.lie_down()
 		return
 	for p: Array in _papers:
 		if p[0].distance_to(observer.camera.global_position) < 2.3:
@@ -457,47 +469,92 @@ func _finish(dt: float, eye: Vector3) -> void:
 	if _silence < 11.0:
 		return
 	if observer.is_crouched() and eye.z < sanctum.threshold().z - 12.0:
-		_end("It gets you right the first time.", Color(1.0, 0.86, 0.6), 7.0)
+		_end("kneel", Color(1.0, 0.86, 0.6), 7.0)
 	elif eye.z > sanctum.threshold().z - 5.0:
-		_end("At the top of the rope, somebody with your face is already climbing out.", Color.BLACK, 5.0)
+		_end("leave", Color.BLACK, 5.0)
 
 
-## The end of the queue. It is quite dark, and then the singing stops.
-func _walked_in() -> void:
+func _end(key: String, colour: Color, time: float) -> void:
+	finish(key, colour, time)
+
+
+## One of the ways it can end. Then it is remembered, and begins again.
+## passed: whoever was behind you can be heard to go on.
+func finish(key: String, colour: Color, time: float, passed := false) -> void:
 	if _ending:
 		return
 	_ending = true
 	observer.held = true
 	hud.hint("")
-	hud.darken(1.0, 0.0)
-	await get_tree().create_timer(5.0).timeout
-	# Whoever was behind you.
-	for k in 5:
-		if not is_inside_tree():
-			return
-		acoustics.play("boot", observer.camera.position + Vector3(0, -1.6, 4.5 - k), -14.0, 0.75)
-		await get_tree().create_timer(Litany.BEAT).timeout
-	await get_tree().create_timer(2.5).timeout
-	hud.say("Somebody steps into the place where you were standing.", 9.0)
-	await get_tree().create_timer(10.0).timeout
-	if deep:
-		Expedition.forget()
-	get_tree().reload_current_scene()
-
-
-func _end(words: String, colour: Color, time: float) -> void:
-	_ending = true
-	observer.held = true
 	hud.darken(1.0, time, colour)
 	await get_tree().create_timer(time + 0.5).timeout
+	if not is_inside_tree():
+		return
 	if colour != Color.BLACK:
 		hud.veil.color = colour
 		create_tween().tween_property(hud.veil, "color", Color.BLACK, 3.0)
-	hud.say(words, 9.0)
-	await get_tree().create_timer(10.0).timeout
+		await get_tree().create_timer(2.0).timeout
+	elif passed:
+		await get_tree().create_timer(4.0).timeout
+		for k in 5:
+			if not is_inside_tree():
+				return
+			acoustics.play("boot", observer.camera.position + Vector3(0, -1.6, 4.5 - k), -14.0, 0.75)
+			await get_tree().create_timer(Litany.BEAT).timeout
+	else:
+		await get_tree().create_timer(1.5).timeout
+	if not is_inside_tree():
+		return
+	var fresh := Endings.reach(key)
+	hud.say(Endings.ALL[key], 8.0)
+	await get_tree().create_timer(2.5).timeout
+	if not is_inside_tree():
+		return
+	hud.hint(Endings.tally() + ("" if fresh else ", and you have been here before"))
+	await get_tree().create_timer(6.5).timeout
+	if not is_inside_tree():
+		return
+	hud.hint("")
 	if deep:
 		Expedition.forget()
-	get_tree().reload_current_scene()
+		get_tree().reload_current_scene()
+	else:
+		_wake()
+
+
+## At the camp. As far as you can tell.
+func _wake() -> void:
+	var odd := not _odd_last and hollow.rng.randf() < (0.7 if hollow.round_number == 0 else 0.35)
+	_odd_last = odd
+	hollow.begin_again(odd)
+	director.start_over()
+	_silence = 0.0
+	_warmth = 0.0
+	_grip = 0.0
+	finale = false
+	_room = _start
+	_safe = _start
+	observer.stand_at(cave.layout.at(_start) + Vector3(-0.6, 0.0, 2.8), 0.15)
+	observer.sunk = 1.25
+	create_tween().tween_property(observer, "sunk", 0.0, 3.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).set_delay(2.0)
+	hud.darken(0.0, 5.0)
+	hud.say(AGAIN[(hollow.round_number - 1) % AGAIN.size()], 6.0)
+	await get_tree().create_timer(4.0).timeout
+	if is_inside_tree():
+		observer.held = false
+		_ending = false
+
+
+## You have been put down in another part of it.
+func arrived(place: String) -> void:
+	_grip = 0.0
+	director.calm()
+	_room = place
+
+
+## The room you are in, or were last in.
+func where() -> String:
+	return _room
 
 
 # --- Hands ---------------------------------------------------------------------------------

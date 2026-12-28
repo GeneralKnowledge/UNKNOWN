@@ -12,6 +12,7 @@ var cave: CaveField
 var environment := Environment.new()
 var _motes := MultiMeshInstance3D.new()
 var _water: ShaderMaterial
+var rivers: Array[ShaderMaterial] = []   ## other water that rings can cross
 var _rings: PackedVector4Array = []
 var _ring := 0
 var _atlas: ShaderMaterial
@@ -256,6 +257,8 @@ func follow(torch: SpotLight3D, dt: float) -> void:
 		for r in _rings:
 			now.append(Vector4(r.x, r.y, Time.get_ticks_msec() / 1000.0 - (_clock - r.z), r.w))
 		_water.set_shader_parameter("rings", now)
+		for r in rivers:
+			r.set_shader_parameter("rings", now)
 	RenderingServer.global_shader_parameter_set("torch_at", torch.global_position)
 	RenderingServer.global_shader_parameter_set("torch_to", -torch.global_basis.z)
 	RenderingServer.global_shader_parameter_set("torch_power", torch.light_energy * (0.18 if torch.shadow_enabled else 0.18 / Quality.UNSHADOWED) if torch.visible else 0.0)

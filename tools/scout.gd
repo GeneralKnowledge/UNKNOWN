@@ -73,7 +73,8 @@ func _built() -> void:
 		for k in (0 if f[0].begins_with("@") else int(float(_args.get("seconds", "0")) * 60.0)):
 			director.tick(1.0 / 60.0)
 			advance(1.0 / 60.0)
-			queue.tick(1.0 / 60.0, 200.0 + k / 60.0)
+			hollow.tick(1.0 / 60.0)
+			hollow.heart.along = float(_args.get("heart", "0"))
 			if k % 3 == 0:
 				vermin.tick(0.05, cam.position, -cam.basis.z, observer.torch)
 		var frames := int(_args.get("wait", "6"))

@@ -4,14 +4,23 @@ extends Descent
 ##   godot --headless --fixed-fps 60 --path . res://tools/walk.tscn -- end=kneel
 ## deep=1 plays the long way: every station, a rope, two climbs. from=<room>
 ## starts part of the way through it.
-## end=kneel|leave|queue, notorch=1, run=1, seconds=<give up after>.
+## end=kneel|leave, or one of TURNS below, notorch=1, run=1, seconds=<give up after>.
 ## still=<seconds> stops walking then, until something comes. With out=/tmp/x
 ## and a renderer it also saves a picture every `every` seconds.
 
 ## The long way. "!" is a drop to be climbed, from the end it is reached at.
 const LONG_WAY := ["mouth", "names", "bellows", "ribs", "balcony", "ribs", "names", "office", "crystal", "office", "brink", "!brink", "wade", "sump", "old camp",
 		"sump", "drain", "!drain", "pasture", "diggings", "lair", "chasm", "fossil", "roost", "fossil", "chasm", "lair", "cathedral", "nest", "maw"]
-const BLUE := ["kink", "cathedral", "shaft", "gut", "vigil"]
+## The other ends, and how to come by them: from which place, and what way on.
+const TURNS := {
+	"queue": ["", ["kink", "cathedral", "shaft", "gut", "vigil"]],
+	"heart": ["", ["kink", "cathedral", "gut", "ford"]],
+	"fire": ["pyre", []],
+	"ledge": ["loft", []],
+	"company": ["", []],
+	"tent": ["", ["kink"]],
+	"hand": ["", ["kink", "cathedral"]],
+}
 const WAY := ["kink", "cathedral", "station", "nest", "maw"]
 
 var _args := {}
@@ -40,7 +49,8 @@ func _built() -> void:
 			_args[a.get_slice("=", 0)] = a.substr(a.find("=") + 1)
 	seed(int(_args.get("seed", "1")))
 	process_priority = 100    # after everything that sets a volume
-	queue.own_time = true
+	for p in hollow.lines:
+		p.own_time = true
 	_begin.call_deferred()
 
 
@@ -51,19 +61,46 @@ func _begin() -> void:
 	var from := cave.layout.at("camp")
 	if deep:
 		from = _plan_long_way()
-	for r: String in (BLUE if _args.get("end") == "queue" else WAY) if not deep else []:
+	for r: String in (TURNS[_args.end][1] if TURNS.has(_args.get("end")) else WAY) if not deep else []:
 		_leg(from, cave.layout.at(r))
 		from = cave.layout.at(r)
-	if _args.get("end") == "queue":
-		_path.append(queue.at(queue.gate + 3.0))
-		queue.joined.connect(func() -> void: note("in the line, %.0f m to go" % (queue.edge - queue.nearest(observer.camera.global_position))))
-		queue.released.connect(func() -> void: note("out of the line"))
-		queue.gone.connect(func() -> void:
-			note("THE END: into the dark")
-			get_tree().quit())
+	if TURNS.has(_args.get("end")):
+		_take_a_turn()
 		return
 	_path.append(sanctum.threshold())
 	_path.append(sanctum.threshold() + Vector3(0, 0, -24))
+
+
+func _take_a_turn() -> void:
+	for p in hollow.lines:
+		p.joined.connect(func() -> void: note("in the line, %.0f m to go" % (p.edge - p.nearest(observer.camera.global_position))))
+		p.released.connect(func() -> void: note("out of the line"))
+	hollow.river.swept.connect(func() -> void: note("under the rock"))
+	hollow.grasp.let_go.connect(func() -> void: note("let go"))
+	match _args.end:
+		"queue": _path.append(hollow.lines[0].at(hollow.lines[0].gate + 3.0))
+		"heart":
+			for z in range(-70, -112, -6):
+				_path.append(River.middle(z))
+		"tent":
+			hollow.begin_again(true)
+			_path = PackedVector3Array([cave.layout.at("kink")])
+			_path.append(hollow._sleeper + Vector3(0, 1.6, 0.6))
+			_do[_path.size() - 1] = use
+		"company": _path.append(cave.layout.at("camp"))
+		"hand": _path.append(cave.layout.at("cathedral") + Vector3(float(_args.get("x", "4")), 0, float(_args.get("z", "3"))))
+	var from: String = TURNS[_args.end][0]
+	if from != "":
+		await hollow.move(from, 0.5)
+		note("put down in " + from)
+		var line := hollow.lines[1 if from == "loft" else 2]
+		_path.append(line.at(line.gate + 3.0))
+
+
+func arrived(place: String) -> void:
+	super(place)
+	note("woke in " + place)
+	_path.resize(_step)
 
 
 func _plan_long_way() -> Vector3:
@@ -221,6 +258,8 @@ func _walk_on(dt: float, eye: Vector3) -> void:
 	observer.stick = Vector2.ZERO
 	if not playing or _ending:
 		return
+	if _args.get("end") == "company":
+		observer.yaw += dt * 0.3
 	# Stand there and see what happens.
 	if _args.has("still") and _deaths == 0 and _t > float(_args.still):
 		return
@@ -287,9 +326,9 @@ func _next() -> void:
 	_stuck = 0.0
 
 
-func _end(words: String, colour: Color, _time: float) -> void:
+func finish(key: String, _colour: Color, _time: float, _passed := false) -> void:
 	if _ending:
 		return
 	_ending = true
-	note("THE END: " + words)
+	note("THE END: " + Endings.ALL[key])
 	get_tree().quit()
