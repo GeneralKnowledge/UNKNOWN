@@ -5,13 +5,13 @@ procedural creature engine underneath it. No creature is animated by hand. Each
 is a body plan and a set of numbers; how it moves comes out of contacts,
 weight, reach and joint limits.
 
-**The Hollow** is the game: you come down a rope into a cave where a survey
-team was, hear singing, and walk towards it. About three minutes if you go
-straight there. Two endings. **The long way** (*The whole cave* on the title) wraps a
+**The Hollow** is the game: a small cave with many ways through it and ten
+endings. Each one builds to its end and puts you back at the camp. Sometimes it
+is not quite the camp, and that is for you to notice. Nothing is operated or
+carried: you walk, look, and walk into things. **The long way** (*The whole cave* on the title) wraps a
 larger cave around it: 18 more chambers, drops that need a rope, a flooded way,
 two lost expeditions, and a survey book that fills in as you take stations at
-the striped poles. It is saved as you go. *The Hollow* is the original
-descent. **The creature lab** is where the creatures can be
+the striped poles. It is saved as you go. **The creature lab** is where the creatures can be
 watched, taken apart and grown; it opens from the title screen, or
 in a browser from `index.html?go=lab`.
 
@@ -19,7 +19,9 @@ Rules everything here follows:
 
 - The player hears a creature before seeing it. Its sounds come from what its
   body is really doing, never from a loop of monster noise.
-- Every body is built from human anatomy at human size, in the wrong number.
+- What the cave makes is built from human anatomy at human size, in the wrong
+  number. What it fights has nothing human in it.
+- In The Hollow nothing hunts you and nothing jumps out.
 - A limb moves for a reason, is timed to arrive when it is needed, and is
   otherwise still.
 - The singing is the map. It gets louder and fuller the nearer you are.
@@ -36,7 +38,7 @@ starts. The sounds are in `assets/audio`, written by the two scripts in
 SciPy, and ffmpeg).
 
 In the game: `WASD` and mouse, `Shift` to run (loud), `Z` or `Ctrl` to crouch
-(quiet), `F` torch, `G` flare, `E` to use or read, `B` or `Tab` for the survey book. On a phone: left thumb walks, right
+(quiet), `F` torch. The long way adds `G` flare, `E` to use or read, `B` or `Tab` for the survey book. On a phone: left thumb walks, right
 thumb looks, and there are buttons for the rest.
 
 In the lab:
@@ -113,6 +115,14 @@ what it can, which may not be what the mind asked for.
 |---|---|
 | `src/game/descent.gd` | The game: what was left behind, being caught, the end |
 | `src/game/director.gd` | Decides what is near you, never what it does there. The creatures are on their way to the singing too; noise and light turn a passer-by into something else |
+| `src/game/hollow.gd` | Which way it goes: where the lines, the river, the hand and the hole lead, and what comes round again |
+| `src/game/camp.gd` | The camp, and 22 ways for it not to be the camp |
+| `src/game/endings.gd` | The ten endings, and which have been found |
+| `src/game/arena.gd` | The crowd, the giant, the audience. Its flashes of faces come at most about twice a second, never fill the screen with red, and can be switched off on the title |
+| `src/life/feud.gd` | The beasts, and their war with what the cave makes |
+| `src/render/beast_forge.gd`, `src/plans/beast_plan.gd` | A beast from a seed: bones, hide, horns, and how it stands and springs |
+| `src/world/river.gd`, `serpent.gd` | The river, and what swims in it |
+| `src/world/sides.gd` | Red and blue marks at the turnings |
 | `src/audio/chant.gd` | The singing, in five layers mixed by how far there is left to walk, then the climb |
 | `src/audio/acoustics.gd` | Sound comes down tunnels: it is heard from the mouth of whichever one it travelled, as far off as the walk is long, duller for each bend |
 | `src/audio/foley.gd` | Turns contacts, drag, rolling, strain and breath into sound |
@@ -223,7 +233,9 @@ within their joint limits, a mass cannot propel itself in mid-air, a stiff
 spine fails a corner that a supple one passes, and so on.
 
 `tools/walk.tscn` plays the whole game by following the singing and prints what
-it met, with either ending (`end=kneel` or `end=leave`). `tools/scout.tscn`
+it met, with any ending (`end=kneel`, `leave`, `queue`, `red` and so on).
+`tests/hollow.tscn` checks the camp, the lines, the feud and the arena.
+`tools/fight.tscn` watches one fight. `tools/scout.tscn`
 takes stills of any place in it.
 
 `tools/trial.gd` prints one creature's progress for tuning, and

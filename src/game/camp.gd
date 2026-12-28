@@ -7,6 +7,19 @@ extends Node3D
 ## camp that is not yours and you come round to another that is less so. The way
 ## out of it is the hole with the rope.
 
+## Where you stand whenever you come to it, and how you face. Always the same, or
+## nobody could say what has changed.
+const HERE := Vector3(0.7, 0, 4.0)
+const FACING := 0.0
+const DOWNCAST := -0.3
+## Where things belong, across and along.
+const TENT := Vector3(-2.5, 0, -0.3)
+const BED := Vector3(-1.0, 0, 1.7)
+const BED2 := Vector3(0.55, 0, 2.0)
+const CRATE := Vector3(2.9, 0, 0.7)
+const CRATE2 := Vector3(3.3, 0, -0.3)
+const BOOTS := Vector3(-0.9, 0, 0.3)
+const LANTERN := Vector3(0.7, 0, 0.3)
 const HOLE := Vector3(2.7, 0, -1.7)       ## from the middle of the room
 const RULE := "If this is our camp, walk on.\n\nIf anything is different it is not our camp. Do not walk on.\n\nGo down the rope."
 ## By how much: hardly, plainly, altogether.
@@ -38,7 +51,7 @@ func setup(p_stage: Descent) -> void:
 	_robe = Tissue.material("robe")
 	for q: Array in [["fervour", 0.0], ["dark", Color(0.09, 0.10, 0.10)], ["worn", Color(0.13, 0.14, 0.13)]]:
 		_robe.set_shader_parameter(q[0], q[1])
-	lamp = Lamp.make(Lamp.Kind.FAILING, Color(1.0, 0.78, 0.36), 1.5, 9.0)
+	lamp = Lamp.make(Lamp.Kind.FAILING, Color(1.0, 0.78, 0.36), 3.2, 12.0)
 	_lamp_is = lamp.light_color
 	_lay_out()
 
@@ -65,17 +78,17 @@ func _lay_out(hand := 1.0) -> void:
 		t.queue_free()
 	_things.clear()
 	var at := func(x: float, z: float) -> Vector3: return centre + Vector3(x * hand, 0, z)
-	_put("tent", func(p: Props) -> void: p.tent(at.call(-2.4, 1.2), 0.5 * hand, 0.75))
-	_put("bed", func(p: Props) -> void: p.bedroll(at.call(-0.6, 2.6), 1.2 * hand))
-	_put("bed2", func(p: Props) -> void: p.bedroll(at.call(0.6, 3.0), 1.5 * hand))
-	_put("crate", func(p: Props) -> void: p.crate(at.call(2.6, 1.6), 0.4 * hand))
-	_put("crate2", func(p: Props) -> void: p.crate(at.call(2.9, 0.5), 1.1 * hand, 0.45))
-	_put("boots", func(p: Props) -> void: p.boots(at.call(-1.3, -0.5), 0.35 * hand))
-	_put("lantern", func(p: Props) -> void: p.lantern(at.call(0.7, 0.6), lamp))
+	_put("tent", func(p: Props) -> void: p.tent(at.call(TENT.x, TENT.z), 0.5 * hand, 0.75))
+	_put("bed", func(p: Props) -> void: p.bedroll(at.call(BED.x, BED.z), 1.2 * hand))
+	_put("bed2", func(p: Props) -> void: p.bedroll(at.call(BED2.x, BED2.z), 1.5 * hand))
+	_put("crate", func(p: Props) -> void: p.crate(at.call(CRATE.x, CRATE.z), 0.4 * hand))
+	_put("crate2", func(p: Props) -> void: p.crate(at.call(CRATE2.x, CRATE2.z), 1.1 * hand, 0.45))
+	_put("boots", func(p: Props) -> void: p.boots(at.call(BOOTS.x, BOOTS.z), 0.35 * hand))
+	_put("lantern", func(p: Props) -> void: p.lantern(at.call(LANTERN.x, LANTERN.z), lamp))
 	_put("tally", func(p: Props) -> void: p.tally(centre, Vector3(hand, 0.05, -0.2).normalized(), 87))
 	_put("papers", func(p: Props) -> void:
 		rule[0] = p.paper(at.call(0.2, -0.9), 0.4)
-		other[0] = p.paper(at.call(1.6, 2.2), 2.0))
+		other[0] = p.paper(at.call(1.7, 1.2), 2.0))
 	_put("rope", _hang_rope)
 
 
@@ -101,6 +114,12 @@ func _hang_rope(p: Props) -> void:
 ## Where the rope hangs.
 func hole() -> Vector3:
 	return centre + HOLE
+
+
+## Puts you in it.
+func arrive() -> void:
+	stage.observer.stand_at(centre + HERE, FACING)
+	stage.observer.pitch = DOWNCAST
 
 
 ## This is the camp.
@@ -134,7 +153,7 @@ func wrong(how: int, rng: RandomNumberGenerator, which := "") -> void:
 	now = which if which != "" else str(ways[rng.randi() % ways.size()])
 	_seen[now] = true
 	match now:
-		"third bed": _put("", func(p: Props) -> void: p.bedroll(centre + Vector3(1.75, 0, 3.0), 1.5))
+		"third bed": _put("", func(p: Props) -> void: p.bedroll(centre + Vector3(2.0, 0, 2.2), 1.5))
 		"one bed": _things.bed2.visible = false
 		"no boots": _things.boots.visible = false
 		"tally short":
@@ -145,19 +164,19 @@ func wrong(how: int, rng: RandomNumberGenerator, which := "") -> void:
 			_put("", func(p: Props) -> void: p.tally(centre, Vector3(-1, 0.05, -0.2).normalized(), 87))
 		"tent turned":
 			_things.tent.visible = false
-			_put("", func(p: Props) -> void: p.tent(centre + Vector3(-2.4, 0, 1.2), 0.5 + PI, 0.75))
+			_put("", func(p: Props) -> void: p.tent(centre + TENT, 0.5 + PI, 0.75))
 		"boots turned":
 			_things.boots.visible = false
-			_put("", func(p: Props) -> void: p.boots(centre + Vector3(-1.3, 0, -0.5), 0.35 + PI))
+			_put("", func(p: Props) -> void: p.boots(centre + BOOTS, 0.35 + PI))
 		"lantern moved":
 			lamp.get_parent().remove_child(lamp)
 			_things.lantern.visible = false
-			_put("", func(p: Props) -> void: p.lantern(centre + Vector3(-1.5, 0, 2.9), lamp))
+			_put("", func(p: Props) -> void: p.lantern(centre + Vector3(-1.4, 0, -1.3), lamp))
 		"lantern green": lamp.light_color = Color(0.55, 0.95, 0.62)
 		"crate up":
 			_things.crate2.visible = false
 			_put("", func(p: Props) -> void:
-				p.crate(centre + Vector3(2.6, 0, 1.6), 0.9, 0.45)
+				p.crate(centre + CRATE, 0.9, 0.45)
 				(p.get_child(0) as Node3D).position.y += 0.50)
 		"rule turned": rule[1] = "If this is our camp, go down the rope.\n\nIf anything is different it is not our camp.\n\nWalk on."
 		"other hand": _lay_out(-1.0)
@@ -166,10 +185,10 @@ func wrong(how: int, rng: RandomNumberGenerator, which := "") -> void:
 			_put("", func(p: Props) -> void:
 				for i in 11:
 					var a := TAU * i / 11.0
-					p.boots(centre + Vector3(0.7 + cos(a) * 1.7, 0, 0.6 + sin(a) * 1.7), PI / 2 - a))
+					p.boots(centre + LANTERN + Vector3(cos(a) * 1.7, 0, sin(a) * 1.7), PI / 2 - a))
 		"three tents": _put("", func(p: Props) -> void:
 			p.tent(centre + Vector3(-3.0, 0, -1.2), 0.5, 0.35)
-			p.tent(centre + Vector3(1.6, 0, 3.6), 0.2, 0.1))
+			p.tent(centre + Vector3(3.0, 0, 2.4), 0.2, 0.1))
 		"come back": _put("", func(p: Props) -> void: p.writing(centre, Vector3(-0.2, 0.1, 1).normalized(), "WE HAVE ALL\nCOME BACK", 0.24))
 		"somebody ahead":
 			# In the way on, with their back to you.
@@ -178,7 +197,7 @@ func wrong(how: int, rng: RandomNumberGenerator, which := "") -> void:
 		"tally all round":
 			for k in 7:
 				_put("", func(p: Props) -> void: p.tally(centre, Vector3(1, 0.05, -0.2).rotated(Vector3.UP, TAU * (k + 1) / 8.0).normalized(), 87))
-		"both beds": _lie(centre + Vector3(0.6, 0, 3.0), 1.5)
+		"both beds": _lie(centre + BED2, 1.5)
 		"overhead":
 			# Everything where it was, only not on the floor.
 			_things.tally.visible = false
@@ -189,7 +208,7 @@ func wrong(how: int, rng: RandomNumberGenerator, which := "") -> void:
 		"sitting with it":
 			for i in 10:
 				var a := TAU * i / 10.0 + 0.3
-				var p := centre + Vector3(0.7 + cos(a) * 1.9, 0, 0.6 + sin(a) * 1.9)
+				var p := centre + LANTERN + Vector3(cos(a) * 1.9, 0, sin(a) * 1.9)
 				_stand(Transform3D(Basis(Vector3.UP, PI / 2 - a + PI), p + Vector3.DOWN * stage.cave.trace(p, Vector3.DOWN, 4.0)), MeshForge.pilgrim(false))
 		"nothing":
 			for k: String in ["tent", "bed2", "crate", "crate2", "boots", "tally", "papers"]:
@@ -198,7 +217,7 @@ func wrong(how: int, rng: RandomNumberGenerator, which := "") -> void:
 			lamp.light_color = Color(1.0, 0.16, 0.08)
 			_put("", func(p: Props) -> void: p.writing(centre, Vector3(0.1, 0.1, 1).normalized(), "STAY IN BED", 0.42, Color(0.5, 0.08, 0.05)))
 	if how >= 2 and now != "overhead":
-		sleeper = centre + Vector3(-0.6, 0, 2.6)
+		sleeper = centre + BED
 		_lie(sleeper, 1.2)
 
 

@@ -187,6 +187,8 @@ func _begin() -> void:
 		# A browser only gives up the mouse just after a press.
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	observer.stand_at(cave.layout.at(_start) + Vector3(1.0, 0.0, 1.5), 0.15)
+	if not deep:
+		camp.arrive()
 	if deep and carry_on:
 		_start = trip.restore()
 		_safe = _start
@@ -356,6 +358,8 @@ func _process(dt: float) -> void:
 	super(dt)
 	hud.offer_leaving(front_door and playing and not _ending and (touch or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED))
 	if cave:
+		# There is a hill between him and them.
+		sanctum.visible = not hollow.arena.on
 		sanctum.tick(dt)
 
 
@@ -411,13 +415,15 @@ func _check_paper(eye: Vector3) -> void:
 		_offered = text
 
 
-## In The Hollow nothing is operated. A page is read by standing over it.
+## In The Hollow nothing is operated. A page is read by standing over it
+## and looking down.
 func _glance(eye: Vector3) -> void:
 	var best := []
 	var least := 1.95
 	for p: Array in _papers:
 		var d := eye.distance_to(p[0])
-		if d < least and (camp.papers() or p != camp.rule and p != camp.other):
+		var seen := (p[0] as Vector3 - eye).normalized().dot(-observer.camera.global_basis.z) > 0.62
+		if d < least and seen and (camp.papers() or p != camp.rule and p != camp.other):
 			least = d
 			best = p
 	if best.is_empty() or hollow.busy() or _ending:
@@ -551,7 +557,7 @@ func _wake() -> void:
 	finale = false
 	_room = _start
 	_safe = _start
-	observer.stand_at(cave.layout.at(_start) + Vector3(-0.6, 0.0, 2.8), 0.15)
+	camp.arrive()
 	observer.sunk = 1.25
 	create_tween().tween_property(observer, "sunk", 0.0, 3.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).set_delay(2.0)
 	hud.darken(0.0, 5.0)
