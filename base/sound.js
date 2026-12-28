@@ -51,11 +51,16 @@ export class Sound {
     const c = this.ctx; if (!c || k <= 0 && !this.fire) return; const t = c.currentTime; if (!this.fire) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = this.fire = c.createGain(); g.gain.value = 0; s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.8; f.type = 'lowpass'; f.frequency.value = 520; s.connect(f).connect(g).connect(this.out); s.start(0, 2); }
     this.fire.gain.setTargetAtTime(k * (0.10 + 0.05 * Math.sin(t * 9) * Math.sin(t * 5.3)), t, 0.06); if (Math.random() < k * 0.1) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = 1500 + 2600 * Math.random(); f.Q.value = 2.5; g.gain.setValueAtTime(k * (0.15 + 0.35 * Math.random() ** 3), t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.03 + 0.03 * Math.random()); s.connect(f).connect(g).connect(this.out); s.start(t, Math.random() * 6); s.stop(t + 0.08); }
   }
-  thunder(d) { // near ones crack, far ones roll
+  thunder(d, loud = 1) { // near ones crack, far ones roll
     const c = this.ctx; if (!c) return; const t = c.currentTime, k = Math.min(1, d / 1800), s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), len = 2.4 + 5 * k;
     s.buffer = this.noise; s.playbackRate.value = 0.55 + 0.2 * Math.random(); f.type = 'lowpass'; f.frequency.setValueAtTime(4200 * (1 - k) ** 2 + 260, t); f.frequency.exponentialRampToValueAtTime(70, t + len);
-    const v = 2.6 * (1 - 0.72 * k); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01 + 0.5 * k); for (let i = 1; i < 6; i++) g.gain.linearRampToValueAtTime(v * (1 - i / 6) * (0.35 + 0.8 * Math.random()), t + 0.05 + len * i / 6); g.gain.linearRampToValueAtTime(0, t + len);
+    const v = 2.6 * loud * (1 - 0.72 * k); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01 + 0.5 * k); for (let i = 1; i < 6; i++) g.gain.linearRampToValueAtTime(v * (1 - i / 6) * (0.35 + 0.8 * Math.random()), t + 0.05 + len * i / 6); g.gain.linearRampToValueAtTime(0, t + len);
     s.connect(f); f.connect(g); g.connect(this.out); const w = c.createGain(); w.gain.value = 0.5; g.connect(w); w.connect(this.verb); s.start(t, Math.random() * 3, len + 0.1);
+  }
+  // Something electric, close by: a dry snap with a buzz after it.
+  zap(v = 1, pan = 0) {
+    const c = this.ctx; if (!c || v < 0.02) return; const t = c.currentTime + 0.01, p = c.createStereoPanner(), s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); p.pan.value = pan; p.connect(this.out); p.connect(this.verb); s.buffer = this.noise; s.playbackRate.value = 1.7; f.type = 'highpass'; f.frequency.setValueAtTime(3800, t); f.frequency.exponentialRampToValueAtTime(900, t + 0.3);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9 * v, t + 0.004); for (let i = 1; i < 9; i++) g.gain.linearRampToValueAtTime(0.5 * v * (1 - i / 9) * Math.random(), t + 0.02 + i * 0.035); g.gain.linearRampToValueAtTime(0, t + 0.4); s.connect(f).connect(g).connect(p); s.start(t, Math.random() * 5); s.stop(t + 0.45);
   }
   // Stone dragged over stone, for so many seconds, and what it does when it stops.
   grind(len = 5, v = 1) {

@@ -286,6 +286,9 @@ void main(){
 export const builtF = /* glsl */`
 ${FRAG}
 uniform vec4 uRoomA[2],uRoomB[2],uDoor[2]; uniform float uSeen,uCarve;
+#ifdef GLYPHS
+uniform float uGlow[16];float lit1=0.; // carvings that shine, each block by the pillar it stands in: GLYPHS of them in a ring round the middle
+#endif
 #ifdef WEAR
 uniform vec4 uWear; // damp, rust, cracks, dust
 #endif
@@ -401,6 +404,11 @@ void main(){
   // carving, cut shallow: it reads when the light comes along the wall
   if(vM.w>0.){
     float s=vM.w,f=1.-smoothstep(.05,.22,fw/s);
+    #ifdef GLYPHS
+    uv.x+=s*.5;f*=step(abs(uv.x-s*.5),s*.5); // one row of signs, up the middle
+    { int k=int(mod(floor(atan(vL.z,vL.x)/6.2831853*float(GLYPHS)+.5),float(GLYPHS)));float g1=uGlow[k];vec2 q=fract(uv/s)-.5;
+      lit1=g1*(carve(uv,s,vM.z)*(1.-smoothstep(.2,.7,fw/s))+.10*exp(-dot(q,q)*9.)*step(abs(uv.x-s*.5),s*.5)); }
+    #endif
     if(f>0.){float e=s*.02+fw*.6,c=carve(uv,s,vM.z),cx=carve(uv+vec2(e,0.),s,vM.z),cy=carve(uv+vec2(0.,e),s,vM.z);
       float in1=step(.3,ed.x)*step(.3,ed.y);bump+=vec2(cx-c,cy-c)*1.1*f*in1;alb*=1.-.33*c*f*in1;
       if(uCarve>0.)alb=mix(alb,vec3(.25,.75,.62),c*f*in1*uCarve);}
@@ -422,6 +430,9 @@ void main(){
   #endif
   // sand lying on ledges and drifted against the foot
   float sd=max(smoothstep(.75,.95,g.y)*smoothstep(.42,.72,n1.x+.35*n2.x),1.-smoothstep(.05,.9+1.6*n1.y,gy+n2.x*.5))*step(id,4.5);
+  #ifdef GLYPHS
+  sd*=.16+.5*smoothstep(.52,.68,n1.y); // swept by the wind: what sand there is lies in patches
+  #endif
   float inA=0.,amb=1.;
   for(int i=0;i<2;i++){vec3 q=abs(vL-uRoomA[i].xyz)-uRoomB[i].xyz;float in1=1.-smoothstep(-.02,.25,max(q.x,max(q.y,q.z)));
     if(uRoomA[i].w>0.&&in1>0.){float dd=length(vL-uDoor[i].xyz);amb=mix(amb,.09+.8/(1.+dd*dd/uDoor[i].w),in1);inA=max(inA,in1);}}
@@ -452,6 +463,9 @@ void main(){
   c+=alb*vec3(.63,.46,.30)*uLightCol*max(uLight.y,0.)*.11*sat(.62-.5*n.y)*mix(1.,amb*.5,inA);
   #endif
   if(id>.5&&id<1.5){vec3 h=normalize(L+V);c+=uLightCol*sh*pow(sat(dot(n,h)),40.)*.10;c+=skyAt(reflect(-V,n))*pow(1.-sat(dot(n,V)),4.)*.16*amb;}
+  #ifdef GLYPHS
+  if(lit1>.001){c+=mix(vec3(.10,.62,.85),vec3(.75,.92,1.),sat(lit1-.6))*lit1*1.5/uExp;gBlue*=1.-sat(lit1*2.);}
+  #endif
   gl_FragColor=vec4(film(air(c,vP)),1.);
 }`;
 
