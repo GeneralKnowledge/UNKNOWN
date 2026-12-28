@@ -328,7 +328,7 @@ func _physics_process(dt: float) -> void:
 		if _room in ["camp", "cathedral", "station", "nest", "maw"] or trip and Expedition.STATIONS.has(_room):
 			_safe = _room
 	hollow.tick(dt)
-	if not hollow.grasp.holds() and not hollow.moving and not hollow.arena.on:
+	if not hollow.grasp.holds() and not hollow.moving and not hollow.arena.on and not (hollow.further and hollow.further.within()):
 		observer.fear = maxf(director.dread, clampf(hollow.heart.along * 1.2 - 0.2, 0.0, 1.0) if hollow.heart.awake else 0.0)
 	ambience.dread = maxf(director.dread, chant.nearness * 0.6)
 	_mix(dt)
@@ -507,6 +507,7 @@ func finish(key: String, colour: Color, time: float, passed := false) -> void:
 	if _ending:
 		return
 	_ending = true
+	hollow.last = key
 	observer.held = true
 	hud.hint("")
 	hud.darken(1.0, time, colour)

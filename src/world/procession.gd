@@ -21,11 +21,11 @@ const APART := 1.5            ## metres from one to the next
 const STEP := 0.64            ## metres to a beat
 const FINE := 0.25            ## metres between samples of the way
 const ROOM := 0.55            ## how far you can lag or press on, in the line
-const CLOSE := 12.0           ## nearer than this they are drawn in full
+const CLOSE := 6.0            ## nearer than this they are drawn in full
 const FAR := 55.0
 const SNUFF := 9.0            ## metres of the way with no light left in it
 
-enum End { DARK, FALL, FIRE }
+enum End { DARK, FALL, FIRE, HEAP }
 
 ## Where they go and what they wear. Points are above the floor they walk on.
 class Order:
@@ -38,6 +38,10 @@ class Order:
 	var core := Color(0.16, 0.36, 0.85)
 	var halo := Color(0.12, 0.34, 1.0)
 	var smooth := 3
+	var burden: Mesh          ## what they carry, if it is not a light
+	var other: Mesh           ## and what every third of them has instead
+	var paint: Material
+	var stop := Vector3.INF   ## where they put it down, if that is not the end of the way
 
 var order: Order
 var cave: CaveField
@@ -64,6 +68,7 @@ var _you := 0.0               ## metres along, when you are in it
 var _near: MultiMesh
 var _far: MultiMesh
 var _flames: MultiMesh
+var _others: MultiMesh
 var _robes: ShaderMaterial
 var _torch := -1.0
 var _spill := 1.0
@@ -86,8 +91,8 @@ func setup(p_cave: CaveField, p_out: Acoustics, p_rite: Litany, p_observer: Obse
 	if order.end == End.DARK:
 		_robes.set_shader_parameter("gloom", Vector2(at(edge - 9.0).z, at(edge - 1.0).z))
 	var body := MeshForge.pilgrim(true)
-	_near = _many(body, _robes)
-	_far = _many(MeshForge.far(body), _robes)
+	_near = _many(MeshForge.pilgrim(true, true), _robes)
+	_far = _many(body if Quality.lite() else MeshForge.far(body), _robes)
 	var card := QuadMesh.new()
 	card.size = Vector2(0.24, 0.24)
 	card.center_offset = Vector3(0, 0.11, 0)
@@ -96,7 +101,9 @@ func setup(p_cave: CaveField, p_out: Acoustics, p_rite: Litany, p_observer: Obse
 	flame.set_shader_parameter("core", order.core)
 	flame.set_shader_parameter("halo_colour", order.halo)
 	flame.set_shader_parameter("walking", 1.0)
-	_flames = _many(card, flame)
+	_flames = _many(order.burden if order.burden else card, order.paint if order.burden else flame)
+	if order.other:
+		_others = _many(order.other, order.paint)
 	_walk(0.0)
 
 
@@ -194,6 +201,9 @@ func _lay_way() -> void:
 	edge = length
 	gate = nearest(order.gate)
 	_aside = nearest(order.aside, gate) if order.aside != Vector3.INF else INF
+	if order.stop != Vector3.INF:
+		edge = nearest(order.stop, gate)
+		return
 	for i in range(int(gate / FINE), way.size() - 3):
 		if way[i + 2].y < way[i].y - 0.35:
 			edge = i * FINE
@@ -244,6 +254,7 @@ func _walk(time: float) -> void:
 	var near := 0
 	var far := 0
 	var lit := 0
+	var odd := 0
 	var side := 1.0 if _beat % 2 else -1.0
 	for i in count:
 		var s := whereabouts(i)
@@ -265,7 +276,7 @@ func _walk(time: float) -> void:
 		var b := Basis(Vector3.UP, atan2(f.x, f.z) + sin(i * 2.4) * 0.05)
 		b = b * Basis(Vector3.BACK, side * lift * 0.045 + sin(i * 1.7) * 0.015) * Basis(Vector3.RIGHT, 0.03 + 0.03 * lift)
 		p += b.x * sin(i * 3.1) * 0.07 + Vector3.UP * lift * 0.025
-		var beyond := s - (edge - 0.3)
+		var beyond := s - (edge - 0.3) if order.end != End.HEAP else -1.0
 		if beyond > 0.0:
 			# There is no floor there. It makes no difference to them.
 			p = at(edge - 0.3) + f * beyond + Vector3.DOWN * beyond * beyond * 3.0
@@ -277,12 +288,23 @@ func _walk(time: float) -> void:
 			_far.set_instance_transform(far, Transform3D(b, p))
 			far += 1
 		var left := clampf((edge - SNUFF - s + 0.3) / 0.3, 0.0, 1.0) if order.end == End.DARK else 1.0 - clampf(beyond * 2.0, 0.0, 1.0)
-		if left > 0.0:
+		if order.burden:
+			# Held in front, in both hands, looking the way they are going.
+			if s < edge:
+				if order.other and i % 3 == 2:
+					_others.set_instance_transform(odd, Transform3D(b * Basis(Vector3.BACK, PI / 2 + 0.12), p + b * Vector3(0.48, 1.16, 0.32)))
+					odd += 1
+				else:
+					_flames.set_instance_transform(lit, Transform3D(b * Basis(Vector3.RIGHT, 0.18), p + b * Vector3(0.0, 1.20, 0.38)))
+					lit += 1
+		elif left > 0.0:
 			_flames.set_instance_transform(lit, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * left), p + b * Vector3(0.0, 1.30, 0.36)))
 			lit += 1
 	_near.visible_instance_count = near
 	_far.visible_instance_count = far
 	_flames.visible_instance_count = lit
+	if _others:
+		_others.visible_instance_count = odd
 
 
 ## Those you can make out one by one, coming down.
@@ -323,6 +345,8 @@ func tick(dt: float, leads := true, time := -1.0) -> void:
 		_near.visible_instance_count = 0
 		_far.visible_instance_count = 0
 		_flames.visible_instance_count = 0
+		if _others:
+			_others.visible_instance_count = 0
 		return
 	_walk(time if time >= 0.0 else (_clock if own_time else rite.clock()))
 	var s := nearest(eye) if not inside else nearest(eye, _you - 3.0, _you + 4.0)

@@ -13,6 +13,7 @@ var debris := Debris.new()
 var sight: Sightlines
 var dressing := Dressing.new()
 var drips := Drips.new()
+var gore: Gore                ## not in the laboratory
 var vermin: Vermin            ## likewise
 var people: WallPeople        ## only where the walls are alive enough to have any
 var lite := Quality.lite()
@@ -49,6 +50,10 @@ func build(layout: CaveLayout) -> void:
 	ambience.setup(cave, acoustics)
 	add_child(dressing)
 	dressing.setup(cave)
+	if layout.name != "laboratory":
+		gore = Gore.new()
+		add_child(gore)
+		gore.setup(self)
 	for b in dressing.scattered:
 		sight.watch(b[0], b[1])
 	add_child(debris)
@@ -98,6 +103,10 @@ func ungrow(c: Creature) -> void:
 
 
 ## One step of everything that lives.
+## They have all sat down to watch, and there is a great deal else to draw.
+var audience := false
+
+
 func advance(dt: float) -> void:
 	Senses.tick(dt)
 	_tick += 1
@@ -111,6 +120,8 @@ func advance(dt: float) -> void:
 		# What is round a corner lives at half speed, and what is far off round
 		# a corner at a quarter. It is heard, but nobody can see it hurry.
 		var each: int = _noticed.get(c, 1) if not c.busy else 1
+		if audience:
+			each = 2
 		if (_tick + i) % each == 0:
 			c.advance(dt)
 			_ears[c].tick(dt)
@@ -138,7 +149,9 @@ func _present() -> void:
 		# picture; further off, where a hand moves less than a pixel or two in
 		# that time, they take turns.
 		var away := c.distance_to(observer.camera.global_position)
-		var turns := 1 if away < 7.0 else (2 if away < 20.0 else 3)
+		if audience:
+			away += 8.0
+		var turns := 1 if away < 7.0 else (2 if away < 20.0 and not audience else 3)
 		if (_shown + i) % turns:
 			continue
 		var box := c.extent()

@@ -20,6 +20,8 @@ var grasp := Grasp.new()
 var arena := Arena.new()
 var serpent := Serpent.new()
 var sides := Sides.new()
+var further: Further          ## only where there is a further
+var last := ""                ## how it ended the time before
 var round_number := 0         ## how many times it has begun
 var wrong := 0                ## 0: this is the camp. Otherwise how wrong it is, 1..LOOPS
 var moving := false           ## between one place and another
@@ -34,6 +36,7 @@ var _bed := 0.0               ## how long you have been standing by yours
 var _torch := 0.0
 var _spill := 0.0
 var _went := {}
+var _drops := 0               ## times you have gone down from the camp
 
 
 func setup(p_stage: Descent, p_rite: Litany) -> void:
@@ -56,6 +59,11 @@ func setup(p_stage: Descent, p_rite: Litany) -> void:
 		p.setup(stage.cave, stage.acoustics, rite, stage.observer, q[1])
 		p.gone.connect(_walked.bind(p, q[0]))
 		lines.append(p)
+	if l.find("cells") >= 0:
+		further = Further.new()
+		add_child(further)
+		further.setup(stage, rite)
+		lines.append(further.heap.line)
 	river.swept.connect(func() -> void: move("heart", 3.5))
 	heart.stopped.connect(func() -> void: stage.finish("heart", Color.BLACK, 0.2))
 	grasp.let_go.connect(func() -> void: move(_somewhere(), 3.0))
@@ -72,7 +80,7 @@ func in_line() -> Procession:
 
 ## Nothing else is to happen to you just now.
 func busy() -> bool:
-	return moving or grasp.holds() or river.taken or in_line() != null or heart.awake or arena.on
+	return moving or grasp.holds() or river.taken or in_line() != null or heart.awake or arena.on or further != null and further.busy()
 
 
 func blocks(p: Vector3) -> bool:
@@ -97,10 +105,12 @@ func tick(dt: float) -> void:
 	river.tick(dt)
 	heart.tick(dt)
 	pyre.tick(dt)
-	grasp.tick(dt, stage.playing and not moving and not stage.finale and in_line() == null and not heart.awake and not arena.on and not river.taken and wrong == 0 and eye.distance_to(stage.cave.layout.at("camp")) > 7.0)
+	grasp.tick(dt, stage.playing and not moving and not stage.finale and in_line() == null and not heart.awake and not arena.on and not river.taken and wrong == 0 and eye.distance_to(stage.cave.layout.at("camp")) > 7.0 and not (further and further.within()))
 	dark = maxf(river.dark, grasp.dark)
 	for p in lines:
 		dark = maxf(dark, smoothstep(0.35, 1.0, p.dark))
+	if further:
+		further.tick(dt)
 	if not moving and stage.playing:
 		_look_about(dt, eye)
 
@@ -170,11 +180,21 @@ func _go_down() -> void:
 			stage.acoustics.play("creak" if k % 80 == 30 else "scrape", o.feet() + Vector3.UP * 1.5, -14.0, randf_range(1.1, 1.5))
 	o.sunk = 0.0
 	o.lowered = 0.0
+	_drops += int(wrong == 0)
 	if wrong > 0:
 		wrong = 1 if not _doubted and rng.randf() < 0.3 else 0
 		_doubted = wrong > 0
 		_set_out()
 		stage.camp.arrive()
+	elif Endings.found().size() == Endings.ALL.size() - 1 and not Endings.found().has("last"):
+		# There is only the one left, and it was always down here.
+		moving = false
+		stage.finish("last", Color.BLACK, 0.0)
+		return
+	elif _drops % 2 == 0 and further:
+		moving = false
+		move("twin", 1.5)
+		return
 	else:
 		o.stand_at(stage.cave.layout.at("shaft") + Vector3(0.5, 0, 1.5), 0.6)
 		stage.arrived("shaft")
@@ -227,6 +247,11 @@ func _landing(place: String) -> Array:
 		"vigil": return [l.at("vigil") + Vector3(3.8, 0, 2.5), 0.7]
 		"nest": return [l.at("nest") + Vector3(-3.0, 0, 3.0), 0.4]
 		"ford": return [l.at("ford") + Vector3(1.6, 0, 1.0), 0.1]
+		"cells": return [Vector3(34, 1.2, 45.0), PI]
+		"rites": return [l.at("rites") + Vector3(6.2, 0.2, 1.0), 1.4]
+		"well": return [l.at("well") + Vector3(2.0, 0, 3.0), 0.6]
+		"ossuary": return [Vector3(20, 1.2, 98), PI / 2]
+		"twin": return [Vector3(-1.5, 1.2, 124.4), 2.6]
 	return [l.at(place), 0.0]
 
 
@@ -235,7 +260,11 @@ func _somewhere() -> String:
 	var found := Endings.found()
 	var fresh: Array[String] = []
 	var all: Array[String] = ["loft", "pyre", "vigil", "nest", "ford"]
-	for q: Array in [["loft", "ledge"], ["pyre", "fire"], ["vigil", "queue"], ["ford", "heart"]]:
+	var ends := [["loft", "ledge"], ["pyre", "fire"], ["vigil", "queue"], ["ford", "heart"]]
+	if further:
+		all.append_array(["cells", "rites", "well", "ossuary", "twin"])
+		ends.append_array([["cells", "mill"], ["rites", "pattern"], ["well", "up"], ["ossuary", "round"], ["twin", "copy"], ["twin", "original"]])
+	for q: Array in ends:
 		if not found.has(q[1]) and not _went.has(q[0]):
 			fresh.append(q[0])
 	var here := stage.where()
@@ -280,6 +309,9 @@ func begin_again(odd: bool) -> void:
 	river.forget()
 	heart.forget()
 	arena.forget()
+	if further:
+		further.forget()
+		further.remark(last)
 	sides.deal(rng, false)
 	serpent.change(rng.randi() & 0xffff)
 	grasp.forget()
@@ -288,6 +320,7 @@ func begin_again(odd: bool) -> void:
 	stage.sanctum.forget()
 	var o := stage.observer
 	o.sunk = 0.0
+	o.lowered = 0.0
 	o.fear = 0.0
 	o.torch.light_energy = _torch
 	o.spill.light_energy = _spill

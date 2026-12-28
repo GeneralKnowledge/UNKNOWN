@@ -273,7 +273,7 @@ func follow(torch: SpotLight3D, dt: float) -> void:
 	var shadows: int = Quality.current().shadows
 	for i in lamps.size():
 		var l: Lamp = lamps[i]
-		l.shadow_enabled = i < shadows and l.kind != Lamp.Kind.LIVING
+		l.shadow_enabled = i < shadows and l.kind != Lamp.Kind.LIVING and not l.plain
 		if i < 4:
 			var c := l.light_color * l.light_energy * 0.16 * float(l.visible)
 			RenderingServer.global_shader_parameter_set("glow_at_%d" % i, Vector4(l.global_position.x, l.global_position.y, l.global_position.z, l.reach))

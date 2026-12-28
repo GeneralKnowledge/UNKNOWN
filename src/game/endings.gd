@@ -15,6 +15,21 @@ const ALL := {
 	"blue": "They have made room for you on the blue side. They always had.",
 	"tent": "You lie down beside yourself, and one of you sleeps.",
 	"company": "They only wanted to sit with you.",
+	"mill": "All of you went in together. That was the idea.",
+	"cage": "It was never locked. You pulled it to behind you.",
+	"held": "They were not asking to be let out.",
+	"heads": "You looked at the top one for a while before you knew it.",
+	"nails": "There were four nails left over. Somebody had counted.",
+	"niche": "There was a place left for you in the wall. It fits.",
+	"round": "You have been walking past yourself.",
+	"ritual": "They had kept your place. It was still warm.",
+	"pattern": "From the middle of it you can see that you repeat.",
+	"small": "It was never far. It was small, and now you are too large to go back.",
+	"up": "You fell for a long time. It was up.",
+	"copy": "You went home. Somebody is still on the table, being told that it worked.",
+	"original": "It went home as you. Nobody there will ever know. You do.",
+	"dark": "You let it be dark. It had been waiting to be asked.",
+	"last": "You climb out. The paper is blank, and the pen is in your hand. IF THIS IS OUR CAMP, you write.",
 }
 
 static var _found := {}

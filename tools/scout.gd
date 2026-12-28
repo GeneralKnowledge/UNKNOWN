@@ -137,6 +137,10 @@ func _weigh() -> void:
 		if mesh:
 			all.append([mesh.get_faces().size() / 3 * times / 1000.0, times, g.get_parent().get_script().get_global_name() if g.get_parent().get_script() else g.get_parent().name, box.get_center()])
 	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var by := {}
+	for q: Array in all:
+		by[q[2]] = by.get(q[2], 0.0) + q[0]
+	print("   ", by)
 	for i in mini(12, all.size()):
 		print("   %7.1f k  x%d  %s  %v" % all[i])
 
