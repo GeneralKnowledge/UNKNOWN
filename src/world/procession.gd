@@ -1,0 +1,369 @@
+class_name Procession
+extends Node3D
+## The queue.
+##
+## They come out from behind a cloth, cross three rooms in single file and go down
+## a passage that is only wide enough for one, a step to every beat. Each of them
+## carries a flame. At the same place in the passage each of them puts it out, and
+## goes on. Past that there is an edge. Nobody stops at it.
+##
+## Nothing here chases anybody. Whoever steps into the passage has a place in the
+## line, and then there is somebody in front, and somebody behind.
+
+signal joined
+signal released
+signal gone                   ## you have walked to the end of it
+
+const APART := 1.5            ## metres from one to the next
+const STEP := 0.64            ## metres to a beat
+const FINE := 0.25            ## metres between samples of the way
+const ROOM := 0.55            ## how far you can lag or press on, in the line
+const CLOSE := 12.0           ## nearer than this they are drawn in full
+const FAR := 55.0
+const SNUFF := 9.0            ## metres of the way with no light left in it
+
+var cave: CaveField
+var out: Acoustics
+var rite: Litany
+var observer: Observer
+var own_time := false         ## for when seconds here are not seconds anywhere else
+var inside := false           ## you are in the line
+var done := false
+var dark := 0.0               ## 0..1, how little can be seen where you are
+var way := PackedVector3Array()   ## along the floor, a point every FINE metres
+var gate := 0.0               ## metres along: the mouth of the passage
+var edge := 0.0               ## and its end
+var length := 0.0
+var count := 0
+
+var _slot := -1               ## who is in front of you
+var _gap := 0.0               ## 0..1, how far the ones behind have fallen back
+var _left := 0.0              ## seconds since you got out
+var _place := 0.0             ## metres along, of the one numbered 0
+var _beat := 0
+var _near: MultiMesh
+var _far: MultiMesh
+var _flames: MultiMesh
+var _robes: ShaderMaterial
+var _torch := -1.0
+var _spill := 1.0
+var _clock := 0.0
+
+
+func setup(p_cave: CaveField, p_out: Acoustics, p_rite: Litany, p_observer: Observer) -> void:
+	cave = p_cave
+	out = p_out
+	rite = p_rite
+	observer = p_observer
+	_lay_way()
+	count = int(length / APART)
+	_robes = Tissue.material("robe")
+	_robes.set_shader_parameter("dark", Color(0.016, 0.030, 0.062))
+	_robes.set_shader_parameter("worn", Color(0.045, 0.080, 0.120))
+	_robes.set_shader_parameter("walking", 1.0)
+	_robes.set_shader_parameter("gloom", Vector2(at(edge - 9.0).z, at(edge - 1.0).z))
+	var body := MeshForge.pilgrim(true)
+	_near = _many(body, _robes)
+	_far = _many(MeshForge.far(body), _robes)
+	var card := QuadMesh.new()
+	card.size = Vector2(0.24, 0.24)
+	card.center_offset = Vector3(0, 0.11, 0)
+	var flame := ShaderMaterial.new()
+	flame.shader = load("res://shaders/flame.gdshader")
+	flame.set_shader_parameter("core", Color(0.16, 0.36, 0.85))
+	flame.set_shader_parameter("halo_colour", Color(0.12, 0.34, 1.0))
+	flame.set_shader_parameter("walking", 1.0)
+	_flames = _many(card, flame)
+	_walk(0.0)
+
+
+func _many(mesh: Mesh, m: Material) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = count
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Quality.lite() else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.custom_aabb = AABB(cave.layout.bounds)
+	add_child(mi)
+	return mm
+
+
+# --- The way ----------------------------------------------------------------------------
+
+## Down the middle of the tunnels from the shaft to the edge, corners rounded.
+func _lay_way() -> void:
+	var l := cave.layout
+	var corners := PackedVector3Array([l.at("shaft") + Vector3(-3.6, 0, 2.6), l.at("shaft") + Vector3(0.6, 0, -1.0)])
+	for q: Array in [["shaft", "gut"], ["gut", "vigil"], ["vigil", "abyss"]]:
+		var a := l.at(q[0])
+		var b := l.at(q[1])
+		if q[0] == "vigil":
+			# The passage keeps its own level to the last step.
+			var t := passage()
+			gate = -1.0
+			corners.append(a)
+			corners.append(t.from.lerp(t.to, 0.12))
+			corners.append(t.to + (t.from - t.to).normalized() * 5.0)
+		else:
+			corners.append(a.lerp(b, 0.12))
+			corners.append(a.lerp(b, 0.86))
+	for _k in 3:
+		var round := PackedVector3Array([corners[0]])
+		for i in corners.size() - 1:
+			round.append(corners[i].lerp(corners[i + 1], 0.25))
+			round.append(corners[i].lerp(corners[i + 1], 0.75))
+		round.append(corners[-1])
+		corners = round
+	var run := 0.0
+	var next := 0.0
+	var t := passage()
+	for i in corners.size() - 1:
+		var span := corners[i].distance_to(corners[i + 1])
+		while next <= run + span:
+			var p := corners[i].lerp(corners[i + 1], (next - run) / maxf(span, 0.001))
+			way.append(p + Vector3.DOWN * cave.trace(p, Vector3.DOWN, 4.0))
+			if gate < 0.0 and p.z < t.from.z - l.rooms[l.find("vigil")].radius:
+				gate = next
+			next += FINE
+		run += span
+	# Nobody's feet notice every bump.
+	for _k in 2:
+		var level := way.duplicate()
+		for i in range(1, way.size() - 1):
+			level[i].y = (way[i - 1].y + way[i].y + way[i + 1].y) / 3.0
+		way = level
+	length = (way.size() - 1) * FINE
+	edge = length
+	for i in range(int(gate / FINE), way.size() - 3):
+		if way[i + 2].y < way[i].y - 0.35:
+			edge = i * FINE
+			break
+
+
+func passage() -> CaveLayout.Tunnel:
+	var l := cave.layout
+	var a := l.find("vigil")
+	var b := l.find("abyss")
+	for t in l.tunnels:
+		if t.a == a and t.b == b:
+			return t
+	return null
+
+
+## The floor this many metres along.
+func at(s: float) -> Vector3:
+	var f := clampf(s / FINE, 0.0, way.size() - 1.001)
+	return way[int(f)].lerp(way[int(f) + 1], f - int(f))
+
+
+func ahead(s: float) -> Vector3:
+	var d := at(s + 0.6) - at(s - 0.6)
+	d.y = 0.0
+	return d.normalized()
+
+
+## How far along the nearest place on the way to p is.
+func nearest(p: Vector3, from := 0.0) -> float:
+	var best := INF
+	var found := from
+	for i in range(int(from / FINE), way.size()):
+		var d := Vector2(way[i].x - p.x, way[i].z - p.z).length_squared() + pow(clampf(absf(way[i].y - p.y) - 2.0, 0.0, 9.0), 2.0)
+		if d < best:
+			best = d
+			found = i * FINE
+	return found
+
+
+## Where number i has got to.
+func whereabouts(i: int) -> float:
+	return fposmod(_place - i * APART, count * APART)
+
+
+# --- Walking ----------------------------------------------------------------------------
+
+## Together, on the beat: the foot goes forward, comes down, and waits.
+func _walk(time: float) -> void:
+	var beats := time / Litany.BEAT
+	var part := beats - floorf(beats)
+	var moved := smoothstep(0.0, 0.62, part)
+	_place = (floorf(beats) + moved) * STEP
+	if int(beats) != _beat:
+		_beat = int(beats)
+		_tread()
+	var eye := out.ear
+	var near := 0
+	var far := 0
+	var lit := 0
+	var side := 1.0 if _beat % 2 else -1.0
+	for i in count:
+		var s := whereabouts(i)
+		var p := at(s)
+		var d := p.distance_to(eye)
+		if d > FAR:
+			continue
+		if inside or _gap > 0.0:
+			s -= _gap * APART * float(_is_behind(s))
+		if s < 0.0:
+			continue
+		p = at(s)
+		# No two of them are quite together, or quite upright.
+		var late := fposmod(i * 0.618, 1.0)
+		var lift := sin(PI * clampf(part * 1.55 - late * 0.12, 0.0, 1.0))
+		var f := ahead(s)
+		var b := Basis(Vector3.UP, atan2(f.x, f.z) + sin(i * 2.4) * 0.05)
+		b = b * Basis(Vector3.BACK, side * lift * 0.045 + sin(i * 1.7) * 0.015) * Basis(Vector3.RIGHT, 0.03 + 0.03 * lift)
+		p += b.x * sin(i * 3.1) * 0.07 + Vector3.UP * lift * 0.025
+		var beyond := s - (edge - 0.3)
+		if beyond > 0.0:
+			# There is no floor there. It makes no difference to them.
+			p += f * beyond + Vector3.DOWN * beyond * beyond * 3.0
+		b = b.scaled(Vector3.ONE * (0.94 + 0.12 * late))
+		if d < CLOSE:
+			_near.set_instance_transform(near, Transform3D(b, p))
+			near += 1
+		else:
+			_far.set_instance_transform(far, Transform3D(b, p))
+			far += 1
+		var left := clampf((edge - SNUFF - s + 0.3) / 0.3, 0.0, 1.0)
+		if left > 0.0:
+			_flames.set_instance_transform(lit, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * left), p + b * Vector3(0.0, 1.30, 0.36)))
+			lit += 1
+	_near.visible_instance_count = near
+	_far.visible_instance_count = far
+	_flames.visible_instance_count = lit
+
+
+## Those you can make out one by one, coming down.
+func _tread() -> void:
+	if out.ear.distance_to(rite.at) > 18.0 or rite.over:
+		return
+	var s := nearest(out.ear)
+	for k: float in [-APART, APART, APART * 2.0]:
+		var q := s + k + randf() * 0.4
+		if q > 1.0 and q < edge - 1.0:
+			out.play("boot", at(q), -20.0, randf_range(0.65, 0.85))
+	var last := at(edge - SNUFF)
+	if out.ear.distance_to(last) < 14.0 and _beat % 2 == 0:
+		out.play("exhale", last + Vector3.UP * 1.3, -20.0, 1.9)
+
+
+func _is_behind(s: float) -> bool:
+	return _slot >= 0 and s < whereabouts(_slot) - 0.1
+
+
+## Which of them is next in front of somebody at s.
+func _in_front_of(s: float) -> int:
+	return posmod(int(floorf((_place - s) / APART)), count)
+
+
+## Where you are supposed to be.
+func your_place() -> float:
+	return whereabouts(_slot) - APART
+
+
+# --- You ---------------------------------------------------------------------------------
+
+func tick(dt: float, time := -1.0) -> void:
+	_clock += dt
+	_walk(time if time >= 0.0 else (_clock if own_time else rite.clock()))
+	var eye := observer.camera.global_position
+	var s := nearest(eye, 0.0 if not inside else gate - 6.0)
+	var off := Vector2(at(s).x - eye.x, at(s).z - eye.z).length()
+	rite.at = at(s) + Vector3.UP * 1.4
+	_left += dt
+	if done:
+		return
+	if inside:
+		_hold(dt, s, off)
+	else:
+		_gap = move_toward(_gap, 0.0, dt * 0.5)
+		if _gap <= 0.0:
+			_slot = -1
+		rite.along = move_toward(rite.along, 0.0, dt * 0.4)
+		dark = move_toward(dark, 0.0, dt * 0.5)
+		_brush(dt, s)
+		if s > gate + 1.2 and s < edge and off < 1.0 and _left > 1.5:
+			_slot = _in_front_of(s)
+			inside = true
+			joined.emit()
+	_dim()
+
+
+## You go at the pace of the one in front. If you stop, there is the one behind.
+func _hold(dt: float, s: float, off: float) -> void:
+	_gap = move_toward(_gap, 1.0, dt * 0.45)
+	var place := your_place()
+	if s < edge - 8.0 and off > 1.15 and absf(s - nearest(cave.layout.at("niche"), gate)) < 3.0:
+		# Out of it, into the side of the passage. Nobody turns to look.
+		inside = false
+		_left = 0.0
+		if rite.ending >= 0.0:
+			rite.relent()
+		released.emit()
+		return
+	var push := 0.0
+	if s < place - ROOM:
+		push = place - ROOM - s
+	elif s > place + ROOM:
+		push = place + ROOM - s
+	if push != 0.0:
+		var by := ahead(s) * clampf(push * 6.0, -1.6, 2.4) * dt
+		observer.carry(by)
+	# There is only one way to be standing in a line this narrow.
+	var across := at(s) - observer.feet()
+	across.y = 0.0
+	if s > nearest(cave.layout.at("niche"), gate) + 4.0:
+		observer.carry(across * minf(dt * 1.5, 1.0))
+	rite.along = clampf((s - gate) / (edge - gate), 0.0, 1.0)
+	dark = maxf(dark, smoothstep(edge - 24.0, edge - SNUFF, s))
+	if s > edge - Litany.END / Litany.BEAT * STEP:
+		rite.climb()
+	if s >= edge - 0.8 or rite.over:
+		done = true
+		gone.emit()
+
+
+## Your own light is no better than theirs.
+func _dim() -> void:
+	if _torch < 0.0:
+		_torch = observer.torch.light_energy
+		_spill = observer.spill.light_energy
+	if dark > 0.0 or observer.torch.light_energy != _torch:
+		var fails := 1.0 - dark
+		if dark > 0.1 and dark < 0.9 and fposmod(_clock * 7.3, 1.0) < dark * 0.4:
+			fails *= 0.35
+		observer.torch.light_energy = _torch * fails
+		observer.spill.light_energy = _spill * fails
+
+
+## They do not step aside for anyone. You find yourself going round them.
+func _brush(dt: float, s: float) -> void:
+	if s > gate:
+		return
+	var me := observer.feet()
+	for k in 2:
+		var i := posmod(_in_front_of(s) + k, count)
+		var p := at(whereabouts(i))
+		var from := me - p
+		var level := absf(from.y)
+		from.y = 0.0
+		if level < 1.5 and from.length() < 0.6:
+			var aside := ahead(s).cross(Vector3.UP)
+			aside *= signf(from.dot(aside) + 0.001)
+			observer.carry(aside * (0.6 - from.length()) * minf(dt * 9.0, 1.0))
+
+
+## Let go of whoever is in it, for when they are put somewhere else.
+func forget() -> void:
+	inside = false
+	done = false
+	_slot = -1
+	_gap = 0.0
+	dark = 0.0
+	_left = 0.0
+	rite.along = 0.0
+	rite.relent()
+	_dim()

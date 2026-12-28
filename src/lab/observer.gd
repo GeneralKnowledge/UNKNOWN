@@ -235,6 +235,11 @@ func shove(by: Vector3) -> void:
 	_vel += by
 
 
+## Carried along, whatever your own legs are doing.
+func carry(by: Vector3) -> void:
+	_feet += by
+
+
 func feet() -> Vector3:
 	return _feet
 

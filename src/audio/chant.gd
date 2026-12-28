@@ -26,6 +26,7 @@ var away := 999.0             ## metres left to walk
 var nearness := 0.0           ## 0 far off, 1 at the source
 var climbing := -1.0          ## seconds into the climb, -1 before it
 var over := false
+var under := 0.0              ## dB it gives way to the other singing, see Litany
 var carries := 1.0            ## how much further than usual the faintest of it reaches
 var tides := false            ## it comes and goes, and what lives here answers to it
 var _tide_in := 55.0
@@ -114,7 +115,7 @@ func _process(dt: float) -> void:
 		# The climb starts from almost nothing, so the voices that led here
 		# stay until it has overtaken them, the low ones longest.
 		var give_way := clampf((climbing - 4.0) / (16.0 if key == "chant_drone" else 10.0), 0.0, 1.0)
-		var want: float = l[2] + 26.0 * (pow(here, 0.7) - 1.0) - give_way * 30.0 if here > 0.01 and not over else -80.0
+		var want: float = l[2] + 26.0 * (pow(here, 0.7) - 1.0) - give_way * 30.0 + under if here > 0.01 and not over else -80.0
 		a.volume_db = lerpf(a.volume_db, want, 1.0 - exp(-1.2 * dt))
 		# At arm's length in the right direction: loudness is set above.
 		a.global_position = a.global_position.lerp(_out.ear + _dir * 4.0, 1.0 - exp(-1.2 * dt))
