@@ -147,6 +147,8 @@ func _look_at(who: String, from: Vector3) -> void:
 	var at := cam.position
 	if who == "SNAKE":
 		at = hollow.serpent.head
+	elif who == "ROOT":
+		at = hollow.sides.somewhere_it_grows() + Vector3.UP * 0.2
 	elif who == "HAND":
 		var best := INF
 		for h in vermin._all:
