@@ -79,9 +79,18 @@ export const KINDS = {
 };
 
 // The same where it never rains: bare stone, and no wood that is still green.
-const bare = make => ({ make: b => make({ block(x, y, z, w, h, d, m = {}) { b.block(x, y, z, w, h, d, m.mat === STONE ? { ...m, course: -2 } : m); return this; }, hex(q, m) { b.hex(q, m); return this; } }) });
+const bare = make => ({ make: b => make({ block(x, y, z, w, h, d, m = {}) { b.block(x, y, z, w, h, d, m.mat === STONE ? { ...m, course: -2 } : m); return this; }, hex(q, m) { b.hex(q, m); return this; }, solidOnly(q) { b.solidOnly(q); return this; } }) });
+// Several things that lie together because one thing happened there. wide: they need room, further from the road.
+const at = (b, k, x, z, yaw = 0, y = 0) => KINDS[k].make(put(b, x, y, z, yaw));
+Object.assign(KINDS, {
+  spill: { far: 1, wide: 1, make: b => { at(b, 'wheel2', -1.7, 0.4, 0.5); at(b, 'smashed', 0.2, 0.9); at(b, 'planks', 1.7, -0.3, 0.8); at(b, 'sacks', 0.4, -1.1, 0.4); at(b, 'crate', -0.9, -1.4, 0.3); stick(b, [-0.2, 0.05, 2.2], [2.6, 0.5, 1.5], 0.05); } }, // where a cart gave out, and what was not worth going back for
+  stop: { far: 1, wide: 1, make: b => { for (let i = 0; i < 9; i++) { const a = i * 0.698; b.block(Math.cos(a) * 0.62, -0.06, Math.sin(a) * 0.62, 0.3, 0.26, 0.24, { ...s, yaw: -a, tx: 0.75, tz: 0.75, seed: hash(i, 1, 1274) }); } for (let i = 0; i < 5; i++) stick(b, [0.45 * Math.cos(i * 1.3), 0.04, 0.45 * Math.sin(i * 1.3)], [-0.2 * Math.cos(i * 1.3), 0.12, -0.2 * Math.sin(i * 1.3)], 0.045, { mat: BURNT, ...no }); stick(b, [-1.1, 0.17, -1.5], [1.2, 0.2, -1.7], 0.2, { ...W, thin: 0.9 }); stick(b, [1.7, 0.15, -0.8], [1.9, 0.17, 0.9], 0.18, { ...W, thin: 0.9 }); at(b, 'jug', -1.2, 0.6); at(b, 'bones', 0.9, 1.3); at(b, 'billets', -1.7, -0.5); } }, // everybody stops at the same place, because everybody did before
+  heap: { far: 1, wide: 1, make: b => { at(b, 'barrel', -0.7, 0); at(b, 'staves', 0.6, 0.7, 0.4); put(b, 0.4, 0.27, -0.6, 0.5).block(0, 0, 0, 0.5, 0.52, 0.5, { ...w, roll: 1.5 }); at(b, 'crate', -0.4, 0.9, 0.5); at(b, 'rope', 1.3, -0.7); at(b, 'wheel3', -1.6, -1.1); } },
+  outcrop: { far: 1, wide: 1, make: b => { rock(b, 1.25, 11); rock(put(b, 1.9, 0, 0.5, 1.2), 0.8, 12); rock(put(b, -1.2, 0, 1.4, 2), 0.6, 13); rock(put(b, 0.6, 0, -1.7, 0.4), 0.42, 14); at(b, 'pebbles', 1.4, 1.8); } },
+  windfall: { far: 1, wide: 1, make: b => { stick(b, [-3.4, 0.55, 0], [1.4, 0.42, 0.2], 0.36, { ...W, thin: 0.85 }); stick(b, [1.4, 0.42, 0.2], [5.2, 0.3, 0], 0.3, { ...W, thin: 0.55 }); for (let i = 0; i < 11; i++) { const a = i * 0.571, r = 0.9 + 0.6 * hash(i, 1, 1275); stick(b, [-3.35, 0.55, 0], [-3.7 - 0.4 * hash(i, 2, 1275), Math.max(-0.1, 0.6 + Math.cos(a) * r), Math.sin(a) * r], 0.09, { ...w, thin: 0.35 }); } b.block(-3.6, -0.1, 0, 0.5, 1.35, 1.7, { ...E, tx: 0.6, tz: 0.6 }); for (let i = 0; i < 6; i++) { const x = 0.4 + i * 0.8, e = i % 2 ? 1 : -1; stick(b, [x, 0.4, 0.1], [x + 0.7, 0.7 + 0.8 * hash(i, 3, 1275), e * (0.7 + 0.7 * hash(i, 4, 1275))], 0.06, { ...w, thin: 0.4 }); } at(b, 'branch', 3.2, 1.9, 0.5); } }, // a whole tree gone over, root and all
+});
 for (const k of ['dung', 'dung2', 'shards', 'shoe', 'pebbles', 'rag', 'boot', 'twigs2', 'feathers', 'cones']) KINDS[k].low = true;
-for (const k of ['rock1', 'rock2', 'rock3', 'pebbles', 'marker', 'wheel2']) KINDS[k + ' dry'] = { far: KINDS[k].far, low: KINDS[k].low, ...bare(KINDS[k].make) };
+for (const k of ['rock1', 'rock2', 'rock3', 'pebbles', 'marker', 'wheel2', 'spill', 'stop', 'heap', 'outcrop']) KINDS[k + ' dry'] = { far: KINDS[k].far, low: KINDS[k].low, wide: KINDS[k].wide, ...bare(KINDS[k].make) };
 
 // ------------------------------------------------------------------ beside a house
 // What a household keeps against its walls and in its yard. at: put() of that house (front to -z), w and d its size.
