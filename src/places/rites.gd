@@ -24,6 +24,7 @@ var _robes: Array[ShaderMaterial] = []
 var _done := false
 var _lain := 0.0
 var ride := Ride.new()
+var staff: Array[Flock] = []
 
 
 func setup(p_stage: Descent) -> void:
@@ -55,7 +56,7 @@ func setup(p_stage: Descent) -> void:
 		var m := Flock.cloth(-1.0 if side == 0 else 1.0)
 		m.set_shader_parameter("fervour", 1.3)
 		_robes.append(m)
-		Flock.of(stage, self, MeshForge.pilgrim(side == 1), m, sides[side], 7.0, 34.0, 0.06)
+		staff.append(Flock.of(stage, self, MeshForge.pilgrim(side == 1), m, sides[side], 7.0, 34.0, 0.06))
 	_table(mid)
 	# It comes from above.
 	var hung: Array[Transform3D] = []
@@ -135,6 +136,9 @@ func _table(mid: Vector3) -> void:
 	# The drawing, and whoever is next.
 	w.next()
 	w.plate("ASSEMBLY", mid + Vector3(-5.6, 3.6, -3.0), 1.1, 0.30, Works.PARTS)
+	for side: float in [-0.7, 0.7]:
+		var hook := mid + Vector3(-5.6, 0, -3.0) + Basis(Vector3.UP, 1.1).x * side
+		w.rod(w.bench, hook + Vector3.UP * 2.6, hook + Vector3.UP * (3.7 + stage.cave.trace(hook + Vector3.UP * 3.7, Vector3.UP, 14.0)), 0.012, w.iron)
 	w.plate("CHECK LEFT AND RIGHT\nBEFORE JOINING", mid + Vector3(-5.6, 2.7, -3.0), 1.1, 0.14)
 	var bed := _down(mid + NEXT)
 	w.next(bed, 0.35)

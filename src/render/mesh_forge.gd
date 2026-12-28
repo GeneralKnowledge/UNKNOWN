@@ -442,7 +442,7 @@ static func _make_pilgrim(standing: bool, few: bool, rings := 0, sides := 0) -> 
 	var uv := PackedVector2Array()
 	var idx := PackedInt32Array()
 	var top := 1.27 + (0.42 if standing else 0.0)
-	_wrap_rings(pilgrim_sdf.bind(standing), 0.0, top, func(y: float) -> float: return lerpf(-0.12, 0.07, smoothstep(0.1, 0.9, y)) if not standing else lerpf(-0.02, 0.07, smoothstep(1.0, 1.4, y)), 0.72, rings if rings else (26 if few else 46), sides if sides else (18 if few else 30), v, n, uv, idx, 1.0)
+	_wrap_rings(pilgrim_sdf.bind(standing), 0.0, top, func(y: float) -> float: return lerpf(-0.12, 0.07, smoothstep(0.1, 0.9, y)) if not standing else lerpf(-0.02, 0.07, smoothstep(1.0, 1.4, y)), 0.72, rings if rings else (34 if few else 46), sides if sides else (26 if few else 34), v, n, uv, idx, 1.0)
 	return _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv})
 
 

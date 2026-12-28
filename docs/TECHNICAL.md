@@ -179,6 +179,7 @@ who lives in the cave, do the same for the shapes in `assets/forms`. A test
 fails if they are out of date:
 
     godot --headless --rendering-method gl_compatibility --path . res://tools/forms.tscn
+    godot --headless --rendering-method gl_compatibility --path . res://tools/forms.tscn -- hollow
 
 If rock seems to be missing, `scenes/gaps.tscn` (in a browser,
 `index.html?gaps=1`) looks for blocks that are not drawn.
@@ -298,3 +299,22 @@ far the singing stands above everything else (8 dB on the short way).
   a tight corner, and does not always get through.
 - Limbs do not collide with each other, and creatures do not collide with one
   another.
+
+### Hitboxes in The Hollow
+
+Rock stops you by its distance field. Everything that stands about stops you by
+`assets/caves/hollow_footing.res`: the ground in ten-centimetre squares, cut from
+the props' own meshes, so a hitbox is the shape of what is seen
+(`src/world/footing.gd`). After moving, adding or resizing a prop, cut it again:
+
+    xvfb-run -a godot --rendering-method gl_compatibility --path . res://tools/touch.tscn -- out=/tmp/touch
+    python3 tools/touch.py /tmp/touch
+    godot --headless --path . res://tools/touch.tscn -- keep=/tmp/touch/cells.bin
+
+It needs a display, because multimesh places cannot be read back headless. The
+script also lists what is touching nothing, and any ground that can no longer be
+walked to. What moves is named in `MOVES` there and is left out. `src/places/pile.gd`
+lays heaps so that each thing rests on another.
+
+The staff, the sorters, the lungs and what the factory knows about you are in
+`staff.gd`, `sorters.gd`, `organs.gd` and `expected.gd` under `src/places/`.

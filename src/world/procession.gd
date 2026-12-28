@@ -53,6 +53,7 @@ var observer: Observer
 var own_time := false         ## for when seconds here are not seconds anywhere else
 var inside := false           ## you are in the line
 var done := false
+var _late := 0.0              ## seconds they once stood still for
 var watching := 0.0           ## 1: they have stopped, and are looking at you
 var _stopped := -1.0
 var dark := 0.0               ## 0..1, how little can be seen where you are
@@ -330,10 +331,10 @@ func _walk(time: float) -> void:
 			# Held in front, in both hands, looking the way they are going.
 			if s < edge:
 				if order.other and i % 3 == 2:
-					_others.set_instance_transform(odd, Transform3D(b * Basis(Vector3.BACK, PI / 2 + 0.12), p + b * Vector3(0.48, 1.16, 0.32)))
+					_others.set_instance_transform(odd, Transform3D(b, p))
 					odd += 1
 				else:
-					_flames.set_instance_transform(lit, Transform3D(b * Basis(Vector3.RIGHT, 0.18), p + b * Vector3(0.0, 1.20, 0.38)))
+					_flames.set_instance_transform(lit, Transform3D(b, p))
 					lit += 1
 		elif left > 0.0:
 			left *= lerpf(0.55, 1.0, up)
@@ -388,8 +389,11 @@ func tick(dt: float, leads := true, time := -1.0) -> void:
 			_others.visible_instance_count = 0
 		return
 	var now := time if time >= 0.0 else (_clock if own_time else rite.clock())
-	if watching <= 0.0:
-		_stopped = now
+	if watching > 0.0:
+		_late = ceilf((now - _stopped) / (Litany.BEAT * 2.0)) * Litany.BEAT * 2.0
+	else:
+		# They go on from the same foot, and still on the beat.
+		_stopped = maxf(_stopped, now - _late)
 	_walk(_stopped)
 	var s := nearest(eye) if not inside else nearest(eye, _you - 3.0, _you + 4.0)
 	var off := Vector2(at(s).x - eye.x, at(s).z - eye.z).length()

@@ -222,12 +222,15 @@ func _offer() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 21
 	var heads: Array[Transform3D] = []
+	# Against the foot of it, one row resting on another.
 	for i in 74:
-		var a := r.randf_range(-1.5, 1.5)
-		var out := 3.7 + 0.9 * r.randf() * r.randf()
+		var row := 0 if i < 38 else (1 if i < 64 else 2)
+		var k: int = [i, i - 38, i - 64][row]
+		var a: float = lerpf(-1.5, 1.5, (k + 0.5 + r.randf_range(-0.2, 0.2)) / [38, 26, 10][row])
+		var out: float = [3.92, 3.80, 3.70][row] + (0.24 * r.randf() if row == 0 and k % 3 == 0 else 0.03 * r.randf())
 		var p := _floor + Vector3(sin(a) * out, 1.2, cos(a) * out)
 		p += Vector3.DOWN * stage.cave.trace(p, Vector3.DOWN, 4.0)
-		heads.append(Transform3D(Basis(Vector3.UP, a + r.randfn() * 0.5) * Basis(Vector3.BACK, r.randfn() * 0.4), p + Vector3.UP * (0.02 + 0.5 * maxf(0.0, 4.2 - out) * r.randf())))
+		heads.append(Transform3D(Basis(Vector3.UP, a + r.randfn() * 0.5) * Basis(Vector3.BACK, r.randfn() * 0.25), p + Vector3.UP * (0.02 + 0.14 * row)))
 	Flock.of(stage, self, BodyForge.head(), Flock.body("alike"), heads, 3.0, 40.0, 0.05)
 	var hung: Array[Transform3D] = []
 	for i in 14:

@@ -6,6 +6,7 @@ extends Node3D
 
 var stage: Descent
 var line := Procession.new()
+var _dark: ShaderMaterial          ## what there is further down in a heap
 
 func setup(p_stage: Descent, rite: Litany) -> void:
 	stage = p_stage
@@ -14,24 +15,28 @@ func setup(p_stage: Descent, rite: Litany) -> void:
 	mid += Vector3.DOWN * cave.trace(mid, Vector3.DOWN, 5.0)
 	var r := RandomNumberGenerator.new()
 	r.seed = 14
+	var height := func(d: float) -> float: return 1.22 * pow(maxf(1.0 - d / 1.5, 0.0), 0.85)
 	var heads: Array[Transform3D] = []
-	for i in 230:
-		var out := 2.5 * sqrt(r.randf())
-		var a := r.randf() * TAU
-		var p := mid + Vector3(cos(a) * out, 0, sin(a) * out)
-		var top := 1.9 * pow(1.0 - out / 2.7, 0.8)
-		var up := top * (0.72 + 0.28 * r.randf()) if r.randf() < 0.85 else top * r.randf()
+	for p in Pile.round_things(r, 230, 0.108, 1.52, height):
 		# Most of them have been turned so that they can see the way in.
-		var to := Vector3(cos(a), 0, sin(a)).lerp(Vector3(0, 0, -1), 0.3)
-		heads.append(Transform3D(Basis(Vector3.UP, atan2(to.x, to.z) + r.randfn() * 0.5) * Basis(Vector3.RIGHT, r.randfn() * 0.35) * Basis(Vector3.BACK, r.randfn() * 0.45), p + Vector3.UP * (up - 0.06)))
+		var to := (p * Vector3(1, 0, 1)).normalized().lerp(Vector3(0, 0, -1), 0.3)
+		var b := Basis(Vector3.UP, atan2(to.x, to.z) + r.randfn() * 0.5) * Basis(Vector3.RIGHT, r.randfn() * 0.35) * Basis(Vector3.BACK, r.randfn() * 0.45)
+		heads.append(Transform3D(b, mid + p - b * Vector3(0, 0.115, 0)))
+	var under := MeshInstance3D.new()
+	under.mesh = Pile.mound(1.38, height)
+	under.position = mid
+	under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(under)
+	stage.sight.watch(under, AABB(mid - Vector3(2.5, 0.2, 2.5), Vector3(5, 2, 5)))
 	var one := Flock.body("alike")
 	Flock.of(stage, self, BodyForge.head(), one, heads, 8.0, 40.0, 0.05)
 	_bins(one, r)
+	under.material_override = _dark
 	var lamp := Lamp.make(Lamp.Kind.STEADY, Color(1.0, 0.82, 0.58), 4.2, 13.0)
 	lamp.position = mid + Vector3(-0.5, 4.2, -2.0)
 	add_child(lamp)
 	add_child(Shaft.make(lamp.position + Vector3(0, stage.cave.trace(lamp.position, Vector3.UP, 9.0), 0), mid + Vector3(0.2, 0, 0.2), 0.4, 2.7, Color.WHITE, 0.4, lamp, 0.9, 0.7))
-	stage.gore.spill(mid, 5.0)
+	stage.gore.spill(mid, 1.9)
 	# There and back again.
 	var o := Procession.Order.new()
 	var c := mid + Vector3.UP * 1.3
@@ -41,8 +46,8 @@ func setup(p_stage: Descent, rite: Litany) -> void:
 	o.end = Procession.End.HEAP
 	o.cloth = Color(0.028, 0.048, 0.125)
 	o.worn = Color(0.065, 0.090, 0.150)
-	o.burden = BodyForge.head()
-	o.other = BodyForge.limb(false)
+	o.burden = BodyForge.carried(false)
+	o.other = BodyForge.carried(true)
 	o.paint = one
 	line = Procession.new()
 	add_child(line)
@@ -55,6 +60,7 @@ func setup(p_stage: Descent, rite: Litany) -> void:
 ## One for everything there are two of, and then by length. Nothing is put in the wrong one.
 func _bins(one: Material, r: RandomNumberGenerator) -> void:
 	var w := Works.open(stage, self)
+	_dark = w.paint(Color(0.050, 0.010, 0.008), 0.0, Works.PRINT)
 	var arms: Array[Transform3D] = []
 	var legs: Array[Transform3D] = []
 	var hands: Array[Transform3D] = []
@@ -70,14 +76,19 @@ func _bins(one: Material, r: RandomNumberGenerator) -> void:
 			w.bin(at, -side * PI / 2, Vector3(1.55, 0.95, 1.25), all[k][0])
 			w.letter("%d" % (Fittings.HEADS - (3 if side > 0.0 and k == 0 else 0)), at + Vector3(-side * 0.70, 0.20, 0), -side * PI / 2, 0.11, Works.INK)
 			var what: Array[Transform3D] = [arms, legs, hands][all[k][1]]
-			for i in (26 if int(all[k][1]) < 2 else 40):
-				var up := 0.25 + 0.85 * float(i) / (26.0 if int(all[k][1]) < 2 else 40.0)
-				var lie := Basis(Vector3.UP, r.randfn() * 0.10 + (PI if i % 2 else 0.0)) * Basis(Vector3.RIGHT, PI / 2 + r.randfn() * 0.10)
-				if int(all[k][1]) == 2:
-					lie = Basis(Vector3.UP, r.randf() * TAU) * Basis(Vector3.RIGHT, r.randf_range(0.8, 2.2)) * Basis.from_scale(Vector3.ONE * 0.19)
-					what.append(Transform3D(lie, at + Vector3(r.randf_range(-0.45, 0.45), up, r.randf_range(-0.6, 0.6))))
-				else:
-					what.append(Transform3D(lie, at + Vector3(r.randf_range(-0.48, 0.48), up, -0.42 if i % 2 == 0 else 0.42)))
+			# No two of them are as full as each other.
+			var level := 0.46 + 0.09 * ((k * 2 + int(side > 0.0)) % 4)
+			w.box(w.bench, Vector3(1.20, 0.03, 1.50), _dark, at + Vector3.UP * level)
+			var inside := Vector3(1.12, 0, 1.42)
+			var lies: Array[Transform3D] = []
+			match int(all[k][1]):
+				0: lies = Pile.laid(r, inside, 0.74, 0.105, level, 3)
+				1: lies = Pile.laid(r, inside, 1.05, 0.150, level, 3)
+				2:
+					for t in Pile.thrown(r, inside, 0.17, 0.034, level):
+						lies.append(Transform3D(t.basis * Basis(Vector3.RIGHT, PI / 2) * Basis.from_scale(Vector3.ONE * 0.19), t.origin - t.basis.z * 0.09))
+			for t in lies:
+				what.append(Transform3D(t.basis, at + t.origin))
 	Flock.of(stage, self, BodyForge.limb(true), one, arms, 4.0, 30.0, 0.05)
 	Flock.of(stage, self, BodyForge.limb(false), one, legs, 4.0, 30.0, 0.05)
 	Flock.of(stage, self, MeshForge.hand(), Tissue.material("hand"), hands, 2.0, 24.0, 0.05)

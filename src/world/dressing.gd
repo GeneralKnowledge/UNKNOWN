@@ -64,7 +64,11 @@ func setup(cave: CaveField) -> void:
 				if clump < 0.15 or (n.y > 0.7 and at.distance_to(r.stand) < r.radius * 0.5):
 					continue
 				var s := _rng.randf_range(0.10, 0.42) * (0.5 + clump)
-				polyps[_rng.randi() % 2].append(_stand(at - n * 0.05, (n + Vector3.UP * 0.15).normalized(), s * _rng.randf_range(0.6, 1.1), s * _rng.randf_range(1.0, 3.2)))
+				var one := _stand(at - n * 0.05, (n + Vector3.UP * 0.15).normalized(), s * _rng.randf_range(0.6, 1.1), s * _rng.randf_range(1.0, 3.2))
+				var which := _rng.randi() % 2
+				# Nothing has taken hold where the walls are washed.
+				if not cave.layout.indoors(at):
+					polyps[which].append(one)
 	for k in 3:
 		_scatter(_spike(k), rock, hanging[k])
 	_scatter(_spike(3), rock, standing)

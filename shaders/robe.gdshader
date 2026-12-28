@@ -29,9 +29,9 @@ void vertex() {
 
 void fragment() {
 	float a = texture(rock_noise, lp.xy * 0.5 + lp.z * 0.3).r;
-	float b = texture(rock_noise, vec2(lp.x * 5.0 + lp.z * 5.0, lp.y * 0.8)).r;
+	float b = texture(rock_noise, vec2(lp.x * 4.0 + lp.z * 4.0, lp.y * 0.35)).r;
 	vec3 cloth = mix(dark, worn, a);
-	cloth *= 0.45 + 0.8 * b;
+	cloth *= 0.62 + 0.46 * b;
 	// Mud and mould have climbed the hem.
 	cloth = mix(vec3(0.020, 0.022, 0.016), cloth, smoothstep(0.0, 0.5, lp.y - floor(lp.y / 7.0) * 7.0 + a * 0.3));
 	ALBEDO = cloth * smoothstep(gloom.y, gloom.x, wp.z);

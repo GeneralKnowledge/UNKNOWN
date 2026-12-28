@@ -76,6 +76,7 @@ func _hang_doors(room: CaveLayout.Room) -> void:
 	bronze.set_shader_parameter("wetness", 1.0)
 	for side: float in [-1.0, 1.0]:
 		var hinge := Node3D.new()
+		hinge.name = "Door"
 		hinge.position = centre + Vector3(side * DOOR, 0, 0)
 		add_child(hinge)
 		_doors.append(hinge)

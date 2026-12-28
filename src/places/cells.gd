@@ -60,6 +60,7 @@ func setup(p_stage: Descent) -> void:
 	bare.transform = there
 	add_child(bare)
 	_door = MeshInstance3D.new()
+	_door.name = "Door"
 	var bars := []
 	for i in 8:
 		bars.append([Vector3(0.12 + i * 0.25, 1.1, 0), Vector3(0.035, 2.2, 0.035)])
@@ -89,7 +90,7 @@ func _label() -> void:
 			var number := k * 8 + (1 if side < 0.0 else 5)
 			w.plate("%03d" % number, Vector3(MID + side * (AISLE + 0.07), 3.18, FIRST + k * EACH), -side * PI / 2, 0.15, Works.PLATE, Works.INK)
 			if k == OPEN and side < 0.0:
-				w.plate("RESERVED", Vector3(MID - AISLE - 0.02, 2.86, FIRST + k * EACH), PI / 2, 0.09)
+				w.plate("RESERVED\n%d" % Expected.NUMBER, Vector3(MID - AISLE - 0.02, 2.80, FIRST + k * EACH), PI / 2, 0.09)
 		# What the floor is washed with goes down here.
 		w.grating(Vector3(MID - 0.16, FLOOR + 0.01, FIRST + (k - 0.5) * EACH), Vector2(0.32, EACH))
 	w.next()

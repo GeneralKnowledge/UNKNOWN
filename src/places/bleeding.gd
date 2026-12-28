@@ -24,11 +24,14 @@ var _pace := 0.16
 var _stood := 0.0
 var _day := -1.0
 var _staff: ShaderMaterial
+var porter := Staff.Porter.new()
+var hands: Array[MeshInstance3D] = []
 var _count: Label3D
 var _clock: Node3D
 var _lamps: Array[Lamp] = []
 var _drip := 0.0
-var _heads: Flock
+var staff: Array[Flock] = []
+var _wrong: MeshInstance3D     ## the one with their back to it
 
 
 func setup(p_stage: Descent) -> void:
@@ -104,11 +107,24 @@ func setup(p_stage: Descent) -> void:
 		for q: Array in [[0.40, 0.0, 0.05, 0.85], [-0.40, 0.0, 0.05, 0.85], [0.0, 0.40, 0.85, 0.05], [0.0, -0.40, 0.85, 0.05]]:
 			w.box(w.bench, Vector3(q[2], 0.012, q[3]), w.paint(Color(0.42, 0.33, 0.05), 0.0, Works.CLEAN), here + Vector3(q[0], 0, q[1]))
 		w.letter("%d" % (k + 1), here + Vector3(0.62, 0.012, 0), PI / 2, 0.22, Color(0.42, 0.33, 0.05), -PI / 2)
-		if here.z != PLACE.z:
+		if k == 7:
+			_wrong = MeshInstance3D.new()
+			_wrong.position = Vector3(ROW, FLOOR, here.z)
+		elif here.z != PLACE.z:
 			at.append(Transform3D(Basis(Vector3.UP, -PI / 2 + r.randf_range(-0.1, 0.1)), Vector3(ROW, FLOOR, here.z)))
-	_staff = Flock.cloth(1.0)
-	_staff.set_shader_parameter("fervour", 1.0)
-	Flock.of(stage, self, MeshForge.pilgrim(true, true), _staff, at, 7.0, 40.0, 0.05)
+	_staff = Staff.dressed(Staff.FLUIDS, 1.0)
+	staff.append(Flock.of(stage, self, BodyForge.who("staff"), _staff, at, 9.0, 40.0, 0.04))
+	_wrong.mesh = BodyForge.who("staff")
+	_wrong.visibility_range_end = 40.0
+	_wrong.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_wrong)
+	mistake(false)
+	hands.append(Staff.one(self, "mops", Vector3(-52.6, FLOOR, 21.2), 2.4, _staff))
+	add_child(porter)
+	porter.setup(stage, Staff.FLUIDS, [Vector3(-52.0, FLOOR, 18.6), Vector3(-52.0, FLOOR, 6.6)])
+	Staff.note(w, "Quota is %d from today.\nNo, we don't know why." % Expected.NUMBER, Vector3(-55.2, 2.55, TO - 0.09), PI)
+	Staff.note(w, "Please rinse the gutter after you.\nSome of us have to walk in it.\n     - Days", Vector3(-54.6, 2.35, TO - 0.09), PI)
+	Staff.note(w, "Days: it WAS rinsed.\n     - Nights", Vector3(-54.05, 2.52, TO - 0.09), PI)
 	_clock = Node3D.new()
 	_clock.position = Vector3(-53.5, 3.65, FROM + 0.14)
 	add_child(_clock)
@@ -128,6 +144,12 @@ func setup(p_stage: Descent) -> void:
 
 
 
+## One of them is facing the other way. The rest have not said anything.
+func mistake(on: bool) -> void:
+	_wrong.rotation.y = PI / 2 if on else -PI / 2
+	_wrong.material_override = Staff.dressed(Staff.FLUIDS, 0.0 if on else 1.0)
+
+
 func here(p: Vector3) -> bool:
 	return p.x > -60.0 and p.x < -47.0 and p.z > -2.0 and p.z < 27.0 and p.y > 0.0
 
@@ -145,6 +167,7 @@ func tick(dt: float) -> void:
 	if not here(feet):
 		_stood = 0.0
 		return
+	porter.tick(dt)
 	_drip -= dt * _pace * 6.0
 	if _drip <= 0.0:
 		_drip = randf_range(0.3, 1.1)
@@ -182,7 +205,7 @@ func _work(dt: float) -> void:
 	var off := (PLACE - o.feet()) * Vector3(1, 0, 1)
 	o.carry(off * minf(dt * 2.0, 1.0) + Vector3(0, 0, sin(_day * 5.0) * 0.004 * fast))
 	o.fear = 0.0
-	_staff.set_shader_parameter("fervour", 1.0 + 2.0 * fast)
+	_staff.set_shader_parameter("toils", 1.0 + 0.7 * fast)
 	var hours := 6.0 + 24.0 * smoothstep(0.02, 0.96, on)
 	_clock.get_child(0).rotation.z = -TAU * hours
 	_clock.get_child(1).rotation.z = -TAU * hours / 12.0
@@ -206,7 +229,7 @@ func forget() -> void:
 	_stood = 0.0
 	_pace = 0.16
 	_count.text = "74   of 74"
-	_staff.set_shader_parameter("fervour", 1.0)
+	_staff.set_shader_parameter("toils", 1.0)
 	for l in _lamps:
 		l.power = 1.0
 		l.light_color = Color(0.86, 0.95, 0.90)

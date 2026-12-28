@@ -88,12 +88,12 @@ func board(title: String, count: int, at: Vector3, turn: float, note := "") -> v
 	var wide := 1.7
 	var board := box(bench, Vector3(wide, 1.18, 0.03), white, at)
 	board.basis = b
-	letter(title, at + b * Vector3(0, 0.47, 0.02), turn, 0.115)
+	letter(title, at + b * Vector3(0, 0.455 if "\n" in title else 0.47, 0.02), turn, 0.072 if "\n" in title else 0.115)
 	for i in mini(count, 80):
 		var col := i % 20
 		var mark := box(bench, Vector3(0.014, 0.15, 0.01), paint(Color(0.05, 0.05, 0.10), 0.0, CLEAN), at + b * Vector3(-0.72 + col * 0.066 + (col / 5) * 0.045, 0.27 - (i / 20) * 0.19, 0.02))
 		mark.basis = b * Basis(Vector3.BACK, 0.06 * sin(i * 4.0) if i % 5 < 4 else 1.1)
-	letter("%d%s" % [count, "" if note == "" else "   " + note], at + b * Vector3(0, -0.48, 0.02), turn, 0.10)
+	letter("%d%s" % [count, "" if note == "" else "   " + note], at + b * Vector3(0, -0.45, 0.02), turn, 0.085)
 
 
 ## From place to place, with a flange at every bend and every so often between.

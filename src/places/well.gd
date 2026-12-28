@@ -21,6 +21,7 @@ var _done := false
 var _him := Node3D.new()
 var _throat: MeshInstance3D
 var _day: MeshInstance3D
+var draught := 0.0            ## 0 to about 1: how hard it is breathing
 var _breath: Acoustics.Voice
 var _glow: Array[Lamp] = []
 var _chains: Array[Node3D] = []
@@ -221,7 +222,7 @@ func tick(dt: float) -> void:
 			_chains[k].position.y = fposmod(_run + k * LOAD / 3.0, LOAD)
 	_throat.visible = near
 	_day.visible = near
-	_breath.level = float(near)
+	_breath.level = float(near) * lerpf(0.35, 1.0, clampf(draught, 0.0, 1.0))
 	if not on:
 		_up = 0.0
 		fear = 0.0

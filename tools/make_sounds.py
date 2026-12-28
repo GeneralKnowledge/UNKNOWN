@@ -189,6 +189,14 @@ def tap(_):
     return x + band(noise(len(x)), 300, 900) * np.exp(-t_of(0.08) * 200) * 0.4
 
 
+def bell(_):
+    """A length of rail, hung up and struck once, in a large room."""
+    f = np.array([1.0, 2.76, 5.40, 8.93, 1.004, 2.768]) * 311.0
+    x = ring(f, [1.5, 0.75, 0.30, 0.12, 1.2, 0.6], [1, 0.55, 0.28, 0.12, 0.7, 0.3], 4.5)
+    x += band(noise(len(x)), 900, 5000) * np.exp(-t_of(4.5) * 220) * 0.5
+    return cave(x, 1.6, 2600, 0.35)
+
+
 def scrape(_):
     """A limb repositioned without being lifted."""
     s = u(0.25, 0.9)
@@ -495,9 +503,9 @@ SHOTS = {
     "squelch": (7, squelch), "thud": (5, thud), "crack": (6, crack), "creak": (6, creak), "splash": (4, splash), "heart": (3, heart),
     "voice": (8, voice), "scream": (3, scream),
     "inhale": (4, lambda i: breath(True, i)), "exhale": (4, lambda i: breath(False, i)),
-    "drip": (9, drip), "pebbles": (5, pebbles), "rock": (5, rock_crack), "spark": (5, spark),
+    "drip": (9, drip), "pebbles": (5, pebbles), "rock": (5, rock_crack), "spark": (5, spark), "bell": (1, bell),
 }
-FAR = {"thud": 3.2, "voice": 3.0, "scream": 3.4, "rock": 3.2, "crack": 2.0, "drip": 1.8}
+FAR = {"thud": 3.2, "voice": 3.0, "scream": 3.4, "rock": 3.2, "crack": 2.0, "drip": 1.8, "bell": 2.6}
 
 if __name__ == "__main__":
     want = set(sys.argv[1:])

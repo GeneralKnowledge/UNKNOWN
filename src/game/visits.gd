@@ -94,9 +94,17 @@ func _list() -> void:
 	_stop("shift", "A place in the row", "kink", Vector3(-53.4, 2, 13.5), [Bleeding.PLACE], 65.0)
 	_stop("stoppage", "The place at the wheel", "cathedral", Vector3(-28, 1.5, 2.0), [_to_the_gap], 60.0)
 	_stop("tool", "The table with your number", "rites", h._landing("rites")[0], [Vector3(-31.8, 1, 103.6), Rites.AT + Rites.NEXT], 60.0)
+	for q: Array in [["silent", "The shift stops: bleeding", "kink", Vector3(-53.0, 2, 18.0), Vector3(-53.6, 1, 8)], ["silent2", "The shift stops: assembly", "rites", Vector3(-28.4, 2, 98.4), Vector3(-29.8, 1, 98.2)],
+			["silent3", "The shift stops: the hopper", "vigil", h._landing("vigil")[0], l.at("vigil") + Vector3(3.0, 0, 1.6)], ["silent4", "The shift stops: sorting", "heap", Vector3(33.5, 2, 90.6), Vector3(33.0, 1, 92.0)]]:
+		_stop(q[0], q[1], q[2], q[3], [q[4]], 24.0)
+		stops[-1].before = func() -> void:
+			f.expected.always = true
+			f.expected._among = 2.0
 	_stop("ledge", "The counterweight", "well", h._landing("well")[0], _line(h.lines[1]))
 	_stop("under", "Taken by the river", "narrows", Vector3(-22.5, 0.5, -90), [River.middle(-94.0), River.middle(-102.0), River.middle(-112.0)], 45.0)
 	_stop("heart", "The heart", "heart", h._landing("heart")[0], [], 60.0)
+	_stop("mending", "The heart, stopped to be seen to", "heart", h._landing("heart")[0], [], 40.0)
+	stops[-1].before = func() -> void: h.round_number = maxi(h.round_number, 2)
 	_stop("cage", "The open cage", "cells", Vector3(Cells.MID, 2, 44), [Vector3(Cells.MID, 1, Cells.FIRST + Cells.OPEN * Cells.EACH), Vector3(Cells.MID - 2.3, 1, Cells.FIRST + Cells.OPEN * Cells.EACH)])
 	_stop("held", "The hands in the cages", "cells", Vector3(Cells.MID, 2, 35), [Vector3(Cells.MID, 1, 38), Vector3(Cells.MID + 2.5, 1, 40)])
 	_stop("pattern", "The pattern", "rites", h._landing("rites")[0], [Vector3(-30.2, 1, 98), Vector3(-34, 1, 98)], 60.0)
@@ -159,6 +167,8 @@ func go(s: Stop) -> void:
 	while stage.hollow.moving:
 		await get_tree().process_frame
 	await get_tree().create_timer(0.6).timeout
+	if stage.hollow.further:
+		stage.hollow.further.expected.always = false
 	stage.start_over(s.odd)
 	here = s
 	_step = 0
@@ -244,10 +254,10 @@ func _physics_process(dt: float) -> void:
 	var cave := stage.cave
 	var dir := to.normalized()
 	var chest := eye - Vector3(0, 0.6, 0)
-	if cave.trace(chest, dir, 1.4, 0.3) < minf(1.2, to.length() - 0.4):
+	if _way(chest, dir) < minf(1.2, to.length() - 0.4):
 		for k in range(1, 9):
-			var a := 0.2 * k * (1 if cave.trace(chest, dir.rotated(Vector3.UP, 0.2 * k), 1.4, 0.3) >= 1.2 else -1)
-			if cave.trace(chest, dir.rotated(Vector3.UP, a), 1.4, 0.3) >= 1.2:
+			var a := 0.2 * k * (1 if _way(chest, dir.rotated(Vector3.UP, 0.2 * k)) >= 1.2 else -1)
+			if _way(chest, dir.rotated(Vector3.UP, a)) >= 1.2:
 				dir = dir.rotated(Vector3.UP, a)
 				break
 	o.yaw = lerp_angle(o.yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-3.0 * dt))
@@ -258,6 +268,19 @@ func _physics_process(dt: float) -> void:
 	_stuck += dt
 	if _stuck > FORGIVEN and not o.held and stage.hollow.in_line() == null:
 		_next()
+
+
+## How far it is that way to rock, or to anything standing about.
+func _way(from: Vector3, dir: Vector3) -> float:
+	var far := stage.cave.trace(from, dir, 1.4, 0.3)
+	var feet := stage.observer.feet()
+	for k in range(1, 7):
+		var p := feet + dir * 0.2 * k
+		if 0.2 * k > far:
+			break
+		if stage.observer.footing and stage.observer.footing.keep_off(p).distance_to(p) > 0.03:
+			return 0.2 * (k - 1)
+	return far
 
 
 func _next() -> void:

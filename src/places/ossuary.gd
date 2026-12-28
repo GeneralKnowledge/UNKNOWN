@@ -24,6 +24,7 @@ var _high := INF
 var _stood := 0.0
 var _done := false
 var _writing: Array[Label3D] = []
+var _filled: Node3D            ## a place that was empty the time before
 
 
 func setup(p_stage: Descent) -> void:
@@ -61,7 +62,37 @@ func setup(p_stage: Descent) -> void:
 	_heed = Tissue.material("skull")
 	Flock.of(stage, self, BodyForge.skull(), _heed, skulls, 0.0, 20.0, 0.030, 4.0)
 	_label()
+	_fill()
 	Flock.of(stage, self, Flock.card(0.20), Flock.fire(0.0), flames, 99.0, 26.0, 0.0)
+
+
+## Somebody of the right size, left-handed. It is further on each time you pass
+## the same place, or nearer, until it is beside you.
+func _fill() -> void:
+	_filled = Node3D.new()
+	add_child(_filled)
+	var skin := Flock.body("alike")
+	skin.set_shader_parameter("clothed", 1.0)
+	skin.set_shader_parameter("cloth", Expected.CLOTH)
+	skin.set_shader_parameter("gore", 0.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = BodyForge.who("standing")
+	mi.material_override = skin
+	mi.position = Vector3(0, FLOOR, AT - HALF - 0.24)
+	_filled.add_child(mi)
+	var w := Works.open(stage, _filled)
+	w.plate("178 CM   71 KG   LEFT-HANDED\n%d   RECEIVED" % Expected.NUMBER, Vector3(0, FLOOR + 2.12, AT - HALF + 0.075), 0.0, 0.06, Works.PLATE, Works.INK)
+	w.close(AABB(Vector3(WEST, 1, AT - 2), Vector3(EAST - WEST, 4, 4)))
+	_filled.visible = false
+
+
+func kept(on: bool) -> void:
+	_filled.visible = on
+	_filled.position.x = _taken()
+
+
+func _taken() -> float:
+	return NICHE - ROUND * (2 - times)
 
 
 ## By what it is, which side, and how long, on every shelf.
@@ -152,7 +183,8 @@ func tick(dt: float) -> void:
 		_high = INF
 		return
 	var off := feet.z - AT
-	var niche := off < 0.0 and _in_niche(feet.x, -0.05)
+	_filled.position.x = _taken()
+	var niche := off < 0.0 and _in_niche(feet.x, -0.05) and not (_filled.visible and absf(feet.x - _filled.position.x) < 1.0)
 	if absf(off) > HALF - 0.36 and not niche:
 		o.carry(Vector3(0, 0, signf(off) * (HALF - 0.36) - off))
 	# Going west it goes on. Anybody who comes back five steps has understood.

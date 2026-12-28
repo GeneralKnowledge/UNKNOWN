@@ -17,6 +17,7 @@ var near := 999.0             ## metres to walk to the nearest of the line
 var along := 0.0              ## how far down the last passage you are, 0..1
 var ending := -1.0            ## seconds into the climb
 var over := false
+var quiet := 0.0              ## 1: they have stopped, all of them, and are waiting
 var at := Vector3.ZERO        ## where the nearest of them is
 
 var _out: Acoustics
@@ -107,6 +108,6 @@ func _process(dt: float) -> void:
 	for key: String in LAYERS:
 		var a: AudioStreamPlayer3D = _players[key]
 		var on: float = want[key]
-		var db: float = LAYERS[key] + 26.0 * (pow(on, 0.7) - 1.0) + 6.0 * along + wait - gone * 40.0 if on > 0.01 and not over else -80.0
-		a.volume_db = lerpf(a.volume_db, db, 1.0 - exp(-1.8 * dt)) if not over else -80.0
+		var db: float = LAYERS[key] + 26.0 * (pow(on, 0.7) - 1.0) + 6.0 * along + wait - gone * 40.0 - quiet * 60.0 if on > 0.01 and not over else -80.0
+		a.volume_db = lerpf(a.volume_db, db, 1.0 - exp(-(1.8 + quiet * 8.0) * dt)) if not over else -80.0
 		a.global_position = a.global_position.lerp(_out.ear + _dir * 4.0, 1.0 - exp(-1.2 * dt))

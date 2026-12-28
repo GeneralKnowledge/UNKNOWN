@@ -35,6 +35,9 @@ var rejects := Rejects.new()
 var fittings := Fittings.new()
 var hatches := Hatches.new()
 var freight := Freight.new()
+var expected := Expected.new()
+var sorters := Sorters.new()
+var organs := Organs.new()
 var _walls: Array[Props] = [null, null]    ## past the left door, and past the right
 var _last := ""
 var _took := -1               ## which door it was the time before
@@ -51,9 +54,11 @@ func setup(p_stage: Descent, rite: Litany) -> void:
 	heap.setup(stage, rite)
 	for n: Node3D in [mill, ossuary, rites, well, taper, twin]:
 		n.setup(stage)
-	for n: Node3D in [bleeding, engine, dispatch, rejects, fittings, hatches, freight]:
+	for n: Node3D in [bleeding, engine, dispatch, rejects, fittings, hatches, freight, sorters, organs]:
 		add_child(n)
 		n.setup(stage)
+	add_child(expected)
+	expected.setup(stage, self)
 	_nail_them_up()
 	remark("")
 
@@ -77,8 +82,9 @@ func tick(dt: float) -> void:
 			n.visible = far or n == well
 		if far or n == mill or n == well or n == cells or n == rites and rites.ride.on:
 			n.tick(dt)
-	for n: Node3D in [bleeding, engine, dispatch, hatches, freight]:
+	for n: Node3D in [bleeding, engine, dispatch, hatches, freight, sorters, organs]:
 		n.tick(dt)
+	expected.tick(dt)
 	stage.observer.fear = maxf(stage.observer.fear, maxf(maxf(rites.fear, well.fear), maxf(maxf(taper.fear, twin.fear), dispatch.fear))) if far else stage.observer.fear
 	_sit_in_the_dark(dt)
 	for side in 2:
@@ -112,7 +118,7 @@ func forget() -> void:
 	_taking = -1
 	_dark = 0.0
 	_gone = false
-	for n: Node3D in [cells, heap, mill, ossuary, rites, well, taper, twin, bleeding, engine, dispatch]:
+	for n: Node3D in [cells, heap, mill, ossuary, rites, well, taper, twin, bleeding, engine, dispatch, expected]:
 		n.forget()
 
 
@@ -142,14 +148,33 @@ func _write(side: int) -> void:
 		line += "\n" + ("THANK YOU" if office.minded > 0 else "WE DID SUGGEST THE OTHER ONE")
 	if _last != "":
 		line += "\n" + str(REMARKS[_last])
-	p.writing(stage.cave.layout.at(["left", "right"][side]) + Vector3.UP * 0.45, [Vector3(0.5, 0, -0.86), Vector3(-0.2, 0, -0.98)][side], line, 0.30, Color(0.42, 0.02, 0.012))
+	p.writing(stage.cave.layout.at(["left", "right"][side]) + Vector3.UP * [1.25, 0.45][side], [Vector3(0.80, 0, -0.60), Vector3(-0.2, 0, -0.98)][side], line, 0.30, Color(0.42, 0.02, 0.012))
 	_stand_out(p)
 
 
 ## The wall is not flat, and every word of it is wanted.
 func _stand_out(p: Props) -> void:
 	var l := p.get_child(-1) as Label3D
-	l.position += l.basis.z.normalized() * 0.22
+	var lines := l.text.split("\n")
+	var longest := 0
+	for t in lines:
+		longest = maxi(longest, t.length())
+	var half := Vector2(longest * 0.105, lines.size() * 0.20)
+	for _again in 2:
+		# Along the wall first, and then clear of whatever sticks out of it.
+		var out := l.basis.z.normalized()
+		var from := l.position + out * 0.9
+		var ends: Array[float] = []
+		for side: float in [-1.0, 1.0]:
+			var end := from + l.basis.x.normalized() * half.x * 0.85 * side
+			ends.append(stage.cave.trace(end, -out, 2.5))
+		l.rotate_y(clampf(atan2(ends[1] - ends[0], half.x * 1.7), -0.5, 0.5))
+	var away := l.basis.z.normalized()
+	var least := 1.0
+	for x in range(-6, 7):
+		for y in range(-3, 4):
+			least = minf(least, stage.cave.trace(l.position + away * 1.0 + l.basis * Vector3(half.x * x / 6.0, half.y * y / 3.0, 0), -away, 1.6))
+	l.position += away * (1.0 - least + 0.12)
 
 
 ## All along the way, at about the height they would be if they were standing.

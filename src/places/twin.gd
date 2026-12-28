@@ -20,6 +20,7 @@ var _lamp: Lamp
 var _hum: Acoustics.Voice
 var _done := false
 var _lain := 0.0
+var _glass: Node3D            ## it is looking for something
 
 
 func setup(p_stage: Descent) -> void:
@@ -45,6 +46,7 @@ func setup(p_stage: Descent) -> void:
 		add_child(Flock.label("PASS" if side < 0.0 else "REJECT", 0.24, Transform3D(Basis(Vector3.UP, -side * PI / 2), there + Vector3(-side * 0.12, 2.90, 0)), Color(0.62, 0.66, 0.60)))
 	props.combine()
 	_inspector()
+	_eye()
 	_lamp = Lamp.make(Lamp.Kind.STEADY, Color(0.80, 0.95, 0.88), 5.0, 12.0)
 	_lamp.position = AT + Vector3(0, 3.6, 0.5)
 	add_child(_lamp)
@@ -78,15 +80,53 @@ func _inspector() -> void:
 	w.plate("ONE OF THESE IS SATISFACTORY", AT + Vector3(0, 2.45, -5.62), 0.0, 0.12, Works.PLATE, Works.INK)
 	w.board("PASSED", 74, AT + Vector3(4.2, 2.3, -5.60), 0.0, "no address")
 	w.close(AABB(AT - Vector3(7, 1, 7), Vector3(14, 6, 14)))
-	var cloth := Flock.cloth(0.0)
-	cloth.set_shader_parameter("dark", Color(0.10, 0.105, 0.10))
-	cloth.set_shader_parameter("worn", Color(0.20, 0.205, 0.195))
-	cloth.set_shader_parameter("fervour", 0.0)
-	var him := MeshInstance3D.new()
-	him.mesh = MeshForge.pilgrim(true, true)
-	him.material_override = cloth
-	him.position = at + Vector3(0, 0, -0.75)
-	add_child(him)
+	Staff.one(self, "writes", at + Vector3(0, 0, -0.62), 0.0, Staff.dressed(Staff.NOBODY))
+
+
+## An instrument, and a chair for whoever it is used on. It is never switched off.
+func _eye() -> void:
+	var w := Works.open(stage, self)
+	var at := AT + Vector3(3.3, 0, -3.3)
+	w.box(w.bench, Vector3(0.62, 0.10, 0.62), w.steel, at + Vector3(0, 0.05, 0))
+	w.rod(w.bench, at, at + Vector3(0, 1.42, 0), 0.055, w.steel)
+	var seat := at + Vector3(-0.55, 0, 1.25)
+	var turn := atan2(0.55, -1.25)
+	var b := Basis(Vector3.UP, turn + PI)
+	for q: Array in [[Vector3(0, 0.46, 0), Vector3(0.46, 0.06, 0.44)], [Vector3(0, 0.84, 0.22), Vector3(0.44, 0.46, 0.05)], [Vector3(0, 1.22, 0.22), Vector3(0.24, 0.16, 0.06)], [Vector3(-0.27, 0.68, 0), Vector3(0.06, 0.04, 0.40)], [Vector3(0.27, 0.68, 0), Vector3(0.06, 0.04, 0.40)], [Vector3(0, 0.23, 0), Vector3(0.08, 0.46, 0.08)], [Vector3(0, 0.02, 0), Vector3(0.50, 0.04, 0.50)]]:
+		w.box(w.bench, q[1], w.black if (q[0] as Vector3).y > 0.4 else w.steel, seat + b * (q[0] as Vector3), Vector3(0, turn + PI, 0))
+	w.plate("PLEASE KEEP STILL", at + Vector3(-1.05, 2.25, -2.32), 0.0, 0.10, Works.PLATE, Works.INK)
+	_glass = Node3D.new()
+	_glass.position = at + Vector3(0, 1.52, 0)
+	add_child(_glass)
+	var part := func(mesh: Mesh, m: Material, p: Vector3, lie: Vector3) -> void:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = m
+		mi.transform = Transform3D(Basis.from_euler(lie), p)
+		_glass.add_child(mi)
+	part.call(Flock.boxes([[Vector3(0, 0, -0.10), Vector3(0.24, 0.24, 0.46)], [Vector3(0, 0.15, -0.12), Vector3(0.05, 0.06, 0.34)], [Vector3(0.15, 0, -0.16), Vector3(0.06, 0.07, 0.07)], [Vector3(-0.15, 0, -0.16), Vector3(0.06, 0.07, 0.07)]]), w.white, Vector3.ZERO, Vector3.ZERO)
+	for q: Array in [[0.105, 0.16, 0.20, w.black], [0.085, 0.06, 0.262, w.steel], [0.070, 0.02, 0.288, w.black]]:
+		var c := CylinderMesh.new()
+		c.top_radius = q[0]
+		c.bottom_radius = q[0]
+		c.height = q[1]
+		c.radial_segments = 20
+		part.call(c, q[3], Vector3(0, 0, q[2]), Vector3(PI / 2, 0, 0))
+	# Somebody has to keep it like this. That part has been done already.
+	Staff.one(self, "mops", AT + Vector3(-3.7, 0, -4.3), PI - 0.3, Staff.dressed(Staff.NOBODY, 0.7))
+	var pail := AT + Vector3(-2.75, 0, -4.9)
+	w.rod(w.bench, pail, pail + Vector3(0, 0.30, 0), 0.14, w.steel)
+	Staff.note(w, "It has already been cleaned.\nCleaned.  Cleaned.  Cleaned.", AT + Vector3(-3.0, 1.75, -5.62), 0.0)
+	Staff.note(w, "Can the PASSED please stop asking\nwhere they are going. We have told them.", AT + Vector3(1.9, 1.62, -5.62), 0.0)
+	w.close(AABB(AT - Vector3(7, 1, 7), Vector3(14, 6, 14)))
+
+
+## As slowly as it can, so that you only notice it has.
+func _look_for(dt: float) -> void:
+	var to := stage.observer.camera.global_position - _glass.position
+	var flat := Vector2(to.x, to.z).length()
+	_glass.rotation.y = rotate_toward(_glass.rotation.y, atan2(to.x, to.z), dt * 0.22)
+	_glass.rotation.x = rotate_toward(_glass.rotation.x, clampf(-atan2(to.y, flat), -0.7, 0.7), dt * 0.12)
 
 
 func here(p: Vector3) -> bool:
@@ -104,6 +144,7 @@ func tick(dt: float) -> void:
 	_hum.level = float(in_it and _off <= 0.0)
 	if not in_it:
 		return
+	_look_for(dt)
 	if stage.hollow.moving:
 		return
 	t += dt
@@ -169,6 +210,7 @@ func forget() -> void:
 	_lain = 0.0
 	fear = 0.0
 	_lamp.power = 1.0
+	_glass.rotation = Vector3(0, atan2(-0.55, 1.25), 0)
 	var lying: MeshInstance3D = _poses.lying
 	lying.visible = true
 	lying.position = ITS + Vector3(0, 0.86, 0)

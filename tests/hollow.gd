@@ -187,3 +187,85 @@ func test_nobody_nailed_up_hides_the_camp() -> void:
 	for g in hollow.further.find_children("*", "Flock", false, false):
 		for b: Array in (g as Flock)._blocks:
 			check((b[1] as Vector3).distance_to(cave.layout.at("camp")) > 7.0, "somebody is on the wall of the camp")
+
+
+func test_it_knows_more_each_time() -> void:
+	var e := hollow.further.expected
+	var was := hollow.round_number
+	hollow.round_number = 3
+	e._before = {door = 1, behind = 2, stood = 12.0, minded = -1}
+	check(e.depth() == 3 and e.known(), "it has forgotten")
+	camp.right()
+	check("[x]  twice" not in camp.rule[1] and "yes, twice" in camp.rule[1] and "12 seconds" in camp.rule[1], "the form is not true")
+	check(camp.rule[1].count("[x]") == 5, "%d of five are answered" % camp.rule[1].count("[x]"))
+	e._lay_out()
+	check(hollow.further.ossuary._filled.visible, "the shelf is still empty")
+	hollow.round_number = was
+
+
+func test_they_stop_and_then_they_do_not() -> void:
+	var e := hollow.further.expected
+	for place: String in ["bleeding", "assembly", "sorting", "hopper"]:
+		var who := e._shift(place)
+		e.last_place = place
+		e.silent = 1.0
+		e._quiet(1.0)
+		check(chant.hush == 1.0 and rite.quiet == 1.0, "still singing in %s" % place)
+		check(who[0].all(func(f: Flock) -> bool: return f._heed == 1.0) and (who[3] == null or who[3].watching == 1.0), "nobody in %s has looked up" % place)
+		e._quiet(0.0)
+		e.silent = -1.0
+		check(chant.hush == 0.0 and rite.quiet == 0.0, "%s never starts again" % place)
+		check(who[0].all(func(f: Flock) -> bool: return f._heed == 0.0) and (who[3] == null or who[3].watching == 0.0), "somebody in %s is still looking" % place)
+
+
+func test_a_line_goes_on_from_the_same_foot() -> void:
+	var p := hollow.lines[2]
+	observer.stand_at(p.at(p.gate) + Vector3.UP, 0.0)
+	acoustics.ear = observer.camera.global_position
+	var time := 100.0
+	p.tick(DT, false, time)
+	var stood := p._place
+	p.watching = 1.0
+	for k in 300:
+		time += DT
+		p.tick(DT, false, time)
+	check(is_equal_approx(p._place, stood), "it crept")
+	p.watching = 0.0
+	var most := 0.0
+	for k in 300:
+		time += DT
+		var last := p._place
+		p.tick(DT, false, time)
+		most = maxf(most, p._place - last)
+	check(p._place > stood + 0.5 and most < 0.08, "it jumped %.2f m" % most)
+
+
+## Walk up to a thing and you stop at the thing: not before it, and not in it.
+func test_everything_is_as_big_as_it_looks() -> void:
+	var f := observer.footing
+	check(f != null, "nothing is in anybody's way")
+	var mid := cave.layout.at("heap") + Vector3(1.2, 0, 0.6)
+	mid += Vector3.DOWN * cave.trace(mid, Vector3.DOWN, 5.0)
+	for k in 16:
+		# The heap of heads, from every side. It is about a metre and a half across, each way.
+		var out := Vector3(sin(TAU * k / 16.0), 0, cos(TAU * k / 16.0))
+		var p := mid + out * 3.2
+		for _step in 200:
+			p = f.keep_off(p - out * 0.02)
+		var far := (p - mid).dot(out)
+		check(far > 1.0 and far < 1.95, "%.2f m from the middle of the heads" % far)
+	for side: float in [-1.0, 1.0]:
+		# The front of a bin.
+		var x := 41.8 if side > 0.0 else 28.0
+		var p := Vector3(x - side * 2.5, 1.0, 91.4)
+		for _step in 200:
+			p = f.keep_off(p + Vector3(side * 0.02, 0, 0))
+		var gap := absf(p.x - x) - 0.625
+		check(gap > 0.2 and gap < 0.42, "%.2f m from a bin" % gap)
+
+
+func test_nobody_is_put_down_inside_something() -> void:
+	for place: String in ["heart", "pyre", "vigil", "nest", "ford", "shaft", "camp", "cells", "rites", "well", "ossuary", "twin"]:
+		var at: Vector3 = hollow._landing(place)[0]
+		at += Vector3.DOWN * cave.trace(at, Vector3.DOWN, 9.0)
+		check(not observer.footing.taken(at), "%s is in the middle of something" % place)

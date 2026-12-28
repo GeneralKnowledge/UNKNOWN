@@ -80,10 +80,11 @@ void fragment() {
 	vec3 bone = mix(vec3(0.34, 0.27, 0.17), vec3(0.50, 0.44, 0.33), mine.x);
 	bone = mix(bone, vec3(0.16, 0.10, 0.055), smoothstep(0.45, 0.70, a) * 0.8);
 	bone *= (0.16 + 0.84 * gap) * (0.6 + 0.7 * b);
-	float ran = smoothstep(0.60, 0.68, texture(rock_noise, vec2(UV.x / ROUND * 9.0, UV.y * 0.05 + 0.3)).r + 0.05 * b);
-	ALBEDO = mix(bone, vec3(0.15, 0.006, 0.004), ran * 0.85);
-	ROUGHNESS = settled(mix(0.72, 0.3, ran), NORMAL);
-	SPECULAR = 0.3;
+	// Nothing in here has been wet for a very long time. It lies on whatever faces up.
+	float dust = smoothstep(0.35, 0.80, lean.y * 0.5 + 0.45 + 0.35 * (a - 0.5)) * gap;
+	ALBEDO = mix(bone, vec3(0.37, 0.345, 0.30) * (0.7 + 0.5 * b), dust * 0.55);
+	ROUGHNESS = settled(mix(0.78, 0.97, dust), NORMAL);
+	SPECULAR = mix(0.25, 0.08, dust);
 	NORMAL = facing(NORMAL, VIEW);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, SCREEN_UV);

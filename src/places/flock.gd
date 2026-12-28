@@ -10,6 +10,7 @@ var _far: Mesh
 var _close := 10.0
 var _gone := 40.0
 var _in := 0.0
+var _heed := 0.0
 
 
 static func of(p_stage: Stage, to: Node3D, mesh: Mesh, material: Material, places: Array[Transform3D], close := 10.0, gone := 40.0, cell := 0.09, block := 8.0) -> Flock:
@@ -40,9 +41,25 @@ static func of(p_stage: Stage, to: Node3D, mesh: Mesh, material: Material, place
 		mi.extra_cull_margin = 1.0
 		mi.visibility_range_end = gone + block
 		f.add_child(mi)
-		f._blocks.append([mi, (Vector3(key) + Vector3.ONE * 0.5) * block])
+		f._blocks.append([mi, (Vector3(key) + Vector3.ONE * 0.5) * block, by[key]])
 		p_stage.sight.watch(mi, AABB(Vector3(key) * block, Vector3.ONE * block))
 	return f
+
+
+## All of them turn to look at somebody, or go back to what they were doing.
+## much: 0 to 1. They do not quite do it together.
+func regard(who: Vector3, much: float) -> void:
+	if much <= 0.0 and _heed <= 0.0:
+		return
+	_heed = much
+	for b: Array in _blocks:
+		var mm: MultiMesh = b[0].multimesh
+		for i in mm.instance_count:
+			var home: Transform3D = b[2][i]
+			var to := who - home.origin
+			var turn := wrapf(atan2(to.x, to.z) - atan2(home.basis.z.x, home.basis.z.z), -PI, PI)
+			var on := smoothstep(0.0, 1.0, clampf(much * 1.5 - 0.5 * fposmod(home.origin.z * 0.618 + i * 0.38, 1.0), 0.0, 1.0))
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, turn * on) * home.basis, home.origin))
 
 
 func _process(dt: float) -> void:

@@ -94,6 +94,7 @@ func _ready() -> void:
 	rite.setup(acoustics, chant)
 	observer.barrier = _blocks
 	observer.fence = func(p: Vector3) -> Vector3: return camp.fence(p)
+	observer.footing = Footing.find(cave.layout.name)
 	add_child(props)
 	props.sight = sight
 	props.setup(cave, acoustics)

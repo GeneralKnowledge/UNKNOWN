@@ -9,6 +9,7 @@ const LONG := 48.0            ## seconds of standing with it
 
 var stage: Stage
 var along := 0.0              ## 0..1
+var rest := false             ## they have stopped it, to see to something
 var awake := false            ## somebody is here
 var still := -1.0             ## seconds since the last beat of all
 var _at: Vector3
@@ -71,6 +72,8 @@ func tick(dt: float) -> void:
 	if still >= 0.0:
 		still += dt
 		_lamp.power = move_toward(_lamp.power, 0.0, dt * 0.8)
+	elif rest:
+		_lamp.power = move_toward(_lamp.power, 0.42, dt)
 	else:
 		# It takes as long as it takes, and less if you go to it.
 		along = minf(along + dt / LONG * lerpf(0.55, 1.6, clampf(inverse_lerp(9.0, 3.6, d), 0.0, 1.0)), 1.0)

@@ -11,6 +11,7 @@ var _tongues: MultiMeshInstance3D
 var _sparks := CPUParticles3D.new()
 var _roar: Acoustics.Voice
 var _t := 0.0
+var blown := 0.0              ## 1: something is breathing on it
 
 
 func setup(p_stage: Stage) -> void:
@@ -86,4 +87,4 @@ func tick(dt: float) -> void:
 	visible = awake
 	_sparks.emitting = awake
 	_roar.level = float(awake)
-	_lamp.power = (0.86 + 0.10 * sin(_t * 11.0) * sin(_t * 3.7) + 0.06 * sin(_t * 23.0)) if awake else 0.0
+	_lamp.power = (0.80 + 0.34 * blown + 0.10 * sin(_t * 11.0) * sin(_t * 3.7) + 0.06 * sin(_t * 23.0)) if awake else 0.0

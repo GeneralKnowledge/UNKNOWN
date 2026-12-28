@@ -36,6 +36,7 @@ func build(layout: CaveLayout) -> void:
 	if cave.baked:
 		sight.adopt(cave.baked.sight)
 	var rock := Tissue.material("rock")
+	rock.set_shader_parameter("dry", float(layout.name == "hollow"))
 	for m in cave.build_meshes():
 		var mi := MeshInstance3D.new()
 		mi.mesh = m

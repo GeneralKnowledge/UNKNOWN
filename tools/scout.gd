@@ -56,6 +56,16 @@ func _built() -> void:
 			if _args.odd in FirstRoom.ODD[k]:
 				camp.wrong(k + 1, rng, _args.odd)
 				print("%s: lamp at %v, camp %v, %v" % [camp.now, camp.lamp.global_position, camp.centre, camp.transform.origin])
+	if _args.has("round"):
+		# As it is after so many times; silent=<place> is the moment they stop.
+		var e := hollow.further.expected
+		hollow.round_number = int(_args.round)
+		e._before = {door = 0, behind = 6, stood = 41.0, minded = -1}
+		e._lay_out()
+		camp.right()
+		if _args.has("silent"):
+			e.last_place = _args.silent
+			e.silent = 4.0
 	var i := 0
 	for v: String in _args.views.split(";"):
 		var f := v.split(":")
@@ -96,8 +106,12 @@ func _built() -> void:
 			hollow.heart.along = float(_args.get("heart", "0"))
 			if k % 3 == 0:
 				vermin.tick(0.05, cam.position, -cam.basis.z, observer.torch)
+		if _args.has("paper"):
+			hud.read(camp.rule[1] if _args.paper == "form" else camp.other[1])
 		for c in creatures:
 			c.visible = true
+		if _args.has("silent"):
+			hollow.further.expected._quiet(1.0)
 		if _args.has("face"):
 			hollow.arena._held = 0.0
 			for k in 60:

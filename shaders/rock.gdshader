@@ -10,6 +10,7 @@ render_mode diffuse_burley;
 
 uniform sampler2D rock_noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D rock_bump : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform float dry = 0.0;         // 1 where one of the two departments is kept that way
 uniform float dressing = 0.0;    // 1 for loose pieces: no puddles on those
 global uniform vec4 spilt_0;     // where most of it was: place, radius
 global uniform vec4 spilt_1;
@@ -160,6 +161,8 @@ void fragment() {
 	// Hollows in the floor fill up.
 	float pool = smoothstep(0.90, 0.975, n.y) * smoothstep(0.62 - damp * 0.14, 0.68 - damp * 0.14, texture(rock_noise, wp.xz * 0.045 + 0.13).r + b * 0.05);
 	pool *= 1.0 - dressing;
+	float stored = dry * step(-26.5, wp.x) * step(wp.x, 27.4) * step(abs(wp.z - 98.0), 3.2);
+	pool *= 1.0 - stored;
 
 #ifdef LEAN
 	vec3 bx = textureLod(rock_bump, side_of(q, w), soft(q, 512.0)).xyz * 2.0 - 1.0;
@@ -207,6 +210,8 @@ void fragment() {
 	float wet = smoothstep(0.62, 0.40, a - damp * 0.22 + b * 0.10);
 	wet = max(wet * damp, smoothstep(0.5, 0.7, a) * 0.6);
 	wet = max(wet, rust * 0.5 * damp);
+	wet *= 1.0 - stored;
+	c = mix(c, vec3(0.30, 0.275, 0.23) * (0.6 + 0.6 * b), stored * smoothstep(0.55, 0.9, n.y) * 0.85);
 	c *= 1.0 - wet * 0.45;
 	ALBEDO = c * (1.0 - pool * 0.72);
 	ROUGHNESS = mix(mix(mix(0.96, 0.80, layer), 0.30, max(wet, calcite * 0.7)), 0.035, pool);
@@ -258,6 +263,9 @@ void fragment() {
 	float across_wall = abs(flat_n.x) > abs(flat_n.z) ? wp.z : wp.x;
 	float worst = max(max(spill(spilt_0), spill(spilt_1)), max(spill(spilt_2), spill(spilt_3)));
 	float shed = smoothstep(0.49, 0.60, texture(rock_noise, vec2(wp.x * 0.023 + wp.y * 0.011, wp.z * 0.023 + 0.4)).r + air.a * 0.05 + worst * 0.16);
+	// Parts is kept dry, except where something is being done. The store is always dry.
+	float parts = dry * step(28.5, wp.z) * step(-44.0, wp.x);
+	shed *= mix(1.0, 0.25 + 0.75 * worst, parts) * (1.0 - stored);
 	vec2 mark = clawed(vec2(across_wall, wp.y)) * stood * smoothstep(16.0, 9.0, distance(wp, CAMERA_POSITION_WORLD)) * (1.0 - dressing);
 	ALBEDO *= 1.0 - 0.75 * mark.x;
 	if (shed > 0.01) {

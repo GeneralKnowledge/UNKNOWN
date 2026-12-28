@@ -25,6 +25,7 @@ const FILES := Vector3(4.46, 0, -3.1)
 const COOLER := Vector3(-4.45, 0, -3.2)
 const GREEN := Vector3(-4.35, 0, 1.9)
 const PAIR := Vector3(-3.35, 0, -0.4)       ## of shoes
+const PEGS := Vector3(-4.70, 1.62, 4.05)     ## three of them, and only one has a coat on it
 const PENDANT := Vector3(0, 0, 0.6)
 const SHAFT := Vector3(0, 0, -3.3)
 const NOTICE := "IF ANYTHING HERE HAS CHANGED\nTHIS IS NOT YOUR OFFICE\nPLEASE GO DOWN"
@@ -187,6 +188,7 @@ func _lay_out() -> void:
 	_put("robe left", func(p: Props) -> void: _robe_on(p, -1.0, Arena.RED))
 	_put("robe right", func(p: Props) -> void: _robe_on(p, 1.0, Arena.BLUE))
 	_put("rule", func(p: Props) -> void: _notice(p, NOTICE))
+	_put("pegs", _coats)
 	_put("rope", _hang_rope)
 	_put("suggest left", func(p: Props) -> void: _suggest(p, -1.0))
 	_put("suggest right", func(p: Props) -> void: _suggest(p, 1.0))
@@ -248,6 +250,7 @@ func _wall_in(p: Props) -> void:
 			p.box(n, Vector3(1.9, 0.06, 0.98), above, _at(d, 2.46, front - 0.5 - k))
 			for i in 2:
 				p.box(n, Vector3(0.94, 0.03, 0.99), grey if (i + k) % 2 else pale, _at(d - 0.47 + 0.94 * i, 0.012, front - 0.5 - k))
+	_allocate(p)
 	# Squares, but not where the stairs are.
 	var step := 0.88
 	for i in 11:
@@ -454,6 +457,70 @@ func _notice(p: Props, text: String) -> void:
 	(p.get_child(-1) as Label3D).line_spacing = 2.0
 
 
+## Who goes this way today. There is one of these past each of the doors, and
+## whichever you read was put up before you came in.
+func _allocate(p: Props) -> void:
+	for side: float in [-1.0, 1.0]:
+		var n := Node3D.new()
+		n.transform = Transform3D(Basis(Vector3.UP, -side * PI / 2), _at(side * (DOOR + 0.855), 1.56, FRONT - 1.75))
+		p.add_child(n)
+		p.box(n, Vector3(0.92, 0.94, 0.012), p.paint(Color(0.12, 0.14, 0.14), 0.0, CLEAN), Vector3.ZERO)
+		p.box(n, Vector3(0.88, 0.90, 0.012), p.paint(Color(0.78, 0.78, 0.74), 0.0, CLEAN), Vector3(0, 0, 0.006))
+		var way := "FLUIDS" if side < 0.0 else "PARTS"
+		var mine := Expected.NUMBER
+		var line := func(text: String, tall: float, x: float, y: float) -> void:
+			_say(p, text, tall, INK, Vector3.ZERO)
+			var l := p.get_child(-1) as Label3D
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			l.transform = n.transform * Transform3D(Basis.IDENTITY, Vector3(x, y, 0.016))
+			l.offset.x = l.get_aabb().size.x * 0.5 / l.pixel_size
+		line.call("ALLOCATION:  " + way, 0.082, -0.39, 0.34)
+		for k in 4:
+			var y := 0.17 - k * 0.125
+			line.call(str(mine - 3 + k), 0.075, -0.39, y)
+			line.call("arrived" if k < 3 else "on foot", 0.075, -0.13, y)
+			line.call("used" if k < 3 else "due", 0.075, 0.18, y)
+			p.box(n, Vector3(0.80, 0.003, 0.002), p.paint(INK, 0.0, CLEAN), Vector3(0, y - 0.062, 0.013))
+		line.call("%d will choose this door." % mine, 0.062, -0.39, -0.355)
+
+
+## One each, for the last three. Two have finished with theirs.
+func _coats(p: Props) -> void:
+	var steel := p.paint(Color(0.40, 0.42, 0.43), 0.7, CLEAN)
+	p.box(p, Vector3(0.05, 0.12, 1.30), p.paint(Color(0.24, 0.17, 0.11), 0.0, CLEAN), _at(PEGS.x - 0.08, PEGS.y + 0.10, PEGS.z))
+	for k in 3:
+		var at := _at(PEGS.x, PEGS.y, PEGS.z + 0.42 * (1 - k))
+		p.rod(p, at + Vector3(-0.07, 0.08, 0), at + Vector3(0.05, 0.11, 0), 0.010, steel)
+		p.box(p, Vector3(0.012, 0.10, 0.20), p.paint(Color(0.78, 0.78, 0.74), 0.0, CLEAN), at + Vector3(-0.085, 0.30, 0))
+		_say(p, str(Expected.NUMBER - 2 + k), 0.075, INK, at + Vector3(-0.075, 0.30, 0), PI / 2)
+	# It is the one you have on.
+	var cloth := p.paint(Expected.CLOTH * 0.62, 0.0, CLEAN)
+	var n := Node3D.new()
+	n.position = _at(PEGS.x, PEGS.y + 0.08, PEGS.z - 0.42)
+	n.basis = Basis(Vector3.UP, PI / 2)
+	p.add_child(n)
+	var back := CylinderMesh.new()
+	back.top_radius = 0.15
+	back.bottom_radius = 0.25
+	back.height = 0.86
+	back.radial_segments = 14
+	p.add(n, back, cloth, Vector3(0, -0.47, 0)).basis = Basis.from_scale(Vector3(1, 1, 0.36))
+	var collar := SphereMesh.new()
+	collar.radius = 0.155
+	collar.height = 0.13
+	collar.radial_segments = 14
+	collar.rings = 6
+	p.add(n, collar, cloth, Vector3(0, -0.04, 0)).basis = Basis.from_scale(Vector3(1, 1, 0.42))
+	for s: float in [-1.0, 1.0]:
+		var sleeve := CapsuleMesh.new()
+		sleeve.radius = 0.052
+		sleeve.height = 0.66
+		sleeve.radial_segments = 10
+		sleeve.rings = 3
+		p.add(n, sleeve, cloth, Vector3(s * 0.205, -0.37, 0.02), Vector3(0, 0, s * 0.13))
+	p.box(n, Vector3(0.006, 0.80, 0.004), p.paint(Expected.CLOTH * 0.25, 0.0, CLEAN), Vector3(0.02, -0.48, 0.083), Vector3(0.05, 0, 0))
+
+
 ## A lit sign over one of the doors. It is only a suggestion.
 func _suggest(p: Props, side: float) -> void:
 	var n := Node3D.new()
@@ -500,7 +567,7 @@ func _ask() -> void:
 		var q: Array = ASKED[rng.randi() % ASKED.size()]
 		if not _asked.has(q):
 			_asked.append(q)
-	_answered = 0
+	_answered = stage.hollow.further.expected.answered() if stage.hollow.further else 0
 	_pen = 0.0
 	suggested = rng.randi() % 2
 	minded = 0
@@ -515,7 +582,9 @@ func _show_suggestion() -> void:
 
 
 func _form() -> String:
-	var t := "INTAKE FORM\n\n"
+	var t := "INTAKE FORM        No. %d\n\n" % Expected.NUMBER
+	if stage.hollow.further and stage.hollow.further.expected.known() and not vacant() and now == "":
+		return t + stage.hollow.further.expected.form() + "\n\nWe suggest the %s door. You may have either.\nIf anything has changed, this is not your office. Go down." % ["left", "right"][suggested]
 	for i in _asked.size():
 		var q: Array = _asked[i]
 		t += "%d.  %s\n" % [i + 1, q[0]]
@@ -742,6 +811,7 @@ func wrong(how: int, rng: RandomNumberGenerator, which := "") -> void:
 		"both beds": _lie_on(COT2)
 		"every robe":
 			_things["robe left"].visible = false
+			_things.pegs.visible = false
 			_instead("robe right", func(p: Props) -> void:
 				for side: float in [-1.0, 1.0]:
 					for k in 6:
