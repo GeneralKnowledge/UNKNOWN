@@ -235,8 +235,7 @@ async function phone(b, url, name, keeps) {
   bad.tell('bad save');
   if (
     !(await bad.p.evaluate(
-      id =>
-        localStorage.getItem(id + ' put aside') === '{"x":' && !document.getElementById('kept')?.hidden,
+      id => localStorage.getItem(id + ' put aside') === '{"x":' && !document.getElementById('kept')?.hidden,
       id,
     ))
   )
