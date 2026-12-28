@@ -10,6 +10,9 @@ The mountains and the valley are in the north. Its river runs out into a lake, a
 south-east to the towns, north-east to where the old desert has covered the road. Beyond that the map goes on for ever in lands of
 about 12.8 km, pulled out of shape by `bend()` in `js/lands.js`, each one of the three that have no end. Borders are about 700 m wide: the trees thin out, then the sand comes through.
 
+The storm circle (`base/stormring.js`) stands east of the lake where the grass runs into the sand, at `RING` in `js/lands.js`; `level()` in
+`js/map.js` makes the ground flat and bare for it. It is a part of its own, like the lands. `js/air.js` takes its wind, its darkness and its calm from it.
+
 ## How it is put together
 
 - `js/lands.js` says which land lies where and tells the four games, through `base/where.js`: where each begins (`at`), whether a place

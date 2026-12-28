@@ -10,7 +10,7 @@ import * as weald from 'weald/js/land.js';
 import { gateX as sandX, gateZ as sandZ, mine as realmAt, realm, SIZE as REALM } from 'ashlar/js/realm.js';
 import { gateX as woodX, gateZ as woodZ, mine as shireAt, shire, brook, SIZE as SHIRE } from 'weald/js/shire.js';
 import { spots } from 'valley/js/folk.js';
-import { shares, reach, bend, LAKE, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
+import { shares, reach, bend, LAKE, RING, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
 
 // out.hue: above 0 how thick the wood is; below 0 there is sand, all of it from -1 on, and beyond that how red it is.
 // out.rock: as each land has it.
@@ -55,18 +55,28 @@ function road(x, z, h, sand) { // a height with the road worn into it
   L.off = best; if (best > 20) return h; const n = noise(x / 5, z / 5, 713), k = smooth(2.1, 0.7, best + 0.7 * n) * (0.55 + 0.45 * use); L.worn = k; return lerp(h, y, 1 - smooth(2.4, 20, best)) - 0.09 * k;
 }
 
+// The level ground the storm circle stands on, swept bare: nothing grows there.
+let pad = null; const bare = { k: 0 };
+function level(x, z, h) {
+  bare.k = 0; const dx = x - RING.x, dz = z - RING.z; if (Math.abs(dx) > RING.wide || Math.abs(dz) > RING.wide) return h; const d = Math.hypot(dx, dz); if (d >= RING.wide) return h;
+  if (pad === null) { pad = 0; for (let i = 0; i < 24; i++) pad += land(RING.x + Math.cos(i) * 5 * Math.sqrt(i), RING.z + Math.sin(i) * 5 * Math.sqrt(i), 0).h / 24; }
+  bare.k = 1 - smooth(RING.flat, RING.flat + 22, d + 5 * noise(x / 9, z / 9, 717)); return lerp(pad, h, smooth(RING.flat, RING.wide, d));
+}
+level(RING.x, RING.z, 0);
+
 // ------------------------------------------------------------------ all of it
 export function sample(x, z, T = clock.T) {
   const s = land(x, z, T); let { h, rock, wood, sand } = s; h = road(x, z, h, sand); if (L.worn > 0) rock = lerp(rock, lerp(0.24, 0.13, sand), L.worn); if (L.off < 8) wood *= smooth(2, 7, L.off);
   if (sand <= 0) { const k = dry(x, z); out.hue = Math.max(0, k > 0 ? wood * thin(x, z, k) : wood); } // the trees thin out before the sand begins
   else { let q = sand; if (q < 1) q = smooth(0.12, 0.88, q + (0.34 * noise(x / 58, z / 58, 714) + 0.16 * noise(x / 15, z / 15, 715)) * 4 * q * (1 - q)); const red = Math.max(0, Math.min(1, s.red)); out.hue = wood * thin(x, z, 0.5) * (1 - smooth(0, 0.3, q)) - q * (1 + red * q); }
+  h = level(x, z, h); if (bare.k > 0) { if (out.hue > 0) out.hue *= 1 - bare.k; rock = lerp(rock, 0.13, bare.k); }
   out.rock = rock; return out.h = h;
 }
 const dry = (x, z) => { const d = reach(x, z); return d[ERG] + d[ASHLAR]; }, thin = (x, z, k) => 1 - smooth(0.03, 0.42, k) * (0.72 + 0.28 * smooth(-0.2, 0.3, noise(x / 85, z / 85, 716)));
 // One land's own height, told what the ground really is there: where another land or a road runs into it, theirs counts too.
 where.over = (game, x, z, h, T) => {
   const w = [...shares(x, z)], g = game === 'erg' ? ERG : game === 'ashlar' ? ASHLAR : game === 'verdure' ? VERDURE : WEALD, near = g === VERDURE && z > LAKE.z - 700; if (w[g] >= 1 && !near && !linked(x, z)) return h;
-  const o = g < 2 ? erg.out : g === VERDURE ? verdure.out : weald.out, { rock, hue } = o; let y = h; if (w[g] < 1 || near) y = land(x, z, T ?? clock.T).h; y = road(x, z, y, w[ERG] + w[ASHLAR]); if (!near) { o.rock = rock; o.hue = hue; } if (g > 1) { o.hue *= smooth(2, 7, L.off) * thin(x, z, dry(x, z)); if (L.worn > 0) o.rock = lerp(o.rock, 0.24, L.worn); } return o.h = y;
+  const o = g < 2 ? erg.out : g === VERDURE ? verdure.out : weald.out, { rock, hue } = o; let y = h; if (w[g] < 1 || near) y = land(x, z, T ?? clock.T).h; y = road(x, z, y, w[ERG] + w[ASHLAR]); if (!near) { o.rock = rock; o.hue = hue; } if (g > 1) { o.hue *= smooth(2, 7, L.off) * thin(x, z, dry(x, z)); if (L.worn > 0) o.rock = lerp(o.rock, 0.24, L.worn); } y = level(x, z, y); if (bare.k > 0) { if (o.hue > 0) o.hue *= 1 - bare.k; if (!near) o.rock = lerp(o.rock, 0.13, bare.k); } return o.h = y;
 };
 export function water(x, z) {
   const w = shares(x, z); if (w[VERDURE] > 0.5) { const d = Math.hypot(x - LAKE.x, z - LAKE.z); if (d < LAKE.r + 45) return LAKE.y; return verdure.water(x, z); } if (w[WEALD] > 0.99) { const b = brook(x, z); return b.d < b.w + 1 ? b.level : -Infinity; } return -Infinity;

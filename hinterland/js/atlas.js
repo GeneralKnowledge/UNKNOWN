@@ -8,7 +8,7 @@ import { mine as realmAt, realm, SIZE as REALM } from 'ashlar/js/realm.js';
 import { mine as shireAt, shire, SIZE as SHIRE } from 'weald/js/shire.js';
 import { sites, river, level, FALLS, SIDE, END } from 'valley/js/land.js';
 import { setting, homes as villages } from 'valley/js/folk.js';
-import { LAKE, shares, most, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
+import { LAKE, RING, shares, most, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
 import { sample, out, water, home, across } from './map.js';
 
 const mix = (a, b, k) => a + (b - a) * k, put = (c, r, g, b, k) => { c[0] = mix(c[0], r, k); c[1] = mix(c[1], g, k); c[2] = mix(c[2], b, k); };
@@ -35,7 +35,7 @@ const vale = (() => {
   const z = []; for (let q = -5600; q <= END; q += 40) z.push([river(q), q]); const f = setting.folks;
   return { lines: [{ way: z, use: 1, m: 90, colour: '#5b8ea6', wide: 24 }, ...setting.roads.map(r => ({ way: r.way, use: 0.6, m: 26 })), ...home.lines.map(l => ({ way: l.way, use: l.use, m: 60 }))], places: [
     ...villages.map(h => { const p = setting.places[h.id]; return town({ x: h.x, z: h.z, name: cap(p.name), folk: p.folk }, f); }), ...sites.filter(s => SITE[s.id]).map(s => ({ x: s.x, z: s.z, y: s.y, name: SITE[s.id], mark: 'ruin', note: 'Older than anybody here', m: 4.5, dot: 11 })), { x: river(FALLS[0][0]), z: FALLS[0][0], name: 'The great fall', mark: 'wonder', note: 'Heard from a long way off', m: 14, dot: 30 }, { x: SIDE.x, z: SIDE.z, name: 'The high fall', mark: 'ruin', note: 'Off the western cliff', m: 4.5, dot: 11 },
-    { x: LAKE.x, z: LAKE.z, name: 'The lake', mark: 'wonder', bare: true, note: 'Where the roads part', m: 40, dot: 90 }] };
+    { x: LAKE.x, z: LAKE.z, name: 'The lake', mark: 'wonder', bare: true, note: 'Where the roads part', m: 40, dot: 90 }, { x: RING.x, z: RING.z, name: 'The storm circle', mark: 'wonder', note: 'The lightning there never stops', m: 24, dot: 60 }] };
 })();
 export const LANDS = { [ERG]: 'the old desert', [ASHLAR]: 'the desert with towns', [VERDURE]: 'the mountains', [WEALD]: 'the forest' };
 const names = [[-3400, 5400, 'The forest', 0], [5600, 7200, 'The desert with towns', 0], [7600, -4300, 'The old desert', 0], [0, -3000, 'The mountains', 0]].map(([x, z, name]) => ({ x, z, name, mark: 'land', m: 70, from: 9 }));
