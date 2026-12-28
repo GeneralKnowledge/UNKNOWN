@@ -162,11 +162,11 @@ export class Stage extends Frame {
       c.cam.position.copy(sky.light).multiplyScalar(6000); c.cam.position.y -= this.lift; c.cam.up.set(0, 1, 0); c.cam.lookAt(0, -this.lift, 0); // round the place below, for an eye in the air
       c.cam.updateMatrixWorld(); c.cam.updateProjectionMatrix();
       c.m.multiplyMatrices(c.cam.projectionMatrix, c.cam.matrixWorldInverse);
-      if (this.body) this.body.visible = i === 0;
+      if (this.body) this.body.visible = i === 0; const out = i ? this.figures?.filter(o => o.visible) : null; if (out) for (const o of out) o.visible = false; // other players (figure.js) move too, so only the near map has them
       if (this.small) for (const s of this.small) s.visible = i < 1;
       scene.overrideMaterial = this.depthMat; const hid = scene.children.filter(o => o !== solid && o.visible); for (const o of hid) o.visible = false;
       r.setRenderTarget(c.rt); r.clear(); r.render(scene, c.cam); if (this.shadeFor) { this.shadeFor(i); r.render(this.shade, c.cam); } r.setRenderTarget(null);
-      for (const o of hid) o.visible = true; scene.overrideMaterial = null; if (this.body) this.body.visible = !!this.bodySeen; if (this.small) for (const s of this.small) s.visible = true;
+      for (const o of hid) o.visible = true; scene.overrideMaterial = null; if (this.body) this.body.visible = !!this.bodySeen; if (out) for (const o of out) o.visible = true; if (this.small) for (const s of this.small) s.visible = true;
     });
     this.fresh = false; casc.forEach((c, i) => this.U.uSO.value[i].set(eye.x - c.at.x, eye.y - c.at.y, eye.z - c.at.z));
   }

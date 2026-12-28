@@ -44,3 +44,5 @@ body:not(.play) #hint,body:not(.play) .hud,.held .hud{display:none}
 #chart-tools{position:absolute;right:14px;top:76px;display:grid;gap:8px}#chart-tools button{width:52px;padding:0;background:#1b1210b0}#chart-key{position:absolute;left:14px;top:42px;display:flex;flex-direction:column;gap:2px;font-size:14px;text-shadow:0 0 3px #000,0 1px 7px #000;pointer-events:none}#chart-key span::before{content:'';display:inline-block;width:11px;height:11px;margin-right:7px;border-radius:2px;background:var(--c);box-shadow:0 0 0 1px #fff4e2a0}
 #chart-card{position:absolute;left:0;right:0;bottom:0;padding:18px 18px max(20px,env(safe-area-inset-bottom,0px));background:#1b1210e8;display:flex;flex-direction:column;gap:6px}#chart-card h2{font-size:26px;font-weight:400;margin:0;line-height:1.1}#chart-card p{font-size:16px}
 #map{top:14px;left:14px}
+#who input{font:inherit;color:var(--ink);background:#1b121099;border:1px solid #fff4e27a;border-radius:2px;padding:10px 14px;min-height:48px;width:100%;user-select:text;-webkit-user-select:text;touch-action:auto}#who[hidden]{display:none}
+#friends{display:grid;gap:10px}#togo{top:76px;left:14px}#togo[hidden]{display:none!important}
