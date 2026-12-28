@@ -1,3 +1,15 @@
+RECORDINGS
+
+boot_*.ogg, boot_wet_*.ogg: footsteps from "RPG Audio" and "Impact Sounds" by
+Kenney (https://kenney.nl). CC0 1.0.
+gasp_0.ogg: https://freesound.org/s/341908/ by bacruz666. CC0 1.0.
+gasp_1.ogg: https://freesound.org/s/180005/ by GentlemanWalrus. CC0 1.0.
+sigh_0.ogg: "breathing tired", from OpenGameArt (https://opengameart.org). CC0 1.0.
+All of them through the npm package game-sound-effects, cut and laid together by
+tools/make_steps.py from the files in tools/recordings.
+
+CHOIR
+
 The choir in loop_chant_*.ogg and glory.ogg is made from the "Ahh Choir"
 recordings in the MuseScore General soundfont, cut into tools/voices and joined
 into a tune by tools/make_chant.py. The soundfont's own notice follows.

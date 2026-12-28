@@ -104,7 +104,7 @@ func remark(last: String) -> void:
 	_wall = Props.new()
 	add_child(_wall)
 	_wall.setup(stage.cave, stage.acoustics)
-	_wall.writing(stage.cave.layout.at("kink") + Vector3.UP * 0.55, _faces_you, REMARKS.get(last, REMARKS[""]), 0.20, Color(0.42, 0.02, 0.012))
+	_wall.writing(stage.cave.layout.bend() + Vector3.UP * 0.55, _faces_you, REMARKS.get(last, REMARKS[""]), 0.20, Color(0.42, 0.02, 0.012))
 	# The wall is not flat, and every word of it is wanted.
 	var l := _wall.get_child(-1) as Label3D
 	l.position += l.basis.z.normalized() * 0.22
@@ -113,7 +113,7 @@ func remark(last: String) -> void:
 func _write() -> void:
 	var cave := stage.cave
 	var l := cave.layout
-	var from := l.at("kink")
+	var from := l.bend()
 	var best := INF
 	for k in 24:
 		var dir := Vector3(sin(TAU * k / 24.0), 0, cos(TAU * k / 24.0))
@@ -148,7 +148,7 @@ func _nail_them_up() -> void:
 		else:
 			var room: CaveLayout.Room = l.rooms[r.randi() % l.rooms.size()]
 			from = room.stand
-		if from.distance_to(l.at("camp")) < 13.0 or from.distance_to(l.at("kink")) < 5.0 or Ossuary.AT - 5.0 < from.z and from.x > -28.0 and from.x < 30.0 or cells.here(from) or taper.here(from) or twin.here(from):
+		if from.distance_to(l.at("camp")) < 13.0 or from.distance_to(l.bend()) < 5.0 or Ossuary.AT - 5.0 < from.z and from.x > -28.0 and from.x < 30.0 or cells.here(from) or taper.here(from) or twin.here(from):
 			continue
 		if cave.dist(from) < 0.4:
 			continue

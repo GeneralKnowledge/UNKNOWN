@@ -13,24 +13,24 @@ const LONG_WAY := ["mouth", "names", "bellows", "ribs", "balcony", "ribs", "name
 		"sump", "drain", "!drain", "pasture", "diggings", "lair", "chasm", "fossil", "roost", "fossil", "chasm", "lair", "cathedral", "nest", "maw"]
 ## The other ends, and how to come by them: from which place, and what way on.
 const TURNS := {
-	"queue": ["", ["kink", "cathedral", "shaft", "gut", "vigil"]],
-	"heart": ["", ["kink", "cathedral", "gut", "ford"]],
+	"queue": ["", ["fork", "kink", "cathedral", "shaft", "gut", "vigil"]],
+	"heart": ["", ["fork", "kink", "cathedral", "gut", "ford"]],
 	"fire": ["pyre", []],
 	"ledge": ["loft", []],
 	"company": ["", []],
-	"tent": ["", ["kink"]],
+	"tent": ["", ["fork"]],
 	"hole": ["", []],
-	"red": ["", ["kink", "cathedral", "gut", "ford"]],
-	"blue": ["", ["kink", "cathedral", "gut", "ford"]],
-	"hand": ["", ["kink", "cathedral"]],
-	"mill": ["", ["kink", "cathedral", "station", "cells"]],
+	"red": ["", ["fork", "kink", "cathedral", "gut", "ford"]],
+	"blue": ["", ["fork", "kink", "cathedral", "gut", "ford"]],
+	"hand": ["", ["fork", "kink", "cathedral"]],
+	"mill": ["", ["fork", "elbow", "well", "yard", "gate", "cells"]],
 	"cage": ["cells", []], "held": ["cells", []], "heads": ["cells", []], "nails": ["cells", []],
 	"niche": ["ossuary", []], "round": ["ossuary", []], "tour": ["ossuary", []],
 	"ritual": ["rites", []], "pattern": ["rites", []], "small": ["rites", []],
 	"up": ["well", []], "copy": ["twin", []], "original": ["twin", []],
-	"dark": ["", ["kink", "cathedral"]], "last": ["", []], "twice": ["", []],
+	"dark": ["", ["fork", "kink", "cathedral"]], "last": ["", []], "twice": ["", []],
 }
-const WAY := ["kink", "cathedral", "station", "nest", "maw"]
+const WAY := ["fork", "kink", "cathedral", "station", "nest", "maw"]
 
 var _args := {}
 var _step := 0
@@ -93,7 +93,7 @@ func _take_a_turn() -> void:
 				_path.append(River.middle(z))
 		"tent":
 			hollow.begin_again(true)
-			_path = PackedVector3Array([cave.layout.at("kink")])
+			_path = PackedVector3Array([cave.layout.bend()])
 			_path.append(cave.layout.at("camp") + Vector3(-0.6, 0, 1.5))
 		"red", "blue": _path.append_array([Vector3(-21.5, 1, -90), Vector3(-21, 1, -100), Vector3(-21, 1, -110), cave.layout.at("arena"), cave.layout.at("arena") + Vector3(4.0 if _args.end == "red" else -4.0, 0, -1)])
 		"hole":
@@ -325,7 +325,8 @@ func _walk_on(dt: float, eye: Vector3) -> void:
 		_path.clear()
 		_near_enough = 1.4
 		_on([[8, 98], [-24, 98], [-33, 92.5], [-20, 82], [-4, 66]])
-		_leg(cave.layout.at("well"), cave.layout.at("cathedral"))
+		_leg(cave.layout.at("well"), cave.layout.at("elbow"))
+		_leg(cave.layout.at("elbow"), cave.layout.at("fork"))
 		_step = 0
 		_best = INF
 	if _args.get("end") == "company":

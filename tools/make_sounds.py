@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Builds every sound in assets/audio from arithmetic. No recordings are used.
+"""Builds the sounds in assets/audio from arithmetic. The recorded ones come from
+make_steps.py and make_chant.py.
 
     python3 tools/make_sounds.py            all
     python3 tools/make_sounds.py claw voice only these
@@ -371,7 +372,8 @@ def breath(inward, _):
         x += resonate(src, [(c, 3, 1), (c * 2.3, 4, 0.5), (c * 4.1, 4, 0.18)]) * w
     rattle = resonate(stick_slip(s, lambda q: 24 + 20 * q, 0.3), [(320, 4, 1), (900, 5, 0.6)])
     x = x / np.std(x) + rattle / np.std(rattle) * u(0.15, 0.6)
-    return x * (np.sin(np.pi * p ** (1.4 if inward else 0.55)) ** 1.4)
+    # Air in a throat, not in a radio: nothing above it is wanted.
+    return band(band(x, 0, 1500), 0, 1500) * (np.sin(np.pi * p ** (1.4 if inward else 0.55)) ** 1.4)
 
 
 # --- The cave ------------------------------------------------------------------
@@ -443,20 +445,6 @@ def unknown(i):
         for _k in range(90):
             add(x, tap(0) * u(0.1, 1), rng.beta(4, 1.3) * 1.5)
     return x
-
-
-def boot(wet):
-    def make(_):
-        t = t_of(0.32)
-        x = band(noise(len(t)), 90, 420) * np.exp(-t * 38) * 1.5
-        x += band(noise(len(t)), 900, 3800) * np.exp(-((t - 0.02) * 45) ** 2) * 0.35
-        for _i in range(rng.integers(4, 11)):       # grit
-            add(x, tap(0) * u(0.03, 0.13), u(0.01, 0.16))
-        if wet:
-            x += bubbles(0.32, 26, 500, 3000, lambda: 0.05 + 0.6 * rng.beta(1.2, 2)) * 0.5
-            x += band(noise(len(t)), 1500, 7000) * np.exp(-t * 20) * 0.25
-        return x
-    return make
 
 
 def spark(_):
@@ -554,9 +542,8 @@ if __name__ == "__main__":
     for name, (count, make) in SHOTS.items():
         if not want or name in want:
             one_shots(name, count, make, FAR.get(name, 1.4))
-    for name, make in (("boot", boot(False)), ("boot_wet", boot(True)), ("switch", switch)):
-        if not want or name in want:
-            one_shots(name, 1 if name == "switch" else 6, make, far=0)
+    if not want or "switch" in want:
+        one_shots("switch", 1, switch, far=0)
     if not want or "unknown" in want:
         for i in range(7):
             save(f"unknown_{i}", cave(unknown(i), 3.8, 1500, 0.72, 0.06))

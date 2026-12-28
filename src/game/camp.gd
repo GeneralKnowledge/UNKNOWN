@@ -192,7 +192,7 @@ func wrong(how: int, rng: RandomNumberGenerator, which := "") -> void:
 		"come back": _put("", func(p: Props) -> void: p.writing(centre, Vector3(-0.2, 0.1, 1).normalized(), "WE HAVE ALL\nCOME BACK", 0.24))
 		"somebody ahead":
 			# In the way on, with their back to you.
-			var q := centre.lerp(stage.cave.layout.at("kink"), 0.33) + Vector3(0.8, 0, 0)
+			var q := centre.lerp(stage.cave.layout.bend(), 0.40) + Vector3(0.8, 0, 0)
 			_stand(Transform3D(Basis(Vector3.UP, PI), q + Vector3.DOWN * stage.cave.trace(q, Vector3.DOWN, 4.0)), MeshForge.pilgrim(true))
 		"tally all round":
 			for k in 7:

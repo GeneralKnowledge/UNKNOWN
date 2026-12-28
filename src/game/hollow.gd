@@ -131,7 +131,7 @@ func _look_about(dt: float, eye: Vector3) -> void:
 		if _bed > 3.5:
 			_bed = 0.0
 			lie_down()
-		elif eye.distance_to(l.at("kink")) < 4.0:
+		elif eye.distance_to(l.bend()) < 4.0:
 			if wrong < LOOPS:
 				wrong += 1
 				_through()

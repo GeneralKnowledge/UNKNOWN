@@ -174,14 +174,9 @@ func tick(dt: float) -> void:
 	# It is not fast. It takes exactly as long as the singing does.
 	var due := lerpf(IN, EDGE, clampf(t / Litany.END, 0.0, 1.0))
 	_pace = (EDGE - IN) / Litany.END
-	var by := Vector3.ZERO
-	if feet.z < due:
-		by.z = minf(due - feet.z, 2.4 * dt)
-	elif feet.z > due + 1.1:
-		by.z = -minf(feet.z - due - 1.1, 2.4 * dt)
-	by.x = clampf(34.0 - feet.x, -1.0, 1.0) * dt * 0.25 * float(absf(feet.x - 34.0) > 1.5)
-	by.x += sin(t * 2.6) * 0.10 * dt
-	o.carry(by)
+	var by := Vector3(clampf(34.0 - feet.x, -1.0, 1.0) * 0.25 * float(absf(feet.x - 34.0) > 1.5) + sin(t * 1.3) * 0.10, 0, 0)
+	by.z = clampf(_pace + (due - feet.z) * 1.2, 0.0, 2.2)
+	o.led = by
 	o.fear = clampf(t / 14.0, 0.2, 1.0)
 	if t > Litany.END - 2.6 and not _done:
 		_done = true

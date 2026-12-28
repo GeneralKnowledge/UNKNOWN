@@ -20,7 +20,6 @@ signal gone                   ## you have walked to the end of it
 const APART := 1.5            ## metres from one to the next
 const STEP := 0.64            ## metres to a beat
 const FINE := 0.25            ## metres between samples of the way
-const ROOM := 0.55            ## how far you can lag or press on, in the line
 const CLOSE := 6.0            ## nearer than this they are drawn in full
 const FAR := 55.0
 const SNUFF := 9.0            ## metres of the way with no light left in it
@@ -52,6 +51,7 @@ var own_time := false         ## for when seconds here are not seconds anywhere 
 var inside := false           ## you are in the line
 var done := false
 var dark := 0.0               ## 0..1, how little can be seen where you are
+var _even := 0.0              ## where they would be if nobody ever stopped between steps
 var way := PackedVector3Array()   ## along the floor, a point every FINE metres
 var gate := 0.0               ## metres along: the mouth of the passage
 var edge := 0.0               ## and its end
@@ -247,6 +247,7 @@ func _walk(time: float) -> void:
 	var part := beats - floorf(beats)
 	var moved := smoothstep(0.0, 0.62, part)
 	_place = (floorf(beats) + moved) * STEP
+	_even = (beats + 0.19) * STEP
 	if int(beats) != _beat:
 		_beat = int(beats)
 		_tread()
@@ -315,10 +316,10 @@ func _tread() -> void:
 	for k: float in [-APART, APART, APART * 2.0]:
 		var q := s + k + randf() * 0.4
 		if q > 1.0 and q < edge - 1.0:
-			out.play("boot", at(q), -20.0, randf_range(0.65, 0.85))
+			out.play("boot", at(q), -15.0, randf_range(0.65, 0.85))
 	var last := at(edge - SNUFF)
 	if order.end == End.DARK and out.ear.distance_to(last) < 14.0 and _beat % 2 == 0:
-		out.play("exhale", last + Vector3.UP * 1.3, -20.0, 1.9)
+		out.play("sigh", last + Vector3.UP * 1.3, -24.0, 0.9)
 
 
 func _is_behind(s: float) -> bool:
@@ -392,18 +393,15 @@ func _hold(dt: float, s: float, off: float) -> void:
 			rite.relent()
 		released.emit()
 		return
-	var push := 0.0
-	if s < place - ROOM:
-		push = place - ROOM - s
-	elif s > place + ROOM:
-		push = place + ROOM - s
-	if push != 0.0:
-		observer.carry(ahead(s) * clampf(push * 6.0, -1.6, 2.4) * dt)
+	# They go by steps. You are walked at the pace that comes to.
+	place += _even - _place
+	var walk := ahead(s) * clampf(STEP / Litany.BEAT + (place - s) * 0.9, 0.0, 1.9)
 	# There is only one way to be standing in a line this narrow.
 	var across := at(s) - observer.feet()
 	across.y = 0.0
 	if _aside == INF or s > _aside + 4.0:
-		observer.carry(across * minf(dt * 1.5, 1.0))
+		walk += (across * 1.4).limit_length(0.8)
+	observer.led = walk
 	rite.along = clampf((s - gate) / (edge - gate), 0.0, 1.0)
 	if order.end == End.DARK:
 		dark = maxf(dark, smoothstep(edge - 24.0, edge - SNUFF, s))

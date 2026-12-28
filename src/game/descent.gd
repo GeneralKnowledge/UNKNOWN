@@ -76,6 +76,7 @@ func _ready() -> void:
 	add_child(chant)
 	add_child(sanctum)
 	chant.setup(acoustics, cave.layout.at("hall"))
+	chant.shy = 0.0 if deep else 13.0
 	if deep:
 		chant.carries = 1.35
 		chant.tides = true
@@ -249,8 +250,9 @@ func _furnish() -> void:
 	_papers.append(camp.other)
 	# Somebody ran a line, to find the way back.
 	var way := PackedVector3Array()
-	for r in ["camp", "kink", "cathedral", "station"]:
-		way.append(l.at(r))
+	for r in ["camp", "fork", "kink", "cathedral", "station"]:
+		if l.find(r) >= 0:
+			way.append(l.at(r))
 	props.cable(way)
 	var c := l.at("cathedral")
 	props.lantern(l.at("kink").lerp(c, 0.45), Lamp.make(Lamp.Kind.FAILING, Color(0.86, 0.80, 0.34), 1.0, 7.0))

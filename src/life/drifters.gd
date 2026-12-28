@@ -155,7 +155,7 @@ func _live(o: One, dt: float, eye: Vector3, d: float, moved: Vector3, torch: Spo
 		_next = (_next + 1) % _puffs.size()
 		c.global_position = o.pos - o.lean * o.size * 0.5
 		c.restart()
-		out.play("exhale", o.pos, -28.0, _rng.randf_range(1.5, 1.9))
+		out.play("exhale", o.pos, -32.0, _rng.randf_range(0.8, 1.0))
 	# Fill slowly, empty quickly, and rise a little each time.
 	var rate := lerpf(0.13, 0.75, o.alarm)
 	var before := o.phase
@@ -164,7 +164,7 @@ func _live(o: One, dt: float, eye: Vector3, d: float, moved: Vector3, torch: Spo
 	if o.phase > 0.72 and before <= 0.72:
 		o.vel += (o.lean + push * 1.5) * (0.10 + 0.5 * o.alarm)
 		if d < 9.0:
-			out.play("exhale", o.pos, -33.0, _rng.randf_range(2.0, 2.4))
+			out.play("exhale", o.pos, -38.0, _rng.randf_range(0.9, 1.1))
 	# When the singing rises they lean to it, like weed in a current.
 	push += o.pos.direction_to(Life.singing) * 0.22 * Life.swell
 	o.vel += (push - o.vel) * minf(0.7 * dt, 1.0)
