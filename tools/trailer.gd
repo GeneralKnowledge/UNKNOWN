@@ -193,35 +193,41 @@ func _along(a: String, b: String, from: float, to: float, up := 1.6) -> Array:
 
 ## Where it always starts. The first time and the last are the same picture.
 func _camp() -> Move:
-	var at := camp.centre + Camp.HERE
-	var eye := _over(at.x, at.z, 1.62)
-	var look := eye + Basis(Vector3.UP, Camp.FACING) * Basis(Vector3.RIGHT, -0.16) * Vector3.FORWARD * 5.0
-	return Move.new([[0.0, eye, look], [1.0, eye + Vector3(0, 0, -0.35), look + Vector3(0, 0, -0.35)]])
+	var room := camp as FirstRoom
+	var eye := _over(room.centre.x, room.centre.z + FirstRoom.STAND.z + 0.6, 1.62)
+	var look := eye + Vector3(0, -0.35, -6.0)
+	return Move.new([[0.0, eye, look], [1.0, eye + Vector3(0, 0, -0.45), look + Vector3(0, 0, -0.45)]])
 
 
 func _camp_first() -> Move:
 	var m := _camp()
+	var room := camp as FirstRoom
 	_each = func(t: float) -> void:
-		# It catches at the second try.
-		var on := t >= 0.0 and t < 0.10 or t >= 0.40
-		observer.torch.visible = on
-		camp.lamp.power = smoothstep(0.9, 2.6, t)
+		# It catches at the second try. Then there turns out to be a room, and then two doors.
+		observer.torch.visible = t >= 0.0 and t < 0.10 or t >= 0.40
+		room.lamp.power = smoothstep(1.2, 2.6, t)
+		for l in room._glow:
+			l.power = smoothstep(2.8, 4.6, t)
 	return m
 
 
 func _camp_last() -> Move:
 	var m := _camp()
 	camp.wrong(1, RandomNumberGenerator.new(), _args.get("odd", "somebody ahead"))
-	_each = func(_x: float) -> void: camp.lamp._off = 0.0      # nothing at all happens
+	m.keys[1][1] += Vector3(0, 0, -0.9)
+	m.keys[1][2] += Vector3(0, 0, -0.9)
+	for l in [camp.lamp] + (camp as FirstRoom)._glow:
+		l.power = 1.0
 	return m
 
 
 func _walk_in() -> Move:
-	return Move.new(_along("camp", "kink", 0.30, 0.62), 1.0)
+	var x := cave.layout.at("left").x
+	return Move.new([[0.0, _over(x, 39.6), Vector3(x, 2.4, 32)], [1.0, _over(x, 33.8), Vector3(x + 0.2, 2.3, 25)]], 1.0)
 
 
 func _walk_red() -> Move:
-	return Move.new(_along("kink", "cathedral", 0.22, 0.36), 1.0)
+	return Move.new(_along("east", "cathedral", 0.20, 0.42), 1.0)
 
 
 func _river() -> Move:
@@ -251,12 +257,40 @@ func _hands() -> Move:
 
 
 func _doors() -> Move:
-	var g := cave.layout.at("gut")
-	var blue := g.lerp(cave.layout.at("vigil"), 0.4)
-	var red := g.lerp(cave.layout.at("ford"), 0.4)
-	var eye := _over(g.x + 2.2, g.z + 3.8)
-	var mid := (blue + red) * 0.5
-	return Move.new([[0.0, eye, mid], [0.28, eye.lerp(_over(mid.x, mid.z), 0.18), mid], [0.45, eye.lerp(_over(mid.x, mid.z), 0.26), red], [0.62, eye.lerp(_over(mid.x, mid.z), 0.28), red], [0.80, eye.lerp(_over(blue.x, blue.z), 0.32), blue], [1.0, eye.lerp(_over(blue.x, blue.z), 0.55), blue]], 0.8)
+	var k := cave.layout.at("kink")
+	var blue := k.lerp(cave.layout.at("west"), 0.45) + Vector3.UP * 0.5
+	var red := k.lerp(cave.layout.at("east"), 0.45) + Vector3.UP * 0.5
+	var mid := (blue + red) * 0.5 + Vector3.UP * 0.6
+	var a := _over(k.x + 0.6, k.z + 4.6)
+	var b := _over(k.x + 0.5, k.z + 2.4)
+	var c := _over(k.x, k.z + 1.4)
+	return Move.new([[0.0, a, mid], [0.28, b, mid], [0.45, b + Vector3(0.1, 0, -0.3), red], [0.60, b + Vector3(0.1, 0, -0.4), red], [0.80, c, blue], [1.0, _over(lerpf(k.x, blue.x, 0.35), lerpf(k.z, blue.z, 0.35)), blue]], 0.7)
+
+
+## The other end of the queue.
+func _womb() -> Move:
+	var p := hollow.lines[0]
+	var on := p.ahead(1.5)
+	var side := on.cross(Vector3.UP)
+	var eye := p.at(2.0) + on * 2.5 + side * float(_args.get("side", "1.5")) + Vector3.UP * 1.45
+	var to := p.at(0.8) + Vector3.UP * 0.75
+	observer.torch.light_energy = _torch_power * 0.6
+	_light(p.at(1.8) + side * 1.2 + Vector3.UP * 2.1, Color(1.0, 0.46, 0.38), 2.2, 7.0)
+	return Move.new([[0.0, eye + on * 0.4, to], [1.0, eye, to]], 0.2)
+
+
+func _fall() -> Move:
+	var at := cave.layout.at("ford") + Vector3(1.0, 1.6, 0.4)
+	var to := Vector3(-27.6, 1.2, -58.5)
+	_light(Vector3(-26.0, 2.4, -62.5), Color(1.0, 0.34, 0.26), 4.0, 9.0)
+	return Move.new([[0.0, at, to], [1.0, at.lerp(to, 0.12), to]], 0.3)
+
+
+## Where they all come in from.
+func _mill_doors() -> Move:
+	_each = _nobody_there
+	var at := cave.layout.at("mill") + Vector3(4.0, 1.5, 0)
+	return Move.new([[0.0, at, at + Vector3(1.0, -0.2, -5)], [1.0, at + Vector3(0, 0, 0.3), at + Vector3(1.0, -0.2, -5)]])
 
 
 func _queue() -> Move:

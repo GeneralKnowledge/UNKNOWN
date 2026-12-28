@@ -134,8 +134,10 @@ def everything_else():
     put(looped("loop_moan", 27.2, 35.2, 0.30, 0.6), 27.2, 1.0)
     for when, pan in ((28.3, 0.7), (29.6, -0.7), (30.9, 0.5), (32.2, -0.6), (32.9, -0.4), (33.8, -0.7), (34.5, -0.3)):
         put(f"palm_{int(when) % 7}", when, 0.30, pan)
-    put(looped("loop_grind", 48.0, 51.2, 0.35, 0.2), 48.0, 1.0)
+    put(looped("loop_grind", 48.8, 51.2, 0.35, 0.2), 48.8, 1.0)
     put(looped("loop_grind", 64.0, 65.6, 0.40, 0.1), 64.0, 1.0)
+    put(looped("loop_wet", 43.2, 46.4, 0.35, 0.3), 43.2, 1.0)
+    put(looped("loop_lap", 70.4, 72.0, 0.5, 0.1), 70.4, 1.0)
     put("growl_1", 62.4, 0.4, -0.5)
     both *= ramp((75.17, 1.0), (75.2, 0.0))
     # And then you can hear the water again.
