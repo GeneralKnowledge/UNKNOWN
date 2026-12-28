@@ -387,7 +387,8 @@ func _hollow(forked := false) -> void:
 			var door := l.room(q[0], q[1], 1, 30.5, 2.3, 0.95)
 			l.mood(door, 0.22, 0.3, 0.4, q[2])
 			var way := l.tunnels[l.tunnel(camp, door, 0.9)]
-			way.from = Vector3(q[1], way.from.y, 39.0)
+			way.from = Vector3(q[1], way.from.y + 0.15, 39.0)
+			way.to.y += 0.15
 			way.length = way.from.distance_to(way.to)
 		l.tunnel(l.find("left"), kink, 2.2)
 	else:

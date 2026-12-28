@@ -104,7 +104,8 @@ func _build_title() -> void:
 	_title.add_child(_name)
 	_advice.text = "Best in the dark, with headphones." + ("" if Endings.found().is_empty() else "   " + Endings.tally() + " found")
 	_advice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_advice.add_theme_color_override("font_color", INK.darkened(0.35))
+	_advice.add_theme_color_override("font_color", INK.darkened(0.12))
+	_legible(_advice)
 	_title.add_child(_advice)
 	_ways.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_ways.add_theme_constant_override("separation", 10)
@@ -160,7 +161,8 @@ func _build_title() -> void:
 	_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_warning.add_theme_font_size_override("font_size", 12)
-	_warning.add_theme_color_override("font_color", INK.darkened(0.4))
+	_warning.add_theme_color_override("font_color", INK.darkened(0.2))
+	_legible(_warning)
 	_title.add_child(_warning)
 	_fit_title()
 	get_viewport().size_changed.connect(_fit_title)
@@ -180,10 +182,16 @@ func _build_title() -> void:
 	_set_ready(false)
 
 
+## Words with nothing behind them but the room.
+func _legible(l: Label) -> void:
+	l.add_theme_color_override("font_outline_color", Color(0.02, 0.015, 0.01, 0.85))
+	l.add_theme_constant_override("outline_size", 7)
+
+
 ## Buttons that look like they belong to the wall behind them.
 func _plain(on: Control) -> void:
 	var t := Theme.new()
-	for q: Array in [["normal", 0.50, 0.30], ["hover", 0.34, 0.75], ["pressed", 0.20, 0.95], ["disabled", 0.50, 0.10], ["focus", 0.0, 0.75]]:
+	for q: Array in [["normal", 0.68, 0.40], ["hover", 0.55, 0.85], ["pressed", 0.20, 0.95], ["disabled", 0.50, 0.10], ["focus", 0.0, 0.75]]:
 		var b := StyleBoxFlat.new()
 		b.bg_color = Color(0.020, 0.016, 0.014, q[1])
 		b.border_color = Color(INK, q[2])

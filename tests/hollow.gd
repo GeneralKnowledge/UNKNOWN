@@ -81,7 +81,8 @@ func test_every_place_you_can_be_put_down_in() -> void:
 
 func test_every_line_can_be_walked() -> void:
 	for p in hollow.lines:
-		var s := 0.5
+		# Where they come out of the wall they are not on their feet yet.
+		var s := Procession.CRAWL if p.womb else 0.5
 		while s < p.edge - 0.5:
 			var d := cave.dist(p.at(s) + Vector3.UP * 0.9)
 			check(d > 0.25, "%.2f m of room, %.0f m along a line of %d" % [d, s, p.count])

@@ -51,7 +51,8 @@ func arrive() -> void:
 ## Behind the title: a door each side of it, and nothing said yet.
 func pose() -> void:
 	stage.observer.camera.position = centre + Vector3(0, 0.05, 4.7)
-	stage.observer.camera.basis = Basis(Vector3.RIGHT, -0.04)
+	stage.observer.yaw = 0.0
+	stage.observer.pitch = -0.04
 	_things.rule.visible = false
 
 
