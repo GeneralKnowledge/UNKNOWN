@@ -20,9 +20,11 @@ function blade(kind = 1) {
 }
 const V = `attribute vec3 aCol;varying vec3 vP,vN,vC;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=mat3(modelMatrix)*normal;vC=aCol;gl_Position=projectionMatrix*viewMatrix*w;}`;
 export class Fight {
+  // What follows what when one keeps on striking, by what is in the hand: which movement, how long it takes, when it lands, and how much harder it is. Only with stage.moves.
+  static CHAINS = [[['punch-cross', 0.5, 0.2, 1], ['melee-hook', 0.5, 0.22, 1.2], ['kick-front', 0.75, 0.33, 1.7]], [['sword-regular-a', 0.5, 0.2, 1], ['sword-regular-b', 0.55, 0.22, 1], ['sword-regular-c', 0.95, 0.42, 1.7]], [['sword-regular-a', 0.6, 0.25, 1], ['sword-regular-b', 0.65, 0.27, 1], ['two-handed-overhead-slam', 1, 0.45, 1.6]]];
   // people: People. st: where the player is; keeps hp (0 to 1), sword (0 none, 1 a sword, 2 a flaming axe), helmet, plates. one: Traveller. onOut(): goes dark; the game moves time on and calls wake().
   constructor(stage, people, st, one, { frag, sound, hint, onOut }) {
-    Object.assign(this, { stage, people, st, one, sound, hint, onOut, t: 9, hit: true, sore: 0 }); st.hp ??= 1; st.sword ??= 0; st.wear ??= 0;
+    Object.assign(this, { stage, people, st, one, sound, hint, onOut, t: 9, time: TIME, lands: TIME * 0.5, more: 1, hit: true, sore: 0 }); st.hp ??= 1; st.sword ??= 0; st.wear ??= 0;
     this.mesh = new THREE.Mesh(blade(), stage.mat(V, `${frag}
 varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n,V)<0.)n=-n;float hot=sat((vC.x-.5)*.7);vec3 k=min(vC,vec3(.4));float shine=smoothstep(.02,.0,vC.x-vC.z*1.35)*mix(.45,1.,smoothstep(.1,.3,vC.x));float sh=softSand(vP.xz,vP.y+uCam.y);vec3 c=k*uLightCol*sh*sat(dot(n,uLight))*.33+k*mix(uAmbSide,uAmbUp,n.y*.5+.5)*.4+uLightCol*sh*pow(sat(dot(n,normalize(uLight+V))),40.)*.3*shine+skyAt(reflect(-V,n))*.10*shine;gl_FragColor=vec4(film(air(c,vP))+hot*hot*vec3(1.,.42,.10),1.);}`, {}, { side: THREE.DoubleSide }));
     this.arms = [null, this.mesh.geometry, blade(2)]; this.flame = new Flame(stage); stage.carried.push(this.mesh, this.flame.mesh);
@@ -30,24 +32,26 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     this.at = { x: 0, y: 0, z: 0 }; this.mesh.visible = false; stage.put(this.mesh, this.at); people.onBlow = (o, n) => this.#hurt(o, n); people.onClash = (x, z) => this.#ring(x, z, 0.5); this.y = new THREE.Vector3(0, 1, 0); this.v = new THREE.Vector3();
   }
   #ring(x, z, k) { const { eye } = this.stage, dx = x - eye.x, dz = z - eye.z, d = Math.hypot(dx, dz); this.sound.clang?.(k / (1 + (d / 14) ** 2), Math.sin(Math.atan2(dx, -dz) + eye.yaw) * 0.7); }
-  strike() { if (this.t < TIME || this.st.out) return; this.t = 0; this.hit = false; this.sound.swish?.(); if (this.st.sword === 2) this.sound.whoosh?.(); }
-  #hurt(o, n) { const { st } = this; if (st.out || this.gone) return; if (Math.hypot(o.x - st.x, o.z - st.z) > 2.5) return; st.hp -= n * (st.wear & 32 ? 0.5 : 1) * (st.wear & 16 ? 0.75 : 1); this.sore = 1; this.#ring(st.x, st.z, st.wear ? 0.9 : 0.4); if (st.hp <= 0) { st.hp = 0; st.out = true; this.onOut(o); } }
+  strike() {
+    if (this.t < this.time || this.st.out) return; if (this.stage.moves) { const c = Fight.CHAINS[this.st.sword]; this.link = this.t < this.time + 0.6 ? ((this.link ?? -1) + 1) % c.length : 0; const [name, time, lands, more] = c[this.link]; this.time = time; this.lands = lands; this.more = more; this.one.play(name, { lands }); } this.t = 0; this.hit = false; this.sound.swish?.(); if (this.st.sword === 2) this.sound.whoosh?.(); }
+  #hurt(o, n) { const { st } = this; if (st.out || this.gone) return; if (Math.hypot(o.x - st.x, o.z - st.z) > 2.5) return; st.hp -= n * (st.wear & 32 ? 0.5 : 1) * (st.wear & 16 ? 0.75 : 1); this.sore = 1; if (this.t > this.time) this.one.play('hit-chest', { arms: true }); this.#ring(st.x, st.z, st.wear ? 0.9 : 0.4); if (st.hp <= 0) { st.hp = 0; st.out = true; this.onOut(o); } }
   wake(hp = 0.45) { this.st.out = false; this.st.hp = hp; this.sore = 0; this.people.fray.clear(); }
   // reach: with a sword one hits from further off, and harder.
   update(dt) {
-    const { st, one, mesh } = this; this.t += dt; this.sore = Math.max(0, this.sore - dt * 0.7); if (!st.out) st.hp = Math.min(1, st.hp + dt * (this.people.hunted ? 0.004 : 0.022)); one.swing = this.t < TIME ? this.t / TIME : 0; one.armed = !!st.sword; const red = Math.min(0.95, this.sore * 0.5 + Math.max(0, 0.75 - st.hp) * 0.9); if (Math.abs(red - (this.was ?? 0)) > 0.02) this.red.style.opacity = this.was = red;
-    if (!this.hit && this.t > TIME * 0.5) { this.hit = true; const r = this.people.struck(st, st.first ? st.yaw : one.yaw, HANDS[st.sword].reach, HANDS[st.sword].hit + HANDS[st.sword].more * Math.random()); if (r) { this.#ring(st.x, st.z, r.who.wear || r.who.world.kin(r.who.p) === 'machine' ? 1 : 0.35); if (r.dead) this.onKill?.(r); } }
+    const { st, one, mesh } = this; this.t += dt; this.sore = Math.max(0, this.sore - dt * 0.7); if (!st.out) st.hp = Math.min(1, st.hp + dt * (this.people.hunted ? 0.004 : 0.022)); one.swing = this.t < this.time ? this.t / this.time : 0; one.held = st.sword === 2; one.wary = this.people.hunted > 0; one.armed = !!st.sword; const red = Math.min(0.95, this.sore * 0.5 + Math.max(0, 0.75 - st.hp) * 0.9); if (Math.abs(red - (this.was ?? 0)) > 0.02) this.red.style.opacity = this.was = red;
+    if (!this.hit && this.t > this.lands) { this.hit = true; const r = this.people.struck(st, st.first ? st.yaw : one.yaw, HANDS[st.sword].reach, (HANDS[st.sword].hit + HANDS[st.sword].more * Math.random()) * this.more); if (r) { this.#ring(st.x, st.z, r.who.wear || r.who.world.kin(r.who.p) === 'machine' ? 1 : 0.35); if (r.dead) this.onKill?.(r); } }
 this.carry(dt);
   }
   // Puts what is carried into the hand. By itself for places where nobody fights, such as a room.
   carry(dt) {
     const { st, one, mesh, flame, at, v } = this, arm = one.J?.arms?.[1], seen = !!(st.sword && arm && one.mesh.visible); mesh.visible = seen; if (st.sword && this.arms[st.sword] !== mesh.geometry) { mesh.geometry = this.arms[st.sword]; mesh.scale.setScalar(st.sword === 2 ? 1.18 : 1); }
     if (st.sword !== 2 || !arm) flame.out(); if (!seen) { if (st.sword === 2 && st.first && arm) { const s = Math.sin(st.yaw), c = Math.cos(st.yaw); flame.hidden = true; flame.burn(st.x - s * 0.5 + c * 0.35, st.y + 1.35, st.z - c * 0.5 - s * 0.35, dt); } else flame.out(); return; }
-    const [, , h, , fa] = arm, { F, R } = one.J, k = this.t < TIME ? 1 : 0; Object.assign(at, { x: h[0] + fa[0] * 0.05, y: h[1] + fa[1] * 0.05, z: h[2] + fa[2] * 0.05 });
+    const [, , h, , fa] = arm, { F, R } = one.J, k = this.t < this.time ? 1 : 0, H = one.J.hand; Object.assign(at, { x: h[0] + fa[0] * 0.05, y: h[1] + fa[1] * 0.05, z: h[2] + fa[2] * 0.05 });
+    if (st.sword !== 2 && H?.w > 0) { const w = 1 - H.w; v.set(H.along[0] * H.w + F[0] * w, H.along[1] * H.w - 0.35 * w, H.along[2] * H.w + F[2] * w).normalize(); mesh.quaternion.setFromUnitVectors(this.y, v); return; }
     if (st.sword !== 2) { v.set(fa[0] * 0.6 * k + F[0] * (1 - 0.4 * k), fa[1] * k * 0.6 - 0.35 * (1 - k) + 0.25 * k, fa[2] * 0.6 * k + F[2] * (1 - 0.4 * k)).normalize(); mesh.quaternion.setFromUnitVectors(this.y, v); return; }
     // the axe is held up and out to the side, like a torch, with its edge turned outwards, and comes down edge first
-    const up = this.up = (this.up ?? 1) + ((k ? 0 : 1) - (this.up ?? 1)) * (1 - Math.exp(-dt * (k ? 30 : 9))), w = 1 - up; v.set(fa[0] * w + (F[0] * 0.42 + R[0] * 0.34) * up, fa[1] * w + 0.86 * up + 0.25 * w, fa[2] * w + (F[2] * 0.42 + R[2] * 0.34) * up).normalize();
-    const X = this.X ??= new THREE.Vector3(), Z = this.Z ??= new THREE.Vector3(), M = this.M ??= new THREE.Matrix4(); X.crossVectors(v, Z.set(R[0], R[1], R[2])).normalize(); X.multiplyScalar(1 - 0.85 * up).addScaledVector(Z, 0.85 * up); X.addScaledVector(v, -X.dot(v)).normalize(); Z.crossVectors(X, v); M.makeBasis(X, v, Z); mesh.quaternion.setFromRotationMatrix(M);
+    const up = this.up = (this.up ?? 1) + ((k ? 0 : 1) - (this.up ?? 1)) * (1 - Math.exp(-dt * (k ? 30 : 9))), w = 1 - up, g = H?.w > 0 ? H.along : fa; v.set(g[0] * w + (F[0] * 0.42 + R[0] * 0.34) * up, g[1] * w + 0.86 * up + (H ? 0 : 0.25 * w), g[2] * w + (F[2] * 0.42 + R[2] * 0.34) * up).normalize();
+    const X = this.X ??= new THREE.Vector3(), Z = this.Z ??= new THREE.Vector3(), M = this.M ??= new THREE.Matrix4(); if (H?.w > 0) X.set(...H.edge); else X.crossVectors(v, Z.set(R[0], R[1], R[2])).normalize(); Z.set(R[0], R[1], R[2]); X.multiplyScalar(1 - 0.85 * up).addScaledVector(Z, 0.85 * up); X.addScaledVector(v, -X.dot(v)).normalize(); Z.crossVectors(X, v); M.makeBasis(X, v, Z); mesh.quaternion.setFromRotationMatrix(M);
     flame.hidden = false; flame.burn(at.x + v.x * 0.72 + X.x * 0.12, at.y + v.y * 0.72 + X.y * 0.12, at.z + v.z * 0.72 + X.z * 0.12, dt, 1, 1 + w * 0.8);
   }
 }
