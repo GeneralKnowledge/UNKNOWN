@@ -10,7 +10,7 @@ uniform vec2 uPave[2]; // the middles of the cities, as seen from the eye
 void paved(){
   for(int i=0;i<2;i++){vec2 q=vP.xz-uPave[i];float r=length(q);if(r>247.)continue;float d=length(vP),row=floor(r/.62),n=floor((row+.5)*4.6)+3.,a=(atan(q.y,q.x)/6.2831853+.5)*n+.5*mod(row,2.),u=fract(a),v=fract(r/.62),h=hash12(vec2(row,floor(a)));
     vec2 w=uCamMod+vP.xz;float e=min(min(u,1.-u)*1.36,min(v,1.-v)*.62),fw=max(.012,d*.0016),dust=texture2D(tN,w/16.).x*.6+texture2D(tN,w/4.).y*.4,joint=1.-smoothstep(.012,.03+fw,e),near=1.-smoothstep(18.,70.,d),k=(1.-smoothstep(.56,.68,dust))*(1.-smoothstep(238.,247.,r)); // the stones, where nothing has blown over them
-    vec3 c=gl_FragColor.rgb,stone=mix(vec3(.96,.99,1.05),vec3(1.12,1.04,.95),h)*(.86+.28*texture2D(tN,w*.7).x)*(dot(c,vec3(.36,.5,.14))*.9+.02);stone*=1.-.42*joint*near;gl_FragColor.rgb=mix(c,stone,k);}
+    vec3 c=gl_FragColor.rgb,stone=mix(vec3(1.06,1.,.93),vec3(1.2,1.06,.9),h)*(.86+.28*texture2D(tN,w*.7).x)*(dot(c,vec3(.36,.5,.14))*.92+.015);stone*=1.-.42*joint*near;gl_FragColor.rgb=mix(c,stone,k);}
 }
 void ground();
 void main(){ground();paved();}
