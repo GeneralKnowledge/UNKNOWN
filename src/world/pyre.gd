@@ -36,7 +36,7 @@ func setup(p_stage: Stage) -> void:
 	for i in many.instance_count:
 		var a := i * 2.4
 		var out := sqrt((i + 0.5) / many.instance_count) * 1.15
-		many.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * lerpf(1.45, 0.55, out) * r.randf_range(0.8, 1.2)), at + Vector3(cos(a) * out, -0.12, sin(a) * out)))
+		many.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * lerpf(1.75, 0.6, out) * r.randf_range(0.8, 1.2)), at + Vector3(cos(a) * out, -0.12, sin(a) * out)))
 	_tongues = MultiMeshInstance3D.new()
 	_tongues.multimesh = many
 	_tongues.material_override = m

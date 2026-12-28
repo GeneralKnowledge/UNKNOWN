@@ -267,6 +267,7 @@ func _hang(p: Props, where: Vector3) -> void:
 	lamp.position = Vector3(0, -0.20, 0)
 	n.add_child(lamp)
 	lamp.wire(stage.acoustics)
+	n.add_child(Shaft.make(Vector3(0, 0.0, 0), Vector3(0, -2.7, 0), 0.24, 1.55, Color.WHITE, 0.16, lamp, 0.35, 0.8))
 
 
 ## Days, on one of the walls: 0 left, 1 right, 2 behind you.

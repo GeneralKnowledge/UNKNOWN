@@ -72,6 +72,7 @@ func setup(p_stage: Descent) -> void:
 		lamp.position = Vector3(34, 5.6, z)
 		lamp.wire(stage.acoustics)
 		add_child(lamp)
+		add_child(Shaft.make(lamp.position + Vector3.UP * 0.1, Vector3(34, 0.2, z), 0.12, 2.1, Color.WHITE, 0.42, lamp, 0.5))
 	stage.gore.spill(Vector3(34, 1, 55), 13.0)
 	stage.gore.spill(Vector3(34, 1, 76), 13.0)
 	_moan = stage.acoustics.voice("moan", -13.0)

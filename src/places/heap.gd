@@ -40,6 +40,7 @@ func setup(p_stage: Descent, rite: Litany) -> void:
 	var lamp := Lamp.make(Lamp.Kind.STEADY, Color(1.0, 0.42, 0.20), 4.2, 13.0)
 	lamp.position = mid + Vector3(-0.5, 4.2, -2.0)
 	add_child(lamp)
+	add_child(Shaft.make(lamp.position + Vector3(0, stage.cave.trace(lamp.position, Vector3.UP, 9.0), 0), mid + Vector3(0.2, 0, 0.2), 0.4, 2.7, Color.WHITE, 0.4, lamp, 0.9, 0.7))
 	stage.gore.spill(mid, 9.0)
 	# There and back again.
 	var o := Procession.Order.new()

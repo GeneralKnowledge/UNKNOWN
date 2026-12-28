@@ -74,6 +74,8 @@ func setup(p_stage: Descent) -> void:
 	_red = Lamp.make(Lamp.Kind.LIVING, Color(1.0, 0.12, 0.05), 26.0, 20.0)
 	_red.position = Vector3(34, 4.6, 127.6)
 	add_child(_red)
+	for x: float in [-4.5, -1.5, 1.6, 4.4]:
+		add_child(Shaft.make(Vector3(34 + x * 0.7, 1.5, 128.2), Vector3(34 + x * 1.5, 6.2, 117.0), 0.5, 1.9, Color.WHITE, 0.05, _red, 0.9))
 	for side: float in [-1.0, 1.0]:
 		var l := Lamp.make(Lamp.Kind.STEADY, Arena.BLUE if side < 0.0 else Arena.RED, 16.0, 19.0)
 		l.position = Vector3(34 + side * 7.0, 6.5, 119)

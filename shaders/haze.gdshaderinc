@@ -51,6 +51,12 @@ vec3 glow(vec4 at, vec4 colour, vec3 p) {
 	return colour.rgb * f * f / (1.0 + dot(d, d) * 0.08);
 }
 
+// The edge of somebody dark with a light behind them.
+vec3 edge_light(vec3 p, vec3 normal, vec3 view) {
+	float turned = 1.0 - clamp(dot(normal, view), 0.0, 1.0);
+	return turned * turned * turned * (glow(glow_at_0, glow_color_0, p) + glow(glow_at_1, glow_color_1, p) + glow(glow_at_2, glow_color_2, p));
+}
+
 float torch_on(vec3 p) {
 	vec3 d = p - torch_at;
 	float len = length(d);

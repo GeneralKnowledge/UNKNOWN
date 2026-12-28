@@ -37,6 +37,7 @@ void fragment() {
 	ALBEDO = cloth * smoothstep(gloom.y, gloom.x, wp.z);
 	ROUGHNESS = 0.93;
 	SPECULAR = 0.2;
+	EMISSION = edge_light(wp, NORMAL, VIEW) * (0.15 + 0.5 * b) * smoothstep(gloom.y, gloom.x, wp.z);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, SCREEN_UV);
 #endif

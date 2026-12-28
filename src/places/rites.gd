@@ -99,6 +99,8 @@ func setup(p_stage: Descent) -> void:
 	var warm := Lamp.make(Lamp.Kind.LIVING, Color(1.0, 0.55, 0.25), 6.0, 11.0)
 	warm.position = mid + Vector3(0, 1.7, 0)
 	add_child(warm)
+	var high := mid + Vector3.UP * (stage.cave.trace(mid + Vector3.UP, Vector3.UP, 20.0) + 0.8)
+	add_child(Shaft.make(high, mid, 0.9, 3.4, Color(1.0, 0.66, 0.42), 0.34, null, 0.8, 0.5))
 	var above := CanvasLayer.new()
 	above.layer = 0
 	add_child(above)

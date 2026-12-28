@@ -68,6 +68,7 @@ void fragment() {
 	ALBEDO = mix(cloth, vec3(0.16, 0.005, 0.004), soak);
 	ROUGHNESS = mix(0.93, 0.35, soak);
 	SPECULAR = 0.25;
+	EMISSION = edge_light(wp, NORMAL, VIEW) * (0.15 + 0.5 * b);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, SCREEN_UV);
 #endif

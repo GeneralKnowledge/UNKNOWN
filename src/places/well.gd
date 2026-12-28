@@ -66,6 +66,7 @@ func setup(p_stage: Descent) -> void:
 	var back := Lamp.make(Lamp.Kind.STEADY, Color(0.75, 0.82, 0.78), 30.0, 60.0)
 	back.position = Vector3(AT.x, 100.0, AT.z)
 	add_child(back)
+	add_child(Shaft.make(Vector3(AT.x + 1.5, 62.0, AT.z + 1.0), Vector3(AT.x, _floor, AT.z), 1.2, 4.2, Color(0.85, 0.80, 0.66), 0.4, null, 0.9, 0.35))
 	stage.gore.spill(Vector3(AT.x, _floor, AT.z), 9.0)
 	_breath = stage.acoustics.voice("rumble", -10.0)
 	_breath.pitch = 0.6

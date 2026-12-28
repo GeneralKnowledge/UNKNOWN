@@ -137,6 +137,10 @@ func _raise_him() -> void:
 		lamp.plain = Quality.lite()
 		add_child(lamp)
 		_lamps.append(lamp)
+		# Down past the two of them, to where they meet on him.
+		var high := _floor + Vector3(side * 6.5, 3.0, 4.0)
+		high.y += stage.cave.trace(high, Vector3.UP, 20.0) - 0.2
+		add_child(Shaft.make(high, _floor + Vector3(side * -0.8, 0.0, 0.3), 0.5, 3.0, Color.WHITE, 0.85, lamp, 0.8, 0.8))
 		var low := Lamp.make(Lamp.Kind.LIVING, BLUE if side < 0.0 else RED, 5.0, 13.0)
 		low.position = _floor + Vector3(side * 11.0, 7.0, 9.0)
 		low.power = 0.4

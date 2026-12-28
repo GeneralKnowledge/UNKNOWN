@@ -31,11 +31,12 @@ func setup(p_cave: CaveField) -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR if Quality.lite() else Environment.TONE_MAPPER_ACES
 	environment.tonemap_exposure = 1.15
 	environment.glow_enabled = true
-	environment.glow_intensity = 0.5
-	environment.glow_bloom = 0.03
+	environment.glow_intensity = 0.9
+	environment.glow_bloom = 0.06
 	environment.adjustment_enabled = true
-	environment.adjustment_saturation = 0.86
-	environment.adjustment_contrast = 1.04
+	environment.adjustment_brightness = 1.12
+	environment.adjustment_saturation = 0.95
+	environment.adjustment_contrast = 1.08
 	environment.volumetric_fog_density = 0.0
 	environment.volumetric_fog_ambient_inject = 0.0
 	environment.volumetric_fog_anisotropy = 0.45

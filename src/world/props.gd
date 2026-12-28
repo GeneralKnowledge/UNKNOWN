@@ -228,6 +228,8 @@ func work_light(p: Vector3, turn: float, lamp: Lamp) -> Node3D:
 	lamp.position = Vector3(0, 2.1, -0.35)
 	n.add_child(lamp)
 	lamp.wire(out)
+	for s in [-1.0, 1.0]:
+		n.add_child(Shaft.make(Vector3(s * 0.26, 2.1, -0.05), Vector3(s * 1.7, 1.5, -11.0), 0.15, 2.4, Color.WHITE, 0.45, lamp))
 	return n
 
 

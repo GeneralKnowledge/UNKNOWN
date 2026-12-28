@@ -33,7 +33,7 @@ void fragment() {
 		p.y = min(p.y, 1.0);
 	}
 	float w = 0.30 * sqrt(clamp(p.y * 5.0, 0.0, 1.0)) * (1.0 - p.y);
-	float body = smoothstep(w + 0.10, w * 0.4, abs(p.x)) * step(0.02, p.y);
+	float body = smoothstep(w + 0.10, w * 0.4, abs(p.x)) * mix(step(0.02, p.y), smoothstep(0.0, 0.22, p.y), min(wild, 1.0));
 	float halo = exp(-dot(p - vec2(0.0, 0.3), p - vec2(0.0, 0.3)) * 5.0) * 0.16;
 	body *= mix(1.0, (0.35 + 0.65 * (1.0 - p.y)) * (0.75 + 0.25 * sin(p.x * 14.0 + p.y * 17.0 - TIME * 9.0 + whose)), wild);
 	ALBEDO = core * body * 1.8 + halo_colour * halo;
