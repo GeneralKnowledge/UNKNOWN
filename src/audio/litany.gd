@@ -46,8 +46,11 @@ func setup(out: Acoustics, chant: Chant) -> void:
 	_end.stream = load(SoundBank.DIR + "rite_end.ogg")
 	_end.volume_db = 1.0
 	add_child(_end)
-	for a: AudioStreamPlayer3D in _players.values():
-		a.play()
+	_began = Time.get_ticks_msec()
+
+
+func start() -> void:
+	await SoundBank.sing(_players.values())
 	_began = Time.get_ticks_msec()
 
 

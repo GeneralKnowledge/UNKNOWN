@@ -109,13 +109,26 @@ static func body(what: String = "") -> ShaderMaterial:
 
 ## Boxes, all in one mesh: [middle, size, turn].
 static func boxes(all: Array) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var one := Props.points(BoxMesh.new())
+	var corners: PackedVector3Array = one[Mesh.ARRAY_VERTEX]
+	var facing: PackedVector3Array = one[Mesh.ARRAY_NORMAL]
+	var round_it: PackedInt32Array = one[Mesh.ARRAY_INDEX]
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	idx.resize(all.size() * round_it.size())
+	var k := 0
 	for b: Array in all:
-		var m := BoxMesh.new()
-		m.size = b[1]
-		st.append_from(m, 0, Transform3D(Basis.from_euler(b[2]) if b.size() > 2 else Basis.IDENTITY, b[0]))
-	return st.commit()
+		var turned := Basis.from_euler(b[2]) if b.size() > 2 else Basis.IDENTITY
+		var first := v.size()
+		v.append_array(Transform3D(turned * Basis.from_scale(b[1]), b[0]) * corners)
+		n.append_array(Transform3D(turned, Vector3.ZERO) * facing)
+		uv.append_array(one[Mesh.ARRAY_TEX_UV])
+		for i in round_it:
+			idx[k] = first + i
+			k += 1
+	return MeshForge._commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv})
 
 
 static func label(text: String, size: float, at: Transform3D, colour := Color(0.30, 0.015, 0.01)) -> Label3D:

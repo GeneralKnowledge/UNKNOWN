@@ -66,6 +66,7 @@ func combine() -> void:
 		glass[l.bulb] = true
 	var one := Tissue.material("prop").duplicate() as ShaderMaterial
 	one.set_shader_parameter("painted", 1.0)
+	var looks := {}               ## material -> what it comes to, asked once
 	for n in get_children():
 		if n is MeshInstance3D or n is Label3D or n.is_queued_for_deletion():
 			continue
@@ -83,32 +84,47 @@ func combine() -> void:
 		var index := PackedInt32Array()
 		for c: MeshInstance3D in pieces:
 			var m: ShaderMaterial = c.material_override
-			var paint_of := _ink(m, "paint")
-			var power: Variant = m.get_shader_parameter("shine_power")
-			var glow := _ink(m, "shine") * (0.0 if power == null else float(power))
-			glow.a = m.get_shader_parameter("metal")
+			if not looks.has(m):
+				var power: Variant = m.get_shader_parameter("shine_power")
+				var shining := _ink(m, "shine") * (0.0 if power == null else float(power))
+				shining.a = m.get_shader_parameter("metal")
+				looks[m] = [_ink(m, "paint"), shining, m.get_shader_parameter("decay")]
+			var paint_of: Color = looks[m][0]
+			var glow: Color = looks[m][1]
 			var turned := c.transform.basis.inverse().transposed()
 			for s in c.mesh.get_surface_count():
-				var a := c.mesh.surface_get_arrays(s)
+				var a := points(c.mesh, s)
 				var first := at.size()
-				for p: Vector3 in a[Mesh.ARRAY_VERTEX]:
-					at.append(c.transform * p)
-					red_green.append(Vector2(paint_of.r, paint_of.g))
-					blue_decay.append(Vector2(paint_of.b, m.get_shader_parameter("decay")))
-					shine.append(glow)
 				# Wear follows each piece, not the whole, as the shader would have it.
 				var was_at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 				var was_facing: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-				for k in was_at.size():
+				var many := was_at.size()
+				at.append_array(c.transform * was_at)
+				normals.append_array(Transform3D(turned, Vector3.ZERO) * was_facing)
+				red_green.append_array(_all_of(Vector2(paint_of.r, paint_of.g), many))
+				blue_decay.append_array(_all_of(Vector2(paint_of.b, looks[m][2]), many))
+				var gleam := PackedColorArray()
+				gleam.resize(many)
+				gleam.fill(glow)
+				shine.append_array(gleam)
+				var o := grain.size()
+				grain.resize(o + many * 2)
+				for k in many:
 					var p := was_at[k]
 					var w := was_facing[k].abs()
-					normals.append((turned * was_facing[k]).normalized())
-					grain.append_array([p.z, p.y] if w.x > w.y and w.x > w.z else ([p.x, p.z] if w.y > w.z else [p.x, p.y]))
+					var side := w.x > w.y and w.x > w.z
+					grain[o] = p.z if side else p.x
+					grain[o + 1] = p.z if not side and w.y > w.z else p.y
+					o += 2
 				if a[Mesh.ARRAY_INDEX] == null:
-					index.append_array(range(first, at.size()))
+					index.append_array(PackedInt32Array(range(first, at.size())))
 				else:
-					for i: int in a[Mesh.ARRAY_INDEX]:
-						index.append(first + i)
+					var was: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+					var e := index.size()
+					index.resize(e + was.size())
+					for i in was:
+						index[e] = first + i
+						e += 1
 			c.free()
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
@@ -123,6 +139,46 @@ func combine() -> void:
 		whole.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
 				Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		add(n, whole, one, Vector3.ZERO)
+
+
+static var _read := {}
+
+
+## The arrays of a mesh. They have to be read back from the graphics card, and a
+## browser stops and waits for each one, so every kind of shape is read once and
+## boxes and rods of all sizes are the same one stretched.
+static func points(mesh: Mesh, surface := 0) -> Array:
+	var stretch := Vector3.ONE
+	var key: Array = [mesh, surface]
+	if mesh is BoxMesh and mesh.subdivide_width + mesh.subdivide_height + mesh.subdivide_depth == 0:
+		stretch = mesh.size
+		key = ["box"]
+	elif mesh is CylinderMesh and mesh.top_radius == mesh.bottom_radius:
+		stretch = Vector3(mesh.top_radius, mesh.height, mesh.top_radius)
+		key = ["rod", mesh.radial_segments, mesh.rings, mesh.cap_top, mesh.cap_bottom]
+	if not _read.has(key):
+		var plain := mesh
+		if key[0] is String:
+			plain = mesh.duplicate()
+			if plain is BoxMesh:
+				plain.size = Vector3.ONE
+			else:
+				plain.top_radius = 1.0
+				plain.bottom_radius = 1.0
+				plain.height = 1.0
+		_read[key] = plain.surface_get_arrays(surface)
+	if stretch == Vector3.ONE:
+		return _read[key]
+	var out: Array = _read[key].duplicate()
+	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(stretch), Vector3.ZERO) * (out[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	return out
+
+
+static func _all_of(v: Vector2, many: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	out.resize(many)
+	out.fill(v)
+	return out
 
 
 func box(to: Node3D, size: Vector3, m: Material, at: Vector3, turn := Vector3.ZERO) -> MeshInstance3D:

@@ -17,6 +17,19 @@ var _rng := RandomNumberGenerator.new()
 func setup(p_stage: Stage) -> void:
 	stage = p_stage
 	_rng.seed = 73
+	var lie := Forms.places("gore", stage.cave, _strew)
+	_drips = lie[6]
+	var wet := Tissue.material("viscera")
+	for k in 2:
+		stage.dressing._scatter(_loop(k), wet, lie[k])
+	stage.dressing._scatter(_heap(), wet, lie[2])
+	var rock := Tissue.material("rock")
+	rock.set_shader_parameter("dressing", 1.0)
+	for k in 3:
+		stage.dressing._scatter(_shard(k), rock, lie[3 + k])
+
+
+func _strew() -> Array:
 	var cave := stage.cave
 	var lots: float = Quality.current().clutter
 	var loops := [[], []]
@@ -39,14 +52,7 @@ func setup(p_stage: Stage) -> void:
 	for t in cave.layout.tunnels:
 		for _i in int(t.length * 3.2 * lots):
 			_break(t.from.lerp(t.to, _rng.randf()), Vector3(_rng.randfn(), _rng.randfn() * 0.6, _rng.randfn()).normalized(), teeth, t.radius)
-	var wet := Tissue.material("viscera")
-	for k in 2:
-		stage.dressing._scatter(_loop(k), wet, loops[k])
-	stage.dressing._scatter(_heap(), wet, heaps)
-	var rock := Tissue.material("rock")
-	rock.set_shader_parameter("dressing", 1.0)
-	for k in 3:
-		stage.dressing._scatter(_shard(k), rock, teeth[k])
+	return (loops + [heaps] + teeth).map(Dressing.sorted) + [_drips]
 
 
 func _normal(p: Vector3) -> Vector3:

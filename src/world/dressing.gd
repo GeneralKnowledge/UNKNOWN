@@ -14,6 +14,18 @@ func setup(cave: CaveField) -> void:
 	var rock := Tissue.material("rock")
 	rock.set_shader_parameter("dressing", 1.0)
 	growth_material = Tissue.material("growth")
+	var lie := Forms.places("dressing", cave, _strew)
+	for k in 3:
+		_scatter(_spike(k), rock, lie[k], _spike(k, true))
+	_scatter(_spike(3), rock, lie[3], _spike(3, true))
+	_scatter(_lump(), rock, lie[4])
+	for k in 2:
+		_scatter(_polyp(k), growth_material, lie[5 + k], _polyp(k, true))
+
+
+## Where all of it goes. The same every time, and slow: see Forms.places.
+func _strew() -> Array:
+	var cave := _cave
 	var lots: float = Quality.current().clutter
 	var hanging := [[], [], []]
 	var standing := []
@@ -69,12 +81,7 @@ func setup(cave: CaveField) -> void:
 				# Nothing has taken hold where the walls are washed.
 				if not cave.layout.indoors(at):
 					polyps[which].append(one)
-	for k in 3:
-		_scatter(_spike(k), rock, hanging[k], _spike(k, true))
-	_scatter(_spike(3), rock, standing, _spike(3, true))
-	_scatter(_lump(), rock, rubble)
-	for k in 2:
-		_scatter(_polyp(k), growth_material, polyps[k], _polyp(k, true))
+	return (hanging + [standing, rubble] + polyps).map(sorted)
 
 
 func _somewhere(r: CaveLayout.Room) -> Vector3:
@@ -93,25 +100,32 @@ func _stand(at: Vector3, up: Vector3, wide: float, tall: float) -> Transform3D:
 	return Transform3D(b * Basis.from_scale(Vector3(wide, tall, wide)), at)
 
 
-## `less`: the same shape, for blocks that are some way off.
-func _scatter(mesh: Mesh, material: Material, where: Array, less: Mesh = null) -> void:
-	if where.is_empty():
-		return
-	# In blocks, so that only what is near the view is drawn.
-	var wide := 12.0 if Quality.lite() else 16.0
+static func _block() -> float:
+	return 12.0 if Quality.lite() else 16.0
+
+
+## In blocks, so that only what is near the view is drawn: block -> the numbers
+## a MultiMesh wants.
+static func sorted(where: Array) -> Dictionary:
 	var blocks := {}
 	for t: Transform3D in where:
-		var key := Vector3i((t.origin / wide).floor())
+		var key := Vector3i((t.origin / _block()).floor())
 		if not blocks.has(key):
-			blocks[key] = []
-		blocks[key].append(t)
+			blocks[key] = PackedFloat32Array()
+		var b := t.basis
+		blocks[key].append_array(PackedFloat32Array([b.x.x, b.y.x, b.z.x, t.origin.x, b.x.y, b.y.y, b.z.y, t.origin.y, b.x.z, b.y.z, b.z.z, t.origin.z]))
+	return blocks
+
+
+## `less`: the same shape, for blocks that are some way off.
+func _scatter(mesh: Mesh, material: Material, blocks: Dictionary, less: Mesh = null) -> void:
+	var wide := _block()
 	for key: Vector3i in blocks:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh
-		mm.instance_count = blocks[key].size()
-		for i in mm.instance_count:
-			mm.set_instance_transform(i, blocks[key][i])
+		mm.instance_count = blocks[key].size() / 12
+		mm.buffer = blocks[key]
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.material_override = material
@@ -124,8 +138,11 @@ func _scatter(mesh: Mesh, material: Material, where: Array, less: Mesh = null) -
 		scattered.append([mi, box])
 		if less and Quality.lite():
 			var far: MultiMeshInstance3D = mi.duplicate()
-			far.multimesh = mm.duplicate()
+			far.multimesh = MultiMesh.new()
+			far.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 			far.multimesh.mesh = less
+			far.multimesh.instance_count = mm.instance_count
+			far.multimesh.buffer = blocks[key]
 			mi.visibility_range_end = 16.0
 			far.visibility_range_begin = 16.0
 			add_child(far)

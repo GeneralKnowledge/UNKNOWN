@@ -161,7 +161,7 @@ func _creep(stage: Stage) -> void:
 		var m := Tissue.material("growth")
 		m.set_shader_parameter("writhe", 1.0)
 		m.set_shader_parameter("tint", [Color(0.80, 0.16, 0.14), Color(0.34, 0.24, 0.16)][k])
-		stage.dressing._scatter(_tendril(k), m, where[k])
+		stage.dressing._scatter(_tendril(k), m, Dressing.sorted(where[k]))
 
 
 ## Unit height along Y, like the others.

@@ -32,6 +32,20 @@ static func get_one_ready() -> bool:
 	return true
 
 
+## Starts these together. A browser unpacks a whole recording before its first
+## note, so there that is done one at a time, with a picture in between.
+static func sing(who: Array) -> void:
+	if OS.has_feature("web"):
+		for a: Node in who:
+			if not AudioServer.is_stream_registered_as_sample(a.stream):
+				AudioServer.register_stream_as_sample(a.stream)
+				await a.get_tree().process_frame
+				if not is_instance_valid(who[0]) or not who[0].is_inside_tree():
+					return
+	for a: Node in who:
+		a.play()
+
+
 static func _read(key: String, i: int) -> AudioStream:
 	var name := "%s_%d" % [key, i]
 	if not _files.has(name):

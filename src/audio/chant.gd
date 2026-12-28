@@ -58,8 +58,11 @@ func setup(out: Acoustics, at: Vector3) -> void:
 	_glory.stream = load(SoundBank.DIR + "glory.ogg")
 	_glory.volume_db = 0.5
 	add_child(_glory)
-	for a: AudioStreamPlayer3D in _players.values():
-		a.play()
+
+
+## All of them at the same moment, once each has been unpacked: see SoundBank.sing.
+func start() -> void:
+	await SoundBank.sing(_players.values())
 
 
 ## The doors have been reached.

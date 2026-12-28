@@ -423,7 +423,10 @@ func test_kept_forms_are_current() -> void:
 		check(kept[Mesh.ARRAY_INDEX] == now[Mesh.ARRAY_INDEX] and off < 0.001, "%s is as it would be made now (off by %.4f)" % [k, off])
 	MassSurface._prepare_skin()
 	for f in DirAccess.get_files_at(Forms.DIR):
-		if f.ends_with(".bin"):
+		if f.begins_with("dressing_") or f.begins_with("gore_"):
+			var of: CaveLayout = CaveLayout.deep() if "_deep_" in f else CaveLayout.hollow()
+			check(of.key().md5_text().left(8) in f, f + " lies in the cave as it is now")
+		elif f.ends_with(".bin"):
 			check(Forms.numbers(f.get_basename(), Callable()).size() == MassSurface._n.size() * 8, f + " fits a skin")
 
 

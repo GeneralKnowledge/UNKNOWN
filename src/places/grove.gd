@@ -212,9 +212,9 @@ func _plant(r: RandomNumberGenerator) -> void:
 	trunk.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part)
 	_many(trunk, _paint("grove", {"what": 1}), trunks)
 	_many(MeshForge.pilgrim(true, true), _paint("grove", {"what": 3}), people)
-	_many(_cards(1), _paint("leaves", {"sprig": _sprig(r)}), leaves)
-	_many(_cards(3), _paint("leaves", {"sprig": _frond(), "stands": 1.0, "fresh": Color(0.125, 0.195, 0.040), "old": Color(0.050, 0.100, 0.026)}), ferns)
-	_many(_cards(2), _paint("leaves", {"sprig": _blades(r), "stands": 1.0, "fresh": Color(0.165, 0.200, 0.055), "old": Color(0.070, 0.105, 0.030)}), grass)
+	_many(_cards(1), _paint("leaves", {"sprig": Forms.picture("sprig", _sprig)}), leaves)
+	_many(_cards(3), _paint("leaves", {"sprig": Forms.picture("frond", _frond), "stands": 1.0, "fresh": Color(0.125, 0.195, 0.040), "old": Color(0.050, 0.100, 0.026)}), ferns)
+	_many(_cards(2), _paint("leaves", {"sprig": Forms.picture("blades", _blades), "stands": 1.0, "fresh": Color(0.165, 0.200, 0.055), "old": Color(0.070, 0.105, 0.030)}), grass)
 	for i in 26:
 		var a := i * 2.4
 		var out := 1.3 + 3.4 * sqrt((i + 0.5) / 26.0)
@@ -262,22 +262,23 @@ static func _sheet() -> Image:
 	return img
 
 
-static func _texture(img: Image) -> ImageTexture:
+static func _done(img: Image) -> Image:
 	img.fix_alpha_edges()
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	return img
 
 
-static func _sprig(r: RandomNumberGenerator) -> ImageTexture:
+static func _sprig() -> Image:
 	var img := _sheet()
+	var r := RandomNumberGenerator.new()
+	r.seed = 45
 	for i in 210:
 		var a := i * 2.4
 		var out := sqrt(i / 210.0) * PAPER * (0.43 + 0.04 * sin(a * 5.0))
 		_leaf(img, Vector2.ONE * PAPER * 0.5 + Vector2.from_angle(a) * out, a + r.randfn() * 0.9, r.randf_range(12, 21), r.randf_range(6, 9), r.randf())
-	return _texture(img)
+	return _done(img)
 
 
-static func _frond() -> ImageTexture:
+static func _frond() -> Image:
 	var img := _sheet()
 	for f in 5:
 		var lean := (f - 2) * 0.42
@@ -286,14 +287,16 @@ static func _frond() -> ImageTexture:
 			var at := Vector2(PAPER * 0.5 + sin(lean) * s * 110.0 + signf(lean) * s * s * 18.0, PAPER - 3 - cos(lean) * s * 165.0 + s * s * absf(lean) * 40.0)
 			for side: float in [-1.0, 1.0]:
 				_leaf(img, at, -PI / 2 + lean * (1.0 + s * 0.6) + side * 1.15, (1.0 - s * 0.85) * 33.0 * smoothstep(0.0, 0.25, s) + 4.0, 8.0, 0.3 + 0.6 * s)
-	return _texture(img)
+	return _done(img)
 
 
-static func _blades(r: RandomNumberGenerator) -> ImageTexture:
+static func _blades() -> Image:
 	var img := _sheet()
+	var r := RandomNumberGenerator.new()
+	r.seed = 46
 	for i in 34:
 		_leaf(img, Vector2(PAPER * (0.5 + 0.30 * (r.randf() - 0.5) * 2.0), PAPER), -PI / 2 + r.randfn() * 0.24, r.randf_range(90, 184), 6.0, r.randf())
-	return _texture(img)
+	return _done(img)
 
 
 func _let_light_in() -> void:

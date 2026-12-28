@@ -16,12 +16,20 @@ func _built() -> void:
 	assert(Quality.lite())
 	for d in [3, 4, 5]:
 		MeshForge.far(MeshForge.head(d))
+	# There is less rubble on a phone.
+	for level: int in [Quality.LOW]:
+		Quality.level = level
+		var again := Dressing.new()
+		again.setup(cave)
+		dressing = again
+		if gore:
+			Gore.new().setup(self)
 	DirAccess.make_dir_recursive_absolute(Forms.DIR)
 	if deep:
 		for f in DirAccess.get_files_at(Forms.DIR):
 			DirAccess.remove_absolute(Forms.DIR + f)
 	for k: String in Forms.made:
-		if Forms.made[k] is ArrayMesh:
+		if Forms.made[k] is Resource:
 			ResourceSaver.save(Forms.made[k], Forms.DIR + k + ".res", ResourceSaver.FLAG_COMPRESS)
 		else:
 			FileAccess.open(Forms.DIR + k + ".bin", FileAccess.WRITE).store_buffer(Forms.made[k].compress(FileAccess.COMPRESSION_GZIP))

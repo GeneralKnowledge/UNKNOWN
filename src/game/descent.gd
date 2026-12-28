@@ -134,6 +134,15 @@ func _ready() -> void:
 		hud.ready_to_begin(Expedition.saved())
 		hud.darken(0.45 if deep else 0.30, 2.5)
 	_built()
+	_sing()
+
+
+## The title does not wait for the choir to find its place.
+func _sing() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await chant.start()
+	rite.start()
 
 
 func _built() -> void:

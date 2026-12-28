@@ -337,3 +337,16 @@ as people come into view: it has its own number in the instance's custom data.
 The automatic test ends by standing still in the three slowest places and going
 without one thing at a time. The answers are under `why` in its results.
 `-- visits=why` does only that.
+
+## Starting quickly
+
+In a browser, asking a mesh for its own arrays reads them back from the graphics
+card, and the page stops and waits each time. `Props.points(mesh)` asks once for
+every kind of shape. Avoid `surface_get_arrays`, `SurfaceTool.append_from` and
+`MultiMesh.duplicate` while a cave is being built.
+
+The noise pictures, the leaves of the forest and where the rubble lies are kept
+in `assets/forms` too (`Forms.picture`, `Forms.places`). Remake them with
+`tools/forms.tscn`, both runs, after changing `tissue.gd`, `dressing.gd`,
+`gore.gd` or a cave's layout. If a layout has changed since, they are worked out
+again on the spot: slow, never wrong. The choir starts after the title is up.

@@ -4,54 +4,54 @@ class_name Tissue
 static var _noise: ImageTexture
 static var _bump: ImageTexture
 static var _rock_bump: ImageTexture
-static var _lean := {}
+static var _shaders := {}
 
 
 static func _prepare() -> void:
 	if _noise:
 		return
-	var n := FastNoiseLite.new()
-	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	n.frequency = 0.018
-	n.fractal_octaves = 5
-	_noise = _texture(n.get_seamless_image(256, 256))
-	var c := FastNoiseLite.new()
-	c.noise_type = FastNoiseLite.TYPE_CELLULAR
-	c.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
-	c.frequency = 0.045
-	c.fractal_octaves = 3
-	c.domain_warp_enabled = true
-	c.domain_warp_amplitude = 14.0
-	var pores := c.get_seamless_image(256, 256)
-	pores.convert(Image.FORMAT_RGBA8)
-	pores.bump_map_to_normal_map(5.0)
-	_bump = _texture(pores)
-	var r := FastNoiseLite.new()
-	r.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	r.fractal_type = FastNoiseLite.FRACTAL_RIDGED
-	r.frequency = 0.012
-	r.fractal_octaves = 5
-	var rock := r.get_seamless_image(512, 512)
-	rock.convert(Image.FORMAT_RGBA8)
-	rock.bump_map_to_normal_map(9.0)
-	_rock_bump = _texture(rock)
-
-
-static func _texture(img: Image) -> ImageTexture:
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	_noise = Forms.picture("noise", func() -> Image:
+		var n := FastNoiseLite.new()
+		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		n.frequency = 0.018
+		n.fractal_octaves = 5
+		return n.get_seamless_image(256, 256))
+	_bump = Forms.picture("pores", func() -> Image:
+		var c := FastNoiseLite.new()
+		c.noise_type = FastNoiseLite.TYPE_CELLULAR
+		c.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+		c.frequency = 0.045
+		c.fractal_octaves = 3
+		c.domain_warp_enabled = true
+		c.domain_warp_amplitude = 14.0
+		var pores := c.get_seamless_image(256, 256)
+		pores.convert(Image.FORMAT_RGBA8)
+		pores.bump_map_to_normal_map(5.0)
+		return pores)
+	_rock_bump = Forms.picture("rock", func() -> Image:
+		var r := FastNoiseLite.new()
+		r.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		r.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+		r.frequency = 0.012
+		r.fractal_octaves = 5
+		var rock := r.get_seamless_image(512, 512)
+		rock.convert(Image.FORMAT_RGBA8)
+		rock.bump_map_to_normal_map(9.0)
+		return rock)
 
 
 ## The same surface, or a leaner one for a machine that has to carry it in a pocket.
 static func shader(name: String) -> Shader:
-	var s: Shader = load("res://shaders/%s.gdshader" % name)
 	Quality.current()
-	if Quality.level != Quality.LOW or not s.code.contains("LEAN"):
-		return s
-	if not _lean.has(name):
-		_lean[name] = Shader.new()
-		_lean[name].code = s.code.replace("shader_type spatial;", "shader_type spatial;\n#define LEAN").replace('#include "', '#include "res://shaders/')
-	return _lean[name]
+	var key := [name, Quality.level == Quality.LOW]
+	if not _shaders.has(key):
+		var s: Shader = load("res://shaders/%s.gdshader" % name)
+		if key[1] and s.code.contains("LEAN"):
+			var lean := Shader.new()
+			lean.code = s.code.replace("shader_type spatial;", "shader_type spatial;\n#define LEAN").replace('#include "', '#include "res://shaders/')
+			s = lean
+		_shaders[key] = s
+	return _shaders[key]
 
 
 static func material(shader_name: String) -> ShaderMaterial:
