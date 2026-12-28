@@ -20,16 +20,58 @@ void main(){
 export class Flame {
   // size: how wide and how tall the whole square is, in metres.
   constructor(stage, size = [0.62, 0.62]) {
-    this.stage = stage; this.at = { x: 0, y: 0, z: 0 }; this.power = 0; this.was = null; this.u = { uAt: { value: new THREE.Vector3(0, 0, -1) }, uLean: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector2(...size) }, uPower: { value: 1 } };
-    const g = new THREE.PlaneGeometry(2, 2), m = this.mesh = new THREE.Mesh(g, stage.mat(V, F, this.u, { transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = 12; m.visible = false; stage.scene.add(m);
+    this.stage = stage;
+    this.at = { x: 0, y: 0, z: 0 };
+    this.power = 0;
+    this.was = null;
+    this.u = {
+      uAt: { value: new THREE.Vector3(0, 0, -1) },
+      uLean: { value: new THREE.Vector3() },
+      uSize: { value: new THREE.Vector2(...size) },
+      uPower: { value: 1 },
+    };
+    const g = new THREE.PlaneGeometry(2, 2),
+      m = (this.mesh = new THREE.Mesh(
+        g,
+        stage.mat(V, F, this.u, {
+          transparent: true,
+          depthWrite: false,
+          premultipliedAlpha: true,
+          side: THREE.DoubleSide,
+        }),
+      ));
+    m.frustumCulled = false;
+    m.renderOrder = 12;
+    m.visible = false;
+    stage.scene.add(m);
     stage.flames.push(this);
   }
   // Where it burns now, power 0..1 (0 is out), and light: how brightly it lights what is round it. It trails behind when it is moved.
   burn(x, y, z, dt, power = 1, light = 1) {
-    const { at, was, u } = this, L = u.uLean.value; if (was && dt > 0) { const k = 1 - Math.exp(-dt * 9), p = v => Math.max(-0.55, Math.min(0.55, v * -0.11)); L.x += (p((x - was.x) / dt) - L.x) * k; L.y += (Math.min(0, p((y - was.y) / dt)) - L.y) * k; L.z += (p((z - was.z) / dt) - L.z) * k; }
-    this.was = { x, y, z }; Object.assign(at, { x, y, z }); this.power = power; this.light = light;
+    const { at, was, u } = this,
+      L = u.uLean.value;
+    if (was && dt > 0) {
+      const k = 1 - Math.exp(-dt * 9),
+        p = v => Math.max(-0.55, Math.min(0.55, v * -0.11));
+      L.x += (p((x - was.x) / dt) - L.x) * k;
+      L.y += (Math.min(0, p((y - was.y) / dt)) - L.y) * k;
+      L.z += (p((z - was.z) / dt) - L.z) * k;
+    }
+    this.was = { x, y, z };
+    Object.assign(at, { x, y, z });
+    this.power = power;
+    this.light = light;
   }
-  out() { this.power = 0; this.was = null; }
+  out() {
+    this.power = 0;
+    this.was = null;
+  }
   // Called by the stage before each picture. Returns whether it is to be seen.
-  place(eye) { const { u, at, mesh } = this; mesh.visible = this.power > 0.01 && !this.hidden; u.uAt.value.set(at.x - eye.x, at.y - eye.y, at.z - eye.z); u.uPower.value = this.power; return this.power > 0.01; }
+  place(eye) {
+    const { u, at, mesh } = this;
+    mesh.visible = this.power > 0.01 && !this.hidden;
+    u.uAt.value.set(at.x - eye.x, at.y - eye.y, at.z - eye.z);
+    u.uPower.value = this.power;
+    return this.power > 0.01;
+  }
 }

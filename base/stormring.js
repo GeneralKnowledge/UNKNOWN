@@ -8,7 +8,8 @@ import { Lightning } from './storms.js';
 import { TOUCH } from './stage.js';
 import { smooth } from './random.js';
 
-const TAU = 6.2831853, MOST = 16;
+const TAU = 6.2831853,
+  MOST = 16;
 
 // ------------------------------------------------------------------ what is drawn
 // The clouds: a wide lid that turns, drawn down round the eye into a wall. aAt: how far out, 0 at the eye and 1 at the rim.
@@ -103,67 +104,366 @@ void main(){float r=length(vQ),a=atan(vQ.y,vQ.x)/6.2831853,n=textureLod(tN,vec2(
 // ------------------------------------------------------------------ what stands there
 // Built about its own middle. ring: from the middle to the stones, count: how many, tall: to their tips.
 export function circle({ ring = 23, count = 12, tall = 17, seed = 0.31 } = {}) {
-  const b = new Mason(seed), tips = [], r = b.r, at = (a, d) => [Math.cos(a) * d, Math.sin(a) * d];
+  const b = new Mason(seed),
+    tips = [],
+    r = b.r,
+    at = (a, d) => [Math.cos(a) * d, Math.sin(a) * d];
   // the floor: bands of dark slabs, sunk a little this way and that, some of them gone further out
-  const bands = [4.6, ring * 0.40, ring * 0.58, ring * 0.76, ring * 0.92, ring * 1.10, ring * 1.27]; for (let j = 1; j < bands.length; j++) { const n = count * (j < 3 ? 2 : 3), r0 = bands[j - 1] + 0.05, r1 = bands[j] - 0.03; for (let i = 0; i < n; i++) { if (j > 4 && r() < (j - 4) * 0.24) continue; const a0 = (i + 0.012) / n * TAU, a1 = (i + 0.988) / n * TAU, y = 0.05 + 0.02 * r() - (j > 4 ? 0.05 * r() : 0), p = (a, d, h) => { const q = at(a, d); return [q[0], h, q[1]]; }; b.hex([p(a0, r0, -0.6), p(a1, r0, -0.6), p(a1, r1, -0.6), p(a0, r1, -0.6), p(a0, r0, y), p(a1, r0, y), p(a1, r1, y), p(a0, r1, y)], { mat: DARK, solid: false }); } }
+  const bands = [4.6, ring * 0.4, ring * 0.58, ring * 0.76, ring * 0.92, ring * 1.1, ring * 1.27];
+  for (let j = 1; j < bands.length; j++) {
+    const n = count * (j < 3 ? 2 : 3),
+      r0 = bands[j - 1] + 0.05,
+      r1 = bands[j] - 0.03;
+    for (let i = 0; i < n; i++) {
+      if (j > 4 && r() < (j - 4) * 0.24) continue;
+      const a0 = ((i + 0.012) / n) * TAU,
+        a1 = ((i + 0.988) / n) * TAU,
+        y = 0.05 + 0.02 * r() - (j > 4 ? 0.05 * r() : 0),
+        p = (a, d, h) => {
+          const q = at(a, d);
+          return [q[0], h, q[1]];
+        };
+      b.hex(
+        [
+          p(a0, r0, -0.6),
+          p(a1, r0, -0.6),
+          p(a1, r1, -0.6),
+          p(a0, r1, -0.6),
+          p(a0, r0, y),
+          p(a1, r0, y),
+          p(a1, r1, y),
+          p(a0, r1, y),
+        ],
+        { mat: DARK, solid: false },
+      );
+    }
+  }
   // the middle: two steps up
-  for (const [w, h] of [[6.2, 0.22], [4.3, 0.44]]) for (const yaw of [0, Math.PI / 4]) b.block(0, -0.6, 0, w, h + 0.6 - yaw * 0.012, w, { mat: DARK, yaw });
+  for (const [w, h] of [
+    [6.2, 0.22],
+    [4.3, 0.44],
+  ])
+    for (const yaw of [0, Math.PI / 4]) b.block(0, -0.6, 0, w, h + 0.6 - yaw * 0.012, w, { mat: DARK, yaw });
   for (let i = 0; i < count; i++) {
-    const a = i / count * TAU, [x, z] = at(a, ring), h = tall * (0.93 + 0.12 * r()), yaw = Math.PI / 2 - a, body = h - 4.4, lean = 0.9; // each leans in over the circle
-    b.block(x, -0.8, z, 4.0, 1.35, 3.6, { mat: DARK, yaw, tx: 0.94, tz: 0.94 }).block(x, 0.5, z, 3.2, 0.7, 2.8, { mat: DARK, yaw, tx: 0.92, tz: 0.92 });
+    const a = (i / count) * TAU,
+      [x, z] = at(a, ring),
+      h = tall * (0.93 + 0.12 * r()),
+      yaw = Math.PI / 2 - a,
+      body = h - 4.4,
+      lean = 0.9; // each leans in over the circle
+    b.block(x, -0.8, z, 4.0, 1.35, 3.6, { mat: DARK, yaw, tx: 0.94, tz: 0.94 }).block(
+      x,
+      0.5,
+      z,
+      3.2,
+      0.7,
+      2.8,
+      { mat: DARK, yaw, tx: 0.92, tz: 0.92 },
+    );
     b.block(x, 1.2, z, 2.5, body, 1.9, { mat: DARK, yaw, tx: 0.66, tz: 0.6, dz: -lean, glyph: 1.62 });
-    const t = at(a, ring - lean), y = 1.2 + body; b.block(t[0], y, t[1], 2.0, 0.5, 1.5, { mat: DARK, yaw, tx: 0.9, tz: 0.9 }); b.ring(t[0], y + 1.72, t[1], 1.05, 0.26, 0.34, { mat: IRON, yaw, n: 14, gap: 0.42, from: Math.PI / 2, solid: false }); b.block(t[0], y + 0.4, t[1], 0.42, h - y - 0.4, 0.42, { mat: IRON, yaw: yaw + 0.78, tx: 0.08, tz: 0.08, solid: false });
+    const t = at(a, ring - lean),
+      y = 1.2 + body;
+    b.block(t[0], y, t[1], 2.0, 0.5, 1.5, { mat: DARK, yaw, tx: 0.9, tz: 0.9 });
+    b.ring(t[0], y + 1.72, t[1], 1.05, 0.26, 0.34, {
+      mat: IRON,
+      yaw,
+      n: 14,
+      gap: 0.42,
+      from: Math.PI / 2,
+      solid: false,
+    });
+    b.block(t[0], y + 0.4, t[1], 0.42, h - y - 0.4, 0.42, {
+      mat: IRON,
+      yaw: yaw + 0.78,
+      tx: 0.08,
+      tz: 0.08,
+      solid: false,
+    });
     tips.push([t[0], h, t[1]]);
     // a low stone outside each gap, and some that have been thrown down
-    const c = (i + 0.5) / count * TAU, q = at(c, ring * 1.33), low = 0.7 + 1.5 * r(); if (i % 3) b.block(q[0], -0.7, q[1], 1.5, low + 0.7, 0.9, { mat: DARK, yaw: Math.PI / 2 - c + (r() - 0.5) * 0.3, tx: 0.8, tz: 0.7, pitch: (r() - 0.5) * 0.25, roll: (r() - 0.5) * 0.2 });
+    const c = ((i + 0.5) / count) * TAU,
+      q = at(c, ring * 1.33),
+      low = 0.7 + 1.5 * r();
+    if (i % 3)
+      b.block(q[0], -0.7, q[1], 1.5, low + 0.7, 0.9, {
+        mat: DARK,
+        yaw: Math.PI / 2 - c + (r() - 0.5) * 0.3,
+        tx: 0.8,
+        tz: 0.7,
+        pitch: (r() - 0.5) * 0.25,
+        roll: (r() - 0.5) * 0.2,
+      });
   }
-  b.rubble(0, 0, 0, ring * 1.5, 26, 0.5, { mat: DARK, solid: false }); return { b, tips };
+  b.rubble(0, 0, 0, ring * 1.5, 26, 0.5, { mat: DARK, solid: false });
+  return { b, tips };
 }
-const disc = (parts, n = 96) => { const p = [], ix = []; for (const [r0, r1, y] of parts) { const k = p.length / 3; for (let i = 0; i <= n; i++) { const c = Math.cos(i / n * TAU), s = Math.sin(i / n * TAU); p.push(c * r0, y, s * r0, c * r1, y, s * r1); if (i < n) { const q = k + i * 2; ix.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g; };
+const disc = (parts, n = 96) => {
+  const p = [],
+    ix = [];
+  for (const [r0, r1, y] of parts) {
+    const k = p.length / 3;
+    for (let i = 0; i <= n; i++) {
+      const c = Math.cos((i / n) * TAU),
+        s = Math.sin((i / n) * TAU);
+      p.push(c * r0, y, s * r0, c * r1, y, s * r1);
+      if (i < n) {
+        const q = k + i * 2;
+        ix.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setIndex(ix);
+  return g;
+};
 // Something turned on a wheel: line is [how far out, how high, and whatever else goes with it] from one end to the other.
-const turned = (lines, name, n) => { const p = [], e = [], ix = [], k = lines[0][0].length - 2; for (const line of lines) { const from = p.length / 3; line.forEach(([r, y, ...more], j) => { for (let i = 0; i <= n; i++) { p.push(Math.cos(i / n * TAU) * r, y, Math.sin(i / n * TAU) * r); e.push(...more); if (i < n && j) { const q = from + j * (n + 1) + i, o = q - n - 1; ix.push(o, o + 1, q, o + 1, q + 1, q); } } }); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute(name, new THREE.Float32BufferAttribute(e, k)); g.setIndex(ix); return g; };
+const turned = (lines, name, n) => {
+  const p = [],
+    e = [],
+    ix = [],
+    k = lines[0][0].length - 2;
+  for (const line of lines) {
+    const from = p.length / 3;
+    line.forEach(([r, y, ...more], j) => {
+      for (let i = 0; i <= n; i++) {
+        p.push(Math.cos((i / n) * TAU) * r, y, Math.sin((i / n) * TAU) * r);
+        e.push(...more);
+        if (i < n && j) {
+          const q = from + j * (n + 1) + i,
+            o = q - n - 1;
+          ix.push(o, o + 1, q, o + 1, q + 1, q);
+        }
+      }
+    });
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute(name, new THREE.Float32BufferAttribute(e, k));
+  g.setIndex(ix);
+  return g;
+};
 
 export class StormRing {
   // at: { x, y, z } on level ground. bolts: a Lightning, if the game has one already; then whoever owns it keeps it going.
   constructor(stage, at, { ring = 23, count = 12, tall = 17, high = 200, wide = 950, bolts, sound } = {}) {
-    Object.assign(this, { at, ring, count, high, wide, sound }); this.main = stage; stage = this.stage = stage.part(); this.own = !bolts; this.bolts = bolts ?? new Lightning(this.main);
-    Object.assign(this, { t: 0, next: 1, turn: 0, n: 0, last: 0, all: 0, wait: 9, calm: 0, dark: 0, roar: 0, wind: null, rolls: [] }); this.glow = new Float32Array(MOST);
-    const { b, tips } = circle({ ring, count, tall }), glow = { value: this.glow }, u = this.u = { uAt: { value: new THREE.Vector3() }, uTurn: { value: 0 }, uBlow: { value: 1 }, uRing: { value: ring }, uGlow: glow, uCount: { value: count }, uAll: { value: 0 }, uRest: { value: 1 }, uHit: { value: new THREE.Vector4(0, 0, 0, 0) } }; this.tips = tips.map(p => [at.x + p[0], at.y + p[1], at.z + p[2]]);
-    const mat = stage.stoneMat([], { defines: { GLYPHS: count } }); mat.uniforms.uGlow = glow; const stones = new THREE.Mesh(b.geometry(), mat); stones.renderOrder = 1; stage.put(stones, at); this.stones = { d: { ...at, yaw: 0 }, solids: b.solids, rooms: [], mesh: stones };
-    const add = (g, v, f, order, o = {}) => { const m = new THREE.Mesh(g, stage.mat(v, f, u, { transparent: true, depthWrite: false, side: THREE.DoubleSide, ...o })); m.frustumCulled = false; m.renderOrder = order; stage.put(m, at, false); return m; }, light = { blending: THREE.AdditiveBlending };
-    const e = ring * 1.6; this.clouds = add(turned([[[e * 0.95, high * 0.40, 0], [e * 1.05, high * 0.58, 0.03], [e * 1.40, high * 0.76, 0.07], [e * 2.4, high * 0.92, 0.14], [wide * 0.22, high * 0.98, 0.24], [wide * 0.42, high * 1.03, 0.44], [wide * 0.7, high * 1.08, 0.72], [wide, high * 1.12, 1]]], 'aAt', 72), cloudV, cloudF, 7.5);
-    this.seal = add(disc([[4.45, ring * 0.93, 0.085], [0, 2.1, 0.462]]), sealV, sealF, 4, light);
-    const wall = (o, r, h) => [0, 0.12, 0.3, 0.55, 0.8, 1].map(k => [r * (1 + 0.28 * k * k), h * k - 0.2, k, o]); this.dust = add(turned([wall(1, ring * 1.38, 17), wall(0, ring * 1.08, 12)], 'aAt', 60), dustV, dustF, 8);
-    const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; }, N = TOUCH ? 1700 : 3000, s = quad(), q = quad();
-    s.setAttribute('aR', new THREE.InstancedBufferAttribute(new Float32Array(N * 4).map(Math.random), 4)); s.instanceCount = N; this.swarm = add(s, swarmV, swarmF, 9); this.most = N;
-    q.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(tips.flat()), 3)); q.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(tips.map((_, i) => i)), 1)); q.instanceCount = count; this.sparks = add(q, tipV, tipF, 11, light);
+    Object.assign(this, { at, ring, count, high, wide, sound });
+    this.main = stage;
+    stage = this.stage = stage.part();
+    this.own = !bolts;
+    this.bolts = bolts ?? new Lightning(this.main);
+    Object.assign(this, {
+      t: 0,
+      next: 1,
+      turn: 0,
+      n: 0,
+      last: 0,
+      all: 0,
+      wait: 9,
+      calm: 0,
+      dark: 0,
+      roar: 0,
+      wind: null,
+      rolls: [],
+    });
+    this.glow = new Float32Array(MOST);
+    const { b, tips } = circle({ ring, count, tall }),
+      glow = { value: this.glow },
+      u = (this.u = {
+        uAt: { value: new THREE.Vector3() },
+        uTurn: { value: 0 },
+        uBlow: { value: 1 },
+        uRing: { value: ring },
+        uGlow: glow,
+        uCount: { value: count },
+        uAll: { value: 0 },
+        uRest: { value: 1 },
+        uHit: { value: new THREE.Vector4(0, 0, 0, 0) },
+      });
+    this.tips = tips.map(p => [at.x + p[0], at.y + p[1], at.z + p[2]]);
+    const mat = stage.stoneMat([], { defines: { GLYPHS: count } });
+    mat.uniforms.uGlow = glow;
+    const stones = new THREE.Mesh(b.geometry(), mat);
+    stones.renderOrder = 1;
+    stage.put(stones, at);
+    this.stones = { d: { ...at, yaw: 0 }, solids: b.solids, rooms: [], mesh: stones };
+    const add = (g, v, f, order, o = {}) => {
+        const m = new THREE.Mesh(
+          g,
+          stage.mat(v, f, u, { transparent: true, depthWrite: false, side: THREE.DoubleSide, ...o }),
+        );
+        m.frustumCulled = false;
+        m.renderOrder = order;
+        stage.put(m, at, false);
+        return m;
+      },
+      light = { blending: THREE.AdditiveBlending };
+    const e = ring * 1.6;
+    this.clouds = add(
+      turned(
+        [
+          [
+            [e * 0.95, high * 0.4, 0],
+            [e * 1.05, high * 0.58, 0.03],
+            [e * 1.4, high * 0.76, 0.07],
+            [e * 2.4, high * 0.92, 0.14],
+            [wide * 0.22, high * 0.98, 0.24],
+            [wide * 0.42, high * 1.03, 0.44],
+            [wide * 0.7, high * 1.08, 0.72],
+            [wide, high * 1.12, 1],
+          ],
+        ],
+        'aAt',
+        72,
+      ),
+      cloudV,
+      cloudF,
+      7.5,
+    );
+    this.seal = add(
+      disc([
+        [4.45, ring * 0.93, 0.085],
+        [0, 2.1, 0.462],
+      ]),
+      sealV,
+      sealF,
+      4,
+      light,
+    );
+    const wall = (o, r, h) =>
+      [0, 0.12, 0.3, 0.55, 0.8, 1].map(k => [r * (1 + 0.28 * k * k), h * k - 0.2, k, o]);
+    this.dust = add(turned([wall(1, ring * 1.38, 17), wall(0, ring * 1.08, 12)], 'aAt', 60), dustV, dustF, 8);
+    const quad = () => {
+        const g = new THREE.InstancedBufferGeometry();
+        g.setAttribute(
+          'position',
+          new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3),
+        );
+        g.setIndex([0, 1, 2, 0, 2, 3]);
+        return g;
+      },
+      N = TOUCH ? 1700 : 3000,
+      s = quad(),
+      q = quad();
+    s.setAttribute('aR', new THREE.InstancedBufferAttribute(new Float32Array(N * 4).map(Math.random), 4));
+    s.instanceCount = N;
+    this.swarm = add(s, swarmV, swarmF, 9);
+    this.most = N;
+    q.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(tips.flat()), 3));
+    q.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(tips.map((_, i) => i)), 1));
+    q.instanceCount = count;
+    this.sparks = add(q, tipV, tipF, 11, light);
   }
-  get on() { return this.stage.on; }
-  show(on) { this.stage.show(on); if (!on) { this.calm = this.dark = this.roar = 0; this.wind = null; } }
-  around(x, z, r) { return Math.hypot(this.at.x - x, this.at.z - z) < r + this.ring * 1.6 ? [this.stones] : []; }
+  get on() {
+    return this.stage.on;
+  }
+  show(on) {
+    this.stage.show(on);
+    if (!on) {
+      this.calm = this.dark = this.roar = 0;
+      this.wind = null;
+    }
+  }
+  around(x, z, r) {
+    return Math.hypot(this.at.x - x, this.at.z - z) < r + this.ring * 1.6 ? [this.stones] : [];
+  }
   // How much of what flies about is drawn, 0..1.
-  amount(v) { this.swarm.geometry.instanceCount = Math.round(this.most * (0.3 + 0.7 * v)); }
+  amount(v) {
+    this.swarm.geometry.instanceCount = Math.round(this.most * (0.3 + 0.7 * v));
+  }
   // One bolt, out of the wall of the eye and onto the tip of the k-th stone.
   strike(k, power) {
-    const { at, main, tips, ring, high, u } = this, [x, y, z] = tips[k], a = Math.atan2(z - at.z, x - at.x) + (Math.random() - 0.5) * 1.3, d = ring * (1.75 + 0.9 * Math.random()), from = [at.x + Math.cos(a) * d, at.y + high * 0.62, at.z + Math.sin(a) * d], far = Math.hypot(main.eye.x - x, main.eye.z - z);
-    this.bolts.bolt(from, [x, y, z], { power: power / (1 + far / 500) * (1 - 0.72 * main.sky.night), width: 0.62, detail: far < 150 ? 6 : 4, branch: 0.09, rough: 0.34, soft: true }); this.glow[k] = 1; u.uHit.value.set(from[0] - at.x, 0, from[2] - at.z, 1); return far;
+    const { at, main, tips, ring, high, u } = this,
+      [x, y, z] = tips[k],
+      a = Math.atan2(z - at.z, x - at.x) + (Math.random() - 0.5) * 1.3,
+      d = ring * (1.75 + 0.9 * Math.random()),
+      from = [at.x + Math.cos(a) * d, at.y + high * 0.62, at.z + Math.sin(a) * d],
+      far = Math.hypot(main.eye.x - x, main.eye.z - z);
+    this.bolts.bolt(from, [x, y, z], {
+      power: (power / (1 + far / 500)) * (1 - 0.72 * main.sky.night),
+      width: 0.62,
+      detail: far < 150 ? 6 : 4,
+      branch: 0.09,
+      rough: 0.34,
+      soft: true,
+    });
+    this.glow[k] = 1;
+    u.uHit.value.set(from[0] - at.x, 0, from[2] - at.z, 1);
+    return far;
   }
   // playing: whether anything new may begin. lift: how high over the ground the eye is.
   update(dt, { playing = true, lift = 0 } = {}) {
-    if (!this.on) return; const { main, at, u, ring, count, glow, sound } = this, { eye } = main, dx = eye.x - at.x, dz = eye.z - at.z, D = Math.hypot(dx, dz), low = 1 - smooth(40, 220, lift); this.t += dt; u.uTurn.value = this.turn += dt;
-    u.uAt.value.set(at.x - eye.x, at.y - eye.y, at.z - eye.z); this.calm = low * (1 - smooth(ring * 0.55, ring * 0.92, D)); this.dark = low * (1 - smooth(260, 900, D)) * (1 - 0.35 * this.calm); const blow = low * smooth(ring * 0.62, ring * 1.05, D) * (1 - smooth(ring * 1.5, ring * 3.4, D)); this.roar = Math.max(blow, 0.35 * low * (1 - smooth(ring * 2, 320, D)) * (1 - this.calm));
+    if (!this.on) return;
+    const { main, at, u, ring, count, glow, sound } = this,
+      { eye } = main,
+      dx = eye.x - at.x,
+      dz = eye.z - at.z,
+      D = Math.hypot(dx, dz),
+      low = 1 - smooth(40, 220, lift);
+    this.t += dt;
+    u.uTurn.value = this.turn += dt;
+    u.uAt.value.set(at.x - eye.x, at.y - eye.y, at.z - eye.z);
+    this.calm = low * (1 - smooth(ring * 0.55, ring * 0.92, D));
+    this.dark = low * (1 - smooth(260, 900, D)) * (1 - 0.35 * this.calm);
+    const blow = low * smooth(ring * 0.62, ring * 1.05, D) * (1 - smooth(ring * 1.5, ring * 3.4, D));
+    this.roar = Math.max(blow, 0.35 * low * (1 - smooth(ring * 2, 320, D)) * (1 - this.calm));
     // round the stones the wind takes hold of whoever is there, and outside them it draws them in a little
-    const q = D || 1, k = 1.6 * blow, pull = 0.5 * smooth(ring, ring * 1.5, D); this.wind = blow > 0.02 ? [k * (-dz / q - dx / q * pull), k * (dx / q - dz / q * pull)] : null;
-    for (let i = 0; i < count; i++) glow[i] *= Math.exp(-dt * (this.sweep >= 0 ? 0.5 : 2.1)); this.all *= Math.exp(-dt * 0.9); u.uAll.value = this.all; u.uHit.value.w *= Math.exp(-dt * 6);
-    const loud = low * (1 - 0.55 * this.calm), heard = (d, v) => sound && this.rolls.push({ t: d / 340, d: d + 260 + 700 * this.calm, v });
-    if (this.sweep >= 0) { // now and then all of them, one after another in a third of a second
-      this.sweep += dt * count / 0.33; while (this.last < Math.min(count, this.sweep)) { const d = this.strike(this.last++, 0.62); if (this.last === count) { heard(d, 1.0 * loud); this.all = 1; this.sweep = -1; this.next = 3.2; if (sound && D < 90) sound.thud(0.7 * low); } }
+    const q = D || 1,
+      k = 1.6 * blow,
+      pull = 0.5 * smooth(ring, ring * 1.5, D);
+    this.wind = blow > 0.02 ? [k * (-dz / q - (dx / q) * pull), k * (dx / q - (dz / q) * pull)] : null;
+    for (let i = 0; i < count; i++) glow[i] *= Math.exp(-dt * (this.sweep >= 0 ? 0.5 : 2.1));
+    this.all *= Math.exp(-dt * 0.9);
+    u.uAll.value = this.all;
+    u.uHit.value.w *= Math.exp(-dt * 6);
+    const loud = low * (1 - 0.55 * this.calm),
+      heard = (d, v) => sound && this.rolls.push({ t: d / 340, d: d + 260 + 700 * this.calm, v });
+    if (this.sweep >= 0) {
+      // now and then all of them, one after another in a third of a second
+      this.sweep += (dt * count) / 0.33;
+      while (this.last < Math.min(count, this.sweep)) {
+        const d = this.strike(this.last++, 0.62);
+        if (this.last === count) {
+          heard(d, 1.0 * loud);
+          this.all = 1;
+          this.sweep = -1;
+          this.next = 3.2;
+          if (sound && D < 90) sound.thud(0.7 * low);
+        }
+      }
     } else if (playing && (this.next -= dt) < 0) {
-      if (--this.wait < 0) { this.wait = 12 + Math.floor(8 * Math.random()); this.next = 1.6; this.due = 1.5; }
-      else { this.n = (this.n + (Math.random() < 0.7 ? 5 : 1 + Math.floor(Math.random() * (count - 1)))) % count; const d = this.strike(this.n, 0.26); this.next = 0.55 + 0.75 * Math.random() ** 1.5; if (D < 700) { const w = this.tips[this.n]; if (D < 120) sound?.zap(0.16 * loud / (1 + d / 30), Math.sin(Math.atan2(w[0] - eye.x, -(w[2] - eye.z)) + eye.yaw) * 0.7); if (this.wait % 3 === 0) heard(d, 0.34 * loud); } else if (this.wait % 5 === 0 && D < 3500) heard(d, 0.5 * low); }
+      if (--this.wait < 0) {
+        this.wait = 12 + Math.floor(8 * Math.random());
+        this.next = 1.6;
+        this.due = 1.5;
+      } else {
+        this.n = (this.n + (Math.random() < 0.7 ? 5 : 1 + Math.floor(Math.random() * (count - 1)))) % count;
+        const d = this.strike(this.n, 0.26);
+        this.next = 0.55 + 0.75 * Math.random() ** 1.5;
+        if (D < 700) {
+          const w = this.tips[this.n];
+          if (D < 120)
+            sound?.zap(
+              (0.16 * loud) / (1 + d / 30),
+              Math.sin(Math.atan2(w[0] - eye.x, -(w[2] - eye.z)) + eye.yaw) * 0.7,
+            );
+          if (this.wait % 3 === 0) heard(d, 0.34 * loud);
+        } else if (this.wait % 5 === 0 && D < 3500) heard(d, 0.5 * low);
+      }
     }
-    if (this.due > 0 && (this.due -= dt) <= 0) { this.sweep = 0; this.last = 0; } // a held breath first
-    for (const r of [...this.rolls]) if ((r.t -= dt) < 0) { sound.thunder(r.d, r.v); this.rolls.splice(this.rolls.indexOf(r), 1); }
-    if (this.own) this.bolts.update(dt); const near = D < 420 && lift < 400; this.swarm.visible = this.dust.visible = near; this.seal.visible = D < 700; u.uBlow.value = 1 - 0.75 * smooth(150, 420, D);
+    if (this.due > 0 && (this.due -= dt) <= 0) {
+      this.sweep = 0;
+      this.last = 0;
+    } // a held breath first
+    for (const r of [...this.rolls])
+      if ((r.t -= dt) < 0) {
+        sound.thunder(r.d, r.v);
+        this.rolls.splice(this.rolls.indexOf(r), 1);
+      }
+    if (this.own) this.bolts.update(dt);
+    const near = D < 420 && lift < 400;
+    this.swarm.visible = this.dust.visible = near;
+    this.seal.visible = D < 700;
+    u.uBlow.value = 1 - 0.75 * smooth(150, 420, D);
   }
 }

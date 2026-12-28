@@ -1,7 +1,7 @@
 // Everything the graphics card draws with.
 import { LEVELS } from './ground.js';
 
-export const COMMON = /* glsl */`
+export const COMMON = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler2DShadow;
 #define LV ${LEVELS}
 uniform sampler2DArray tH, tA, tC, tM;
@@ -129,7 +129,9 @@ vec3 air(vec3 col,vec3 p){
 }
 vec3 flash(vec3 n){return uFlashCol*uFlash.w*(.22+.9*sat(dot(n,uFlash.xyz)));}
 `;
-export const FRAG = COMMON + /* glsl */`
+export const FRAG =
+  COMMON +
+  /* glsl */ `
 vec3 film(vec3 c){
   c=max(c*uExp,0.);
   float l=dot(c,vec3(.25,.65,.1));
@@ -142,7 +144,7 @@ vec3 film(vec3 c){
 `;
 export const heat = `gl_Position.x+=gl_Position.w*uHeat*.0011*smoothstep(250.,1800.,-mv.z)*sin(gl_Position.y/gl_Position.w*260.+uTime*5.)*smoothstep(.12,.0,abs(gl_Position.y/gl_Position.w-uHorizon));`;
 
-export const sandV = /* glsl */`
+export const sandV = /* glsl */ `
 ${COMMON}
 uniform float uHorizon;
 attribute vec4 aBlock; // where the block's corner is, its size, its level
@@ -161,7 +163,7 @@ void main(){
   ${heat}
 }`;
 
-export const sandF = /* glsl */`
+export const sandF = /* glsl */ `
 ${FRAG}
 varying vec3 vP;
 void main(){
@@ -246,7 +248,7 @@ void main(){
 }`;
 
 // Writing of the ones who built the ruins.
-export const SIGNS = /* glsl */`
+export const SIGNS = /* glsl */ `
 float ringSdf(vec2 p,float r,float w){float d=abs(length(p)-r)-w;float gap=abs(p.x)-w*1.7;return p.y<0.?max(d,-gap):d;}
 // Their writing: broken rings, with strokes and dots counted round them.
 float sign1(vec2 p,float h){
@@ -263,7 +265,7 @@ float carve(vec2 uv,float size,float seed){
   if(h<.12)return 0.;
   return 1.-smoothstep(-.012,.016,sign1(fract(q)-.5,fract(h*7.77)));
 }`;
-export const builtV = /* glsl */`
+export const builtV = /* glsl */ `
 ${COMMON}
 uniform float uHorizon;
 #ifdef LIVE
@@ -285,7 +287,7 @@ void main(){
   ${heat}
 }`;
 
-export const builtF = /* glsl */`
+export const builtF = /* glsl */ `
 ${FRAG}
 uniform vec4 uRoomA[2],uRoomB[2],uDoor[2]; uniform float uSeen,uCarve;
 #ifdef GLYPHS
@@ -480,7 +482,7 @@ export const depthF = `void main(){gl_FragColor=vec4(1.);}`;
 
 // For each patch of ground: the height below which the sun is hidden by dunes.
 export const ceilV = `varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}`;
-export const ceilF = /* glsl */`
+export const ceilF = /* glsl */ `
 precision highp float;precision highp int;precision highp sampler2DArray;
 #define LV ${LEVELS}
 uniform sampler2DArray tH;uniform vec2 uO[LV];uniform vec3 uLight,uLod;uniform int uL;uniform float uHard,uTall;
@@ -509,7 +511,7 @@ void main(){
 // One triangle over the whole screen, a safe step inside the far limit. As a box right at the limit it lost
 // whole faces, and left black squares, on chips that round the other way.
 export const skyV = `varying vec3 vD;void main(){vD=vec3(position.x/projectionMatrix[0][0],position.y/projectionMatrix[1][1],-1.)*mat3(viewMatrix);gl_Position=vec4(position.xy,.999998,1.);}`;
-export const skyF = /* glsl */`
+export const skyF = /* glsl */ `
 ${FRAG}
 uniform sampler2D tMilky;uniform mat3 uTurn;uniform vec3 uMoon;uniform float uMoonB,uEcl,uAur,uHalo;
 varying vec3 vD;
@@ -566,7 +568,7 @@ void main(){
   gl_FragColor=vec4(film(c),1.);
 }`;
 
-export const starV = /* glsl */`
+export const starV = /* glsl */ `
 attribute vec4 aC;uniform mat3 uBack;uniform vec3 uMoon;uniform float uPx,uNight,uTime,uStorm,uGone,uVeil;varying vec4 vC;
 void main(){
   vec3 d=uBack*position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*d,1.);gl_Position=p.xyww;gl_Position.z=p.w*.999996;
@@ -579,7 +581,7 @@ void main(){
 export const starF = `varying vec4 vC;void main(){vec2 p=gl_PointCoord-.5;float a=exp(-dot(p,p)*14.)-.03;gl_FragColor=vec4(vC.rgb*vC.a*max(a,0.)*1.9,1.);}`;
 
 // The river of stars, painted once.
-export const milkyF = /* glsl */`
+export const milkyF = /* glsl */ `
 precision highp float;uniform vec3 uPole;varying vec2 vU;
 float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -598,7 +600,7 @@ void main(){
 }`;
 
 // Whoever is walking: cloth, wrappings, leather and skin. Cloth lets a low sun through a little.
-export const figF = /* glsl */`
+export const figF = /* glsl */ `
 ${FRAG}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
 uniform float uShade;uniform vec3 uCloth,uDust;
@@ -630,7 +632,7 @@ void main(){
   gl_FragColor=vec4(film(air(c,vP)),1.);
   #endif
 }`;
-export const footV = /* glsl */`
+export const footV = /* glsl */ `
 ${COMMON}
 attribute vec4 aAt;attribute vec4 aHow; // place | heading, side, age, bare
 uniform vec3 uFootO;uniform vec2 uFootS;varying vec2 vQ;varying float vA,vB;varying vec3 vP,vT;
@@ -641,7 +643,7 @@ void main(){
   vP=vec3(r.x,l+.012,r.y);vQ=vec2(q.x*aHow.y,q.y);vA=aHow.z;vB=aHow.w;vT=vec3(c,0.,-s);
   vec4 mv=viewMatrix*vec4(vP,1.);mv.xyz*=1.-.004-.00002*d;gl_Position=projectionMatrix*mv;
 }`;
-export const footF = /* glsl */`
+export const footF = /* glsl */ `
 ${FRAG}
 varying vec2 vQ;varying float vA,vB;varying vec3 vP,vT;
 float shape(vec2 p){
@@ -660,7 +662,7 @@ void main(){
   gl_FragColor=vec4(k>0.?film(uLightCol*vec3(.3,.21,.14)*.5):vec3(.05,.03,.02)*(1.-uNight*.8),a*.75);
 }`;
 
-export const dustV = /* glsl */`
+export const dustV = /* glsl */ `
 ${COMMON}
 attribute vec4 aR;uniform float uDust;uniform vec2 uDrift;varying float vA;varying vec3 vP;
 void main(){
@@ -674,13 +676,13 @@ void main(){
   vP=p;vA=uDust*(1.-smoothstep(B*.6,B,length(p.xz)))*smoothstep(.4,2.,length(p));
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
-export const dustF = /* glsl */`
+export const dustF = /* glsl */ `
 ${FRAG}
 varying float vA;varying vec3 vP;
 void main(){float sh=.35+.65*softSand(vP.xz,vP.y+uCam.y);gl_FragColor=vec4(film(vec3(.7,.5,.32)*(uLightCol*sh*.2+uAmbUp*.4)),vA*.34);}`;
 
 // Sand smoking off the crests, and dust running low.
-export const plumeV = /* glsl */`
+export const plumeV = /* glsl */ `
 ${COMMON}
 attribute vec4 aAt,aHow;uniform vec3 uFrom;varying vec2 vQ;varying vec3 vP;varying vec4 vH; // place, size | age, seed, height, strength
 void main(){
@@ -688,7 +690,7 @@ void main(){
   float wd=aAt.w*mix(.45,1.,abs(al)),h=aHow.z;vQ=position.xy;vH=vec4(aHow.xy,al,aHow.w);
   vP=c+r*position.x*wd+vec3(0.,position.y*h,0.);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
 }`;
-export const plumeF = /* glsl */`
+export const plumeF = /* glsl */ `
 ${FRAG}
 varying vec2 vQ;varying vec3 vP;varying vec4 vH;
 void main(){
@@ -703,10 +705,10 @@ void main(){
 }`;
 
 // A turning column of sand, from a dust devil to a tornado.
-export const twistV = /* glsl */`
+export const twistV = /* glsl */ `
 ${COMMON}
 varying vec3 vP;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`;
-export const twistF = /* glsl */`
+export const twistF = /* glsl */ `
 ${FRAG}
 varying vec3 vP;uniform vec3 uFoot;uniform vec4 uTw; // radius, height, strength, seed
 vec2 axis(float y){float k=y/uTw.y;return uTw.x*k*vec2(sin(y*.9/uTw.x*.16+uTime*.7+uTw.w)*1.3+sin(uTime*.23+uTw.w)*2.2*k,cos(y*.13/uTw.x+uTime*.5)*1.3);}
@@ -737,7 +739,7 @@ export const boltV = `attribute float aU;attribute float aB;varying float vU,vB;
 export const boltF = `varying float vU,vB;uniform float uB;void main(){float a=1.-abs(vU);gl_FragColor=vec4((vec3(1.)*smoothstep(.80,.93,a)+vec3(.35,.45,1.)*a*a*a*.55)*uB*vB,1.);}`;
 
 // A shooting star: a thread of light between two places in the sky.
-export const meteorV = /* glsl */`
+export const meteorV = /* glsl */ `
 uniform vec3 uA,uB;uniform float uAge,uPx;varying vec2 vQ;
 void main(){
   float head=min(1.,uAge*1.5),tail=max(0.,head-.42);vec3 d=normalize(mix(uA,uB,mix(tail,head,position.x)));

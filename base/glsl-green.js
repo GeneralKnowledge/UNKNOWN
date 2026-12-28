@@ -2,12 +2,12 @@
 import { COMMON, FRAG, heat } from './glsl.js';
 
 // The wind over a field: gusts travel, and everything that grows reads the same ones.
-export const WIND = /* glsl */`
+export const WIND = /* glsl */ `
 uniform vec4 uBreeze; // which way, how strong, how far it has blown
 float gustAt(vec2 w){return textureLod(tN,(w-uBreeze.xy*uBreeze.w)/97.,0.).x*.7+textureLod(tN,(w-uBreeze.xy*uBreeze.w*1.35)/31.,0.).y*.5;}
 `;
 // Light on a leaf: it is thin, so half of what falls on the far side comes through, greener.
-const LEAF = /* glsl */`
+const LEAF = /* glsl */ `
 vec3 leafLight(vec3 alb,vec3 n,vec3 V,float sun,float ao,float thin){
   vec3 L=uLight;float nl=dot(n,L),wrap=sat((nl+.35)/1.35),back=sat(-nl*.8+.25)*thin;
   float through=pow(sat(dot(-V,L)),5.)*thin;
@@ -16,7 +16,7 @@ vec3 leafLight(vec3 alb,vec3 n,vec3 V,float sun,float ao,float thin){
   return c+alb*(am*.52+uLightCol*vec3(.060,.080,.026)*max(uLight.y,.05))*ao+alb*flash(n)*ao;
 }`;
 
-export const turfF = /* glsl */`
+export const turfF = /* glsl */ `
 ${FRAG}
 uniform vec4 uTurf; // plants drawn on top this far out; snow line; how wet everything is; how far the crops are: 0 bare, 1 green, above 1 ripe
 varying vec3 vP;
@@ -86,7 +86,7 @@ void main(){
 
 // Plants that the graphics card puts out by itself: tiles of ground round the eye, each with so many plants at places
 // worked out from the tile and a number, standing at the height and in the density the ground says.
-export const coverV = /* glsl */`
+export const coverV = /* glsl */ `
 ${COMMON}
 ${WIND}
 uniform float uHorizon,uCell,uTell;uniform int uPer;uniform vec4 uReach,uSize; // reach: gone before, full from, thinning from, gone | size: least, most, width, lift
@@ -119,9 +119,11 @@ void main(){
   vec4 mv=viewMatrix*vec4(vP,1.);gl_Position=projectionMatrix*mv;
 }`;
 // Blades and flowers have no picture on them; the sun is looked up once a corner, not once a dot.
-const cheapSun = /* glsl */`float s0=softSand(vP.xz,vP.y+uCam.y);if(s0>0.)s0*=builtShadow(vP,vec3(0.,1.,0.));vS=s0;`;
-export const bladeV = coverV.replace('varying vec4 vC;', 'varying vec4 vC;varying float vS;').replace(/\}$/, cheapSun + '}');
-export const bladeF = /* glsl */`
+const cheapSun = /* glsl */ `float s0=softSand(vP.xz,vP.y+uCam.y);if(s0>0.)s0*=builtShadow(vP,vec3(0.,1.,0.));vS=s0;`;
+export const bladeV = coverV
+  .replace('varying vec4 vC;', 'varying vec4 vC;varying float vS;')
+  .replace(/\}$/, cheapSun + '}');
+export const bladeF = /* glsl */ `
 ${FRAG}
 ${LEAF}
 varying vec3 vP,vN;varying vec4 vU,vC;varying float vS;
@@ -134,12 +136,12 @@ void main(){
 }`;
 
 // Anything with leaves painted on it. The paint: r light and dark, g towards yellow, a the shape.
-export const LEAVES = /* glsl */`
+export const LEAVES = /* glsl */ `
 uniform sampler2DArray tL;
 // The shape keeps its size however far away it is, and its edge is one dot wide.
 float cut(vec4 t,vec2 uv){vec2 dx=dFdx(uv*512.),dy=dFdy(uv*512.);float lod=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6));float a=t.a*(1.+lod*.22);return a;}
 `;
-export const frondF = /* glsl */`
+export const frondF = /* glsl */ `
 ${FRAG}
 ${LEAF}
 ${LEAVES}
@@ -153,7 +155,7 @@ void main(){
 }`;
 
 // Trees, bushes and climbers: bark and leaves in one mesh. aLeaf: picture x, y, which picture (below 0: bark), how much it sways.
-const TREEHEAD = /* glsl */`
+const TREEHEAD = /* glsl */ `
 ${COMMON}
 ${WIND}
 uniform float uHorizon;
@@ -173,7 +175,7 @@ vec3 stand(out float tone){
   p.xz+=uBreeze.xy*(g-.25)*uBreeze.z*f*s*.9;p+=vec3(sin(uTime*2.3+position.x*2.1+position.y),sin(uTime*3.1+position.z*2.7)*.6,cos(uTime*2.6+position.z*1.9))*.045*step(0.,aLeaf.z)*(.25+g*uBreeze.z)*s;
   vN=n;return p;
 }`;
-export const treeV = /* glsl */`
+export const treeV = /* glsl */ `
 ${TREEHEAD}
 void main(){
   float tone;vP=stand(tone);vL=aLeaf;vT=vec4(aTone,tone,1.);
@@ -184,7 +186,7 @@ void main(){
   if(aLeaf.z<0.)vL.xy=vec2(aLeaf.x,position.y);
   gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
 }`;
-export const treeF = /* glsl */`
+export const treeF = /* glsl */ `
 ${FRAG}
 ${LEAF}
 ${LEAVES}
@@ -213,16 +215,16 @@ void main(){
   vec3 alb=mix(uTintA,uTintB,sat(t.r*1.15-.18+.2*t.g*vT.z))*(.66+.62*vT.z);alb=mix(alb,alb*vec3(1.55,1.10,.55),smoothstep(.60,1.,t.g*.5+vT.y*.6)*.55);
   gl_FragColor=vec4(film(air(leafLight(alb,n,V,s*(.35+.65*vT.x),.22+.78*vT.x*vT.x,.85),vP)),1.);
 }`;
-export const treeShadeV = /* glsl */`
+export const treeShadeV = /* glsl */ `
 ${TREEHEAD}
 void main(){float tone;vec3 p=stand(tone);vL=aLeaf;vP=p;vT=vec4(0.);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
-export const treeShadeF = /* glsl */`
+export const treeShadeF = /* glsl */ `
 precision highp float;precision highp sampler2DArray;
 ${LEAVES}
 varying vec4 vL;void main(){if(vL.z>=0.&&texture(tL,vL.xyz).a<.42)discard;gl_FragColor=vec4(1.);}`;
 // The same tree photographed from eight sides, for when it is far away: first its colours, then which way everything faces.
 export const photoV = `attribute vec4 aLeaf;attribute vec2 aTone;varying vec3 vN;varying vec4 vL;varying vec2 vT;void main(){vL=aLeaf;if(aLeaf.z<0.)vL.xy=vec2(aLeaf.x,position.y);vT=aTone;vN=mat3(viewMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
-export const photoF = /* glsl */`
+export const photoF = /* glsl */ `
 precision highp float;precision highp sampler2DArray;uniform sampler2DArray tM;uniform int uWhat;uniform vec3 uTintA,uTintB,uBark;
 ${LEAVES}
 varying vec3 vN;varying vec4 vL;varying vec2 vT;
@@ -232,7 +234,7 @@ void main(){
   else{vec4 t=texture(tL,vL.xyz);if(t.a<.42)discard;alb=mix(uTintA,uTintB,sat1(max(0.,t.r*1.15-.10)));alb=mix(alb,alb*vec3(1.55,1.10,.55),smoothstep(.60,1.,t.g*.5+vT.y*.6)*.55);n=normalize(n+vec3(t.g-.5,t.r-.5,0.)*.6);}
   gl_FragColor=uWhat==0?vec4(sqrt(alb*2.),1.):vec4(n*.5+.5,ao*.9+.1);
 }`.replace('sat1(', 'min(1.,');
-export const farTreeV = /* glsl */`
+export const farTreeV = /* glsl */ `
 ${COMMON}
 ${WIND}
 uniform vec3 uFrom;uniform float uHorizon;uniform vec4 uKinds[KINDS];uniform vec2 uGone; // for each kind: half width, height, foot | how near and how far they are drawn
@@ -262,7 +264,7 @@ void main(){
   #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
 }`;
-export const farTreeF = /* glsl */`
+export const farTreeF = /* glsl */ `
 ${FRAG}
 ${LEAF}
 uniform sampler2D tPhoto,tFaces;varying vec3 vP;varying vec2 vQ;varying vec3 vR;varying vec4 vT;varying float vS;
@@ -278,11 +280,11 @@ void main(){
 }`;
 
 // Moving water. aFlow: which way it runs, how fast, how white it is.
-export const waterV = /* glsl */`
+export const waterV = /* glsl */ `
 ${COMMON}
 uniform float uHorizon;attribute vec4 aFlow;varying vec3 vP;varying vec4 vF;varying vec2 vR;attribute vec2 aRun;
 void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vF=aFlow;vR=aRun;float d=length(vP.xz);vP.y+=.0009*d;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
-export const waterF = /* glsl */`
+export const waterF = /* glsl */ `
 ${FRAG}
 varying vec3 vP;varying vec4 vF;varying vec2 vR;uniform vec2 uTrees; // how high the woods stand round about, how much of the sky they take
 void main(){
@@ -309,7 +311,7 @@ void main(){
   c=mix(c,vec3(.62,.66,.66)*(uAmbUp*.50+uAmbSide*.15+uLightCol*s*.30*max(uLight.y,.18)),fo*.92);
   gl_FragColor=vec4(film(air(c,vP)),smoothstep(-.02,.10,dep+.05*fo));
 }`;
-export const fallF = /* glsl */`
+export const fallF = /* glsl */ `
 ${FRAG}
 varying vec3 vP;varying vec4 vF;varying vec2 vR; // across in metres, down in metres | how far down it is 0..1, how near the edge, seed
 void main(){
@@ -322,7 +324,7 @@ void main(){
   gl_FragColor=vec4(film(air(c,vP)),dens*(.94-.25*q*(1.-vF.w)));
 }`;
 // Spray, banks of cloud against the hills, and mist lying on water: soft shapes that turn to the eye.
-export const puffV = /* glsl */`
+export const puffV = /* glsl */ `
 ${COMMON}
 uniform vec3 uFrom;uniform float uHorizon;attribute vec4 aAt,aHow; // where, half width | half height, seed, how thick, how fast it climbs
 varying vec2 vQ;varying vec3 vP;varying vec4 vH;varying float vS;
@@ -332,7 +334,7 @@ void main(){
   vQ=position.xy;vH=vec4(aHow.y,aHow.z*life,aAt.w,aHow.x);vP=c+(r*position.x*aAt.w+u*position.y*aHow.x)*g;vS=softSand(c.xz,c.y+uCam.y);
   gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
 }`;
-export const puffF = /* glsl */`
+export const puffF = /* glsl */ `
 ${FRAG}
 varying vec2 vQ;varying vec3 vP;varying vec4 vH;varying float vS;
 void main(){
@@ -345,7 +347,7 @@ void main(){
   gl_FragColor=vec4(film(air(c,vP)),a);
 }`;
 // Sun coming down through gaps in the leaves.
-export const shaftV = /* glsl */`
+export const shaftV = /* glsl */ `
 ${COMMON}
 uniform vec3 uFrom;uniform float uHorizon,uShaft;attribute vec4 aAt;attribute float aSeed;varying vec2 vQ;varying vec3 vP;varying float vA,vY;
 void main(){
@@ -355,13 +357,13 @@ void main(){
   vA=uShaft*top*(.25+1.6*to)*smoothstep(2.,9.,d)*(1.-smoothstep(55.,95.,d))*smoothstep(.35,.62,textureLod(tN,vec2(aSeed*9.,uTime*.013+aSeed),0.).x);
   gl_Position=vA>.002?projectionMatrix*viewMatrix*vec4(vP,1.):vec4(0.,0.,2.,1.);
 }`;
-export const shaftF = /* glsl */`
+export const shaftF = /* glsl */ `
 ${FRAG}
 varying vec2 vQ;varying vec3 vP;varying float vA,vY;
 void main(){float e=1.-vQ.x*vQ.x;e*=e;float n=texture2D(tN,vec2(vQ.x*.16+vY*5.,vY)).x,m=texture2D(tN,vec2(vP.x+vP.z,vP.y)/9.+uTime*.02).y;float a=vA*e*smoothstep(0.,.14,vQ.y)*smoothstep(1.,.45,vQ.y)*(.45+.8*n)*(.6+.7*m);
   vec3 c=uLightCol*vec3(.95,1.,.72)*a*.12*uExp;gl_FragColor=vec4(c/(1.+c),0.);}`;
 // Small things in the air: seeds and pollen by day, lights over the grass at dusk.
-export const moteV = /* glsl */`
+export const moteV = /* glsl */ `
 ${COMMON}
 attribute vec4 aR;uniform float uPx,uDusky;varying float vA;varying float vK;
 void main(){vec3 p=aR.xyz*vec3(36.,1.,36.);float t=uTime*.25+aR.w*50.;p.xz+=vec2(sin(t+aR.x*9.),cos(t*.8+aR.z*9.))*1.6+uWind*uTime*.22*(.6+aR.w);p.xz=mod(p.xz-uCamMod,36.)-18.;
@@ -370,7 +372,7 @@ void main(){vec3 p=aR.xyz*vec3(36.,1.,36.);float t=uTime*.25+aR.w*50.;p.xz+=vec2
   gl_PointSize=uPx*clamp(mix(9.,26.,uDusky)/d,1.3,9.);gl_Position=vA>.01?projectionMatrix*viewMatrix*vec4(p,1.):vec4(0.,0.,2.,1.);}`;
 export const moteF = `varying float vA,vK;void main(){float a=exp(-dot(gl_PointCoord-.5,gl_PointCoord-.5)*18.);gl_FragColor=vec4(mix(vec3(1.,.96,.80)*.6,vec3(.72,1.,.30),vK)*a*vA,0.);}`;
 // Rain: streaks that fall past the eye.
-export const rainV = /* glsl */`
+export const rainV = /* glsl */ `
 ${COMMON}
 attribute vec4 aR;uniform float uRain;varying float vA;
 void main(){const float B=22.;vec3 p=aR.xyz*B;p.y-=uTime*(9.+3.*aR.w);p.xz+=uWind*uTime*2.2;p=mod(p-vec3(uCamMod.x,uCam.y,uCamMod.y),B)-B*.5;
@@ -379,7 +381,7 @@ void main(){const float B=22.;vec3 p=aR.xyz*B;p.y-=uTime*(9.+3.*aR.w);p.xz+=uWin
 export const rainF = `${FRAG}
 varying float vA;void main(){gl_FragColor=vec4(film(uAmbUp*.55+uLightCol*.05),vA*.30);}`;
 // Birds: a body and two wings that beat. aWing: how far out on a wing this point is, and which side.
-export const birdV = /* glsl */`
+export const birdV = /* glsl */ `
 ${COMMON}
 uniform vec3 uFrom;uniform float uHorizon;attribute vec2 aWing;attribute vec4 aAt,aHow;attribute vec2 aFold; // where, size | which way, climb, lean, wing beat | folded, colour
 varying vec3 vN,vP;varying vec2 vK;
@@ -391,7 +393,7 @@ void main(){
   #define TURN(v) v=vec3(cr*v.x-sr*v.y,sr*v.x+cr*v.y,v.z);v=vec3(v.x,cp*v.y-sp*v.z,sp*v.y+cp*v.z);v=vec3(cy*v.x+sy*v.z,v.y,-sy*v.x+cy*v.z);
   TURN(p) TURN(n) vP=aAt.xyz+uFrom+p*aAt.w;vN=n;vK=vec2(aFold.y,k);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
 }`;
-export const birdF = /* glsl */`
+export const birdF = /* glsl */ `
 ${FRAG}
 varying vec3 vN,vP;varying vec2 vK;
 void main(){vec3 V=-normalize(vP),n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 alb=vK.x<.5?mix(vec3(.62,.61,.57),vec3(.10,.10,.11),smoothstep(.62,.8,vK.y)):vK.x<1.5?mix(vec3(.045,.05,.065),vec3(.02),vK.y):mix(vec3(.30,.10,.03),vec3(.03,.10,.16),vK.y);

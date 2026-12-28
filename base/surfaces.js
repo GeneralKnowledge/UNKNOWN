@@ -2,8 +2,11 @@
 // nothing has to be downloaded. Each layer holds height, stain, and slope.
 import * as THREE from 'base/vendor/three.module.min.js';
 
-export const SAND = 0, DRESSED = 1, CLIFF = 2, GRAVEL = 3;
-const F = /* glsl */`
+export const SAND = 0,
+  DRESSED = 1,
+  CLIFF = 2,
+  GRAVEL = 3;
+const F = /* glsl */ `
 precision highp float;uniform int uL;uniform float uN;varying vec2 vU;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 u,vec2 per,float s){vec2 p=u*per,i=floor(p),f=p-i;f=f*f*(3.-2.*f);
@@ -41,11 +44,31 @@ void main(){float e=1.4/uN;vec2 s=surf(vU);float x=surf(vU+vec2(e,0.)).x-surf(vU
   gl_FragColor=vec4(clamp(s.x,0.,1.),clamp(s.y,0.,1.),clamp(.5-vec2(x,y)/(4.*e)*.045,0.,1.));}`;
 
 export function paintSurfaces(renderer, n) {
-  const rt = new THREE.WebGLArrayRenderTarget(n, n, 4, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
+  const rt = new THREE.WebGLArrayRenderTarget(n, n, 4, {
+    depthBuffer: false,
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    magFilter: THREE.LinearFilter,
+    anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
+  });
   rt.texture.wrapS = rt.texture.wrapT = THREE.RepeatWrapping;
-  const m = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: F, uniforms: { uL: { value: 0 }, uN: { value: n } }, depthTest: false });
-  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), c = new THREE.Camera(); q.frustumCulled = false;
-  for (let l = 0; l < 4; l++) { m.uniforms.uL.value = l; m.uniformsNeedUpdate = true; renderer.setRenderTarget(rt, l); renderer.render(q, c); }
-  renderer.setRenderTarget(null); m.dispose(); q.geometry.dispose();
+  const m = new THREE.ShaderMaterial({
+    vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: F,
+    uniforms: { uL: { value: 0 }, uN: { value: n } },
+    depthTest: false,
+  });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m),
+    c = new THREE.Camera();
+  q.frustumCulled = false;
+  for (let l = 0; l < 4; l++) {
+    m.uniforms.uL.value = l;
+    m.uniformsNeedUpdate = true;
+    renderer.setRenderTarget(rt, l);
+    renderer.render(q, c);
+  }
+  renderer.setRenderTarget(null);
+  m.dispose();
+  q.geometry.dispose();
   return rt.texture;
 }

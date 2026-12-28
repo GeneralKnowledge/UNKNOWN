@@ -18,13 +18,20 @@ export function rng(seed) {
 }
 // Smooth value noise, -1..1.
 export function noise(x, z, s) {
-  const ix = Math.floor(x), iz = Math.floor(z);
-  let fx = x - ix, fz = z - iz;
+  const ix = Math.floor(x),
+    iz = Math.floor(z);
+  let fx = x - ix,
+    fz = z - iz;
   fx = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
   fz = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
-  const a = hash(ix, iz, s), b = hash(ix + 1, iz, s), c = hash(ix, iz + 1, s), d = hash(ix + 1, iz + 1, s);
+  const a = hash(ix, iz, s),
+    b = hash(ix + 1, iz, s),
+    c = hash(ix, iz + 1, s),
+    d = hash(ix + 1, iz + 1, s);
   return (a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz) * 2 - 1;
 }
-export const smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+export const smooth = (a, b, x) => {
+  x = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return x * x * (3 - 2 * x);
+};
 export const lerp = (a, b, t) => a + (b - a) * t;
-

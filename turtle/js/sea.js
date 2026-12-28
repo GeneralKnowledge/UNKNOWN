@@ -3,14 +3,14 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import { COMMON, FRAG, sandF } from 'base/glsl.js';
 import { beat, POOLS, PERIOD, LONG } from './shared/beach.js';
 
-const WAVES = /* glsl */`
+const WAVES = /* glsl */ `
 uniform float uBeat;
 float size1(float n){return .75+.30*sin(n*2.1)+.15*sin(n*.9+1.);}
 float skew(float z){return .10*sin(z*.021)+.05*sin(z*.052+1.);}
 float swash(float z){float f=uBeat+skew(z),n=floor(f),g=f-n;return .04+1.05*size1(mod(n,64.))*smoothstep(0.,.26,g)*(1.-smoothstep(.32,.96,g));}
 vec2 crest(vec2 w){float f=uBeat+skew(w.y)+w.x/${LONG}.,n=floor(f+.5),c=f-n,p=.5+.5*cos(6.2831853*c),E=1.9*smoothstep(-3.,26.,w.x)*(1.-.62*smoothstep(60.,150.,w.x));float k=size1(mod(n,64.))*p*p*p*p;return vec2(E*k,c);}
 float seaAt(vec2 w){return swash(w.y)*(1.-smoothstep(0.,40.,w.x))+crest(w).x;}`;
-const V = /* glsl */`
+const V = /* glsl */ `
 ${COMMON}${WAVES}
 varying vec3 vP;varying vec3 vK;
 void main(){
@@ -21,7 +21,7 @@ void main(){
   #endif
   vP=q;gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);
 }`;
-const F = /* glsl */`
+const F = /* glsl */ `
 ${FRAG}${WAVES}
 varying vec3 vP;varying vec3 vK;
 void main(){
@@ -66,23 +66,70 @@ void main(){
 
 export class Sea {
   constructor(stage) {
-    this.stage = stage; this.beat = { value: 0 }; const U = { uBeat: this.beat }, o = { transparent: true, depthWrite: true, side: THREE.DoubleSide };
+    this.stage = stage;
+    this.beat = { value: 0 };
+    const U = { uBeat: this.beat },
+      o = { transparent: true, depthWrite: true, side: THREE.DoubleSide };
     // close rows near the shore and near the eye, wider ones out to the horizon
-    const X = [], Z = []; for (let x = -48; x < 110; x += 1.25) X.push(x); for (let x = 110, d = 2; x < 24000; x += d, d *= 1.16) X.push(x); for (let z = 0, d = 2.2; z < 24000; z += d, d *= 1.105) { Z.push(z); if (z) Z.unshift(-z); }
-    const P = [], I = [], n = X.length; for (const z of Z) for (const x of X) P.push(x, 0, z); for (let j = 0; j < Z.length - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; I.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); this.mesh = new THREE.Mesh(g, stage.mat(V, F, U, o)); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.at = { x: 0, y: 0, z: 0 }; stage.put(this.mesh, this.at, false);
-    const pool = stage.mat(V, F, U, { ...o, defines: { POOL: 1 } }); for (const p of POOLS) { const m = new THREE.Mesh(new THREE.CircleGeometry(p.r * 1.25, 28).rotateX(-Math.PI / 2), pool); m.renderOrder = 6; stage.put(m, p, false); }
+    const X = [],
+      Z = [];
+    for (let x = -48; x < 110; x += 1.25) X.push(x);
+    for (let x = 110, d = 2; x < 24000; x += d, d *= 1.16) X.push(x);
+    for (let z = 0, d = 2.2; z < 24000; z += d, d *= 1.105) {
+      Z.push(z);
+      if (z) Z.unshift(-z);
+    }
+    const P = [],
+      I = [],
+      n = X.length;
+    for (const z of Z) for (const x of X) P.push(x, 0, z);
+    for (let j = 0; j < Z.length - 1; j++)
+      for (let i = 0; i < n - 1; i++) {
+        const a = j * n + i;
+        I.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+    g.setIndex(I);
+    this.mesh = new THREE.Mesh(g, stage.mat(V, F, U, o));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 6;
+    this.at = { x: 0, y: 0, z: 0 };
+    stage.put(this.mesh, this.at, false);
+    const pool = stage.mat(V, F, U, { ...o, defines: { POOL: 1 } });
+    for (const p of POOLS) {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(p.r * 1.25, 28).rotateX(-Math.PI / 2), pool);
+      m.renderOrder = 6;
+      stage.put(m, p, false);
+    }
   }
-  update(now) { this.beat.value = beat(now); this.at.z = Math.round(this.stage.eye.z / 4) * 4; }
+  update(now) {
+    this.beat.value = beat(now);
+    this.at.z = Math.round(this.stage.eye.z / 4) * 4;
+  }
 }
 
 // The base's sand, paler, and dark and shining where the sea has been. swap() makes sure the base still has the words it looks for.
-const swap = (s, a, b) => { if (!s.includes(a)) throw Error(`base sand has changed: ${a}`); return s.replace(a, () => b); };
+const swap = (s, a, b) => {
+  if (!s.includes(a)) throw Error(`base sand has changed: ${a}`);
+  return s.replace(a, () => b);
+};
 export function beachF() {
-  let s = sandF; s = swap(s, 'varying vec3 vP;', 'varying vec3 vP;uniform float uBeat;');
-  s = swap(s, 'vec3 sand=mix(vec3(.565,.335,.170),vec3(.61,.41,.245),smoothstep(.45,.05,hue));', 'float gy=vP.y+uCam.y,wx=uCam.x+rel.x,wet=(1.-uUnder.x)*smoothstep(-54.,-40.,wx)*(1.-smoothstep(.95,1.5,gy+(n2.x-.5)*.35+(n1.x-.5)*.5));vec3 sand=mix(vec3(.50,.36,.215),vec3(.62,.485,.325),smoothstep(.0,.12,hue+.06*n1.y));');
-  s = swap(s, '*calm+rd*cos(sk2)', '*calm*(1.-max(wet,uUnder.x))*.8+rd*(1.-.8*uUnder.x)*cos(sk2)'); s = swap(s, 'vec3 alb=sand;', 'sand*=mix(vec3(1.),vec3(.50,.46,.44),wet);bump*=1.-.72*wet;vec3 alb=sand;');
-  s = swap(s, 'float cover=smoothstep(', 'float cover=(1.-0.*wet)*smoothstep('); s = swap(s, 'vec3(.25,.165,.115),vec3(.56,.40,.28)', 'vec3(.13,.115,.105),vec3(.40,.355,.31)');
+  let s = sandF;
+  s = swap(s, 'varying vec3 vP;', 'varying vec3 vP;uniform float uBeat;');
+  s = swap(
+    s,
+    'vec3 sand=mix(vec3(.565,.335,.170),vec3(.61,.41,.245),smoothstep(.45,.05,hue));',
+    'float gy=vP.y+uCam.y,wx=uCam.x+rel.x,wet=(1.-uUnder.x)*smoothstep(-54.,-40.,wx)*(1.-smoothstep(.95,1.5,gy+(n2.x-.5)*.35+(n1.x-.5)*.5));vec3 sand=mix(vec3(.50,.36,.215),vec3(.62,.485,.325),smoothstep(.0,.12,hue+.06*n1.y));',
+  );
+  s = swap(s, '*calm+rd*cos(sk2)', '*calm*(1.-max(wet,uUnder.x))*.8+rd*(1.-.8*uUnder.x)*cos(sk2)');
+  s = swap(s, 'vec3 alb=sand;', 'sand*=mix(vec3(1.),vec3(.50,.46,.44),wet);bump*=1.-.72*wet;vec3 alb=sand;');
+  s = swap(s, 'float cover=smoothstep(', 'float cover=(1.-0.*wet)*smoothstep(');
+  s = swap(s, 'vec3(.25,.165,.115),vec3(.56,.40,.28)', 'vec3(.13,.115,.105),vec3(.40,.355,.31)');
   // a film of water left by the last wave mirrors the sky
-  return swap(s, '// grains that catch the light', 'if(wet>0.){float g1=fract(uBeat+.10*sin((uCam.z+rel.y)*.021)+.05*sin((uCam.z+rel.y)*.052+1.)),film1=wet*(.35+.65*smoothstep(.25,.4,g1)*(1.-smoothstep(.75,1.,g1)))*(1.-cover);vec3 rr=reflect(-V,normalize(mix(n,vec3(0.,1.,0.),.8)));rr.y=abs(rr.y)+.01;c=mix(c,skyAt(normalize(rr)),film1*(.03+.80*pow(1.-nv,4.)));c+=uLightCol*sh*film1*pow(sat(dot(rr,L)),180.)*1.2;}\n  // grains that catch the light');
+  return swap(
+    s,
+    '// grains that catch the light',
+    'if(wet>0.){float g1=fract(uBeat+.10*sin((uCam.z+rel.y)*.021)+.05*sin((uCam.z+rel.y)*.052+1.)),film1=wet*(.35+.65*smoothstep(.25,.4,g1)*(1.-smoothstep(.75,1.,g1)))*(1.-cover);vec3 rr=reflect(-V,normalize(mix(n,vec3(0.,1.,0.),.8)));rr.y=abs(rr.y)+.01;c=mix(c,skyAt(normalize(rr)),film1*(.03+.80*pow(1.-nv,4.)));c+=uLightCol*sh*film1*pow(sat(dot(rr,L)),180.)*1.2;}\n  // grains that catch the light',
+  );
 }

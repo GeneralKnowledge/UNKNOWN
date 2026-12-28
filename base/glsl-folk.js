@@ -2,12 +2,12 @@
 import { COMMON, FRAG, SIGNS } from './glsl.js';
 
 // An open hand, the fingers up: below 0 inside it. p: about -1 to 1.
-export const HAND = /* glsl */`
+export const HAND = /* glsl */ `
 float finger(vec2 p,vec2 a,vec2 b,float r){vec2 q=p-a,v=b-a;return length(q-v*clamp(dot(q,v)/dot(v,v),0.,1.))-r;}
 float handSign(vec2 p){float d=length((p-vec2(0.,-.24))*vec2(1.,.86))-.31;d=min(d,finger(p,vec2(-.20,-.10),vec2(-.36,.40),.070));d=min(d,finger(p,vec2(-.08,0.),vec2(-.13,.62),.075));d=min(d,finger(p,vec2(.06,0.),vec2(.10,.66),.075));d=min(d,finger(p,vec2(.19,-.06),vec2(.33,.50),.070));d=min(d,finger(p,vec2(.20,-.34),vec2(.58,.02),.080));return max(d,.085-length(p-vec2(0.,-.24)));}`;
 
 // Lit by sun and sky, and after dark by the nearest fire.
-const LIT = /* glsl */`
+const LIT = /* glsl */ `
 uniform vec4 uFire; // where the nearest fire is, and how strong
 uniform vec3 uBounce; // the colour and strength of sunlight coming back up off the ground
 vec3 lit(vec3 alb,vec3 n,vec3 face,vec3 p,float soft){
@@ -16,7 +16,7 @@ vec3 lit(vec3 alb,vec3 n,vec3 face,vec3 p,float soft){
   vec3 q=uFire.xyz-p;float r2=dot(q,q);vec3 w=alb*vec3(1.,.42,.12)*uFire.w*(.25+.75*sat(dot(n,q/sqrt(r2+.01))))/(1.+r2*.16)*exp(-r2*.004);float a=dot(w,vec3(1.));gBlue*=1.-a/(a+dot(c,vec3(1.))+1e-6);return c+w;
 }`;
 // Things built by hand from Mason blocks. The stuff: 0 field stone, 1 daub, 2 timber, 3 thatch, 4 burnt wood, 5 a lit window or a fire, 6 straw, 7 iron, 8 earth, 9 stone dressed by the old builders, 10 and up cloth in the colours of a people.
-export const homeV = /* glsl */`
+export const homeV = /* glsl */ `
 ${COMMON}
 uniform float uHorizon;attribute vec4 aFace,aMat;varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
 void main(){
@@ -29,7 +29,7 @@ void main(){
   #endif
   vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vN=mat3(modelMatrix)*ln;vF=aFace;vM=aMat;vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
 }`;
-export const homeF = /* glsl */`
+export const homeF = /* glsl */ `
 ${FRAG}
 ${LIT}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FOLKS];uniform float uHome;
@@ -95,7 +95,7 @@ void main(){
 
 // Many people at once, each posed by the graphics card. Bones: 0 body, 1 2 thighs, 3 4 shins, 5 6 upper arms, 7 8 forearms, 9 head,
 // 10 a tool, 11 a spear, 12 a pack, 13 a basket, 14 a sword; 20 a helmet, 21 plates on chest and shoulders, 22 a mask. Forward is -z.
-const POSE = /* glsl */`
+const POSE = /* glsl */ `
 ${COMMON}
 uniform vec3 uFrom;uniform float uHorizon;
 attribute vec4 aSkin; // bone, stuff, across, along
@@ -136,9 +136,11 @@ bool pose(out vec3 P,out vec3 N){
 }
 #endif
 `;
-export const crowdV = POSE + /* glsl */`
+export const crowdV =
+  POSE +
+  /* glsl */ `
 void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}vP=P;vN=N;vF=vec4(aSkin.zw,aWho.y,aDo.w);vM=vec4(aSkin.y,aWho.x,aWho.z,0.);gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
-export const crowdF = /* glsl */`
+export const crowdF = /* glsl */ `
 ${FRAG}
 ${LIT}
 ${HAND}
@@ -155,8 +157,10 @@ void main(){
   if(id>5.5)glint=.8;alb*=(.72+.56*n1.x)*(.88+.24*n2.x);float hem=smoothstep(.6,0.,vL.y);alb=mix(alb,vec3(.13,.10,.065),hem*.45*step(id,3.5));
   vec3 c=lit(alb,n,normalize(vN),vP,step(id,.5));if(glint>0.){vec3 h=normalize(uLight+V);c+=uLightCol*pow(sat(dot(n,h)),26.)*glint*.16*softSand(vP.xz,vP.y+uCam.y)+skyAt(reflect(-V,n))*glint*.07;}c*=.72+.28*smoothstep(0.,.9,vL.y);gl_FragColor=vec4(film(air(c,vP)),1.);
 }`;
-export const crowdShadeV = POSE + `void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
-export const glowV = /* glsl */`
+export const crowdShadeV =
+  POSE +
+  `void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
+export const glowV = /* glsl */ `
 ${COMMON}
 uniform vec3 uFrom;attribute vec4 aAt;attribute float aSeed;varying vec2 vQ;varying float vA;
 void main(){vec3 c=aAt.xyz+uFrom,v=normalize(c),r=normalize(vec3(-v.z,0.,v.x));vQ=position.xy;vA=aSeed*(.9+.1*sin(uTime*8.+aAt.x));gl_Position=projectionMatrix*viewMatrix*vec4(c-v*.6+(r*position.x+vec3(0.,1.,0.)*position.y)*aAt.w,1.);}`;

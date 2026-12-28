@@ -4,7 +4,7 @@ import { HAND } from './glsl-folk.js';
 
 const VARY = `varying vec3 vP,vN,vL;varying vec4 vS;`; // vL: where on the body; vS: seed, how open to the air, how far down it is, what it is
 // GLOW: light that was worked out beforehand, for every point or for every copy: its colour, where most of it comes from, and how much of it does.
-const LENT = /* glsl */`
+const LENT = /* glsl */ `
 #ifdef GLOW
 attribute vec3 aGlow;attribute vec4 aFrom;varying vec3 vG;varying vec4 vD;
 #define LEND vG=aGlow;vD=vec4(mat3(modelMatrix)*aFrom.xyz,aFrom.w);
@@ -12,7 +12,7 @@ attribute vec3 aGlow;attribute vec4 aFrom;varying vec3 vG;varying vec4 vD;
 #define LEND
 #endif
 `;
-export const limbV = /* glsl */`
+export const limbV = /* glsl */ `
 ${COMMON}
 ${LENT}
 attribute vec4 aT,aN; // 0, along (0 shoulder, 1 elbow, 2 wrist), round, girth | 1 or 2, a place on a hand or a foot. aN: its normal, how open
@@ -31,7 +31,7 @@ void main(){
   }
   vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vN=mat3(modelMatrix)*n;LEND gl_Position=projectionMatrix*viewMatrix*w;
 }`;
-export const partV = /* glsl */`
+export const partV = /* glsl */ `
 ${COMMON}
 ${LENT}
 attribute vec2 aLook;${VARY}
@@ -52,7 +52,7 @@ void main(){
   vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vN=mat3(modelMatrix)*n;LEND gl_Position=projectionMatrix*viewMatrix*w;
 }`;
 // The light of a room by its lamps, for anything soft. The third lamp may be what somebody carries.
-export const DEEPLIT = /* glsl */`
+export const DEEPLIT = /* glsl */ `
 uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];
 vec3 deepLit(vec3 alb,vec3 n,vec3 V,float open,float wrap,float wet,float from){
   vec3 c=alb*uDeepAmb*(.65+.35*n.y)*open;gBlue=0.;
@@ -61,7 +61,7 @@ vec3 deepLit(vec3 alb,vec3 n,vec3 V,float open,float wrap,float wet,float from){
     c+=uLampC[i].rgb*vec3(.9,.95,1.)*pow(sat(dot(n,normalize(l+V))),28.)*wet*f*open*.30;}
   return c;}
 vec3 deepAir(vec3 c){return mix(uDeepFog.rgb,c,exp(-length(vP)*uDeepFog.w));}`;
-export const fleshF = /* glsl */`
+export const fleshF = /* glsl */ `
 ${FRAG}
 #ifndef WET
 #define WET 1.

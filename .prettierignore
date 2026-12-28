@@ -1,0 +1,11 @@
+# Not written by hand, or not JavaScript: leave as it is.
+**/vendor/
+base/moves-data.js
+*.json
+*.md
+*.html
+.godot/
+build/
+web/
+assets/
+planet/

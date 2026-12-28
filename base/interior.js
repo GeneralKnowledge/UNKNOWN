@@ -1,11 +1,47 @@
 // The insides of buildings: a set of textures painted by the graphics card at the start, and the one shader every
 // room is drawn with. A room brings its own light map (bake.js).
-export const M = { PLASTER: 0, CARPET: 1, CEIL: 2, LINO: 3, CONCRETE: 4, PAPER: 5, PARQUET: 6, VENEER: 7, TILE: 8, METAL: 9, TERRAZZO: 10, CLOTH: 11, BOOKS: 12, LIGHT: 13, WATER: 14, SIGN: 15 };
+export const M = {
+  PLASTER: 0,
+  CARPET: 1,
+  CEIL: 2,
+  LINO: 3,
+  CONCRETE: 4,
+  PAPER: 5,
+  PARQUET: 6,
+  VENEER: 7,
+  TILE: 8,
+  METAL: 9,
+  TERRAZZO: 10,
+  CLOTH: 11,
+  BOOKS: 12,
+  LIGHT: 13,
+  WATER: 14,
+  SIGN: 15,
+};
 export const LAYERS = 13;
 // Metres one texture covers, how shiny it is, how blurred what it mirrors is.
-export const SURFACE = [[3, 0.06, 0.5], [2, 0, 1], [2.4, 0, 1], [2.4, 0.5, 0.10], [4, 0.05, 0.6], [1.2, 0.04, 0.5], [2, 0.42, 0.16], [1.6, 0.25, 0.22], [1.2, 0.6, 0.06], [2, 0.3, 0.25], [2, 0.6, 0.07], [1, 0, 1], [1.6, 0.05, 0.5], [1, 0, 1], [1, 1, 0.03], [1, 0.1, 0.4]];
+export const SURFACE = [
+  [3, 0.06, 0.5],
+  [2, 0, 1],
+  [2.4, 0, 1],
+  [2.4, 0.5, 0.1],
+  [4, 0.05, 0.6],
+  [1.2, 0.04, 0.5],
+  [2, 0.42, 0.16],
+  [1.6, 0.25, 0.22],
+  [1.2, 0.6, 0.06],
+  [2, 0.3, 0.25],
+  [2, 0.6, 0.07],
+  [1, 0, 1],
+  [1.6, 0.05, 0.5],
+  [1, 0, 1],
+  [1, 1, 0.03],
+  [1, 0.1, 0.4],
+];
 // Average colour of each texture before it is tinted, for light that bounces.
-export const ALBEDO = [0.85, 0.7, 0.8, 0.75, 0.7, 0.8, 0.65, 0.7, 0.8, 0.8, 0.75, 0.75, 0.25, 0, 0.1, 0.5].map(v => [v, v, v]);
+export const ALBEDO = [
+  0.85, 0.7, 0.8, 0.75, 0.7, 0.8, 0.65, 0.7, 0.8, 0.8, 0.75, 0.75, 0.25, 0, 0.1, 0.5,
+].map(v => [v, v, v]);
 
 export const paintV = `out vec2 p; void main() { p = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 // rgb: the colour before tinting. a: height, for bumps and wear.

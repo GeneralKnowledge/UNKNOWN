@@ -21,9 +21,24 @@ export const KINDS = {
 };
 // What a ward is mostly made of. The numbers are weights.
 export const WARDS = {
-  offices: { name: 'Offices', mix: { corridor: 5, junction: 2, office: 6, waiting: 2, archive: 2, washroom: 1, stairs: 1, hall: 1 } },
-  lodgings: { name: 'Lodgings', mix: { corridor: 6, junction: 1, corner: 1, sitting: 5, bedroom: 4, washroom: 1, stairs: 1, well: 1 } },
-  works: { name: 'Works', mix: { corridor: 3, junction: 2, plant: 6, store: 5, stairs: 1, well: 2, office: 1 } },
-  halls: { name: 'Halls', mix: { corridor: 3, junction: 2, hall: 4, waiting: 3, archive: 4, well: 1, corner: 1 } },
-  bathhouse: { name: 'Bathhouse', mix: { corridor: 4, baths: 6, washroom: 3, junction: 2, corner: 1, stairs: 1, waiting: 1 } },
+  offices: {
+    name: 'Offices',
+    mix: { corridor: 5, junction: 2, office: 6, waiting: 2, archive: 2, washroom: 1, stairs: 1, hall: 1 },
+  },
+  lodgings: {
+    name: 'Lodgings',
+    mix: { corridor: 6, junction: 1, corner: 1, sitting: 5, bedroom: 4, washroom: 1, stairs: 1, well: 1 },
+  },
+  works: {
+    name: 'Works',
+    mix: { corridor: 3, junction: 2, plant: 6, store: 5, stairs: 1, well: 2, office: 1 },
+  },
+  halls: {
+    name: 'Halls',
+    mix: { corridor: 3, junction: 2, hall: 4, waiting: 3, archive: 4, well: 1, corner: 1 },
+  },
+  bathhouse: {
+    name: 'Bathhouse',
+    mix: { corridor: 4, baths: 6, washroom: 3, junction: 2, corner: 1, stairs: 1, waiting: 1 },
+  },
 };
