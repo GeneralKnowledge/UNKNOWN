@@ -27,6 +27,12 @@ Now: ids are unique within one simulation and never used twice, also not for the
 Decided: in the new world an id is unique in the whole world and belongs to one record of a person: `{ id, name, born, dead, folk, home, kin }`. What a
 simulation knows besides (a job, a place in a company) is kept by that simulation under the same id. Nobody is made twice because two systems both need them.
 
+**A past on the first day** (Reuben, 28 December 2026). Everybody who is somebody has come from somewhere, has a reason to be where they are, and has relatives, in
+the cities as in the villages: one is a guard, another a baker, and favours, quarrels and missions grow out of that. So `home` is joined by `from` (where they
+came from, and the event that brought them) and `kin` crosses settlements and trades. The past is written as ordinary events with days before the first
+one, by the same rules as everything later; it is not a text made up for a page. A villager has a family and a past today, somebody in a city only a name and a
+timetable. To be built on the finite world, not before.
+
 ## Events
 
 Now: two books. `World.s.log` for one square, with causes; `Ledger.deeds` for the whole map.
