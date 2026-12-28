@@ -4,6 +4,7 @@ class_name Tissue
 static var _noise: ImageTexture
 static var _bump: ImageTexture
 static var _rock_bump: ImageTexture
+static var _lean := {}
 
 
 static func _prepare() -> void:
@@ -41,10 +42,22 @@ static func _texture(img: Image) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## The same surface, or a leaner one for a machine that has to carry it in a pocket.
+static func shader(name: String) -> Shader:
+	var s: Shader = load("res://shaders/%s.gdshader" % name)
+	Quality.current()
+	if Quality.level != Quality.LOW or not s.code.contains("LEAN"):
+		return s
+	if not _lean.has(name):
+		_lean[name] = Shader.new()
+		_lean[name].code = s.code.replace("shader_type spatial;", "shader_type spatial;\n#define LEAN").replace('#include "', '#include "res://shaders/')
+	return _lean[name]
+
+
 static func material(shader_name: String) -> ShaderMaterial:
 	_prepare()
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/%s.gdshader" % shader_name)
+	m.shader = shader(shader_name)
 	m.set_shader_parameter("rock_noise", _noise)
 	m.set_shader_parameter("rock_bump", _rock_bump)
 	m.set_shader_parameter("skin_noise", _noise)

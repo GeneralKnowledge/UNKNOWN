@@ -27,9 +27,26 @@ void vertex() {
 	wp += off;
 }
 
+#ifdef LEAN
+// One side of three, and which one is a throw of the dice near the corners. The
+// sharpness is worked out from the place, since what is next to it may have
+// landed on another side.
+vec2 side_of(vec3 p, vec3 w) {
+	return w.x > 0.5 ? p.zy : (w.y > 0.5 ? p.xz : p.xy);
+}
+
+float soft(vec3 p, float size) {
+	return log2(max(length(fwidth(p)) * size * 0.6, 0.0001));
+}
+
+float tri(vec3 p, vec3 w) {
+	return textureLod(rock_noise, side_of(p, w), soft(p, 256.0)).r;
+}
+#else
 float tri(vec3 p, vec3 w) {
 	return texture(rock_noise, p.zy).r * w.x + texture(rock_noise, p.xz).r * w.y + texture(rock_noise, p.xy).r * w.z;
 }
+#endif
 
 float spill(vec4 s) {
 	return smoothstep(1.0, 0.45, distance(wp, s.xyz) / max(s.w, 0.01));
@@ -59,6 +76,10 @@ void fragment() {
 	vec3 n = normalize(wn);
 	vec3 w = pow(abs(n), vec3(4.0));
 	w /= w.x + w.y + w.z;
+#ifdef LEAN
+	float dice = grain(FRAGCOORD.xy) * 0.6 + 0.2;
+	w = w.x > dice ? vec3(1.0, 0.0, 0.0) : (w.x + w.y > dice ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+#endif
 	vec3 q = wp * 0.16;
 	float a = tri(q * 0.55, w);
 	float b = tri(q * 2.7, w);
@@ -67,6 +88,12 @@ void fragment() {
 	float pool = smoothstep(0.90, 0.975, n.y) * smoothstep(0.62 - damp * 0.14, 0.68 - damp * 0.14, texture(rock_noise, wp.xz * 0.045 + 0.13).r + b * 0.05);
 	pool *= 1.0 - dressing;
 
+#ifdef LEAN
+	vec3 bx = textureLod(rock_bump, side_of(q, w), soft(q, 512.0)).xyz * 2.0 - 1.0;
+	bx.xy += (textureLod(rock_bump, side_of(q, w) * 4.3, soft(q * 4.3, 512.0)).xy * 2.0 - 1.0) * 0.6;
+	vec3 by = bx;
+	vec3 bz = bx;
+#else
 	vec3 bx = texture(rock_bump, q.zy).xyz * 2.0 - 1.0;
 	vec3 by = texture(rock_bump, q.xz).xyz * 2.0 - 1.0;
 	vec3 bz = texture(rock_bump, q.xy).xyz * 2.0 - 1.0;
@@ -76,6 +103,7 @@ void fragment() {
 	bx.xy += dx.xy * 0.6;
 	by.xy += dy.xy * 0.6;
 	bz.xy += dz.xy * 0.6;
+#endif
 	vec3 rough_n = normalize(n + (vec3(0.0, bx.y, bx.x) * w.x + vec3(by.x, 0.0, by.y) * w.y + vec3(bz.x, bz.y, 0.0) * w.z) * 1.5);
 	vec2 rip = (texture(rock_bump, wp.xz * 0.35 + TIME * 0.012).xy + texture(rock_bump, wp.zx * 0.27 - TIME * 0.010).xy - 1.0) * 0.05;
 	n = normalize(mix(rough_n, normalize(vec3(rip.x, 1.0, rip.y)), pool));
@@ -136,7 +164,10 @@ void fragment() {
 		float thick = smoothstep(0.030, 0.012, vessel);
 		// Fine detail only where it can be made out.
 		float close = smoothstep(34.0, 8.0, distance(wp, CAMERA_POSITION_WORLD));
-		float thin = smoothstep(0.012, 0.002, abs(tri(q * 3.1 + 0.4, w) - 0.5)) * close;
+		float thin = 0.0;
+#ifndef LEAN
+		thin = smoothstep(0.012, 0.002, abs(tri(q * 3.1 + 0.4, w) - 0.5)) * close;
+#endif
 		meat = mix(meat, vec3(0.060, 0.012, 0.030), max(thick, thin * 0.7));
 		ALBEDO = mix(ALBEDO, meat * (1.0 - pool * 0.8), flesh);
 		ROUGHNESS = mix(ROUGHNESS, mix(0.20 + 0.32 * b + 0.35 * across, 0.05, pool), flesh);
@@ -163,7 +194,10 @@ void fragment() {
 		float down = smoothstep(0.25, 0.7, flat_n.y);
 		float lies = smoothstep(0.54, 0.60, a * 0.75 + b * 0.25 + worst * 0.12) * down;
 		// Drops, on their way.
-		float drop = smoothstep(0.60, 0.68, texture(rock_noise, vec2(across_wall * 2.9, wp.y * 0.16 + TIME * 0.030)).r) * ran;
+		float drop = 0.0;
+#ifndef LEAN
+		drop = smoothstep(0.60, 0.68, texture(rock_noise, vec2(across_wall * 2.9, wp.y * 0.16 + TIME * 0.030)).r) * ran;
+#endif
 		float blood = shed * max(max(ran, lies), max(pool, mark.y * 0.9));
 		vec3 red = mix(vec3(0.19, 0.005, 0.004), vec3(0.42, 0.014, 0.008), drop * 0.7 + 0.3 * smoothstep(0.4, 0.7, threads));
 		ALBEDO = mix(ALBEDO, red, blood * 0.94);
@@ -177,7 +211,11 @@ void fragment() {
 		// Still water gives back the lit air above it.
 		vec3 eye = CAMERA_POSITION_WORLD;
 		vec3 dir = reflect(normalize(wp - eye), n);
+#ifdef LEAN
+		EMISSION += light_in(wp + dir * 3.0) * air_colour(air.a) * pool * 0.45;
+#else
 		EMISSION += haze(wp, dir, 16.0, 0.5, TIME).rgb * pool * 1.2;
+#endif
 	}
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, SCREEN_UV);
