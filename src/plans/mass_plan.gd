@@ -62,6 +62,11 @@ var _pose := Basis.IDENTITY  ## best rigid fit of the flesh to its rest shape
 var _crowd: Crowd
 
 
+func jolt(at: Vector3, push: Vector3) -> void:
+	for i in p.size():
+		v[i] += push * clampf(1.3 - p[i].distance_to(at) * 0.5, 0.15, 1.0)
+
+
 func centre() -> Vector3:
 	return com
 

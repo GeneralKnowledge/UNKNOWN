@@ -223,6 +223,11 @@ func _grow(_at: Vector3) -> void:
 	pass
 
 
+## Something has run into it, there.
+func jolt(_at: Vector3, _push: Vector3) -> void:
+	pass
+
+
 ## Be somewhere else, standing. For when nobody could have seen it get there.
 func place(_at: Vector3) -> void:
 	pass
