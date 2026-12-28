@@ -7,12 +7,14 @@ const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853), SWING = 0.55;
 export class Figure {
   // frag: FRAG from glsl.js. cloth: the cloak's colour.
   constructor(stage, { frag, cloth }) {
-    this.stage = stage; this.one = new Traveller(stage, { cloth }); this.at = { x: 0, y: 0, z: 0, yaw: 0, sword: 0 }; this.body = { vx: 0, vz: 0, due: 0, side: 1, strideNow: 0.8, slide: 0, ground: true }; this.room = null; this.on = stage.put(this.one.mesh, this.at); (stage.figures ??= []).push(this.one.mesh);
+    this.stage = stage; this.cloth = cloth; this.one = new Traveller(stage, { cloth }); this.at = { x: 0, y: 0, z: 0, yaw: 0, sword: 0 }; this.body = { vx: 0, vz: 0, due: 0, side: 1, strideNow: 0.8, slide: 0, ground: true }; this.room = null; this.on = stage.put(this.one.mesh, this.at); (stage.figures ??= []).push(this.one.mesh);
     const nobody = { list: [], lying: [], hunted: 0, fray: new Map(), struck: () => null }; this.arm = new Fight(stage, nobody, this.at, this.one, { frag, sound: {} }); this.arm.red.remove(); this.hide(); // only what it does with the thing in the hand is wanted
   }
   get seen() { return this.one.mesh.visible; }
   hide() { this.one.mesh.visible = this.arm.mesh.visible = false; this.arm.flame.out(); this.fresh = true; }
   strike() { this.arm.t = 0; }
+  // Another colour for the cloak, { r, g, b }, or null for the first one.
+  wear(c) { this.one.outside.uniforms.uCloth.value.set(...c ? [c.r, c.g, c.b] : this.cloth); }
   // Into the room that is open now, away from the world, or back out of it.
   into(room) { const { stage, one } = this; if (room === this.room) return; this.room = room; one.mesh.material = room ? one.within : one.outside; (room ? stage.scene : stage.solid).add(one.mesh); if (room) stage.deep.objects.push(one.mesh); this.fresh = true; }
   // q: { x, y, z, yaw, gaze, sit, air, sword }. under(x, z, y): the height of what a foot would stand on. wind: [x, z].
