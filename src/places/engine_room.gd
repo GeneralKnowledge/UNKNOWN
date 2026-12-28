@@ -176,10 +176,15 @@ func setup(p_stage: Descent) -> void:
 		stage.sight.watch(n, box)
 	var lamp := w.strip(Vector3(BANK.x + 5.0, 5.4, BANK.z - 2.6), PI / 2, Color(1.0, 0.78, 0.50), 9.0, 19.0)
 	lamp.nerve = 0.2
+	if Quality.lite():
+		lamp.power = 0.35
+		lamp.omni_range = 9.0
 	var over := w.strip(Vector3(WHEEL.x + 2.0, 6.8, WHEEL.z - 2.0), 0.3, Color(1.0, 0.80, 0.55), 9.0, 17.0)
 	over.nerve = 0.2
+	if Quality.lite():
+		over.omni_range = 7.0     # a phone pays for every light that reaches a thing
 	# Down where the work is, where anybody can see what they are doing.
-	for q: Array in [[Vector3(WHEEL.x + 4.6, _floor + 3.6, WHEEL.z - 3.4), 9.0, 15.0], [Vector3(BANK.x + 1.6, 3.4, BANK.z - 4.2), 9.0, 14.0], [Vector3(BANK.x + 8.2, 3.4, BANK.z - 4.2), 9.0, 14.0]]:
+	for q: Array in [[Vector3(WHEEL.x + 4.6, _floor + 3.6, WHEEL.z - 3.4), 9.0, 13.0], [Vector3(BANK.x + 1.6, 3.4, BANK.z - 4.2), 9.0, 11.0], [Vector3(BANK.x + 8.2, 3.4, BANK.z - 4.2), 9.0, 11.0]]:
 		var l := Lamp.make(Lamp.Kind.STEADY, Color(1.0, 0.74, 0.44), q[1], q[2])
 		l.position = q[0]
 		l.nerve = 0.2

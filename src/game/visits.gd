@@ -86,7 +86,7 @@ func _list() -> void:
 	_stop("ritual", "Assembly", "rites", h._landing("rites")[0], [Vector3(-30.6, 1, 94.4), Vector3(-34.4, 1, 92.9), f.rites._place], 40.0, true)
 	_stop("up", "The hoist", "well", h._landing("well")[0], [Vector3(-4, 1, 66), _look_up], 75.0, true)
 	_stop("fire", "The boiler", "pyre", h._landing("pyre")[0], _line(h.lines[2]), 120.0, true)
-	_stop("haul", "The Long One going by", "cathedral", l.at("cathedral") + Vector3(-6, 1, 5), [], 14.0, true)
+	_stop("haul", "The Long One going by", "cathedral", l.at("cathedral") + Vector3(-1, 1, -8), [], 30.0, true)
 	stops[-1].before = func() -> void: stage.director.send(Director.Part.LONG, ["cathedral", "gut", "maw"])
 	# And the rest of them.
 	_stop("rejects", "Rejects", "nest", h._landing("nest")[0], [l.at("nest")], 14.0, true)
@@ -133,7 +133,7 @@ func _line(p: Procession) -> Array:
 
 ## How long the whole test takes, in minutes, more or less.
 func minutes() -> int:
-	return 10
+	return 12
 
 
 # --- Going there ----------------------------------------------------------------------------

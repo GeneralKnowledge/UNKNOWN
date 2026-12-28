@@ -22,7 +22,9 @@ Rules everything here follows:
 - The player hears a creature before seeing it. Its sounds come from what its
   body is really doing, never from a loop of monster noise.
 - What the cave makes is built from human anatomy at human size, in the wrong
-  number. What it fights has nothing human in it.
+  number. There are no other monsters.
+- The Hollow is a factory. Every room has a job, a quota and a count, the counts
+  agree, and nothing in it says outright what is being made.
 - In The Hollow nothing hunts you and nothing jumps out.
 - A limb moves for a reason, is timed to arrive when it is needed, and is
   otherwise still.
@@ -118,15 +120,16 @@ what it can, which may not be what the mind asked for.
 | `src/game/descent.gd` | The game: what was left behind, being caught, the end |
 | `src/game/director.gd` | Decides what is near you, never what it does there. The creatures are on their way to the singing too; noise and light turn a passer-by into something else |
 | `src/game/hollow.gd` | Which way it goes: where the lines, the river, the hand and the hole lead, and what comes round again |
-| `src/game/first_room.gd` | The room it starts in: a left door, a right door, a hole, and 25 ways for it not to be the same room |
+| `src/game/first_room.gd` | The office it starts in: a form that suggests a door, Fluids on the left, Parts on the right, a hole, and 25 ways for it not to be the same office |
 | `src/world/procession.gd`, `womb.gd` | The queue and the lines like it, and what in the wall they crawl out of. Nothing arrives out of bare rock |
 | `src/game/visits.gd` | For testing: a list that goes straight to any place, and a test that walks the main ones by itself and sends the frame rates and pictures to the page's `runs` collection. Shown on the private page and at `index.html?test=1`; `-- visits=all` runs it on a desktop, `visits=queue,doors` only some |
 | `src/game/endings.gd` | The twenty-five endings, and which have been found |
-| `src/game/further.gd`, `src/places/` | The second way round, beyond the station: the cages, the heap, the crush, the bones, the ring, the well, the way that gets smaller, the copy |
+| `src/game/further.gd` | Keeps all the places below, and writes the remark on the wall |
+| `src/places/works.gd` | What the factory is fitted with: notices, tally boards, pipes, gauges, lamps. Everything else in `src/places/` is one station: bleeding hall, engine, pens, hoist, sorting, press, bones, assembly, inspection, dispatch, rejects |
+| `src/places/fittings.gd` | Signs, and the numbers that agree everywhere |
+| `src/places/freight.gd`, `ride.gd`, `hatches.gd` | The load on the Long One, being the Long One, and what mends the pipes |
 | `src/render/body_forge.gd`, `src/world/gore.gd` | People who hold still, and what came out of them |
 | `src/game/arena.gd` | The crowd, the giant, the audience. Its flashes of faces come at most about twice a second, never fill the screen with red, and can be switched off on the title |
-| `src/life/feud.gd` | The beasts, and their war with what the cave makes |
-| `src/render/beast_forge.gd`, `src/plans/beast_plan.gd` | A beast from a seed: bones, hide, horns, and how it stands and springs |
 | `src/world/river.gd`, `serpent.gd` | The river, and what swims in it |
 | `src/world/sides.gd` | Red and blue marks at the turnings |
 | `src/audio/chant.gd` | The singing, in five layers mixed by how far there is left to walk, then the climb |
@@ -251,10 +254,14 @@ within their joint limits, a mass cannot propel itself in mid-air, a stiff
 spine fails a corner that a supple one passes, and so on.
 
 `tools/walk.tscn` plays the whole game by following the singing and prints what
-it met, with any ending (`end=kneel`, `leave`, `queue`, `red` and so on).
-`tests/hollow.tscn` checks the first room, the lines, the feud and the arena.
-`tools/fight.tscn` watches one fight. `tools/scout.tscn`
-takes stills of any place in it.
+it met, with any ending (`end=kneel`, `leave`, `queue`, `measured` and so on).
+`tests/hollow.tscn` checks the office, the lines and the arena.
+`tools/scout.tscn` takes stills of any place in it.
+
+Straight halls are boxes in `CaveLayout.built`, and `CaveLayout.lined` says which
+are tiled and which are concrete. That goes into the colour of the baked mesh,
+and `rock.gdshader` has a cheap branch for it. Change either and bake again:
+`godot --headless --path . -s tools/bake.gd -- hollow`.
 
 `tools/trial.gd` prints one creature's progress for tuning, and
 `tools/shots.tscn` renders stills and film frames of a staged scene. Both

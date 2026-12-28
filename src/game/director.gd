@@ -108,8 +108,12 @@ func tick(dt: float) -> void:
 		if not c.mind.frozen_goal or _curious.erase(part):
 			# Lost interest. Back to the pilgrimage.
 			send(part, (["maw", "gut", "cathedral", "nest", "maw"] if stage.deep else ["maw", "gut", "cathedral", "gut", "maw"]) if part != Part.CRAWLER else [["cathedral", "station" if stage.deep else "shaft", "nest" if stage.deep else "gut", "gut"].pick_random()])
-		elif c.centre().distance_to(c.mind.goal) < 5.0 or part == Part.LONG and (c as SpinePlan).p[0].distance_to(c.mind.goal) < 5.0:
-			_next(part)
+		elif c.centre().distance_to(c.mind.goal) < 5.0 or part == Part.LONG and (c as SpinePlan).p[(c as SpinePlan).lead()].distance_to(c.mind.goal) < 5.0:
+			# Whichever end is in front. And then back for the next load.
+			if _route[part].is_empty() and part == Part.LONG and not stage.deep:
+				send(part, ["cathedral", "gut", "maw", "gut"])
+			else:
+				_next(part)
 		if _think <= 0.0 and _provoked(part, c, d, eye):
 			if stage.deep:
 				_angry[part] = 16.0

@@ -14,8 +14,8 @@ extends Camp
 const SIDE := 4.82            ## metres from the middle to the walls
 const BACK := 5.32
 const FRONT := -5.30
-const STAND := Vector3(0.0, 0, 3.4)        ## where you stand, from the middle of the room
-const LOOK := -0.02
+const STAND := Vector3(0.0, 0, 4.55)       ## where you stand, from the middle of the room
+const LOOK := -0.09
 const DOOR := 3.1                          ## each side of the middle
 const COT := Vector3(-4.2, 0, -0.5)
 const COT2 := Vector3(4.2, 0, -0.5)
@@ -437,7 +437,8 @@ func _hang(p: Props, where: Vector3) -> void:
 	var glass := p.paint(Color(0.5, 0.5, 0.5), 0.0, CLEAN).duplicate()
 	p.box(n, Vector3(0.58, 0.03, 1.78), glass, Vector3(0, -0.02, 0))
 	lamp.bulb = glass
-	lamp.position = Vector3(0, -0.55, 0)
+	lamp.position = Vector3(0, -1.15, 0)
+	lamp.light_specular = 0.12
 	n.add_child(lamp)
 	lamp.wire(stage.acoustics)
 

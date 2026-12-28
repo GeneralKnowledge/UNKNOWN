@@ -70,7 +70,7 @@ You have no weapon and no health bar. You have your ears, your light, and the ch
 
 ## Coming next
 
-The next version of The Hollow has **twenty-five endings**. Each one puts you back at the camp where you started, and sometimes it is not quite the same camp. There are two cults, and things in the cave that were never human. It is being tested now, and the browser version will change over when it is ready.
+The next version of The Hollow has **twenty-five endings**. Each one puts you back in the office where you started, and sometimes it is not quite the same office. There is a form to look at, a door it suggests, and behind both doors a factory that has run perfectly for longer than anybody can remember. It is being tested now, and the browser version will change over when it is ready.
 
 ## Before you play
 
