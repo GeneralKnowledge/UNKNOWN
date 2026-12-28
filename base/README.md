@@ -38,6 +38,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `hear.js` | Sound that comes through doorways |
 | `helper.js` | Heavy sums beside the game, also where a page refuses helpers |
 | `traveller.js`, `follow.js`, `gait.js` | A figure seen from behind, the camera that follows, and how fast each view walks and runs |
+| `figure.js` | Somebody else who is playing, as a figure like the traveller's own; `hinterland/js/friends.js` shows how |
 | `toys.js` | Small bright things built from simple shapes and painted by corner: a car, a bird, a coin, a tree |
 | `flat.js` | The 2D stage: a camera, sky, far ridges, glow and tint on a plain canvas |
 | `forms.js` | Bodies melted together from simple shapes |
