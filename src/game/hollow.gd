@@ -17,6 +17,7 @@ var river := River.new()
 var heart := Heart.new()
 var pyre := Pyre.new()
 var grasp := Grasp.new()
+var arena := Arena.new()
 var round_number := 0         ## how many times it has begun
 var wrong := 0                ## 0: this is the camp. Otherwise how wrong it is, 1..LOOPS
 var moving := false           ## between one place and another
@@ -39,7 +40,7 @@ func setup(p_stage: Descent, p_rite: Litany) -> void:
 	rng.randomize()
 	_torch = stage.observer.torch.light_energy
 	_spill = stage.observer.spill.light_energy
-	for n: Node3D in [river, heart, pyre, grasp]:
+	for n: Node3D in [river, heart, pyre, grasp, arena]:
 		add_child(n)
 		n.setup(stage)
 	var l := stage.cave.layout
@@ -65,7 +66,7 @@ func in_line() -> Procession:
 
 ## Nothing else is to happen to you just now.
 func busy() -> bool:
-	return moving or grasp.holds() or river.taken or in_line() != null or heart.awake
+	return moving or grasp.holds() or river.taken or in_line() != null or heart.awake or arena.on
 
 
 func blocks(p: Vector3) -> bool:
@@ -84,11 +85,12 @@ func tick(dt: float) -> void:
 				best = d
 				lead = p
 	for p in lines:
-		p.tick(dt, p == lead)
+		p.tick(dt, p == lead and not arena.on)
+	arena.tick(dt)
 	river.tick(dt)
 	heart.tick(dt)
 	pyre.tick(dt)
-	grasp.tick(dt, stage.playing and not moving and not stage.finale and in_line() == null and not heart.awake and not river.taken and wrong == 0 and eye.distance_to(stage.cave.layout.at("camp")) > 7.0)
+	grasp.tick(dt, stage.playing and not moving and not stage.finale and in_line() == null and not heart.awake and not arena.on and not river.taken and wrong == 0 and eye.distance_to(stage.cave.layout.at("camp")) > 7.0)
 	dark = maxf(river.dark, grasp.dark)
 	for p in lines:
 		dark = maxf(dark, smoothstep(0.35, 1.0, p.dark))
@@ -270,6 +272,7 @@ func begin_again(odd: bool) -> void:
 		p.forget()
 	river.forget()
 	heart.forget()
+	arena.forget()
 	grasp.forget()
 	rite.relent()
 	stage.chant.relent()

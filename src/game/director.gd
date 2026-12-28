@@ -13,6 +13,7 @@ var cast := {}                ## Part -> Creature
 var dread := 0.0
 var _route := {}              ## Part -> rooms still to visit, or points
 var _angry := {}              ## Part -> seconds it goes on hunting
+var seated := false            ## they are all somewhere, looking at something
 var _curious := {}             ## Part -> it has come to see who you are
 var _cues := {}
 var feud: Feud                ## between these and the others; only in the short game
@@ -103,6 +104,8 @@ func tick(dt: float) -> void:
 		c.visible = d < (48.0 if stage.lite else 75.0) and not stage.finale
 		if not c.visible:
 			continue
+		if seated and part != Part.LONG:
+			continue
 		if part != Part.ATTEMPT and part != Part.CHOIR:
 			near = minf(near, d)
 		_angry[part] -= dt
@@ -157,6 +160,7 @@ func start_over() -> void:
 
 ## It has had its turn. Put everyone back where they are not in the way.
 func calm() -> void:
+	seated = false
 	_curious.clear()
 	for part: int in cast:
 		_angry[part] = 0.0

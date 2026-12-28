@@ -20,6 +20,8 @@ const TURNS := {
 	"company": ["", []],
 	"tent": ["", ["kink"]],
 	"hole": ["", []],
+	"red": ["", ["kink", "cathedral", "gut", "ford"]],
+	"blue": ["", ["kink", "cathedral", "gut", "ford"]],
 	"hand": ["", ["kink", "cathedral"]],
 }
 const WAY := ["kink", "cathedral", "station", "nest", "maw"]
@@ -87,6 +89,7 @@ func _take_a_turn() -> void:
 			hollow.begin_again(true)
 			_path = PackedVector3Array([cave.layout.at("kink")])
 			_path.append(cave.layout.at("camp") + Vector3(-0.6, 0, 1.5))
+		"red", "blue": _path.append_array([Vector3(-21.5, 1, -90), Vector3(-21, 1, -100), Vector3(-21, 1, -110), cave.layout.at("arena"), cave.layout.at("arena") + Vector3(4.0 if _args.end == "red" else -4.0, 0, -1)])
 		"hole":
 			_path = PackedVector3Array([camp.hole(), camp.hole()])
 		"company": _path.append(cave.layout.at("camp"))

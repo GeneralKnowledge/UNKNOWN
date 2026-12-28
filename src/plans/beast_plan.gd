@@ -11,6 +11,7 @@ enum Do { ROAM, SPRING, HOLD, BACK_OFF, WATCH, LIE, DEAD }
 signal landed(on: Vector3)       ## the spring has come down
 
 var forge: BeastForge
+static var heft := 1.0           ## of the next one: some of them are not brought out often
 var act := Do.ROAM
 var act_t := 0.0
 var pos: Vector3                 ## ground under the chest
@@ -83,7 +84,7 @@ func _grow(at: Vector3) -> void:
 	mind.climbs = false
 	forge = BeastForge.of(cfg.rng_seed, int(cfg.body_length) if cfg.body_length < 8.0 else -1)
 	_g = forge.genes
-	_s = _g.size
+	_s = _g.size * heft
 	cfg.limb_thickness = _g.limb * _s * 1.4
 	cfg.body_size = _g.girth * _s * 1.6
 	for q: Array in forge.legs:
@@ -499,7 +500,7 @@ func _draw_body() -> void:
 		var creeps := _g.kind == BeastForge.Kind.CREEPER
 		var aim := Vector3.UP if creeps else (Vector3.UP * 0.2 + fwd)
 		var foot := l.tip + Vector3.UP * j[3].y
-		var hock: Vector3 = _hocks[i]
+		var hock: Vector3 = _hocks.get(i, Vector3.ZERO)
 		_set_bone(first, BeastForge.frame(l.joints[0], l.joints[1], aim))
 		_set_bone(first + 1, BeastForge.frame(l.joints[1], hock, aim))
 		_set_bone(first + 2, BeastForge.frame(hock, foot, aim))
