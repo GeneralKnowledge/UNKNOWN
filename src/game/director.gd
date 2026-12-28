@@ -79,7 +79,7 @@ func enter_room(room: String) -> void:
 				send(Part.CRAWLER, ["cathedral"])
 				send(Part.ATTEMPT, ["cathedral"])
 				if feud:
-					feud.meet(Part.CRAWLER, stage.cave.layout.at("cathedral") + Vector3(-9, 0, -7))
+					feud.meet(Part.CRAWLER, stage.cave.layout.at("cathedral") + Vector3(-12, 0, -4))
 		"station":
 			if _once(room):
 				send(Part.CRAWLER, ["station"])
