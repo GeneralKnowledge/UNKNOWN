@@ -35,10 +35,12 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   wake(hp = 0.45) { this.st.out = false; this.st.hp = hp; this.sore = 0; this.people.fray.clear(); }
   // reach: with a sword one hits from further off, and harder.
   update(dt) {
-    const { st, one, mesh } = this; this.t += dt; this.sore = Math.max(0, this.sore - dt * 0.7); if (!st.out) st.hp = Math.min(1, st.hp + dt * (this.people.hunted ? 0.004 : 0.022)); one.swing = this.t < TIME ? this.t / TIME : 0; one.armed = !!st.sword; const red = Math.min(0.95, this.sore * 0.5 + Math.max(0, 0.75 - st.hp) * 0.9); if (Math.abs(red - (this.was ?? 0)) > 0.02) this.red.style.opacity = this.was = red;
+    const { st, one } = this; this.t += dt; one.swing = this.t < TIME ? this.t / TIME : 0; one.armed = !!st.sword; this.feel(dt, this.people.hunted);
     if (!this.hit && this.t > TIME * 0.5) { this.hit = true; const r = this.people.struck(st, st.first ? st.yaw : one.yaw, HANDS[st.sword].reach, HANDS[st.sword].hit + HANDS[st.sword].more * Math.random()); if (r) { this.#ring(st.x, st.z, r.who.wear || r.who.world.kin(r.who.p) === 'machine' ? 1 : 0.35); if (r.dead) this.onKill?.(r); } }
 this.carry(dt);
   }
+  // Getting over it, sooner when nobody is after you.
+  feel(dt, hunted) { const { st } = this; this.sore = Math.max(0, this.sore - dt * 0.7); if (!st.out) st.hp = Math.min(1, st.hp + dt * (hunted ? 0.004 : 0.022)); const red = Math.min(0.95, this.sore * 0.5 + Math.max(0, 0.75 - st.hp) * 0.9); if (Math.abs(red - (this.was ?? 0)) > 0.02) this.red.style.opacity = this.was = red; }
   // Puts what is carried into the hand. By itself for places where nobody fights, such as a room.
   carry(dt) {
     const { st, one, mesh, flame, at, v } = this, arm = one.J?.arms?.[1], seen = !!(st.sword && arm && one.mesh.visible); mesh.visible = seen; if (st.sword && this.arms[st.sword] !== mesh.geometry) { mesh.geometry = this.arms[st.sword]; mesh.scale.setScalar(st.sword === 2 ? 1.18 : 1); }
