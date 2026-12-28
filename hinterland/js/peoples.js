@@ -29,11 +29,11 @@ import { Steads, stead } from 'weald/js/steads.js';
 import { Things as Litter } from 'weald/js/things.js';
 import { where } from 'base/where.js';
 import { sample, water, linkWays } from './map.js';
-import { LAKE } from './lands.js';
+import { LAKE, cityAt } from './lands.js';
 
 export const HISTORY = 130, DAY = 2100; // how long people have been going, in days, when one first comes to them; seconds in a day
 // Small things lie only well inside their own land, and never on the roads that join one to another.
-const only = (things, game) => { const { choose } = things; things.choose = (i, j, x, z) => where.fits(game, x, z, 0) && !linkWays(x, z, 18).length ? choose(i, j, x, z) : null; return things; };
+const only = (things, game) => { const { choose } = things; things.choose = (i, j, x, z) => where.fits(game, x, z, 0) && !cityAt(x, z, 35) && !linkWays(x, z, 18).length ? choose(i, j, x, z) : null; return things; };
 const call = g => (kind, x, y, z, f) => { const { eye } = g.stage, dx = x - eye.x, dz = z - eye.z, d = Math.hypot(dx, y - eye.y, dz); g.sound.bird(kind, f.size, (f.seed ??= Math.random()), 1 / (1 + (d / 28) ** 1.6), Math.sin(Math.atan2(dx, -dz) + eye.yaw) * 0.7); };
 
 // ------------------------------------------------------------------ the desert that is lived in
@@ -41,7 +41,7 @@ export class Sands {
   constructor(g) {
     this.g = g; const stage = this.stage = g.stage.part(), { eye, U } = stage; this.name = 'ashlar'; this.homes = new Towns(stage); this.homes.U.uFire.value = U.uFire.value; // the same fire lights the ground
     this.things = only(new Relics(stage, this.homes.mat, g.st.taken.ashlar), 'ashlar'); this.people = new People(stage, this.homes, { up: (x, z) => stage.clip.h(x, z) }, { day: DAY, max: 80 }); this.ruined = new Map(); this.looking = 0; this.old = new THREE.Color();
-    const extra = sand.extra; this.realms = new Realms(this.homes, { size: REALM, near: realmsNear, date: g.date, seed: () => g.st.seed, history: HISTORY, keep: 5, saved: 2, home: (p, world, r) => town(p, world, r.folks[p.folk]?.sort ?? 'human'), onOpen: e => extra.push(...e.homes), onPut(e) { for (let i = extra.length; i--;) if (extra[i].world === e.world) extra.splice(i, 1); } });
+    const extra = sand.extra; this.realms = new Realms(this.homes, { size: REALM, near: realmsNear, date: g.date, seed: () => g.st.seed, history: HISTORY, keep: 5, saved: 2, ledger: () => g.ledger, name: 'a', home: (p, world, r) => town(p, world, r.folks[p.folk]?.sort ?? 'human'), onOpen: e => extra.push(...e.homes), onPut(e) { for (let i = extra.length; i--;) if (extra[i].world === e.world) extra.splice(i, 1); } });
     this.eye = eye;
   }
   get ready() { const { live } = this.realms; return !realmsNear(this.eye.x, this.eye.z, 1000).length || live.size > 0 && [...live.values()].every(e => e.ready); }
@@ -102,7 +102,7 @@ const FLOCKS = [['dark', 0.5, 12, 24], ['bright', 0.36, 9, 15], ['bright', 0.4, 
 export class Forest {
   constructor(g) {
     this.g = g; const stage = this.stage = g.stage.part(), { grove } = g; this.name = 'weald'; this.eye = stage.eye; this.looking = 0; this.lie = { x: 1e9, z: 1e9 }; this.flown = 0; this.homes = new Steads(stage); this.things = only(new Litter(stage, this.homes.mat, g.st.taken.weald), 'weald'); this.brooks = new Brooks(stage); this.mist = new Puffs(stage, 26);
-    this.people = new People(stage, this.homes, { up: (x, z) => stage.clip.h(x, z), clear: (x, z) => { const b = brook(x, z); return b.d > b.w + 2; } }, { day: DAY, max: 70 }); this.realms = new Realms(this.homes, { size: SHIRE, near: shiresNear, home: stead, date: g.date, seed: () => g.st.seed, history: HISTORY, keep: 5, saved: 2 });
+    this.people = new People(stage, this.homes, { up: (x, z) => stage.clip.h(x, z), clear: (x, z) => { const b = brook(x, z); return b.d > b.w + 2; } }, { day: DAY, max: 70 }); this.realms = new Realms(this.homes, { size: SHIRE, near: shiresNear, home: stead, date: g.date, seed: () => g.st.seed, history: HISTORY, keep: 5, saved: 2, ledger: () => g.ledger, name: 'w' });
     this.beasts = new Beasts(stage, this.homes, { h: (x, z) => sample(x, z), trunks: (x, z, r) => grove.around(x, z, r).map(e => e.d), dark: () => smooth(0.02, -0.12, stage.sky.sun.y), home(i, j) { // where there is grass, and nobody lives
       if (hash(i, j, 951) > 0.6) return null; for (let k = 0; k < 12; k++) { const x = (i + 0.1 + 0.8 * hash(i, j, 960 + k)) * 420, z = (j + 0.1 + 0.8 * hash(j, i, 960 + k)) * 420; if (glade(x, z) > 0.8 && g.forested(x, z) && brook(x, z).d > 25 && shiresNear(x, z, 10).every(o => o.places.every(p => Math.hypot(p.x - x, p.z - z) > 190))) return { x, z }; } return null;
     } });

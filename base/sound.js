@@ -67,6 +67,11 @@ export class Sound {
     const c = this.ctx; if (!c) return; const t = c.currentTime + 0.02, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), n = Math.ceil(len * 11), w = c.createGain(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.5; f.type = 'bandpass'; f.frequency.value = 210; f.Q.value = 0.8; g.gain.setValueAtTime(0, t);
     for (let i = 1; i < n; i++) { const k = i / n; g.gain.linearRampToValueAtTime(v * 1.5 * Math.min(1, k * 8) * (0.45 + 0.55 * Math.random() ** 2), t + k * len); f.frequency.linearRampToValueAtTime(150 + 160 * Math.random(), t + k * len); } g.gain.linearRampToValueAtTime(0, t + len + 0.1); s.connect(f); f.connect(g); g.connect(this.out); w.gain.value = 0.5; g.connect(w); w.connect(this.verb); s.start(t, Math.random() * 3); s.stop(t + len + 0.2);
   }
+  // An open hand, or a bare foot, coming down on something that gives. pan: -1 to 1.
+  slap(v = 1, pan = 0) {
+    const c = this.ctx; if (!c || v < 0.02) return; const t = c.currentTime + 0.005, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = this.noise; s.playbackRate.value = 0.7 + 0.5 * Math.random(); f.type = 'bandpass'; f.Q.value = 0.9; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(190, t + 0.07); p.pan.value = pan;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5 * v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.13); s.connect(f).connect(g).connect(p); p.connect(this.out); p.connect(this.verb); s.start(t, Math.random() * 5); s.stop(t + 0.16);
+  }
   thud(v = 1) { const c = this.ctx; if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(78, t); o.frequency.exponentialRampToValueAtTime(31, t + 0.5); g.gain.setValueAtTime(0.9 * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.1); o.connect(g); g.connect(this.out); g.connect(this.verb); o.start(t); o.stop(t + 1.2); }
   // kind: sand, gravel or stone. loud: 1 is an ordinary step.
   // Iron on iron, or on something softer: loud 0..1.

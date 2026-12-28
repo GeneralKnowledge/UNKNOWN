@@ -2,22 +2,23 @@
 // they stood and catch up with the days when somebody comes back.
 // near(x, z, r): the squares near a place, each { key, i, j, X, Z, set, places }. home(place, world, square): a village as homes.js wants it.
 // keep, saved: how many put away are remembered, and how many of those are written down with a save.
+// ledger(): where what must never be forgotten is written (ledger.js); name: tells one game's squares from another's. Without it a square that is dropped is begun afresh.
 // date(): today. seed(): which of all possible lands this is. history: how many days had gone by when one first comes to a square.
 import { World } from './world.js';
 import { hash } from './random.js';
 
 export class Realms {
-  constructor(homes, { size, near, home, date, seed, history = 130, keep = 7, saved = 5, onOpen = () => {}, onPut = () => {} }) { Object.assign(this, { homes, size, near, home, date, seed, history, keep, saved, onOpen, onPut }); this.live = new Map(); this.kept = new Map(); this.next = 1; }
+  constructor(homes, { size, near, home, date, seed, ledger = null, history = 130, keep = 7, saved = 5, onOpen = () => {}, onPut = () => {}, name = '' }) { Object.assign(this, { homes, size, near, home, date, seed, ledger, history, keep, saved, onOpen, onPut, name }); this.live = new Map(); this.kept = new Map(); this.next = 1; }
   get worlds() { return [...this.live.values()].map(e => e.world); }
   open(r) {
-    let world = null; const old = this.kept.get(r.key); this.kept.delete(r.key); if (old) try { world = new World(r.set, 0, JSON.parse(old)); } catch { /* begun afresh */ } if (world && Object.values(world.s.places).some(q => q.folk && !world.def(q.folk))) world = null; /* kept from when somebody else lived here */ world ??= new World(r.set, Math.floor(hash(r.i, r.j, this.seed()) * 1e6), null, Math.max(0, Math.floor(this.date()) - this.history)); world.tag = this.next++ % 900;
-    const e = { r, world, ready: false, homes: r.places.map(p => this.home(p, world, r)) }; this.live.set(r.key, e); return e;
+    let world = null; const old = this.kept.get(r.key); let fresh = !old; this.kept.delete(r.key); if (old) try { world = new World(r.set, 0, JSON.parse(old)); } catch { fresh = true; } if (world && Object.values(world.s.places).some(q => q.folk && !world.def(q.folk))) { world = null; fresh = true; } /* kept from when somebody else lived here */ world ??= new World(r.set, Math.floor(hash(r.i, r.j, this.seed()) * 1e6), null, Math.max(0, Math.floor(this.date()) - this.history)); world.tag = this.next++ % 900;
+    const e = { r, world, fresh, ready: false, homes: r.places.map(p => this.home(p, world, r)) }; this.live.set(r.key, e); return e;
   }
-  put(e) { this.live.delete(e.r.key); if (e.world.day > this.history) { this.kept.set(e.r.key, e.world.save()); if (this.kept.size > this.keep) this.kept.delete(this.kept.keys().next().value); } for (const h of e.homes) this.homes.drop(h.id); this.homes.list = this.homes.list.filter(h => h.world !== e.world); this.onPut(e); }
+  put(e) { this.live.delete(e.r.key); if (this.ledger && e.ready) { const { lands } = this.ledger().s, k = this.name + e.r.key; delete lands[k]; lands[k] = e.world.digest(); const all = Object.keys(lands); if (all.length > 160) { const old = all.find(q => !Object.keys(lands[q].you).length) ?? all[0]; delete lands[old]; } } if (e.world.day > this.history) { this.kept.set(e.r.key, e.world.save()); if (this.kept.size > this.keep) this.kept.delete(this.kept.keys().next().value); } for (const h of e.homes) this.homes.drop(h.id); this.homes.list = this.homes.list.filter(h => h.world !== e.world); this.onPut(e); }
   // Who is near enough to matter, brought up to today a few days at a time. all: at once.
   tend(st, eye, all) {
     const { size, live } = this, near = this.near(eye.x, eye.z, 1000); for (const e of [...live.values()]) if (Math.hypot(Math.max(0, Math.abs(eye.x - e.r.X - size / 2) - size / 2), Math.max(0, Math.abs(eye.z - e.r.Z - size / 2) - size / 2)) > 1400) this.put(e);
-    for (const r of near) if (!live.has(r.key)) { this.open(r); if (!all) break; } let left = all ? 1e9 : 1; for (const e of live.values()) { if (e.ready) { e.world.toward = [st.x, st.z]; e.world.advance(this.date()); continue; } if (left-- <= 0) continue; e.world.advance(all ? this.date() : Math.min(this.date(), e.world.s.hour / 24 + 3)); if (e.world.s.hour >= Math.floor(this.date() * 24)) { e.ready = true; this.homes.list = this.homes.list.concat(e.homes); this.onOpen(e); } }
+    for (const r of near) if (!live.has(r.key)) { this.open(r); if (!all) break; } let left = all ? 1e9 : 1; for (const e of live.values()) { if (e.ready) { e.world.toward = [st.x, st.z]; e.world.advance(this.date()); continue; } if (left-- <= 0) continue; e.world.advance(all ? this.date() : Math.min(this.date(), e.world.s.hour / 24 + 3)); if (e.world.s.hour >= Math.floor(this.date() * 24)) { e.ready = true; const past = e.fresh && this.ledger?.().land(this.name + e.r.key); if (past) e.world.recall(past); this.homes.list = this.homes.list.concat(e.homes); this.onOpen(e); } }
   }
   advance() { for (const e of this.live.values()) e.world.advance(this.date()); }
   clear() { for (const e of [...this.live.values()]) this.put(e); this.kept.clear(); }
