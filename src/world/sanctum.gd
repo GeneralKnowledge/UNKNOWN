@@ -416,6 +416,18 @@ func _light() -> void:
 		add_child(c)
 
 
+## The doors shut, and nobody has looked round yet.
+func forget() -> void:
+	open = 0.0
+	glory = 0.0
+	awake = 0.0
+	watched = false
+	for i in _where.size():
+		_turned[i] = 0.0
+		var mm := _kneeling if i < _kneeling.instance_count else _standing
+		mm.set_instance_transform(i if i < _kneeling.instance_count else i - _kneeling.instance_count, _where[i])
+
+
 # --- Time --------------------------------------------------------------------------------
 
 func tick(dt: float) -> void:

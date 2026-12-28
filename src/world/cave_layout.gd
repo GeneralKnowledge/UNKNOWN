@@ -406,6 +406,7 @@ func _hollow() -> void:
 	l.tunnel(gut, ford, 3.6)
 	l.tunnel(ford, narrows, 4.6)
 	l.hollows.append([Vector3(-28, -1.5, -62), Vector3(-28.5, -1.5, -105), 3.2, 1.0])
+	l.hollows.append([Vector3(-28.5, -1.2, -105), Vector3(-30, -1.3, -117), 2.0, 1.0])
 	# Where they are all going to stand round and look.
 	var arena := l.room("arena", -20, 0.4, -135, 16.0, 0.75)
 	l.mood(arena, 0.18, 0.35, 0.3, 0.75)

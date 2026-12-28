@@ -167,6 +167,11 @@ func hear(p: Vector3) -> Heard:
 		if d < best:
 			best = d
 			via = r
+	if via < 0:
+		# No way through the rock at all.
+		h.distance = 999.0
+		h.muffle = 1.0
+		return h
 	if (place.room >= 0 and place.room == _ear_place.room) \
 			or (place.room < 0 and _ear_place.room < 0 and place.tunnel == _ear_place.tunnel):
 		# Same space, something in the way: it leaks round.

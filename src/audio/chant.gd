@@ -67,6 +67,13 @@ func climb() -> void:
 		_glory.play()
 
 
+## From the beginning, as if nobody had got there.
+func relent() -> void:
+	climbing = -1.0
+	over = false
+	_glory.stop()
+
+
 ## Every minute or two it rises, holds, and sinks again. Everything stops for it.
 func _turn_tide(dt: float) -> void:
 	if not tides or climbing >= 0.0:

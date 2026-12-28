@@ -29,6 +29,8 @@ var barrier := Callable()       ## more things in the way: point -> bool
 var crouching := false          ## touch: crouch is held for you
 
 var rope: CaveLayout.Pitch      ## what they are hanging from
+var sunk := 0.0                 ## metres nearer the floor than they would like
+var swims := false             ## where deep water carries them instead of closing over
 var depth := 0.0                ## metres of water they are standing in
 
 var _feet := Vector3.ZERO
@@ -265,7 +267,11 @@ func _walk(dt: float, look: Basis) -> void:
 	var before := _feet
 	_feet += _vel * dt
 	_grounded = false
-	var want := CROUCH_HEIGHT if crouch else EYE_HEIGHT
+	var want := maxf((CROUCH_HEIGHT if crouch else EYE_HEIGHT) - sunk, 0.28)
+	if swims and depth > 1.15:
+		# Up to the chin, and no floor.
+		_vel.y = 0.0
+		_feet.y = lerpf(_feet.y, cave.layout.water_at(_feet) - want + 0.24 + 0.05 * sin(_breath * TAU), minf(dt * 4.0, 1.0))
 	_height = lerpf(_height, want, 1.0 - exp(-10.0 * dt))
 	if barrier.is_valid() and barrier.call(_feet + Vector3.UP):
 		_feet = before

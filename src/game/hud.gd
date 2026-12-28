@@ -93,7 +93,7 @@ func _build_title() -> void:
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name.add_theme_color_override("font_color", INK)
 	_title.add_child(_name)
-	_advice.text = "Best in the dark, with headphones."
+	_advice.text = "Best in the dark, with headphones." + ("" if Endings.found().is_empty() else "   " + Endings.tally() + " found")
 	_advice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_advice.add_theme_color_override("font_color", INK.darkened(0.35))
 	_title.add_child(_advice)
@@ -103,7 +103,7 @@ func _build_title() -> void:
 	_title.add_child(_ways)
 	_again = _way("Carry on", "The whole cave, where you stopped", func() -> void: begun.emit("carry on"))
 	_again.visible = false
-	_way("The Hollow", "The short game, about 3 minutes", func() -> void: begun.emit("short"))
+	_way("The Hollow", "A small cave that never goes the same way twice", func() -> void: begun.emit("short"))
 	var cave := _way("The whole cave", "", func() -> void: begun.emit("long"))
 	_deep_words = cave.get_child(0).get_child(1)
 	_way("Creature lab", "Shape, breed and release your own", func() -> void: lab_wanted.emit())

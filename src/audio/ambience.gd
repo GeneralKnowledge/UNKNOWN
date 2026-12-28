@@ -70,6 +70,8 @@ func setup(p_cave: CaveField, p_out: Acoustics) -> void:
 			_hives.append(h)
 			if r.growth >= 1.0 and _heart == Vector3.INF:
 				_heart = r.pos
+	if l.find("heart") >= 0:
+		_heart = l.at("heart")
 	for t in l.tunnels:
 		for e: Vector3 in [t.from.lerp(t.to, 0.25), t.from.lerp(t.to, 0.75)]:
 			_mouths.append([e, t.radius])
@@ -121,8 +123,14 @@ func _beat(dt: float) -> void:
 	if _beat_in <= 0.0:
 		_beat_in = lerpf(3.4, 1.15, dread) * _rng.randf_range(0.97, 1.03)
 		_pulse = 1.0
-		out.play("heart", _heart, 6.0, _rng.randf_range(0.95, 1.02))
+		if out.ear.distance_to(_heart) > 25.0:
+			out.play("heart", _heart_near(), 6.0, _rng.randf_range(0.95, 1.02))
 	RenderingServer.global_shader_parameter_set("pulse", _pulse)
+
+
+## Nothing leads to it, so it is heard through whichever wall is nearest to it.
+func _heart_near() -> Vector3:
+	return _heart if cave.layout.find("heart") < 0 else cave.layout.at("maw")
 
 
 ## Where the tunnels are alive, now and then one can be heard to shift.

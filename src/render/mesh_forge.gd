@@ -438,6 +438,32 @@ static func _make_pilgrim(standing: bool) -> ArrayMesh:
 	return _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv})
 
 
+## A heart, point down, about two units from end to end. It leans, as they do.
+static func heart_sdf(q: Vector3) -> float:
+	var d := _ell(q, Vector3(0.10, -0.10, 0.02), Vector3(0.62, 0.86, 0.56))
+	d = _smin(d, _ell(q, Vector3(0.26, -0.55, 0.10), Vector3(0.34, 0.50, 0.34)), 0.18)
+	d = _smin(d, _ell(q, Vector3(-0.34, 0.14, 0.14), Vector3(0.42, 0.56, 0.44)), 0.10)
+	# The two that fill first sit on top, like ears.
+	d = _smin(d, _ell(q, Vector3(-0.44, 0.58, 0.05), Vector3(0.32, 0.26, 0.36)), 0.07)
+	d = _smin(d, _ell(q, Vector3(0.46, 0.52, -0.08), Vector3(0.30, 0.24, 0.32)), 0.07)
+	d = _smin(d, _cap(q, Vector3(0.02, 0.45, 0.10), Vector3(0.10, 1.02, -0.04), 0.20), 0.08)
+	d = _smin(d, _cap(q, Vector3(-0.14, 0.45, -0.04), Vector3(-0.30, 0.98, -0.10), 0.15), 0.08)
+	return d + 0.018 * sin(q.x * 9.0 + q.y * 14.0) * sin(q.z * 11.0 - q.y * 6.0)
+
+
+static func great_heart() -> ArrayMesh:
+	return Forms.mesh("heart", _make_heart)
+
+
+static func _make_heart() -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	_wrap_rings(heart_sdf, -1.06, 1.16, func(_y: float) -> float: return 0.02, 1.3, 44, 40, v, n, uv, idx, 1.0)
+	return _commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv})
+
+
 static var _eyeball: ArrayMesh
 
 

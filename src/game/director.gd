@@ -127,6 +127,13 @@ func _provoked(part: int, c: Creature, d: float, eye: Vector3) -> bool:
 	return (hears or lit or d < 2.2) and stage.cave.sees(c.eye(), eye)
 
 
+## Nobody has been anywhere yet.
+func start_over() -> void:
+	_cues.clear()
+	dread = 0.0
+	calm()
+
+
 ## It has had its turn. Put everyone back where they are not in the way.
 func calm() -> void:
 	for part: int in cast:
