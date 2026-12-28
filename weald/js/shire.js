@@ -11,13 +11,37 @@ const N = 32, CELL = SIZE / N, pick = (r, l) => l[Math.floor(r() * l.length)], c
 // ------------------------------------------------------------------ hills and brooks
 const roll = (x, z) => (x -= OX, z -= OZ, 58 * noise(x / 2300, z / 2300, 11) + 23 * noise(x / 790, z / 790, 12)), line = (x, z) => (x -= OX, z -= OZ, noise(x / 640, z / 640, 15) + 0.22 * noise(x / 171, z / 171, 16) + 0.035 * noise(x / 37, z / 37, 19));
 // A brook runs wherever `line` crosses nothing. d: how far it is, level: how high it stands there, w: its half width.
+// Meres: here and there a brook has been held up in a hollow and made a lake. At most one to a shire, well inside it, where the ground
+// is gentle, so that no gate, road or neighbour ever has to know. { x, z, y: its level, r, wide, long, c, s }
+const mires = new Map(); let mi = NaN, mj = NaN, last = null;
+export function mereOf(i, j) {
+  const key = i + ',' + j; let m = mires.get(key); if (m !== undefined) return m; if (mires.size > 4000) mires.clear(); m = null; const a = i - I0, b = j - J0, first = !a && !b, was = { ...B }; // whoever asks may be in the middle of using B
+ 
+  if (mine(i, j) && (first || hash(a, b, 320) < 0.72)) {
+    const r = 58 + 62 * hash(a, b, 321); let best = 7; for (let k = 0; k < 70; k++) {
+      const x = (i + 0.24 + 0.52 * hash(a * 71 + k, b, 322)) * SIZE, z = (j + 0.24 + 0.52 * hash(a, b * 71 + k, 323)) * SIZE, o = stream(x, z); if (o === far || o.w < 1) continue; const c = o.x, d = o.z, y = o.level; if (!fits('weald', c, d, r + 260) || where.taken?.(c, d, r + 160)) continue;
+      let v = 0; for (let q = 0; q < 8; q++) v = Math.max(v, Math.abs(roll(c + Math.cos(q * 0.785) * (r + 60), d + Math.sin(q * 0.785) * (r + 60)) - 7 - y)); if (v < best) { best = v; const t = hash(a, b, 324) * 3.14, wide = 0.72 + 0.6 * hash(a, b, 325); m = { id: key, x: c, z: d, y: y - 0.3, r, wide, long: 1 / wide, c: Math.cos(t), s: Math.sin(t), seed: hash(a, b, 326) }; }
+    }
+  }
+  Object.assign(B, was); mires.set(key, m); return m;
+}
+// The mere that has a say at a place, if any, and how far out from its middle that is: at its own r it is the shore.
+export const M = { m: null, e: 1e9 };
+export function mere(x, z) {
+  const i = Math.floor(x / SIZE), j = Math.floor(z / SIZE); if (i !== mi || j !== mj) { last = mereOf(i, j); mi = i; mj = j; } M.m = null; M.e = 1e9; const m = last; if (!m) return M; const dx = x - m.x, dz = z - m.z, q = 1.7 * (m.r + 190); if (dx * dx + dz * dz > q * q) return M;
+  const u = (dx * m.c + dz * m.s) * m.wide, v = (dz * m.c - dx * m.s) * m.long, e = Math.hypot(u, v); M.e = e + smooth(0, m.r * 0.6, e) * (0.30 * m.r * noise(x / (m.r * 0.8), z / (m.r * 0.8), 327) + 5 * noise(x / 21, z / 21, 328)); M.m = m; return M;
+}
+export const meresNear = (x, z, d) => { const l = []; for (let i = Math.floor((x - d) / SIZE); i <= Math.floor((x + d) / SIZE); i++) for (let j = Math.floor((z - d) / SIZE); j <= Math.floor((z + d) / SIZE); j++) { const m = mereOf(i, j); if (m && Math.hypot(m.x - x, m.z - z) < d + m.r * 1.3) l.push(m); } return l; };
 const far = { d: 1e9, level: 0, w: 0, x: 0, z: 0 }, B = { d: 0, level: 0, w: 0, x: 0, z: 0 };
-export function brook(x, z) {
+function stream(x, z) {
   const s = line(x, z); if (s > 0.36 || s < -0.36) return far; const e = 3, gx = (line(x + e, z) - s) / e, gz = (line(x, z + e) - s) / e, q = gx * gx + gz * gz + 2e-7, d = Math.abs(s) / Math.sqrt(q); if (d > 130) return far;
   B.d = d; B.x = x - s * gx / q; B.z = z - s * gz / q; B.level = roll(B.x, B.z) - 7; B.w = 2.3 + 1.3 * noise(B.x / 130, B.z / 130, 17); if (where.inner) { const k = where.inner('weald', B.x, B.z); if (k <= 0) return far; B.w *= k; } return B;
 }
+export function brook(x, z) { // it runs into a mere at the mere's own height, and there is no telling it from the rest of the water there
+  const b = stream(x, z); if (b === far) return b; const { m, e } = mere(b.x, b.z); if (m && e < m.r + 190) { b.level = lerp(m.y, b.level, smooth(m.r, m.r + 190, e)); b.w *= smooth(m.r - 26, m.r - 8, e); } return b;
+}
 export const bed = line;
-export function raw(x, z) { let h = roll(x, z) + 8 * noise(x / 215, z / 215, 13) + 2.2 * noise(x / 63, z / 63, 14); const b = brook(x, z); if (b !== far) h = lerp(b.level + 0.75 + 0.02 * b.d, h, smooth(5, 105, b.d)); return h; }
+export function raw(x, z) { let h = roll(x, z) + 8 * noise(x / 215, z / 215, 13) + 2.2 * noise(x / 63, z / 63, 14); const b = brook(x, z); if (b !== far) h = lerp(b.level + 0.75 + 0.02 * b.d, h, smooth(5, 105, b.d)); const { m, e } = mere(x, z); if (m && e < m.r + 190) h = lerp(m.y + 0.6 + 0.03 * Math.max(0, e - m.r), h, smooth(m.r + 10, m.r + 190, e)); return h; }
 
 // ------------------------------------------------------------------ names
 const ON = [['Aethel', 'Wulf', 'Os', 'Ead', 'Leof', 'God', 'Aelf', 'Wine', 'Hild', 'Cuth', 'Beorn', 'Ida', 'Tova', 'Gunn', 'Bur', 'Ceol', 'Mild', 'Sige'], ['ric', 'wen', 'stan', 'gifu', 'mund', 'a', 'wine', 'burh', 'red', 'helm', 'ild', 'gar', 'ulf', 'wig']];
@@ -42,11 +66,11 @@ const WORDS = { hall: 'the giants\' hall', arches: 'the long arches', wall: 'the
 
 export function shire(i, j) {
   const key = i + ',' + j, was = cache.get(key); if (was) return was; if (cache.size > 260) cache.delete(cache.keys().next().value);
-  const X = i * SIZE, Z = j * SIZE, r = rng(hash(i - I0, j - J0, 310)), first = i === I0 && j === J0, H = new Float32Array((N + 1) ** 2), W = new Float32Array((N + 1) ** 2); for (let v = 0; v <= N; v++) for (let u = 0; u <= N; u++) { const k = v * (N + 1) + u, x = X + u * CELL, z = Z + v * CELL; H[k] = raw(x, z); W[k] = brook(x, z).d; }
+  const X = i * SIZE, Z = j * SIZE, r = rng(hash(i - I0, j - J0, 310)), first = i === I0 && j === J0, H = new Float32Array((N + 1) ** 2), W = new Float32Array((N + 1) ** 2); for (let v = 0; v <= N; v++) for (let u = 0; u <= N; u++) { const k = v * (N + 1) + u, x = X + u * CELL, z = Z + v * CELL; H[k] = raw(x, z); W[k] = brook(x, z).d; } const lake = mereOf(i, j), ashore = (x, z, d) => !lake || (mere(x, z).m ? M.e > lake.r + d : true);
   const at = (A, u, v) => A[Math.max(0, Math.min(N, v)) * (N + 1) + Math.max(0, Math.min(N, u))], steep = (u, v) => { let m = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) m = Math.max(m, Math.abs(at(H, u + a, v + b) - at(H, u, v))); return m; };
-  const spots = []; for (let v = 6; v <= N - 6; v++) for (let u = 6; u <= N - 6; u++) if (at(W, u, v) > 85) spots.push([steep(u, v) + 4 * r() + (at(W, u, v) > 200 ? 3 : 0) + (first ? Math.hypot(u - 16, v - 16) * 0.3 : 0), u, v]); spots.sort((a, b) => a[0] - b[0]);
+  const spots = []; for (let v = 6; v <= N - 6; v++) for (let u = 6; u <= N - 6; u++) if (at(W, u, v) > 85) spots.push([steep(u, v) + 4 * r() + (at(W, u, v) > 200 ? 3 : 0) + (first ? Math.hypot(u - 16, v - 16) * 0.3 : 0) + (ashore(X + u * CELL, Z + v * CELL, 125) ? 0 : 1e3), u, v]); spots.sort((a, b) => a[0] - b[0]);
   const want = first ? 4 : 2 + Math.floor(2.6 * r()), places = []; for (const [, u, v] of spots) { if (places.length >= want) break; const p = { x: X + u * CELL, z: Z + v * CELL }; if (places.every(q => D(p, q) > 720)) places.push(p); }
-  while (places.length < 2) { const p = { x: X + (0.25 + 0.5 * r()) * SIZE, z: Z + (0.25 + 0.5 * r()) * SIZE }; if (places.every(q => D(p, q) > 600)) places.push(p); }
+  while (places.length < 2) { const p = { x: X + (0.25 + 0.5 * r()) * SIZE, z: Z + (0.25 + 0.5 * r()) * SIZE }; if (places.every(q => D(p, q) > 600) && ashore(p.x, p.z, 125)) places.push(p); } if (lake) for (let v = 0; v <= N; v++) for (let u = 0; u <= N; u++) if (!ashore(X + u * CELL, Z + v * CELL, 48)) H[v * (N + 1) + u] -= 90; // roads go round
   const sorts = first ? ['free', 'hold', 'brothers', 'wood'] : ['free', 'hold', 'brothers', 'wood', 'free'].map(s => [r(), s]).sort((a, b) => a[0] - b[0]).map(q => q[1]).slice(0, places.length), folks = {}; sorts.forEach((s, k) => { const f = SORTS[s](r); f.sort = s; f.sign = Math.floor(r() * 9); f.regard = {}; folks[s[0] + k] = f; });
   const ids = Object.keys(folks); for (const a of ids) for (const b of ids) if (a !== b) { const [p, q] = [folks[a].sort, folks[b].sort], bad = (s, t) => p === s && q === t || p === t && q === s; folks[a].regard[b] = (bad('hold', 'free') ? -0.25 : bad('hold', 'wood') ? -0.45 : bad('free', 'wood') ? -0.1 : bad('brothers', 'wood') ? -0.2 : 0.1) - 0.3 * r(); }
   const set = { key, names: ON, folks, places: {}, roads: [], ruins: {}, mouth: key + ':out', most: 44 };
@@ -59,7 +83,7 @@ export function shire(i, j) {
   const inn = [places[0]], rest = places.slice(1); while (rest.length) { let b = null; for (const p of inn) for (const q of rest) if (!b || D(p, q) < b[0]) b = [D(p, q), p, q]; const [, p, q] = b; rest.splice(rest.indexOf(q), 1); inn.push(q); set.roads.push({ id: `${p.id}>${q.id}`, a: p.id, b: q.id, way: join(p, q, 0.6 + 0.3 * r()) }); }
   set.places[set.mouth] = { name: pick(r, ['the coast', 'the king\'s town', 'the open country', 'the minster', 'beyond the trees']), at: null }; let m = 1e9; for (const g of gates) { const p = places.reduce((a, b) => D(b, g) < D(a, g) ? b : a), d = D(p, g), way = join(p, g, 0.7); if (d < m) { m = d; set.places[set.mouth].at = [g.x, g.z]; set.roads = set.roads.filter(q => q.id !== 'out'); set.roads.push({ id: 'out', a: p.id, b: set.mouth, way }); } }
   // what stood here when all this was fields and there was a road from one sea to the other
-  const ruins = [], clear = (x, z, d) => brook(x, z).d > d * 0.6 + 8 && places.every(p => D(p, { x, z }) > d + 85) && ruins.every(p => D(p, { x, z }) > p.r + d + 90), wild = ['stones', 'hall', 'arches', 'barrow', 'gate', 'wall', 'tower', 'stair', 'ring', 'stones', 'barrow', 'hall', 'wall'], n = first ? 9 : 4 + Math.floor(4 * r());
+  const ruins = [], clear = (x, z, d) => brook(x, z).d > d * 0.6 + 8 && ashore(x, z, d + 40) && places.every(p => D(p, { x, z }) > d + 85) && ruins.every(p => D(p, { x, z }) > p.r + d + 90), wild = ['stones', 'hall', 'arches', 'barrow', 'gate', 'wall', 'tower', 'stair', 'ring', 'stones', 'barrow', 'hall', 'wall'], n = first ? 9 : 4 + Math.floor(4 * r());
   for (let k = 0, g = 0; k < n && g < 120; g++) { const type = first ? wild[k] : pick(r, wild), L = pick(r, lines).way, q = L[Math.floor(r() * L.length)], along = r() < 0.5, x = along ? q[0] + (r() - 0.5) * 150 : X + (0.05 + 0.9 * r()) * SIZE, z = along ? q[1] + (r() - 0.5) * 150 : Z + (0.05 + 0.9 * r()) * SIZE, e = R[type]; if (!clear(x, z, e) || !fits('weald', x, z, e) || Math.abs(raw(x + e, z) - raw(x - e, z)) > e * 0.7 || Math.abs(raw(x, z + e) - raw(x, z - e)) > e * 0.7) continue; const o = { type, x, z, r: e, yaw: r() * 6.283, seed: r(), id: key + '/' + k }; o.near = places.reduce((a, b) => D(b, o) < D(a, o) ? b : a); o.y = mild(x, z, e * 0.8); ruins.push(o); k++; }
   for (const q of ruins) set.ruins[q.id] = { at: [q.x, q.z], iron: 30 }; set.words = { ruins: Object.fromEntries(ruins.map(q => [q.id, WORDS[q.type]])), stones: ['Giants made it. Ask anyone.', 'My grandmother said there were roads then with no trees on them. Think of that.', 'We had the hearth stone from there. It has writing on the underside.', 'Whoever they were, the wood had them.'] };
   const pass = first ? Object.keys(PASSING) : ['outlaw', ...['pilgrim', 'pedlar', 'warden', 'north'].filter(() => r() < 0.6)]; for (const k of pass) { const f = PASSING[k](r), id = 'x' + k; f.sort = k; f.names ??= ON; f.sign = Math.floor(r() * 9); f.regard = {}; for (const o in folks) { const s = folks[o].sort, v = k === 'outlaw' ? (s === 'hold' || s === 'warden' ? -0.8 : s === 'wood' ? 0.1 : -0.35) : k === 'north' ? (s === 'brothers' ? -0.8 : -0.5) : k === 'warden' ? (s === 'hold' ? 0.5 : s === 'free' || s === 'wood' ? -0.35 : 0) : 0.15; f.regard[o] = v; folks[o].regard[id] = v; } folks[id] = f; }
