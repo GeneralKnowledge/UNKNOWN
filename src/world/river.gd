@@ -36,6 +36,11 @@ func setup(p_stage: Stage) -> void:
 	mi.position = Vector3(-26.0, LEVEL, -87.0)
 	add_child(mi)
 	stage.sight.watch(mi, AABB(Vector3(-34, -2, -118), Vector3(16, 4, 64)))
+	# It gives off a little of what it was.
+	for z: float in [-66.0, -80.0, -94.0, -108.0]:
+		var glow := Lamp.make(Lamp.Kind.LIVING, Color(1.0, 0.12, 0.05), 2.6, 11.0)
+		glow.position = middle(z) + Vector3(-1.6, 1.7, 0)
+		add_child(glow)
 	_lap = stage.acoustics.voice("lap", -9.0)
 	_lap.pitch = 0.62
 	_rush = stage.acoustics.voice("lap", -5.0)

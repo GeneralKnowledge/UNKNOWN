@@ -18,6 +18,7 @@ var heart := Heart.new()
 var pyre := Pyre.new()
 var grasp := Grasp.new()
 var arena := Arena.new()
+var serpent := Serpent.new()
 var round_number := 0         ## how many times it has begun
 var wrong := 0                ## 0: this is the camp. Otherwise how wrong it is, 1..LOOPS
 var moving := false           ## between one place and another
@@ -43,6 +44,8 @@ func setup(p_stage: Descent, p_rite: Litany) -> void:
 	for n: Node3D in [river, heart, pyre, grasp, arena]:
 		add_child(n)
 		n.setup(stage)
+	add_child(serpent)
+	serpent.setup(stage, rng.randi() & 0xffff)
 	var l := stage.cave.layout
 	for q: Array in [["queue", Procession.queue(l)], ["ledge", Procession.ledge(l)], ["fire", Procession.spiral(pyre.at + Vector3.UP * 1.2)]]:
 		var p := Procession.new()
@@ -87,6 +90,7 @@ func tick(dt: float) -> void:
 	for p in lines:
 		p.tick(dt, p == lead and not arena.on)
 	arena.tick(dt)
+	serpent.tick(dt)
 	river.tick(dt)
 	heart.tick(dt)
 	pyre.tick(dt)
@@ -273,6 +277,7 @@ func begin_again(odd: bool) -> void:
 	river.forget()
 	heart.forget()
 	arena.forget()
+	serpent.change(rng.randi() & 0xffff)
 	grasp.forget()
 	rite.relent()
 	stage.chant.relent()

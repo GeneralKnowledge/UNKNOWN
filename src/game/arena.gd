@@ -299,13 +299,13 @@ func _seat() -> void:
 	d.feud.fill()
 	# The big ones never leave this room.
 	if _great.is_empty():
-		BeastPlan.heft = 1.9
+		BeastForge.heft = 1.9
 		for k in 1 if stage.lite else 2:
 			var kind: int = [BeastForge.Kind.STAG, BeastForge.Kind.HOUND, BeastForge.Kind.DRAKE][_rng.randi() % 3]
 			var g := stage.grow(CreatureConfig.beast(_rng.randi() & 0xffffff, kind), _floor + Vector3(-14.4, 5.0, 8.0)) as BeastPlan
 			g.mind.command(g.pos)
 			_great.append(g)
-		BeastPlan.heft = 1.0
+		BeastForge.heft = 1.0
 	var i := 0
 	var row: Array[BeastPlan] = []
 	row.append_array(_great)
