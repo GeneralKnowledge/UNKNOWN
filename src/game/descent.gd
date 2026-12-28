@@ -33,6 +33,8 @@ var book := SurveyBook.new()
 var hud := Hud.new()
 var chant := Chant.new()
 var sanctum := Sanctum.new()
+var rite := Litany.new()        ## the other singing
+var queue := Procession.new()
 var census := Census.new()
 var director: Director
 var props := Props.new()
@@ -76,6 +78,11 @@ func _ready() -> void:
 		chant.carries = 1.35
 		chant.tides = true
 	sanctum.setup(cave, acoustics, chant)
+	add_child(rite)
+	rite.setup(acoustics, chant)
+	add_child(queue)
+	queue.setup(cave, acoustics, rite, observer)
+	queue.gone.connect(_walked_in)
 	observer.barrier = _blocks
 	add_child(props)
 	props.sight = sight
@@ -321,7 +328,10 @@ func _physics_process(dt: float) -> void:
 	observer.fear = director.dread
 	ambience.dread = maxf(director.dread, chant.nearness * 0.6)
 	_mix(dt)
+	queue.tick(dt)
 	hud.feel(maxf(director.dread * 0.6, _grip))
+	if queue.dark > 0.0 or hud.dimmed > 0.0:
+		hud.dim(smoothstep(0.35, 1.0, queue.dark))
 	_check_caught(dt)
 	_check_paper(eye)
 	_finish(dt, eye)
@@ -331,7 +341,11 @@ func _physics_process(dt: float) -> void:
 ## stops there is almost nothing: water, somewhere, and you.
 func _mix(dt: float) -> void:
 	var back := 3.0 * smoothstep(0.05, 0.3, chant.nearness) + 4.0 * smoothstep(0.55, 0.9, chant.nearness)
-	if chant.climbing >= 0.0:
+	if queue.inside:
+		back = 6.0 + 6.0 * rite.along
+	if rite.over:
+		back = 40.0
+	elif chant.climbing >= 0.0:
 		back = 14.0 if not chant.over else 20.0
 	acoustics.trim = move_toward(acoustics.trim, -9.0 - back, dt * (3.0 if not chant.over else 40.0))
 	ambience.hold = move_toward(ambience.hold, -back * 0.8, dt * (3.0 if not chant.over else 40.0))
@@ -346,7 +360,7 @@ func _process(dt: float) -> void:
 
 func _check_caught(dt: float) -> void:
 	var near := INF
-	for c in creatures:
+	for c in creatures if not queue.inside else ([] as Array[Creature]):
 		if c.visible and director.takes(c):
 			near = minf(near, c.distance_to(observer.camera.position))
 	_grip = clampf(_grip + (dt * 1.1 if near < 0.55 and not finale else -dt * 0.5), 0.0, 1.0)
@@ -446,6 +460,29 @@ func _finish(dt: float, eye: Vector3) -> void:
 		_end("It gets you right the first time.", Color(1.0, 0.86, 0.6), 7.0)
 	elif eye.z > sanctum.threshold().z - 5.0:
 		_end("At the top of the rope, somebody with your face is already climbing out.", Color.BLACK, 5.0)
+
+
+## The end of the queue. It is quite dark, and then the singing stops.
+func _walked_in() -> void:
+	if _ending:
+		return
+	_ending = true
+	observer.held = true
+	hud.hint("")
+	hud.darken(1.0, 0.0)
+	await get_tree().create_timer(5.0).timeout
+	# Whoever was behind you.
+	for k in 5:
+		if not is_inside_tree():
+			return
+		acoustics.play("boot", observer.camera.position + Vector3(0, -1.6, 4.5 - k), -14.0, 0.75)
+		await get_tree().create_timer(Litany.BEAT).timeout
+	await get_tree().create_timer(2.5).timeout
+	hud.say("Somebody steps into the place where you were standing.", 9.0)
+	await get_tree().create_timer(10.0).timeout
+	if deep:
+		Expedition.forget()
+	get_tree().reload_current_scene()
 
 
 func _end(words: String, colour: Color, time: float) -> void:

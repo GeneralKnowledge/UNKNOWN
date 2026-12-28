@@ -4,13 +4,14 @@ extends Descent
 ##   godot --headless --fixed-fps 60 --path . res://tools/walk.tscn -- end=kneel
 ## deep=1 plays the long way: every station, a rope, two climbs. from=<room>
 ## starts part of the way through it.
-## end=kneel|leave, notorch=1, run=1, seconds=<give up after>.
+## end=kneel|leave|queue, notorch=1, run=1, seconds=<give up after>.
 ## still=<seconds> stops walking then, until something comes. With out=/tmp/x
 ## and a renderer it also saves a picture every `every` seconds.
 
 ## The long way. "!" is a drop to be climbed, from the end it is reached at.
 const LONG_WAY := ["mouth", "names", "bellows", "ribs", "balcony", "ribs", "names", "office", "crystal", "office", "brink", "!brink", "wade", "sump", "old camp",
 		"sump", "drain", "!drain", "pasture", "diggings", "lair", "chasm", "fossil", "roost", "fossil", "chasm", "lair", "cathedral", "nest", "maw"]
+const BLUE := ["kink", "cathedral", "shaft", "gut", "vigil"]
 const WAY := ["kink", "cathedral", "station", "nest", "maw"]
 
 var _args := {}
@@ -39,6 +40,7 @@ func _built() -> void:
 			_args[a.get_slice("=", 0)] = a.substr(a.find("=") + 1)
 	seed(int(_args.get("seed", "1")))
 	process_priority = 100    # after everything that sets a volume
+	queue.own_time = true
 	_begin.call_deferred()
 
 
@@ -49,9 +51,17 @@ func _begin() -> void:
 	var from := cave.layout.at("camp")
 	if deep:
 		from = _plan_long_way()
-	for r: String in WAY if not deep else []:
+	for r: String in (BLUE if _args.get("end") == "queue" else WAY) if not deep else []:
 		_leg(from, cave.layout.at(r))
 		from = cave.layout.at(r)
+	if _args.get("end") == "queue":
+		_path.append(queue.at(queue.gate + 3.0))
+		queue.joined.connect(func() -> void: note("in the line, %.0f m to go" % (queue.edge - queue.nearest(observer.camera.global_position))))
+		queue.released.connect(func() -> void: note("out of the line"))
+		queue.gone.connect(func() -> void:
+			note("THE END: into the dark")
+			get_tree().quit())
+		return
 	_path.append(sanctum.threshold())
 	_path.append(sanctum.threshold() + Vector3(0, 0, -24))
 
@@ -125,7 +135,7 @@ func _write_down(dt: float) -> void:
 	_log_in += 0.05
 	if _log == null:
 		_log = FileAccess.open(_args.log, FileAccess.WRITE)
-	for part: Array in [["chant", chant], ["bed", ambience], ["place", acoustics]]:
+	for part: Array in [["chant", chant], ["chant", rite], ["bed", ambience], ["place", acoustics]]:
 		for a: Node in part[1].get_children():
 			if not (a is AudioStreamPlayer or a is AudioStreamPlayer3D) or not a.playing:
 				_began.erase(a)

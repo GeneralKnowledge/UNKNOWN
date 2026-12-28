@@ -10,6 +10,7 @@ signal quality_picked(level: int)
 
 const INK := Color(0.80, 0.76, 0.68)
 
+var dimmed := 0.0
 var veil := ColorRect.new()
 var _lens := ColorRect.new()
 var _glass: ShaderMaterial
@@ -223,6 +224,13 @@ func darken(to: float, time: float, colour := Color.BLACK) -> Tween:
 	_fade = create_tween()
 	_fade.tween_property(veil, "color:a", to, time)
 	return _fade
+
+
+## How little can be seen, 0..1, when nothing else has hold of the dark.
+func dim(to: float) -> void:
+	dimmed = to
+	if _fade == null or not _fade.is_running():
+		veil.color = Color(Color.BLACK, to)
 
 
 func hint(text: String) -> void:

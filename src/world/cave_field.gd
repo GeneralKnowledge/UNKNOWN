@@ -76,6 +76,8 @@ func _carve_slab(k: int) -> void:
 		_carve_capsule(out, z, r.pos, r.pos, r.radius, r.flat)
 	for pit in layout.pits:
 		_carve_capsule(out, z, pit[0], pit[0], pit[1], pit[2])
+	for h in layout.hollows:
+		_carve_capsule(out, z, h[0], h[1], h[2], h[3])
 	for t in layout.tunnels:
 		_carve_capsule(out, z, t.from, t.to, t.radius, t.flat)
 	for j in ny:
