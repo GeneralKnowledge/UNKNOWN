@@ -5,8 +5,8 @@ procedural creature engine underneath it. No creature is animated by hand. Each
 is a body plan and a set of numbers; how it moves comes out of contacts,
 weight, reach and joint limits.
 
-**The Hollow** is the game: a small cave with many ways through it and ten
-endings. Each one builds to its end and puts you back at the camp. Sometimes it
+**The Hollow** is the game: a small cave with many ways through it and
+twenty-five endings. Each one builds to its end and puts you back at the camp. Sometimes it
 is not quite the camp, and that is for you to notice. Nothing is operated or
 carried: you walk, look, and walk into things. **The long way** (*The whole cave* on the title) wraps a
 larger cave around it: 18 more chambers, drops that need a rope, a flooded way,
@@ -117,7 +117,9 @@ what it can, which may not be what the mind asked for.
 | `src/game/director.gd` | Decides what is near you, never what it does there. The creatures are on their way to the singing too; noise and light turn a passer-by into something else |
 | `src/game/hollow.gd` | Which way it goes: where the lines, the river, the hand and the hole lead, and what comes round again |
 | `src/game/camp.gd` | The camp, and 22 ways for it not to be the camp |
-| `src/game/endings.gd` | The ten endings, and which have been found |
+| `src/game/endings.gd` | The twenty-five endings, and which have been found |
+| `src/game/further.gd`, `src/places/` | The second way round, beyond the station: the cages, the heap, the crush, the bones, the ring, the well, the way that gets smaller, the copy |
+| `src/render/body_forge.gd`, `src/world/gore.gd` | People who hold still, and what came out of them |
 | `src/game/arena.gd` | The crowd, the giant, the audience. Its flashes of faces come at most about twice a second, never fill the screen with red, and can be switched off on the title |
 | `src/life/feud.gd` | The beasts, and their war with what the cave makes |
 | `src/render/beast_forge.gd`, `src/plans/beast_plan.gd` | A beast from a seed: bones, hide, horns, and how it stands and springs |
