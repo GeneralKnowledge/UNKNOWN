@@ -339,13 +339,23 @@ func _well() -> Move:
 
 
 func _mass() -> Move:
+	director.feud.part_them()
+	director.feud.start_over()
 	var c: Creature = director.cast[Director.Part.MASS]
 	var n := cave.layout.at("nest")
-	c.place(n + Vector3(-1, 1.5, -3))
-	c.mind.command(n + Vector3(-1, 0, 3))
+	c.place(n + Vector3(-1, 1.5, -4))
+	observer.camera.position = n + Vector3(0, 1.5, 4.5)
+	c.mind.command(n + Vector3(-1, 0, 6))
+	c.nav.invalidate()
 	_wait(2.0)
 	var at := c.centre()
-	return Move.new([[0.0, at + Vector3(1.0, 0.4, 6.4), at], [1.0, at + Vector3(-0.2, 0.3, 5.8), at]], 0.4)
+	var eye := _over(n.x + 0.5, n.z + 4.0, 1.5)
+	var m := Move.new([[0.0, eye, at], [1.0, eye + Vector3(0.2, 0, 0.6), at]], 0.4)
+	_each = func(_x: float) -> void:
+		_light(eye + Vector3(1.5, 1.6, 0), Color(1.0, 0.70, 0.55), 3.0, 12.0)
+		for k: Array in m.keys:
+			k[2] = (k[2] as Vector3).lerp(c.centre(), 0.15)
+	return m
 
 
 ## Nobody has stopped it, and neither of them has any interest in you.
@@ -359,7 +369,7 @@ func _feud() -> Move:
 	f.meet(Director.Part.MASS, at)
 	var near := INF
 	var who: BeastPlan
-	for k in 160:
+	for k in 320:
 		_wait(0.25)
 		near = INF
 		for b in f.beasts:
