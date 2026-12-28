@@ -1,19 +1,23 @@
-// One good errand at a time, and never an invented one: somewhere in the trade of this world (base/trade.js) a cart really was robbed, by people
+// What people ask for. Several things can be asked at once, each of its own kind (a class below, or caravan.js); all of them are kept in st.task,
+// a list of plain records { kind, ... }. A kind has: hands(st), notes(), marks(), says(o, n), rumour(n), update(dt), go(), load().
+//
+// The first kind: never an invented one. Somewhere in the trade of this world (base/trade.js) a cart really was robbed, by people
 // who really are living in the woods with what was on it, and a town really is waiting for the grain. Somebody from there sits by the road and
 // asks. What is taken back and carried home goes into that town's store, and those who took it are the ones who will miss it.
 // It can be done in any order, by day or by night, with an axe or on tiptoe, or not at all: then the world goes on, and she stops waiting.
 import { hash } from 'base/random.js';
 import { bearing } from 'base/world.js';
+import { Leaf } from 'base/leaf.js';
 import { GEAR } from 'base/crowd.js';
 import { shares, WEALD, VERDURE } from './lands.js';
+import { Caravan } from './caravan.js';
+import { D, any, wind, seat } from './asking.js';
 
-const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), any = (l, k, n = 1) => l[Math.floor(hash(k, n, 995) * l.length)], WINDS = ['north', 'north-west', 'west', 'south-west', 'south', 'south-east', 'east', 'north-east'];
-export const wind = (from, to) => WINDS[Math.round(((Math.atan2(from.x - to.x, from.z - to.z) / 6.2831853) * 8 + 8)) % 8];
 const FIRST = ['Slow', 'Winter\'s', 'Widow\'s', 'Last', 'Honest', 'Quiet', 'Long', 'Salt', 'Father\'s', 'Second'], THEN = ['Answer', 'Patience', 'Promise', 'Argument', 'Candle', 'Errand', 'Harvest', 'Goodbye', 'Reason', 'Debt'];
 const WHO = [{ what: 'An old woman', born: -73, she: 'she', kin: ['daughter', 'son', 'grandson'] }, { what: 'An old man', born: -76, she: 'he', kin: ['daughter', 'son', 'wife'] }];
-export class Errands {
-  constructor(g, { hint, craft }) { Object.assign(this, { g, hint, craft, wait: 0 }); const { roads } = g, also = roads.works.also; roads.works.also = at => [...also(at), ...this.#props(at)]; craft.more = add => this.#figures(add); }
-  get t() { return this.g.st.task; } set t(v) { this.g.st.task = v; } get trade() { return this.g.roads.trade; } get day() { return this.g.date(); }
+class Waiting {
+  constructor(g, { hint, all }) { Object.assign(this, { g, hint, all, wait: 0 }); }
+  get t() { return this.all.of('waiting'); } set t(v) { this.all.put('waiting', v); } get trade() { return this.g.roads.trade; } get day() { return this.g.date(); }
   node() { return this.trade.node[this.t.node]; } gang() { return this.trade.gang(this.t.gang); }
 
   // ---- finding one that is true
@@ -22,16 +26,15 @@ export class Errands {
     const seat = this.#seat(n, M), k = Math.round(Math.abs(n.x + M.day * 13)), who = any(WHO, k), killed = g.ledger.deeds({ kind: 'trader killed', since: M.day - 2, x: M.x, z: M.z, r: 60 }, 1)[0]; if (!seat) return false; const kin = any(who.kin, k, 2);
     this.t = { node: n.id, gang: G.id, band: G.name, ...seat, wx: M.x, wz: M.z, what: who.what, she: who.she, born: who.born, kin, lost: killed?.name ?? trade.name(), dead: !!killed, name: trade.name(), since: Math.floor(M.day), step: 0, line: 0, fed: false, found: false, grain: 0, given: false, blade: `${any(FIRST, k, 3)} ${any(THEN, k, 4)}`, k }; G.hoard ??= {}; G.hoard.food = Math.max(G.hoard.food ?? 0, 12); return true;
   }
-  // By the road, some way out of the town, on the side the cart should have come from.
-  #seat(n, M) { const { trade, g } = this; let best = null; for (let i = 0; i < trade.ways.length; i++) for (let m = 0; m < trade.ways[i].long; m += 12) { const p = trade.on(i, m), d = D(p, n); if (d < n.r + 45 || d > n.r + 190) continue; const v = D(p, M) + Math.abs(d - n.r - 110); if (best && v >= best.v) continue; for (const s of [6.5, -6.5]) { const e = trade.on(i, Math.min(trade.ways[i].long, m + 3)), dx = e.x - p.x, dz = e.z - p.z, L = Math.hypot(dx, dz) || 1, x = p.x - dz / L * s, z = p.z + dx / L * s; if (g.water(x, z) > g.sample(x, z) - 0.2 || Math.abs(g.sample(x + 2, z) - g.sample(x - 2, z)) > 1.2) continue; best = { v, x, z, yaw: Math.atan2(x - p.x, z - p.z) }; break; } } return best && { x: best.x, z: best.z, yaw: best.yaw }; }
+  #seat(n, M) { return seat(this.g, this.trade, n, M, { from: n.r + 45, to: n.r + 190, best: n.r + 110 }); }
 
   // ---- what stands there because of it
-  #props(at) {
+  props(at) {
     const { t } = this, l = []; if (!t || t.over || !this.trade) return l; if (D(t, at) < 300) l.push({ id: 'errand', kind: 'fire', x: t.x, z: t.z, yaw: 0, done: 1 }); const w = this.wreck(); if (D(w, at) < 300) l.push({ id: 'errandcart', kind: 'wreck', ...w, yaw: 1 + t.k % 5, done: 1, load: {} }); const G = this.gang(); if (!G || t.grain) return l;
     const L = D(w, G), n = Math.min(90, Math.floor(L / 11)); for (let i = 1; i < n; i++) { const u = i / n, b = 5 * Math.sin(i * 0.9 + t.k) * Math.sin(u * 3.1), x = w.x + (G.x - w.x) * u + b, z = w.z + (G.z - w.z) * u - b; if (Math.hypot(x - at.x, z - at.z) < 75) l.push({ id: 'spilt' + i, kind: 'grain', x, z, yaw: i, done: 1 }); } return l;
   }
   wreck() { const { t } = this, w = this.g.wrecked ??= {}; if (w.k === t.k) return w.at; const q = this.trade.nearest(t.wx, t.wz), p = this.trade.on(q.i, q.m), e = this.trade.on(q.i, q.m + 4), dx = e.x - p.x, dz = e.z - p.z, L = Math.hypot(dx, dz) || 1; let at = { x: p.x - dz / L * 5, z: p.z + dx / L * 5 }; if (this.g.water(at.x, at.z) > this.g.sample(at.x, at.z)) at = { x: p.x + dz / L * 5, z: p.z - dx / L * 5 }; w.k = t.k; w.at = at; return at; }
-  #figures(add) {
+  figures(add) {
     const { t, g } = this; if (!t || t.over || !this.trade) return; const { world } = g.roads, side = this.trade.s.nodes[t.node].side, body = (id, name, born, o) => { const p = world.s.people[id] ??= { id, name, folk: side, job: 'elder', home: null, health: 1, bold: 0, born, grudge: {}, parents: [], errand: true, keeps: 'errand' }; Object.assign(p, { name, born, folk: side, dead: false, health: 1 }); add(world, p, { gear: GEAR.none, doing: 'wait', ...o }); };
     if (D(t, g.st) < 160) { const a = t.yaw; body(5e5, t.name, t.born, { x: t.x + Math.sin(a) * 1.5, z: t.z + Math.cos(a) * 1.5, yaw: a, sit: 1 }); if (t.home) body(500001, t.lost, t.kin === 'wife' ? -66 : -31, { x: t.x + Math.sin(a + 1.2) * 1.6, z: t.z + Math.cos(a + 1.2) * 1.6, yaw: a + 1.2, sit: 1 }); }
     const G = this.gang() ?? t.camp; if (G && !t.dead && !t.home && D(G, g.st) < 160) body(500001, t.lost, t.kin === 'wife' ? -66 : -31, { x: G.x - 5.2, z: G.z + 1.4, yaw: 1.9, act: 'sit-ground-idle' });
@@ -71,12 +74,32 @@ export class Errands {
   }
   marks() { const { t } = this; if (!t || t.over || !t.step) return []; const l = [{ x: t.x, z: t.z, name: `${t.name}'s fire`, mark: 'wonder', note: this.notes().at(-1), m: 60, dot: 60 }]; if (t.found) l.push({ ...this.wreck(), name: 'The broken cart', mark: 'ruin', note: 'Grain, spilt in a line', m: 20, dot: 24 }); return l; }
   says(o, n) { if (!o.p.errand) return null; const { t } = this; return o.p.id === 500001 ? t.home ? any(['I thought it was them coming back, when I saw the fire.', 'I counted the trees. All the way there. I do not know why.'], n + t.k) : 'Quiet. Please. They are not all asleep.' : t.step === 0 ? n ? 'Sit, if you like.' : 'If you are going the way the cart comes from, you could look.' : any(['It will want another log soon.', 'I am not cold. Do not ask me that.', 'Listen. No. It was nothing.'], n + t.k); }
+  load() { const { t } = this; return t?.grain && !t.given ? 'a sack of grain' : null; }
   rumour(n) { const { t } = this; return t && !t.over && !t.step && n % 3 === 0 ? `There is ${t.what.toLowerCase()} sitting by the road outside ${this.node().name}. ${t.she === 'she' ? 'She' : 'He'} will not come in.` : null; }
-  go() { this.g.roads.advance(); if (!this.t || this.t.over) this.find(); const { t } = this; if (!t) return null; const x = t.x - Math.sin(t.yaw) * 11 + 3, z = t.z - Math.cos(t.yaw) * 11; return { x, z, yaw: Math.atan2(x - t.x, z - t.z), pitch: 0 }; }
+  go() { if (!this.t || this.t.over) this.find(); const { t } = this; if (!t) return null; const x = t.x - Math.sin(t.yaw) * 11 + 3, z = t.z - Math.cos(t.yaw) * 11; return { x, z, yaw: Math.atan2(x - t.x, z - t.z), pitch: 0 }; }
 
   update(dt) {
     if ((this.wait -= dt) > 0 || !this.trade) return; this.wait = 1.5; const { t, g } = this, { st } = g; if (!t || t.over && this.day > (t.next ?? 0)) return this.find(); if (t.over) return; const G = this.gang(); if (G) t.camp = { x: G.x, z: G.z }; const w = this.wreck();
     if (!t.found && D(w, st) < 9) { t.found = true; this.hint(`A cart, on its side. Everything on it is gone${t.dead ? ', and so is whoever drove it' : ''}. Grain has been spilt in a line, going ${wind(w, t.camp ?? t)}.`, 8); } if (!t.near && D(t, st) < 26) { t.near = true; if (!t.step) this.hint(`${t.what} is sitting by a small fire, with nothing cooking on it.`, 6); }
     if (!G && !t.grain && !t.step || this.day - t.since > 45 && !t.grain || this.trade.s.nodes[t.node].folk < 3) { if (t.step) g.ledger.note('stopped waiting', Math.floor(this.day), t.x, t.z, { by: t.name, to: t.node, w: 1 }); t.over = Math.floor(this.day); t.next = this.day + 2; }
+  }
+}
+
+export class Errands {
+  constructor(g, { hint, craft, shell }) {
+    this.g = g; const o = { hint, all: this, talk: who => this.#talk(who) }; this.kinds = { waiting: new Waiting(g, o), caravan: new Caravan(g, o) }; this.list = Object.values(this.kinds); this.shell = shell;
+    const { roads } = g, also = roads.works.also; roads.works.also = at => [...also(at), ...this.list.flatMap(k => k.props(at))]; craft.more = (add, day) => { for (const k of this.list) k.figures(add, day); }; roads.onHoard = G => { for (const k of this.list) k.hoarded?.(G); }; roads.pals = gang => this.list.some(k => k.pals?.(gang));
+  }
+  // st.task was once a single record, before there were kinds.
+  get book() { const { st } = this.g; return st.task = Array.isArray(st.task) ? st.task : st.task ? [{ ...st.task, kind: 'waiting' }] : []; }
+  of(kind) { return this.book.find(t => t.kind === kind) ?? null; }
+  put(kind, v) { const { st } = this.g; st.task = this.book.filter(t => t.kind !== kind); if (v) { v.kind = kind; st.task.push(v); } }
+  hands(st) { return this.list.flatMap(k => k.hands(st)); } notes() { return this.list.flatMap(k => k.notes()); } marks() { return this.list.flatMap(k => k.marks()); } loads() { return this.list.map(k => k.load()).filter(Boolean); }
+  says(o, n) { for (const k of this.list) { const s = k.says(o, n); if (s) return s; } return null; } rumour(n) { for (const k of this.list) { const s = k.rumour(n); if (s) return s; } return null; }
+  update(dt) { for (const k of this.list) k.update(dt); } go(kind = 'waiting', who) { this.g.roads.advance(); return this.kinds[kind].go(who); }
+  // Talking with somebody who has more to say than one line, on a page of its own. who: () => { name, text: [...], replies: [[label, f]] }; f may give back what is said to it.
+  #talk(who) {
+    const shell = this.shell(), shut = () => shell.play(), page = this.page ??= new Leaf({ title: 'Talking', lines: () => this.said, onShut: shut }), show = answer => { const p = who(); page.el.querySelector('h2').textContent = p.name; page.el.setAttribute('aria-label', p.name); this.said = [...(answer ? [].concat(answer) : p.text).map(text => ({ text })), ...p.replies.map(([label, f]) => ({ act: [label, () => { const a = f(); show(a ?? 'They nod.'); }], quiet: true })), { act: ['Walk on', shut], quiet: true }]; page.start(); };
+    show(); shell.aside(page);
   }
 }
