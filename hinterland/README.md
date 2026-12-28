@@ -101,7 +101,8 @@ round unseen, and the hour and the weather for all. Without a right key the page
 - Dunes only move for somebody within about a kilometre of the old desert. The ground is drawn for `landT`, not for the hour.
 - What makes the old desert strange counts only time and distance spent in it.
 - Speed: nothing of a land may be worked out while its part is off.
-
+- Whenever what is saved changes its form: `VERSION` one up and one more step in `STEPS` (`js/game/state.js`), with a test in `tests/state.test.mjs`.
+- Chance that matters comes from a named stream (`draw(s, 'weather')`), never from `Math.random()`.
 - From higher than `LOW` no towns, people or woods are looked after, only the ground.
 
 ## Checks
