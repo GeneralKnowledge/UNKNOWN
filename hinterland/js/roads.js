@@ -1,10 +1,10 @@
 // The setting for trade (base/trade.js): which villages, farms and cities there are round the two great cities, and the roads that join them,
 // made into one net out of the roads each land has for itself.
+import { CITIES, LAKE, shares, ERG, WEALD } from './lands.js'; // first, because it tells the lands where they lie
 import { hash } from 'base/random.js';
 import { realm } from 'ashlar/js/realm.js';
 import { shire, meresNear } from 'weald/js/shire.js';
 import { setting as vale, homes as villages } from 'valley/js/folk.js';
-import { CITIES, LAKE, shares, ERG, WEALD } from './lands.js';
 import { sample, out, water, home } from './map.js';
 
 const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), NAMES = [['Ald', 'Bren', 'Cor', 'Dag', 'Edda', 'Fenn', 'Gar', 'Hild', 'Isk', 'Jor', 'Kett', 'Lorn', 'Mard', 'Nev', 'Orr', 'Pell', 'Rusk', 'Sig', 'Tor', 'Wen'], ['a', 'an', 'ek', 'en', 'eth', 'ic', 'ild', 'in', 'is', 'o', 'ow', 'ra', 'ric', 'wen']];
