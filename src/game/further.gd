@@ -28,7 +28,8 @@ var rites := Rites.new()
 var well := Well.new()
 var taper := Taper.new()
 var twin := Twin.new()
-var _wall: Label3D
+var _wall: Props
+var _faces_you := Vector3.FORWARD    ## the wall at the bend, from the middle of it
 var _dark := 0.0
 var _gone := false
 
@@ -98,7 +99,12 @@ func forget() -> void:
 
 ## For the next time round.
 func remark(last: String) -> void:
-	_wall.text = REMARKS.get(last, REMARKS[""])
+	if _wall:
+		_wall.free()
+	_wall = Props.new()
+	add_child(_wall)
+	_wall.setup(stage.cave, stage.acoustics)
+	_wall.writing(stage.cave.layout.at("kink") + Vector3.UP * 0.55, _faces_you, REMARKS.get(last, REMARKS[""]), 0.17, Color(0.42, 0.02, 0.012))
 
 
 func _write() -> void:
@@ -116,14 +122,7 @@ func _write() -> void:
 		var score := d + 4.0 * absf(n.y) + 3.0 * (1.0 + n.dot((l.at("camp") - from).normalized()) * -1.0)
 		if score < best and d < 6.0:
 			best = score
-			var flat := Vector3(n.x, 0, n.z).normalized()
-			if _wall:
-				_wall.free()
-			_wall = Flock.label("", 0.24, Transform3D(Basis(Vector3.UP.cross(flat), Vector3.UP, flat), p + flat * 0.10))
-			_wall.no_depth_test = false
-			add_child(_wall)
-	_wall.width = 640.0
-	_wall.autowrap_mode = TextServer.AUTOWRAP_WORD
+			_faces_you = dir
 	remark("")
 
 
@@ -146,7 +145,7 @@ func _nail_them_up() -> void:
 		else:
 			var room: CaveLayout.Room = l.rooms[r.randi() % l.rooms.size()]
 			from = room.stand
-		if from.distance_to(l.at("camp")) < 13.0 or Ossuary.AT - 5.0 < from.z and from.x > -28.0 and from.x < 30.0 or cells.here(from) or taper.here(from) or twin.here(from):
+		if from.distance_to(l.at("camp")) < 13.0 or from.distance_to(l.at("kink")) < 5.0 or Ossuary.AT - 5.0 < from.z and from.x > -28.0 and from.x < 30.0 or cells.here(from) or taper.here(from) or twin.here(from):
 			continue
 		if cave.dist(from) < 0.4:
 			continue

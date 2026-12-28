@@ -73,9 +73,9 @@ func test_the_hole_is_a_hole() -> void:
 
 
 func test_every_place_you_can_be_put_down_in() -> void:
-	for place: String in ["heart", "pyre", "loft", "vigil", "nest", "ford", "shaft", "camp"]:
+	for place: String in ["heart", "pyre", "loft", "vigil", "nest", "ford", "shaft", "camp", "cells", "rites", "well", "ossuary", "twin"]:
 		var at: Vector3 = hollow._landing(place)[0]
-		check(cave.dist(at) > 0.35, "%s is %.2f m from rock" % [place, cave.dist(at)])
+		check(cave.dist(at) > 0.5, "%s is %.2f m from rock" % [place, cave.dist(at)])
 		check(cave.trace(at, Vector3.DOWN, 9.0) < 4.0, "%s has no floor" % place)
 
 
@@ -174,3 +174,48 @@ func test_starting_over_puts_everything_back() -> void:
 	check(hollow.wrong == 0 and camp.now == "", "it is not the camp")
 	check(not hollow.busy(), "something still has hold of you")
 	check(director.feud.beasts.all(func(b: BeastPlan) -> bool: return b.act != BeastPlan.Do.DEAD), "there is a dead one")
+
+
+func test_every_end_has_words_and_a_remark() -> void:
+	check(Endings.ALL.size() == 25, "there are %d ends" % Endings.ALL.size())
+	for key: String in Endings.ALL:
+		check(Further.REMARKS.has(key), "the wall says nothing about '%s'" % key)
+
+
+func test_the_further_places_start_over() -> void:
+	var f := hollow.further
+	f.ossuary.times = 4
+	f.mill.on = true
+	f.rites._seen = 5.0
+	f.well._falling = 3.0
+	f.twin.step = 4
+	f.cells._hold = 1.0
+	check(hollow.busy(), "nothing has hold of you when it should")
+	hollow.begin_again(false)
+	check(not hollow.busy() and f.ossuary.times == 0 and f.twin.step == 0, "something still has hold of you")
+	check(not f.rites._glass.visible and observer.lowered == 0.0, "you still see it")
+
+
+func test_the_bones_go_round() -> void:
+	var f := hollow.further
+	f.ossuary.forget()
+	observer.stand_at(Vector3(-6.0, 2.2, 98), PI / 2)
+	for k in 400:
+		observer.carry(Vector3(-0.05, 0, 0))
+		f.ossuary.tick(DT)
+	check(f.ossuary.times == 3, "round %d times in twenty metres" % f.ossuary.times)
+	check(observer.feet().x > Ossuary.BACK, "it let go too soon")
+	for k in 100:
+		observer.carry(Vector3(0.05, 0, 0))
+		f.ossuary.tick(DT)
+	for k in 500:
+		observer.carry(Vector3(-0.05, 0, 0))
+		f.ossuary.tick(DT)
+	check(observer.feet().x < Ossuary.BACK - 3.0, "it does not let go of somebody who turned round")
+	f.ossuary.forget()
+
+
+func test_nobody_nailed_up_hides_the_camp() -> void:
+	for g in hollow.further.find_children("*", "Flock", false, false):
+		for b: Array in (g as Flock)._blocks:
+			check((b[1] as Vector3).distance_to(cave.layout.at("camp")) > 7.0, "somebody is on the wall of the camp")

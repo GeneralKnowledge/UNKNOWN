@@ -247,11 +247,11 @@ func _landing(place: String) -> Array:
 		"vigil": return [l.at("vigil") + Vector3(3.8, 0, 2.5), 0.7]
 		"nest": return [l.at("nest") + Vector3(-3.0, 0, 3.0), 0.4]
 		"ford": return [l.at("ford") + Vector3(1.6, 0, 1.0), 0.1]
-		"cells": return [Vector3(34, 1.2, 45.0), PI]
-		"rites": return [l.at("rites") + Vector3(6.2, 0.2, 1.0), 1.4]
+		"cells": return [Vector3(34, 2.2, 45.0), PI]
+		"rites": return [l.at("rites") + Vector3(6.2, 0.8, 1.0), 1.4]
 		"well": return [l.at("well") + Vector3(2.0, 0, 3.0), 0.6]
-		"ossuary": return [Vector3(20, 1.2, 98), PI / 2]
-		"twin": return [Vector3(-1.5, 1.2, 124.4), 2.6]
+		"ossuary": return [Vector3(20, 2.2, 98), PI / 2]
+		"twin": return [Vector3(-1.2, 2.4, 122.6), 1.9]
 	return [l.at(place), 0.0]
 
 

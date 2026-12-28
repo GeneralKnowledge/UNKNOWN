@@ -23,6 +23,12 @@ const TURNS := {
 	"red": ["", ["kink", "cathedral", "gut", "ford"]],
 	"blue": ["", ["kink", "cathedral", "gut", "ford"]],
 	"hand": ["", ["kink", "cathedral"]],
+	"mill": ["", ["kink", "cathedral", "station", "cells"]],
+	"cage": ["cells", []], "held": ["cells", []], "heads": ["cells", []], "nails": ["cells", []],
+	"niche": ["ossuary", []], "round": ["ossuary", []], "tour": ["ossuary", []],
+	"ritual": ["rites", []], "pattern": ["rites", []], "small": ["rites", []],
+	"up": ["well", []], "copy": ["twin", []], "original": ["twin", []],
+	"dark": ["", ["kink", "cathedral"]], "last": ["", []], "twice": ["", []],
 }
 const WAY := ["kink", "cathedral", "station", "nest", "maw"]
 
@@ -92,15 +98,63 @@ func _take_a_turn() -> void:
 		"red", "blue": _path.append_array([Vector3(-21.5, 1, -90), Vector3(-21, 1, -100), Vector3(-21, 1, -110), cave.layout.at("arena"), cave.layout.at("arena") + Vector3(4.0 if _args.end == "red" else -4.0, 0, -1)])
 		"hole":
 			_path = PackedVector3Array([camp.hole(), camp.hole()])
+		"mill": _on([[34, 88], [31, 92], [30.5, 100], [32.5, 106], [34, 119]])
+		"dark": observer.torch.visible = false
+		"last":
+			Endings.found()
+			for key: String in Endings.ALL:
+				if key != "last":
+					Endings._found[key] = true
+			Endings._found.erase("last")
+			_path = PackedVector3Array([camp.hole(), camp.hole()])
+		"twice":
+			hollow._drops = 1
+			_path = PackedVector3Array([camp.hole(), camp.hole()])
 		"company": _path.append(cave.layout.at("camp"))
 		"hand": _path.append(cave.layout.at("cathedral") + Vector3(float(_args.get("x", "4")), 0, float(_args.get("z", "3"))))
 	var from: String = TURNS[_args.end][0]
 	if from != "":
+		while not playing:
+			await get_tree().process_frame
 		await hollow.move(from, 0.5)
 		note("put down in " + from)
+		if _after():
+			return
 		var line := hollow.lines[1 if from == "loft" else 2]
 		_path.append(line.at(line.gate + 3.0))
 		_path.append(line.at(line.gate + 6.0))
+
+
+func _on(all: Array) -> void:
+	for q: Array in all:
+		_path.append(Vector3(q[0], 1.0, q[1]))
+
+
+## What to do in each of the further places. False: it is one of the others.
+func _after() -> bool:
+	_near_enough = 0.45
+	var f := hollow.further
+	match _args.end:
+		"cage": _on([[34, 60], [34, 80.32], [31.7, 80.32]])
+		"held": _on([[34, 50], [36.5, 52]])
+		"heads":
+			_on([[34, 88], [31, 92]])
+			for k in [1.0, 4.0]:
+				_path.append(f.heap.line.at(f.heap.line.gate + k))
+		"nails": _path.append_array([Vector3(34, 1, 88), Vector3(31, 1, 92), f.heap._nails_at])
+		"niche": _on([[14.7, 98], [14.7, 95.9]])
+		"round", "tour": _on([[-24, 98]])
+		"ritual": _path.append_array([Vector3(-30.5, 1, 92.6), Vector3(-35.4, 1, 92.4), f.rites._place])
+		"pattern": _on([[-34, 98]])
+		"small": _on([[-31, 93], [-36, 92.6], [-36, 82], [-36, 70.5]])
+		"up": _on([[-4, 66]])
+		"copy": _on([[-1.0, 122], [5.5, 122]])
+		"original": _on([[-2, 121]])
+		_: return false
+	return true
+
+
+var _near_enough := 1.8
 
 
 func arrived(place: String) -> void:
@@ -264,6 +318,16 @@ func _walk_on(dt: float, eye: Vector3) -> void:
 	observer.stick = Vector2.ZERO
 	if not playing or _ending:
 		return
+	if _args.get("end") == "up" and _step >= _path.size():
+		observer.pitch = 1.2
+	if _args.get("end") == "tour" and hollow.further.ossuary.times == 1 and _path.size() == 1:
+		note("round once, and turns back")
+		_path.clear()
+		_near_enough = 1.4
+		_on([[8, 98], [-24, 98], [-33, 92.5], [-20, 82], [-4, 66]])
+		_leg(cave.layout.at("well"), cave.layout.at("cathedral"))
+		_step = 0
+		_best = INF
 	if _args.get("end") == "company":
 		observer.yaw += dt * 0.3
 	# Stand there and see what happens.
@@ -287,7 +351,7 @@ func _walk_on(dt: float, eye: Vector3) -> void:
 		return
 	var to := _path[_step] - eye
 	to.y = 0.0
-	if to.length() < (1.5 if _do.has(_step) else 1.8):
+	if to.length() < (1.5 if _do.has(_step) else _near_enough):
 		if _do.has(_step):
 			_do[_step].call()
 		_next()
@@ -318,7 +382,7 @@ func _walk_on(dt: float, eye: Vector3) -> void:
 		_best = to.length()
 		_stuck = 0.0
 	_stuck += dt
-	if _stuck > 6.0:
+	if _stuck > 6.0 and _args.get("end") != "round":
 		note("no nearer: at %v on the way to %v (step %d of %d)" % [eye, _path[_step], _step, _path.size()])
 		_times += 1
 		_next()
