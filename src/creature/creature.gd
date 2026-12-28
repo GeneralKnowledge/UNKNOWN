@@ -49,6 +49,7 @@ static func spawn(p_cfg: CreatureConfig, p_cave: CaveField, at: Vector3, p_headl
 		CreatureConfig.Plan.GRAFT: c = GraftPlan.new()
 		CreatureConfig.Plan.UPRIGHT: c = UprightPlan.new()
 		CreatureConfig.Plan.BURROW: c = BurrowPlan.new()
+		CreatureConfig.Plan.BEAST: c = BeastPlan.new()
 		_: c = HubPlan.new()
 	c.cfg = p_cfg
 	c.cave = p_cave
