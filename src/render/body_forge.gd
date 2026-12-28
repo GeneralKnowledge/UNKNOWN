@@ -4,7 +4,7 @@ class_name BodyForge
 ## hundred of them.
 ##
 ## UV2.x is how much a place moves, for the shader. UV2.y is how much blood, or -1
-## where there is a rag round them.
+## where there is a rag round them. Below nothing in UV2.x: no sleeve covers it.
 
 static var _made := {}
 
@@ -168,11 +168,12 @@ static func head() -> ArrayMesh:
 static func _join(p: Pose) -> ArrayMesh:
 	var b := _Bits.new()
 	var hangs := p.moves == "hangs"
+	b.dressed = p.blood == Vector2.ZERO
 	var sway := func(at: Vector3) -> float: return clampf(-at.y / 1.9, 0.0, 1.0) if hangs else (0.12 if p.moves == "arms" else 0.0)
 	b.add(MeshForge.torso(false), p.body, func(at: Vector3) -> Vector2: return Vector2(sway.call(at), p.blood.x if (p.body.affine_inverse() * at).y > -0.17 else -1.0))
 	if p.head:
 		var neck := p.body * Transform3D(Basis.from_euler(p.nod), Torso.NECK - Vector3(0, 0.02, 0)) * Transform3D(Basis.IDENTITY, Vector3(0, 0.105, 0.01))
-		b.add(MeshForge.head(3), neck, func(at: Vector3) -> Vector2: return Vector2(sway.call(at) * 1.1, p.blood.x * 0.8))
+		b.add(MeshForge.head(3), neck, func(at: Vector3) -> Vector2: return Vector2(-1.0 if b.dressed else sway.call(at) * 1.1, p.blood.x * 0.8))
 	for arm: bool in [true, false]:
 		var all: Array = p.arms if arm else p.legs
 		for k in all.size():
@@ -195,6 +196,7 @@ class _Bits:
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	var idx := PackedInt32Array()
+	var dressed := false
 
 	func add(mesh: ArrayMesh, xf: Transform3D, wear: Callable, cell := 0.032) -> void:
 		var a := MeshForge._make_far(mesh, cell / xf.basis.get_scale().y).surface_get_arrays(0)
@@ -280,9 +282,9 @@ class _Bits:
 		var along := knee.direction_to(end)
 		var m2: float = sway.call(end) if sway.is_valid() else moves
 		if arm:
-			add(MeshForge.hand(), Transform3D(Creature._frame(along, pole) * Basis.from_scale(Vector3(side, 1, 1) * 0.19), end), func(_p: Vector3) -> Vector2: return Vector2(m2, blood), 0.016)
+			add(MeshForge.hand(), Transform3D(Creature._frame(along, pole) * Basis.from_scale(Vector3(side, 1, 1) * 0.19), end), func(_p: Vector3) -> Vector2: return Vector2(-1.0 if dressed else m2, blood), 0.016)
 		else:
-			add(MeshForge.foot(), Transform3D(Creature._frame(along * 0.8 + pole * 0.5, -along) * Basis.from_scale(Vector3.ONE * 0.25), end), func(_p: Vector3) -> Vector2: return Vector2(m2, blood))
+			add(MeshForge.foot(), Transform3D(Creature._frame(along * 0.8 + pole * 0.5, -along) * Basis.from_scale(Vector3.ONE * 0.25), end), func(_p: Vector3) -> Vector2: return Vector2(-1.0 if dressed else m2, blood))
 
 	func commit() -> ArrayMesh:
 		return MeshForge._commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv2})

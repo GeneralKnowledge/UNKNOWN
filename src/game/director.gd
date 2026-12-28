@@ -128,6 +128,8 @@ func tick(dt: float) -> void:
 
 
 func _provoked(part: int, c: Creature, d: float, eye: Vector3) -> bool:
+	if not stage.deep and part != Part.ATTEMPT:
+		return false          # it has work to do
 	if part == Part.ATTEMPT:
 		# It only wants to see how it is done.
 		return d < 14.0 and stage.cave.sees(c.eye(), eye)

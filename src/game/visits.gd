@@ -84,7 +84,7 @@ func _list() -> void:
 	_stop("heads", "Sorting", "heap", Vector3(33.5, 2, 90.6), [Vector3(31, 1, 93), f.heap.line.at(f.heap.line.gate + 1.0), f.heap.line.at(f.heap.line.gate + 4.0)], 45.0, true)
 	_stop("niche", "The bones", "ossuary", Vector3(24, 2, 98), [Vector3(14.7, 1, 98), Vector3(14.7, 1, 95.9)], 26.0, true)
 	_stop("ritual", "Assembly", "rites", h._landing("rites")[0], [Vector3(-30.6, 1, 94.4), Vector3(-34.4, 1, 92.9), f.rites._place], 40.0, true)
-	_stop("up", "The hoist", "well", h._landing("well")[0], [Vector3(-4, 1, 66)], 75.0, true)
+	_stop("up", "The hoist", "well", h._landing("well")[0], [Vector3(-4, 1, 66), _look_up], 75.0, true)
 	_stop("fire", "The boiler", "pyre", h._landing("pyre")[0], _line(h.lines[2]), 120.0, true)
 	_stop("haul", "The Long One going by", "cathedral", l.at("cathedral") + Vector3(-6, 1, 5), [], 14.0, true)
 	stops[-1].before = func() -> void: stage.director.send(Director.Part.LONG, ["cathedral", "gut", "maw"])
@@ -198,6 +198,13 @@ func _until_open(_dt: float) -> bool:
 
 func _kneel(_dt: float) -> bool:
 	stage.observer.crouching = stage.chant.over
+	return false
+
+
+func _look_up(dt: float) -> bool:
+	var o := stage.observer
+	if not o.held:
+		o.pitch = move_toward(o.pitch, 1.2, dt * 0.5)
 	return false
 
 

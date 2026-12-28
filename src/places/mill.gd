@@ -9,6 +9,7 @@ const EDGE := 128.0
 const FLOOR := 1.0
 const START := 110.5          ## behind the doors
 const REACH := 19.9           ## how far they walk before they come round again
+const PULL := 2.9             ## metres of roller they turn at a time
 const NEAR := 4.0             ## closer than this they are drawn properly
 const CLOSE_BY := 64
 
@@ -28,6 +29,8 @@ var _grind: Acoustics.Voice
 var _wet_in := 0.0
 var _red: Lamp
 var _done := false
+var _arms: Array[Node3D] = []
+var _pulled := 0.0
 
 
 func setup(p_stage: Descent) -> void:
@@ -164,6 +167,44 @@ func _build_rollers() -> void:
 		_rollers.append(n)
 
 
+## Nothing here has a motor. On top of each end of it there is something that was
+## put there to turn it, a long time ago, and that has two very good arms.
+func _work_it() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 31
+	var lumps: Array[Transform3D] = []
+	for side: float in [-1.0, 1.0]:
+		var at := Vector3(34 + side * 7.4, 8.7, 131.3)
+		var middle := MeshInstance3D.new()
+		var ball := SphereMesh.new()
+		ball.radius = 0.86
+		ball.height = 1.72
+		ball.radial_segments = 20
+		ball.rings = 10
+		middle.mesh = ball
+		middle.material_override = Tissue.material("viscera")
+		middle.transform = Transform3D(Basis.from_scale(Vector3(2.15, 1.15, 1.0)), at)
+		add_child(middle)
+		stage.sight.watch(middle, AABB(Vector3(22, 1, 126), Vector3(24, 11, 6)))
+		for i in 40:
+			var y := 1.0 - 2.0 * (i + 0.5) / 40.0
+			var a := i * 2.399
+			var n := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
+			var along := n.cross(Vector3(r.randfn(), r.randfn(), r.randfn())).normalized()
+			var out_ := n * r.randf_range(0.88, 1.02)
+			lumps.append(Transform3D(Basis(along.cross(n), along, n), at + Vector3(out_.x * 2.1, out_.y * 1.15, out_.z * 0.95)))
+		for hand: float in [-1.0, 1.0]:
+			var arm := Node3D.new()
+			arm.position = at + Vector3(hand * 1.5, -0.5, -0.4)
+			arm.set_meta("y", arm.position.y)
+			add_child(arm)
+			_arms.append(arm)
+			stage.sanctum._carve_people(arm, [Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO)] as Array[Transform3D],
+					[[Vector3.ZERO, Vector3(0, -3.55, 0), Vector3(hand, 0, -0.3).normalized(), true, 3.55 / 0.545, 0.93]], null, false)
+			stage.sight.watch(arm, AABB(Vector3(22, 1, 126), Vector3(24, 11, 6)))
+	Flock.of(stage, self, BodyForge.who("towed"), Flock.body(), lumps, 12.0, 34.0, 0.06)
+
+
 ## What it says on the walls, for those who can still see the walls.
 func _fit() -> void:
 	var w := Works.open(stage, self)
@@ -178,6 +219,7 @@ func _fit() -> void:
 		w.board("TONNES", 61 if side < 0.0 else 60, Vector3(34 + side * 11.85, 3.6, 121.0), -side * PI / 2, "before lunch")
 		w.pipe([Vector3(34 + side * 11.6, 7.4, 111.4), Vector3(34 + side * 11.6, 7.4, 131.5)], 0.16)
 		w.pipe([Vector3(34 + side * 11.6, 8.0, 111.4), Vector3(34 + side * 11.6, 8.0, 131.5)], 0.10)
+	_work_it()
 	# A steel lip where the floor stops, striped for safety.
 	w.next()
 	for k in 24:
@@ -199,6 +241,14 @@ func tick(dt: float) -> void:
 		return
 	_rollers[0].rotation.x += dt * 1.25
 	_rollers[1].rotation.x -= dt * 0.42
+	_pulled += dt * 0.42 * 2.7 / PULL
+	for k in _arms.size():
+		# Hand over hand. One is always on its way back.
+		var s := fposmod(_pulled + 0.5 * (k % 2), 1.0)
+		var down := s < 0.62
+		var on_ := s / 0.62 if down else 1.0 - (s - 0.62) / 0.38
+		_arms[k].rotation.x = lerpf(0.42, -0.42, on_ if down else smoothstep(0.0, 1.0, on_))
+		_arms[k].position.y = _arms[k].get_meta("y") + (0.0 if down else 0.45 * sin(PI * (s - 0.62) / 0.38))
 	_walked += _pace * dt
 	for m: ShaderMaterial in [_mob, _touch]:
 		m.set_shader_parameter("gone", _walked)

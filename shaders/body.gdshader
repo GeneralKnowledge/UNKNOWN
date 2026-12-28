@@ -47,7 +47,7 @@ void fragment() {
 	vec3 c = f.albedo * mix(vec3(0.95, 1.05, 1.0), vec3(1.25, 1.05, 0.92), seed);
 	float weave = texture(skin_noise, lp.xy * vec2(3.0, 9.0) + lp.z * 2.0).r;
 	float rag = smoothstep(-0.25, -0.45, is.y + (weave - 0.5) * 0.6) * (1.0 - clothed);
-	float covered = max(clothed, rag);
+	float covered = max(clothed * step(-0.5, is.x), rag);
 	c = mix(c, mix(vec3(0.17, 0.155, 0.13), cloth, clothed) * mix(0.5 + 0.9 * weave, 0.75 + 0.3 * weave, clothed), covered);
 	float dirt = texture(skin_noise, lp.zy * 1.7 + seed * 3.0).r;
 	c *= mix(mix(0.45, 0.86, clothed), 1.0, smoothstep(0.35, 0.60, dirt));

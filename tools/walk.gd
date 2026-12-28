@@ -17,20 +17,19 @@ const TURNS := {
 	"heart": ["", ["left", "kink", "west", "shaft", "gut", "ford"]],
 	"fire": ["pyre", []],
 	"ledge": ["well", []],
-	"company": ["", []],
 	"tent": ["", ["left"]],
 	"hole": ["", []],
-	"red": ["", ["left", "kink", "west", "shaft", "gut", "ford"]],
-	"blue": ["", ["left", "kink", "west", "shaft", "gut", "ford"]],
+	"measured": ["", ["left", "kink", "west", "shaft", "gut", "ford"]],
 	"hand": ["", ["left", "kink", "east", "cathedral"]],
-	"mill": ["", ["right", "elbow", "well", "yard", "gate", "cells"]],
-	"cage": ["cells", []], "held": ["cells", []], "heads": ["cells", []], "nails": ["cells", []],
-	"niche": ["ossuary", []], "round": ["ossuary", []], "tour": ["ossuary", []],
+	"mill": ["", ["right", "elbow", "gate", "cells", "yard", "well", "lift", "heap"]],
+	"cage": ["cells", []], "held": ["cells", []], "heads": ["heap", []],
+	"niche": ["ossuary", []], "tour": ["ossuary", []],
 	"ritual": ["rites", []], "pattern": ["rites", []], "small": ["rites", []],
+	"tool": ["rites", []], "dispatch": ["twin", []],
 	"up": ["well", []], "copy": ["twin", []], "original": ["twin", []],
 	"dark": ["", ["left", "kink", "east", "cathedral"]], "last": ["", []], "twice": ["", []],
 }
-const WAY := ["left", "kink", "east", "cathedral", "station", "nest", "maw"]
+const WAY := ["left", "kink", "east", "cathedral", "gut", "maw"]
 
 var _args := {}
 var _step := 0
@@ -104,10 +103,10 @@ func _take_a_turn() -> void:
 			hollow.begin_again(true)
 			_path = PackedVector3Array([camp.centre + Vector3(-FirstRoom.DOOR, 0, -2.6), cave.layout.at("left")])
 			_path.append(cave.layout.at("camp") + Vector3(-4.6, 0, -0.5))
-		"red", "blue": _path.append_array([Vector3(-21.5, 1, -90), Vector3(-21, 1, -100), Vector3(-21, 1, -110), cave.layout.at("arena"), cave.layout.at("arena") + Vector3(4.0 if _args.end == "red" else -4.0, 0, -1)])
+		"measured": _path.append_array([Vector3(-21.5, 1, -90), Vector3(-21, 1, -100), Vector3(-21, 1, -110), cave.layout.at("arena"), cave.layout.at("arena") + Vector3(4.0, 0, -1)])
 		"hole":
 			_path = PackedVector3Array([camp.hole(), camp.hole()])
-		"mill": _on([[34, 88], [31, 92], [30.5, 100], [32.5, 106], [34, 119]])
+		"mill": _on([[32.5, 106], [34, 119]])
 		"dark": observer.torch.visible = false
 		"last":
 			Endings.found()
@@ -119,7 +118,6 @@ func _take_a_turn() -> void:
 		"twice":
 			hollow._drops = 1
 			_path = PackedVector3Array([camp.hole(), camp.hole()])
-		"company": _path.append(cave.layout.at("camp"))
 		"hand": _path.append(cave.layout.at("cathedral") + Vector3(float(_args.get("x", "4")), 0, float(_args.get("z", "3"))))
 	var from: String = TURNS[_args.end][0]
 	if from != "":
@@ -129,7 +127,7 @@ func _take_a_turn() -> void:
 		note("put down in " + from)
 		if _after():
 			return
-		var line := hollow.lines[1 if from == "loft" else 2]
+		var line := hollow.lines[1 if from == "well" else 2]
 		_path.append(line.at(line.gate + 3.0))
 		_path.append(line.at(line.gate + 6.0))
 
@@ -144,20 +142,21 @@ func _after() -> bool:
 	_near_enough = 0.45
 	var f := hollow.further
 	match _args.end:
-		"cage": _on([[34, 60], [34, 80.32], [31.7, 80.32]])
-		"held": _on([[34, 50], [36.5, 52]])
+		"cage": _path.append_array([Vector3(Cells.MID, 1, Cells.FIRST + Cells.OPEN * Cells.EACH), Vector3(Cells.MID - 2.3, 1, Cells.FIRST + Cells.OPEN * Cells.EACH)])
+		"held": _on([[Cells.MID, 38], [Cells.MID + 2.5, 40]])
 		"heads":
-			_on([[34, 88], [31, 92]])
+			_on([[31, 93]])
 			for k in [1.0, 4.0]:
 				_path.append(f.heap.line.at(f.heap.line.gate + k))
-		"nails": _path.append_array([Vector3(34, 1, 88), Vector3(31, 1, 92), f.heap._nails_at])
 		"niche": _on([[14.7, 98], [14.7, 95.9]])
-		"round", "tour": _on([[-24, 98]])
-		"ritual": _path.append_array([Vector3(-30.5, 1, 92.6), Vector3(-35.4, 1, 92.4), f.rites._place])
-		"pattern": _on([[-34, 98]])
+		"tour": _on([[-24, 98]])
+		"ritual": _path.append_array([Vector3(-30.6, 1, 94.4), Vector3(-34.4, 1, 92.9), f.rites._place])
+		"tool": _path.append_array([Vector3(-31.8, 1, 103.6), Rites.AT + Rites.NEXT])
+		"dispatch": _on([[-7.5, 121.6], [-14, 122], [-45, 122], [-59.6, 122]])
+		"pattern": _on([[-30.2, 98], [-34, 98]])
 		"small": _on([[-31, 93], [-36, 92.6], [-36, 82], [-36, 70.5]])
 		"up": _on([[-4, 66]])
-		"copy": _on([[-1.0, 122], [5.5, 122]])
+		"copy": _path.append_array([Vector3(-2.0, 1, 121.6), Twin.YOURS + Vector3(0.55, 0, -0.6)])
 		"original": _on([[-2, 121]])
 		_: return false
 	return true
@@ -338,8 +337,6 @@ func _walk_on(dt: float, eye: Vector3) -> void:
 		_leg(cave.layout.at("elbow"), cave.layout.at("right"))
 		_step = 0
 		_best = INF
-	if _args.get("end") == "company":
-		observer.yaw += dt * 0.3
 	# Stand there and see what happens.
 	if _args.has("still") and _deaths == 0 and _t > float(_args.still):
 		return
@@ -392,7 +389,7 @@ func _walk_on(dt: float, eye: Vector3) -> void:
 		_best = to.length()
 		_stuck = 0.0
 	_stuck += dt
-	if _stuck > 6.0 and _args.get("end") != "round":
+	if _stuck > 6.0:
 		note("no nearer: at %v on the way to %v (step %d of %d)" % [eye, _path[_step], _step, _path.size()])
 		_times += 1
 		_next()

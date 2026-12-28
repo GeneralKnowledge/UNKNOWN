@@ -4,6 +4,7 @@ extends Props
 ## of it straight, all of it labelled, and all of it in working order.
 
 const CLEAN := -1.0
+const PRINT := -2.0             ## clean, and it does not shine
 const PLATE := Color(0.74, 0.75, 0.71)
 const INK := Color(0.045, 0.05, 0.055)
 const FLUIDS := Color(0.24, 0.028, 0.022)
@@ -68,7 +69,7 @@ func plate(text: String, at: Vector3, turn: float, tall := 0.16, ground_ := INK,
 		longest = maxi(longest, l.length())
 	var size := Vector2(longest * tall * 0.66 + tall * 1.1, tall * (1.25 * lines.size() + 0.55))
 	var b := Basis(Vector3.UP, turn)
-	var m := box(bench, Vector3(size.x, size.y, 0.03), paint(ground_, 0.0, CLEAN), at)
+	var m := box(bench, Vector3(size.x, size.y, 0.03), paint(ground_, 0.0, PRINT), at)
 	m.basis = b
 	letter(text, at + b.z * 0.022, turn, tall, ink)
 

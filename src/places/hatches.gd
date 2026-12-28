@@ -26,7 +26,7 @@ func setup(p_stage: Descent) -> void:
 	var vein := w.paint(Color(0.24, 0.06, 0.07), 0.0, 0.1)
 	var k := 0
 	for q: Array in [[Vector3(-55, 2.3, 6.5), Vector3.LEFT], [Vector3(-55, 2.3, 17.0), Vector3.LEFT], [Vector3(-52, 2.2, 19.0), Vector3.RIGHT], [Vector3(-29, 4.6, 56.0), Vector3.BACK],
-			[Vector3(40.5, 2.2, 103.0), Vector3.BACK], [Vector3(36, 2.3, 92.0), Vector3.FORWARD], [Vector3(-4, 2.6, 119.0), Vector3.FORWARD], [Vector3(-7.5, 2.3, 126.0), Vector3.BACK], [Vector3(36.5, 1.5, -12), Vector3.BACK], [Vector3(-46.9, 2.4, 33.6), Vector3.RIGHT]]:
+			[Vector3(40.5, 2.2, 103.0), Vector3.BACK], [Vector3(36, 2.3, 92.0), Vector3.FORWARD], [Vector3(-8.2, 2.6, 119.0), Vector3.FORWARD], [Vector3(-7.5, 2.3, 126.0), Vector3.BACK], [Vector3(36.5, 1.5, -12), Vector3.BACK], [Vector3(-46.9, 2.4, 33.6), Vector3.RIGHT]]:
 		var o := One.new()
 		o.n = -(q[1] as Vector3)
 		o.at = (q[0] as Vector3) + q[1] * (stage.cave.trace(q[0], q[1], 12.0) - 0.02)

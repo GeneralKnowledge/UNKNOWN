@@ -21,6 +21,7 @@ var watched := false          ## the congregation has turned round
 
 var _at: Vector3              ## floor under the figure
 var _brow: Vector3            ## centre of the head
+var _rough := false
 var _doors: Array[Node3D] = []
 var _wheels: Array = []       ## [node, radians per second]
 var _face: Face
@@ -130,6 +131,12 @@ func _half_disc(side: float) -> ArrayMesh:
 ## Trunks with heads, and limbs given as [root, end, pole, is_arm, scale], held
 ## still in the space of `to`.
 func _carve_people(to: Node3D, trunks: Array[Transform3D], limbs: Array, m: Material = null, heads := true) -> void:
+	# Only drawn when some of it could be in front of you.
+	var box := AABB(trunks[0].origin, Vector3.ZERO)
+	for t in trunks:
+		box = box.merge(AABB(t.origin, Vector3.ZERO).grow(t.basis.get_scale().y))
+	for l: Array in limbs:
+		box = box.merge(AABB(l[0], Vector3.ZERO).expand(l[1]).grow(0.4 * l[4]))
 	var tr := PartRenderer.new()
 	tr.setup(MeshForge.torso(false), "hand", trunks.size(), 9)
 	to.add_child(tr)
@@ -144,11 +151,11 @@ func _carve_people(to: Node3D, trunks: Array[Transform3D], limbs: Array, m: Mate
 			f.lid = 0.95
 			f.mouth = _rng.randf_range(0.3, 0.9)
 			f.put(hd, i, trunks[i].translated_local(Torso.NECK + Vector3(0, 0.085, 0)))
-		_still(hd, null)
+		_still(hd, null, box)
 		if m:
 			for key in ["pale", "raw", "bruise", "wetness"]:
 				(hd.material_override as ShaderMaterial).set_shader_parameter(key, (m as ShaderMaterial).get_shader_parameter(key))
-	_still(tr, m)
+	_still(tr, m, box)
 	var ch := ChainRenderer.new()
 	ch.setup(limbs.size(), 3, 24, 9, 9)
 	to.add_child(ch)
@@ -177,13 +184,13 @@ func _carve_people(to: Node3D, trunks: Array[Transform3D], limbs: Array, m: Mate
 			feet.put(g, Creature._frame(along * 0.8 + l[2] * 0.5, -along) * Basis.from_scale(Vector3.ONE * 0.25 * size), l[1], 0.1, 0.1, i * 0.6, 0)
 			g += 1
 	for r: MultiMeshInstance3D in [ch, hands, feet]:
-		_still(r, m if r != ch else null)
+		_still(r, m if r != ch else null, box)
 	if m:
 		for key in ["pale", "raw", "bruise", "wetness"]:
 			ch.style(key, (m as ShaderMaterial).get_shader_parameter(key))
 
 
-func _still(r: MultiMeshInstance3D, m: Material) -> void:
+func _still(r: MultiMeshInstance3D, m: Material, box := AABB(-Vector3.ONE * 200, Vector3.ONE * 400)) -> void:
 	r.top_level = false
 	if Quality.lite():
 		r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -191,7 +198,7 @@ func _still(r: MultiMeshInstance3D, m: Material) -> void:
 	if m:
 		r.material_override = m
 	if r is ChainRenderer or r is PartRenderer:
-		r.upload(AABB(-Vector3.ONE * 200, Vector3.ONE * 400))
+		r.upload(box)
 
 
 static func bend(a: Vector3, b: Vector3, pole: Vector3, upper: float, lower: float) -> Vector3:
@@ -492,6 +499,13 @@ func tick(dt: float) -> void:
 	for n in get_children():
 		if n is Node3D:
 			n.visible = n in _on_the_way or (here < 95.0 if n in _doors else (here < 110.0 and (open > 0.0 or n is Lamp)))
+	if Quality.lite() and (here > 20.0) != _rough:
+		# Those on the doors are small from a long way off.
+		_rough = here > 20.0
+		for d in _doors:
+			for r in d.get_children():
+				if r is ChainRenderer or r is PartRenderer:
+					r.coarse(_rough)
 	if here > 90.0 and glory <= 0.0:
 		return
 	if chant.climbing >= 0.0:

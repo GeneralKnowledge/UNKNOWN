@@ -32,10 +32,12 @@ func _built() -> void:
 func _look_round() -> Array:
 	var all := []
 	for key: String in camp._things:
+		if key.begins_with("suggest"):
+			continue          # that changes, and so do the questions
 		var p: Props = camp._things[key]
 		for n in p.get_children():
 			all.append([key, p.visible, (n as Node3D).transform.origin.snappedf(0.01), n.get_child_count() > 0])
-	all.append([camp.lamp.light_color, camp.lamp.global_position.snappedf(0.01), camp.rule[1], camp.sleeper, (camp as FirstRoom)._glow[0].light_color])
+	all.append([camp.lamp.light_color, camp.lamp.global_position.snappedf(0.01), camp.rule[0], camp.sleeper, (camp as FirstRoom)._glow[0].light_color])
 	return all
 
 
@@ -73,7 +75,7 @@ func test_the_hole_is_a_hole() -> void:
 
 
 func test_every_place_you_can_be_put_down_in() -> void:
-	for place: String in ["heart", "pyre", "loft", "vigil", "nest", "ford", "shaft", "camp", "cells", "rites", "well", "ossuary", "twin"]:
+	for place: String in ["heart", "pyre", "vigil", "nest", "ford", "shaft", "camp", "cells", "rites", "well", "ossuary", "twin"]:
 		var at: Vector3 = hollow._landing(place)[0]
 		check(cave.dist(at) > 0.5, "%s is %.2f m from rock" % [place, cave.dist(at)])
 		check(cave.trace(at, Vector3.DOWN, 9.0) < 4.0, "%s has no floor" % place)

@@ -34,6 +34,7 @@ var dispatch := Dispatch.new()
 var rejects := Rejects.new()
 var fittings := Fittings.new()
 var hatches := Hatches.new()
+var freight := Freight.new()
 var _walls: Array[Props] = [null, null]    ## past the left door, and past the right
 var _last := ""
 var _took := -1               ## which door it was the time before
@@ -50,7 +51,7 @@ func setup(p_stage: Descent, rite: Litany) -> void:
 	heap.setup(stage, rite)
 	for n: Node3D in [mill, ossuary, rites, well, taper, twin]:
 		n.setup(stage)
-	for n: Node3D in [bleeding, engine, dispatch, rejects, fittings, hatches]:
+	for n: Node3D in [bleeding, engine, dispatch, rejects, fittings, hatches, freight]:
 		add_child(n)
 		n.setup(stage)
 	_nail_them_up()
@@ -74,9 +75,9 @@ func tick(dt: float) -> void:
 	for n: Node3D in [cells, heap, mill, ossuary, rites, well, taper, twin]:
 		if n != cells and n != heap:
 			n.visible = far or n == well
-		if far or n == mill or n == well or n == cells:
+		if far or n == mill or n == well or n == cells or n == rites and rites.ride.on:
 			n.tick(dt)
-	for n: Node3D in [bleeding, engine, dispatch, hatches]:
+	for n: Node3D in [bleeding, engine, dispatch, hatches, freight]:
 		n.tick(dt)
 	stage.observer.fear = maxf(stage.observer.fear, maxf(maxf(rites.fear, well.fear), maxf(maxf(taper.fear, twin.fear), dispatch.fear))) if far else stage.observer.fear
 	_sit_in_the_dark(dt)
@@ -136,6 +137,9 @@ func _write(side: int) -> void:
 		line = way + " AGAIN"
 	elif _took >= 0:
 		line = way + " THIS TIME"
+	var office := stage.camp as FirstRoom
+	if _took >= 0 and office and office.minded != 0:
+		line += "\n" + ("THANK YOU" if office.minded > 0 else "WE DID SUGGEST THE OTHER ONE")
 	if _last != "":
 		line += "\n" + str(REMARKS[_last])
 	p.writing(stage.cave.layout.at(["left", "right"][side]) + Vector3.UP * 0.45, [Vector3(0.5, 0, -0.86), Vector3(-0.2, 0, -0.98)][side], line, 0.30, Color(0.42, 0.02, 0.012))
