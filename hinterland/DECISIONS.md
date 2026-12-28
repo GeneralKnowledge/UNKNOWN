@@ -30,8 +30,17 @@ simulation knows besides (a job, a place in a company) is kept by that simulatio
 **A past on the first day** (Reuben, 28 December 2026). Everybody who is somebody has come from somewhere, has a reason to be where they are, and has relatives, in
 the cities as in the villages: one is a guard, another a baker, and favours, quarrels and missions grow out of that. So `home` is joined by `from` (where they
 came from, and the event that brought them) and `kin` crosses settlements and trades. The past is written as ordinary events with days before the first
-one, by the same rules as everything later; it is not a text made up for a page. A villager has a family and a past today, somebody in a city only a name and a
-timetable. To be built on the finite world, not before.
+one, by the same rules as everything later; it is not a text made up for a page. Today the first villagers begin grown up
+and without parents, and nobody in a city has a family.
+
+**What the record has to be able to say**, also where little is filled in at first (Reuben, the same day; the design is in "Hinterland: a world with a past"):
+
+- A person keeps one id when they move to another settlement, and after death, with everything that ties them to others.
+- A household is something of its own, not the same as a family: members, a home, shared stores, income, duties, who joined and who left.
+- A house, a mill or a sword outlives its owner. Who owns, who lives there and who works there are three different facts.
+- A debt outlives whoever owed it, or whom it was owed to.
+- Who knows of an event is kept apart from the event: who, how they learned it, how sure they are. Nobody knows of something because it happened.
+- Only things that matter have a history of owners: weapons, heirlooms, buildings, boats, papers. Bread and firewood are amounts.
 
 ## Events
 
@@ -39,6 +48,9 @@ Now: two books. `World.s.log` for one square, with causes; `Ledger.deeds` for th
 Decided: one form, `{ id, day, kind, by, to, who, at, place, why: [ids], w }`. An event is never changed after it is written; what follows from it is a new
 event that names it in `why`. `w` says how long it is remembered (0 to 3, 3 for ever). Systems hear of each other through events and do not call into each other.
 Joining the two books waits for the finite world. New code uses this form from now on.
+
+An event is not enough by itself: whoever writes it down also changes what it changed. A theft leaves one store fuller and another emptier; a death leaves a
+household without an income and a post without anybody in it.
 
 ## Time
 
@@ -75,7 +87,7 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | Question | Answer |
 | --- | --- |
 | Coordinates | Metres on one flat map, x east, z south. Numbers are exact enough for any distance; the picture is drawn relative to the eye, so nothing shakes far out |
-| Life of a person | Made by a birth, by coming in, or at the beginning; dies or leaves; the next day only the name is kept, for as long as anybody still speaks of them |
+| Life of a villager | Made by a birth, by coming in, or at the beginning; dies or leaves; the next day only the name is kept, for as long as anybody still speaks of them |
 | Borders between squares | Villagers never leave their square, wanderers go out at its edge. Trade knows no squares. In the finite world there are no squares |
 | Economy | Two that do not touch: villages among each other, and farms, towns and cities. To be joined, see above |
 | Fights | The simulation decides when nobody is near. When somebody is, the picture plays it out blow by blow and reports back who fell. Never both for one fight |
@@ -85,5 +97,6 @@ aside and not written over. A state with a hole in it never replaces a good one.
 
 ## Next
 
-After the move: the form of the world's data, and where the generator ends and the editor begins. Then the two simulations on that one world, with one person and one event as
+After the move, first on paper: the record of persons, households, ties, ownership and events, with a version from the start, as part of the form of the world's
+data; and where the generator ends and the editor begins. Then land, wildlife, settlements and daily life, and a trial with about 60 people before any large population. Then the two simulations on that one world, with one person and one event as
 written here. Until then no new system is built on `Realms` or on the endless map, because the finite world replaces both.

@@ -141,9 +141,9 @@ function tools() {
     wait(100);
   };
   window.key = code => {
-    dispatchEvent(new KeyboardEvent('keydown', { code }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); // as a real key does: the window hears it on its way in first
     wait(100);
-    dispatchEvent(new KeyboardEvent('keyup', { code }));
+    document.body.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true }));
   };
   window.page = what =>
     log.push([
