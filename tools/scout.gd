@@ -8,7 +8,7 @@ extends Descent
 ## deep=1 for the whole cave; there, a view may end in :kind+kind to bring some of
 ## upright, walker, burrower, skitter, drifter. @upright and so on looks at one.
 ## A room of @CHOIR, @MASS and so on is that creature, looked at from the
-## offset; @HAND is the nearest loose hand to the last place looked from.
+## offset; @WOOD:<z>,0,0 is on the way out, @WOOD:<seconds>,1,0 on your knees; @HAND is the nearest loose hand to the last place looked from.
 
 var _args := {}
 
@@ -63,9 +63,15 @@ func _built() -> void:
 		var cam := observer.camera
 		cam.position = (cave.layout.at(f[0]) if not f[0].begins_with("@") else cam.position) + Vector3(o[0], o[1], o[2])
 		cam.basis = Basis(Vector3.UP, float(f[2])) * Basis(Vector3.RIGHT, float(f[3]))
-		if f[0].begins_with("@"):
+		if f[0].begins_with("@") and f[0] != "@WOOD":
 			_look_at(f[0].substr(1), Vector3(o[0], o[1], o[2]))
-		observer.stand_at(cam.position, float(f[2]))
+		if f[0] == "@WOOD":
+			_go_out(o)
+			observer.yaw = float(f[2])
+			observer.pitch = float(f[3])
+			hollow.grove._stand(1.62 if o[1] == 0.0 else 0.84)
+		else:
+			observer.stand_at(cam.position, float(f[2]))
 		observer.torch.transform = cam.transform.translated_local(Vector3(0.18, -0.16, 0))
 		observer.spill.position = cam.position - cam.basis.z
 		observer.spill.visible = observer.torch.visible
@@ -118,6 +124,28 @@ func _built() -> void:
 		get_viewport().get_texture().get_image().save_jpg("%s_%d.jpg" % [_args.out, i], 0.92)
 		i += 1
 	get_tree().quit()
+
+
+func _go_out(o: PackedFloat64Array) -> void:
+	var g := hollow.grove
+	if not g.on:
+		g.take(hollow.lines[2])
+		g._process(Grove.WHITE + 0.01)
+		g.set_process(false)
+	if o[1] == 0.0:
+		g._z = o[0]
+	else:
+		g._z = Grove.TO
+		g.knelt = o[0]
+		g._kneel(0.0001)
+	hud._fade.kill()
+	hud.veil.color.a = 0.0
+	if g.seen:
+		observer.camera.position = hollow.pyre.at + Vector3.UP * 0.87
+		observer.camera.basis = Basis(Vector3.UP, 0.4)
+		for k in 90:
+			advance(1.0 / 60.0)
+			hollow.tick(1.0 / 60.0)
 
 
 ## What the triangles are spent on, heaviest first.

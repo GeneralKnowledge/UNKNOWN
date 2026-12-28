@@ -53,6 +53,10 @@ static func _cone(narrow: float) -> ArrayMesh:
 	return _shapes[key]
 
 
+func tint(colour: Color) -> void:
+	_m.set_shader_parameter("colour", colour)
+
+
 func _process(_dt: float) -> void:
 	var now := strength * power * (pow(lamp.level, 0.6) if lamp else 1.0)
 	visible = now > 0.004 and (lamp == null or lamp.in_sight)

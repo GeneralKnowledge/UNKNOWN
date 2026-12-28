@@ -53,6 +53,8 @@ var observer: Observer
 var own_time := false         ## for when seconds here are not seconds anywhere else
 var inside := false           ## you are in the line
 var done := false
+var watching := 0.0           ## 1: they have stopped, and are looking at you
+var _stopped := -1.0
 var dark := 0.0               ## 0..1, how little can be seen where you are
 var _even := 0.0              ## where they would be if nobody ever stopped between steps
 var way := PackedVector3Array()   ## along the floor, a point every FINE metres
@@ -293,6 +295,8 @@ func _walk(time: float) -> void:
 		var late := fposmod(i * 0.618, 1.0)
 		var lift := sin(PI * clampf(part * 1.55 - late * 0.12, 0.0, 1.0))
 		var f := ahead(s)
+		if watching > 0.0:
+			f = f.slerp(((observer.feet() - p) * Vector3(1, 0, 1)).normalized(), watching) if s > CRAWL else f
 		var b := Basis(Vector3.UP, atan2(f.x, f.z) + sin(i * 2.4) * 0.05)
 		b = b * Basis(Vector3.BACK, side * lift * 0.045 + sin(i * 1.7) * 0.015) * Basis(Vector3.RIGHT, 0.03 + 0.03 * lift)
 		p += b.x * sin(i * 3.1) * 0.07 + Vector3.UP * lift * 0.025
@@ -375,7 +379,10 @@ func tick(dt: float, leads := true, time := -1.0) -> void:
 		if _others:
 			_others.visible_instance_count = 0
 		return
-	_walk(time if time >= 0.0 else (_clock if own_time else rite.clock()))
+	var now := time if time >= 0.0 else (_clock if own_time else rite.clock())
+	if watching <= 0.0:
+		_stopped = now
+	_walk(_stopped)
 	var s := nearest(eye) if not inside else nearest(eye, _you - 3.0, _you + 4.0)
 	var off := Vector2(at(s).x - eye.x, at(s).z - eye.z).length()
 	if leads:

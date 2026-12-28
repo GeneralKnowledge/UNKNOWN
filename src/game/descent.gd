@@ -355,7 +355,7 @@ func _physics_process(dt: float) -> void:
 	ambience.dread = maxf(director.dread, chant.nearness * 0.6)
 	_mix(dt)
 	hud.feel(maxf(director.dread * 0.6, _grip))
-	if hollow.dark > 0.0 or hud.dimmed > 0.0:
+	if (hollow.dark > 0.0 or hud.dimmed > 0.0) and not hollow.grove.on:
 		hud.dim(hollow.dark)
 	_check_caught(dt)
 	_check_paper(eye)

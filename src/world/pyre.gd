@@ -19,19 +19,9 @@ func setup(p_stage: Stage) -> void:
 	at = c + Vector3.DOWN * stage.cave.trace(c, Vector3.DOWN, 5.0)
 	var r := RandomNumberGenerator.new()
 	r.seed = 31
-	var quad := QuadMesh.new()
-	quad.size = Vector2(2.3, 2.7)
-	quad.center_offset = Vector3(0, 1.15, 0)
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/flame.gdshader")
-	m.set_shader_parameter("core", Color(0.55, 0.24, 0.06))
-	m.set_shader_parameter("halo_colour", Color(0.5, 0.16, 0.03))
-	m.set_shader_parameter("walking", 1.0)
-	m.set_shader_parameter("sway", 0.35)
-	m.set_shader_parameter("wild", 1.0)
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.mesh = quad
+	many.mesh = tongue()
 	many.instance_count = 22
 	for i in many.instance_count:
 		var a := i * 2.4
@@ -39,7 +29,7 @@ func setup(p_stage: Stage) -> void:
 		many.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * lerpf(1.75, 0.6, out) * r.randf_range(0.8, 1.2)), at + Vector3(cos(a) * out, -0.12, sin(a) * out)))
 	_tongues = MultiMeshInstance3D.new()
 	_tongues.multimesh = many
-	_tongues.material_override = m
+	_tongues.material_override = burning()
 	_tongues.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_tongues)
 	_lamp = Lamp.make(Lamp.Kind.STEADY, Color(1.0, 0.44, 0.13), 6.5, 19.0)
@@ -70,6 +60,24 @@ func setup(p_stage: Stage) -> void:
 	_roar = stage.acoustics.voice("fire", 3.0)
 	_roar.pos = at + Vector3(0, 0.8, 0)
 	visible = false
+
+
+static func tongue() -> QuadMesh:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.3, 2.7)
+	quad.center_offset = Vector3(0, 1.15, 0)
+	return quad
+
+
+static func burning() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/flame.gdshader")
+	m.set_shader_parameter("core", Color(0.55, 0.24, 0.06))
+	m.set_shader_parameter("halo_colour", Color(0.5, 0.16, 0.03))
+	m.set_shader_parameter("walking", 1.0)
+	m.set_shader_parameter("sway", 0.35)
+	m.set_shader_parameter("wild", 1.0)
+	return m
 
 
 func tick(dt: float) -> void:

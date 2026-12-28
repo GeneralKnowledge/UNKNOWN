@@ -16,6 +16,7 @@ var lines: Array[Procession] = []   ## the queue, the ledge, the fire
 var river := River.new()
 var heart := Heart.new()
 var pyre := Pyre.new()
+var grove := Grove.new()
 var grasp := Grasp.new()
 var arena := Arena.new()
 var serpent := Serpent.new()
@@ -65,6 +66,8 @@ func setup(p_stage: Descent, p_rite: Litany) -> void:
 		add_child(further)
 		further.setup(stage, rite)
 		lines.append(further.heap.line)
+	add_child(grove)
+	grove.setup(stage)
 	river.swept.connect(func() -> void: move("heart", 3.5))
 	heart.stopped.connect(func() -> void: stage.finish("heart", Color.BLACK, 0.2))
 	grasp.let_go.connect(func() -> void: move(_somewhere(), 3.0))
@@ -81,7 +84,7 @@ func in_line() -> Procession:
 
 ## Nothing else is to happen to you just now.
 func busy() -> bool:
-	return moving or grasp.holds() or river.taken or in_line() != null or heart.awake or arena.on or further != null and further.busy()
+	return moving or grove.on or grasp.holds() or river.taken or in_line() != null or heart.awake or arena.on or further != null and further.busy()
 
 
 func blocks(p: Vector3) -> bool:
@@ -112,7 +115,7 @@ func tick(dt: float) -> void:
 		dark = maxf(dark, smoothstep(0.35, 1.0, p.dark))
 	if further:
 		further.tick(dt)
-	if not moving and stage.playing:
+	if not moving and stage.playing and not grove.on:
 		_look_about(dt, eye)
 
 
@@ -280,7 +283,7 @@ func _walked(p: Procession, key: String) -> void:
 	if p.order.end == Procession.End.FALL:
 		_step_off(p)
 	elif p.order.end == Procession.End.FIRE:
-		stage.finish(key, Color(1.0, 0.80, 0.52), 3.5)
+		grove.take(p)
 	else:
 		stage.finish(key, Color.BLACK, 0.0, true)
 
@@ -304,6 +307,7 @@ func begin_again(odd: bool) -> void:
 	round_number += 1
 	wrong = 1 if odd else 0
 	_went.clear()
+	grove.forget()
 	for p in lines:
 		p.forget()
 	river.forget()
