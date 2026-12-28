@@ -13,24 +13,24 @@ const LONG_WAY := ["mouth", "names", "bellows", "ribs", "balcony", "ribs", "name
 		"sump", "drain", "!drain", "pasture", "diggings", "lair", "chasm", "fossil", "roost", "fossil", "chasm", "lair", "cathedral", "nest", "maw"]
 ## The other ends, and how to come by them: from which place, and what way on.
 const TURNS := {
-	"queue": ["", ["kink", "cathedral", "shaft", "gut", "vigil"]],
-	"heart": ["", ["kink", "cathedral", "gut", "ford"]],
+	"queue": ["", ["left", "kink", "west", "shaft", "gut", "vigil"]],
+	"heart": ["", ["left", "kink", "west", "shaft", "gut", "ford"]],
 	"fire": ["pyre", []],
 	"ledge": ["loft", []],
 	"company": ["", []],
-	"tent": ["", ["kink"]],
+	"tent": ["", ["left"]],
 	"hole": ["", []],
-	"red": ["", ["kink", "cathedral", "gut", "ford"]],
-	"blue": ["", ["kink", "cathedral", "gut", "ford"]],
-	"hand": ["", ["kink", "cathedral"]],
-	"mill": ["", ["kink", "cathedral", "station", "cells"]],
+	"red": ["", ["left", "kink", "west", "shaft", "gut", "ford"]],
+	"blue": ["", ["left", "kink", "west", "shaft", "gut", "ford"]],
+	"hand": ["", ["left", "kink", "east", "cathedral"]],
+	"mill": ["", ["right", "elbow", "well", "yard", "gate", "cells"]],
 	"cage": ["cells", []], "held": ["cells", []], "heads": ["cells", []], "nails": ["cells", []],
 	"niche": ["ossuary", []], "round": ["ossuary", []], "tour": ["ossuary", []],
 	"ritual": ["rites", []], "pattern": ["rites", []], "small": ["rites", []],
 	"up": ["well", []], "copy": ["twin", []], "original": ["twin", []],
-	"dark": ["", ["kink", "cathedral"]], "last": ["", []], "twice": ["", []],
+	"dark": ["", ["left", "kink", "east", "cathedral"]], "last": ["", []], "twice": ["", []],
 }
-const WAY := ["kink", "cathedral", "station", "nest", "maw"]
+const WAY := ["left", "kink", "east", "cathedral", "station", "nest", "maw"]
 
 var _args := {}
 var _step := 0
@@ -70,9 +70,18 @@ func _begin() -> void:
 	var from := cave.layout.at("camp")
 	if deep:
 		from = _plan_long_way()
+	if not deep:
+		# Round the hole, not through it.
+		var ways: Array = TURNS[_args.end][1] if TURNS.has(_args.get("end")) else WAY
+		if not ways.is_empty():
+			var door := camp.centre + Vector3(-FirstRoom.DOOR if ways[0] == "left" else FirstRoom.DOOR, 0, -2.6)
+			_path.append(door)
+			from = door
 	for r: String in (TURNS[_args.end][1] if TURNS.has(_args.get("end")) else WAY) if not deep else []:
 		_leg(from, cave.layout.at(r))
 		from = cave.layout.at(r)
+	if _args.has("path"):
+		print(_path)
 	if TURNS.has(_args.get("end")):
 		_take_a_turn()
 		return
@@ -93,8 +102,8 @@ func _take_a_turn() -> void:
 				_path.append(River.middle(z))
 		"tent":
 			hollow.begin_again(true)
-			_path = PackedVector3Array([cave.layout.at("kink")])
-			_path.append(cave.layout.at("camp") + Vector3(-0.6, 0, 1.5))
+			_path = PackedVector3Array([camp.centre + Vector3(-FirstRoom.DOOR, 0, -2.6), cave.layout.at("left")])
+			_path.append(cave.layout.at("camp") + Vector3(-4.6, 0, -0.5))
 		"red", "blue": _path.append_array([Vector3(-21.5, 1, -90), Vector3(-21, 1, -100), Vector3(-21, 1, -110), cave.layout.at("arena"), cave.layout.at("arena") + Vector3(4.0 if _args.end == "red" else -4.0, 0, -1)])
 		"hole":
 			_path = PackedVector3Array([camp.hole(), camp.hole()])
@@ -325,7 +334,8 @@ func _walk_on(dt: float, eye: Vector3) -> void:
 		_path.clear()
 		_near_enough = 1.4
 		_on([[8, 98], [-24, 98], [-33, 92.5], [-20, 82], [-4, 66]])
-		_leg(cave.layout.at("well"), cave.layout.at("cathedral"))
+		_leg(cave.layout.at("well"), cave.layout.at("elbow"))
+		_leg(cave.layout.at("elbow"), cave.layout.at("right"))
 		_step = 0
 		_best = INF
 	if _args.get("end") == "company":

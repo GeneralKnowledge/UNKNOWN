@@ -6,7 +6,7 @@ extends Node3D
 signal swept                  ## it has taken you into the rock
 
 const LEVEL := -0.42
-const TOP := -58.0            ## z where it wells up
+const TOP := -58.0            ## z where it comes down out of the wall
 const FALLS := -100.0         ## z where the roof comes down to it
 const GONE := -112.0
 
@@ -16,7 +16,10 @@ var taken := false            ## you are not walking any more
 var _skin: ShaderMaterial
 var _lap: Acoustics.Voice
 var _rush: Acoustics.Voice
+var _fall: Acoustics.Voice
+var _foot := Vector3.ZERO     ## where the fall meets the rest of it
 var _ripple_in := 0.0
+var _splash_in := 0.0
 var _left := false
 
 
@@ -41,11 +44,57 @@ func setup(p_stage: Stage) -> void:
 		var glow := Lamp.make(Lamp.Kind.LIVING, Color(1.0, 0.12, 0.05), 2.6, 11.0)
 		glow.position = middle(z) + Vector3(-1.6, 1.7, 0)
 		add_child(glow)
+	_pour()
 	_lap = stage.acoustics.voice("lap", -9.0)
 	_lap.pitch = 0.62
 	_rush = stage.acoustics.voice("lap", -5.0)
 	_rush.pitch = 0.38
 	_rush.pos = Vector3(-29, LEVEL, FALLS - 5.0)
+
+
+## Something in the wall that has not healed, and all of this comes out of it.
+func _pour() -> void:
+	var from := Vector3(-27.6, 2.5, -62.0)
+	var wall := from + Vector3.BACK * (stage.cave.trace(from, Vector3.BACK, 14.0) - 0.05)
+	Womb.make(stage, self, wall, Vector3.FORWARD, Vector2(0.75, 0.42), false).strain(0.8)
+	const ALONG := 26
+	const ROUND := 14
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var out_of := 0.62        # over the lip of it
+	var down := wall.y - LEVEL + 0.1
+	for i in ALONG + 1:
+		var fell := down * pow(float(i) / ALONG, 1.7) - 0.02
+		var z := out_of + 0.62 * sqrt(maxf(fell, 0.0)) if i > 0 else 0.15
+		# It draws together as it goes faster.
+		var wide := lerpf(0.52, 0.40, smoothstep(0.0, 1.2, fell)) + 0.10 * smoothstep(down - 0.5, down, fell)
+		for k in ROUND + 1:
+			var a := TAU * k / ROUND
+			var ring := Vector3(cos(a) * wide, sin(a) * 0.05, -sin(a) * lerpf(0.05, 0.16, smoothstep(0.0, 0.8, fell)))
+			v.append(wall + Vector3(0, -0.20 - fell, -z) + ring)
+			n.append(Vector3(cos(a) * 0.6, 0.15, -sin(a)).normalized())
+			uv.append(Vector2(float(k) / ROUND, fell))
+	for i in ALONG:
+		for k in ROUND:
+			var o := i * (ROUND + 1) + k
+			idx.append_array(PackedInt32Array([o, o + 1, o + ROUND + 1, o + 1, o + ROUND + 2, o + ROUND + 1]))
+	var mi := MeshInstance3D.new()
+	mi.mesh = MeshForge._commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv})
+	mi.material_override = Tissue.material("pour")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	_foot = Vector3(wall.x, LEVEL, wall.z - out_of - 0.62 * sqrt(down))
+	stage.sight.watch(mi, AABB(_foot - Vector3(1.5, 0.5, 1.5), Vector3(3, 5, 4)))
+	stage.gore.spill(wall + Vector3.DOWN, 6.0)
+	var glow := Lamp.make(Lamp.Kind.LIVING, Color(1.0, 0.24, 0.14), 2.4, 9.0)
+	glow.plain = true
+	glow.position = _foot + Vector3(1.7, 1.9, -1.6)
+	add_child(glow)
+	_fall = stage.acoustics.voice("lap", -3.0)
+	_fall.pitch = 0.95
+	_fall.pos = _foot
 
 
 ## The middle of it, at this z.
@@ -65,6 +114,11 @@ func tick(dt: float) -> void:
 	_lap.pos = middle(clampf(p.z, FALLS, TOP))
 	_lap.level = 1.0
 	_rush.level = 1.0
+	_fall.level = 1.0
+	_splash_in -= dt
+	if _splash_in <= 0.0 and p.distance_to(_foot) < 26.0:
+		_splash_in = randf_range(0.18, 0.4)
+		o.waded.emit(_foot + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.2, 0.3)), 0.30)
 	if not here or _left:
 		dark = move_toward(dark, 0.0, dt)
 		taken = false

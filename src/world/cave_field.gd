@@ -111,6 +111,8 @@ func _carve_slab(k: int) -> void:
 				out[at] = lerpf(out[at], d, h) - 0.8 * h * (1.0 - h)
 	for b in layout.built:
 		_build(out, z, b)
+	for q in layout.bored:
+		_bore(out, z, q[0], q[1], q[2])
 	# Seal the border.
 	for j in ny:
 		for i in nx:
@@ -152,6 +154,23 @@ func _build(out: PackedFloat32Array, z: float, b: Array) -> void:
 			out[at] = maxf(out[at], maxf(d, SOLID))
 			if over:
 				out[at] = minf(out[at], above) if above < 1.4 else out[at]
+
+
+## Straight down, through whatever floor there is.
+func _bore(out: PackedFloat32Array, z: float, top: Vector3, radius: float, bottom: float) -> void:
+	if absf(z - top.z) > radius + 3.0:
+		return
+	for j in ny:
+		var y := origin.y + j * CELL
+		if y < bottom - 3.0 or y > top.y + 1.5:
+			continue
+		for i in nx:
+			var x := origin.x + i * CELL
+			if absf(x - top.x) > radius + 3.0:
+				continue
+			var at := i + j * nx
+			var d := minf(radius - Vector2(x - top.x, z - top.z).length(), y - bottom)
+			out[at] = maxf(out[at], maxf(d, SOLID))
 
 
 func _carve_capsule(out: PackedFloat32Array, z: float, a: Vector3, b: Vector3,

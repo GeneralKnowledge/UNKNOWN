@@ -38,7 +38,7 @@ var hollow := Hollow.new()    ## the ways it can go
 var census := Census.new()
 var director: Director
 var props := Props.new()
-var camp := Camp.new()
+var camp: Camp
 var playing := false
 var finale := false           ## past the point where anything hunts
 
@@ -76,6 +76,7 @@ func _ready() -> void:
 	add_child(chant)
 	add_child(sanctum)
 	chant.setup(acoustics, cave.layout.at("hall"))
+	chant.shy = 0.0 if deep else 13.0
 	if deep:
 		chant.carries = 1.35
 		chant.tides = true
@@ -112,6 +113,8 @@ func _ready() -> void:
 	var at := cave.layout.at(_start)
 	observer.camera.position = at + Vector3(1.5, 0, 1.5)
 	observer.camera.look_at(at + Vector3(-1, -0.6, -4))
+	if not deep:
+		(camp as FirstRoom).pose()
 	observer.held = true
 	if Quality.lite():
 		_rehearsal = Rehearsal.new()
@@ -122,7 +125,7 @@ func _ready() -> void:
 		_begin.call_deferred()
 	else:
 		hud.ready_to_begin(Expedition.saved())
-		hud.darken(0.45, 3.0)
+		hud.darken(0.45 if deep else 0.30, 2.5)
 	_built()
 
 
@@ -243,13 +246,14 @@ func over_a_drop(p: Vector3, margin := 0.6) -> bool:
 
 func _furnish() -> void:
 	var l := cave.layout
+	camp = Camp.new() if deep else FirstRoom.new()
 	add_child(camp)
 	camp.setup(self)
 	_papers.append(camp.rule)
 	_papers.append(camp.other)
 	# Somebody ran a line, to find the way back.
 	var way := PackedVector3Array()
-	for r in ["camp", "kink", "cathedral", "station"]:
+	for r in ["camp", "kink", "cathedral", "station"] if deep else ["kink", "cathedral", "station"]:
 		way.append(l.at(r))
 	props.cable(way)
 	var c := l.at("cathedral")
@@ -365,7 +369,9 @@ func _process(dt: float) -> void:
 
 func _check_caught(dt: float) -> void:
 	var near := INF
-	for c in creatures if not hollow.busy() else ([] as Array[Creature]):
+	# This close to the doors they have not come for you.
+	var spared := hollow.busy() or not deep and observer.camera.position.distance_to(sanctum.threshold()) < 24.0
+	for c in creatures if not spared else ([] as Array[Creature]):
 		if c.visible and director.takes(c):
 			near = minf(near, c.distance_to(observer.camera.position))
 	_grip = clampf(_grip + (dt * 1.1 if near < 0.55 and not finale else -dt * 0.5), 0.0, 1.0)

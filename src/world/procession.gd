@@ -2,7 +2,7 @@ class_name Procession
 extends Node3D
 ## The queue.
 ##
-## They come out from behind a cloth, cross three rooms in single file and go down
+## They come out of the wall, cross three rooms in single file and go down
 ## a passage that is only wide enough for one, a step to every beat. Each of them
 ## carries a flame. At the same place in the passage each of them puts it out, and
 ## goes on. Past that there is an edge. Nobody stops at it.
@@ -20,9 +20,9 @@ signal gone                   ## you have walked to the end of it
 const APART := 1.5            ## metres from one to the next
 const STEP := 0.64            ## metres to a beat
 const FINE := 0.25            ## metres between samples of the way
-const ROOM := 0.55            ## how far you can lag or press on, in the line
 const CLOSE := 6.0            ## nearer than this they are drawn in full
 const FAR := 55.0
+const CRAWL := 3.6            ## metres before they are on their feet
 const SNUFF := 9.0            ## metres of the way with no light left in it
 
 enum End { DARK, FALL, FIRE, HEAP }
@@ -41,9 +41,11 @@ class Order:
 	var burden: Mesh          ## what they carry, if it is not a light
 	var other: Mesh           ## and what every third of them has instead
 	var paint: Material
+	var born := false         ## out of the wall: see Womb
 	var stop := Vector3.INF   ## where they put it down, if that is not the end of the way
 
 var order: Order
+var womb: Womb
 var cave: CaveField
 var out: Acoustics
 var rite: Litany
@@ -52,6 +54,7 @@ var own_time := false         ## for when seconds here are not seconds anywhere 
 var inside := false           ## you are in the line
 var done := false
 var dark := 0.0               ## 0..1, how little can be seen where you are
+var _even := 0.0              ## where they would be if nobody ever stopped between steps
 var way := PackedVector3Array()   ## along the floor, a point every FINE metres
 var gate := 0.0               ## metres along: the mouth of the passage
 var edge := 0.0               ## and its end
@@ -107,6 +110,11 @@ func setup(p_cave: CaveField, p_out: Acoustics, p_rite: Litany, p_observer: Obse
 	_walk(0.0)
 
 
+## Has to be given somewhere to come from, by whoever has a stage.
+func open_wall(stage: Stage) -> void:
+	womb = Womb.make(stage, self, at(0.0) + Vector3.UP * 0.62, ahead(0.3))
+
+
 func _many(mesh: Mesh, m: Material) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -126,6 +134,7 @@ func _many(mesh: Mesh, m: Material) -> MultiMesh:
 ## The queue: down the middle of the tunnels from the shaft to the edge.
 static func queue(l: CaveLayout) -> Order:
 	var o := Order.new()
+	o.born = true
 	o.corners = PackedVector3Array([l.at("shaft") + Vector3(-3.6, 0, 2.6), l.at("shaft") + Vector3(0.6, 0, -1.0)])
 	for q: Array in [["shaft", "gut"], ["gut", "vigil"]]:
 		o.corners.append(l.at(q[0]).lerp(l.at(q[1]), 0.12))
@@ -143,6 +152,7 @@ static func queue(l: CaveLayout) -> Order:
 ## Round the loft, and out of the hole in its side.
 static func ledge(l: CaveLayout) -> Order:
 	var o := Order.new()
+	o.born = true
 	var c := l.at("loft")
 	var way := l.tunnels[l.links[l.find("loft")][1]]
 	var on := (way.to - way.from).normalized()
@@ -158,6 +168,7 @@ static func ledge(l: CaveLayout) -> Order:
 ## Round the fire and in.
 static func spiral(centre: Vector3) -> Order:
 	var o := Order.new()
+	o.born = true
 	for k in 45:
 		var t := k / 44.0
 		var a := t * TAU * 1.75
@@ -175,6 +186,10 @@ static func spiral(centre: Vector3) -> Order:
 ## Along the floor from corner to corner, and the corners rounded.
 func _lay_way() -> void:
 	var corners := order.corners
+	if order.born:
+		# From inside the rock behind the first of them.
+		var on := ((corners[1] - corners[0]) * Vector3(1, 0, 1)).normalized()
+		corners.insert(0, corners[0] - on * (cave.trace(corners[0], -on, 12.0) - 0.15))
 	for _k in order.smooth:
 		var round := PackedVector3Array([corners[0]])
 		for i in corners.size() - 1:
@@ -247,6 +262,7 @@ func _walk(time: float) -> void:
 	var part := beats - floorf(beats)
 	var moved := smoothstep(0.0, 0.62, part)
 	_place = (floorf(beats) + moved) * STEP
+	_even = (beats + 0.19) * STEP
 	if int(beats) != _beat:
 		_beat = int(beats)
 		_tread()
@@ -256,6 +272,10 @@ func _walk(time: float) -> void:
 	var lit := 0
 	var odd := 0
 	var side := 1.0 if _beat % 2 else -1.0
+	if womb:
+		# Wide for the shoulders, and it closes on the hem.
+		var out_by := fposmod(_place, APART)
+		womb.strain(smoothstep(0.0, 0.55, out_by) * smoothstep(APART, 0.95, out_by))
 	for i in count:
 		var s := whereabouts(i)
 		var p := at(s)
@@ -280,6 +300,12 @@ func _walk(time: float) -> void:
 		if beyond > 0.0:
 			# There is no floor there. It makes no difference to them.
 			p = at(edge - 0.3) + f * beyond + Vector3.DOWN * beyond * beyond * 3.0
+		var up := smoothstep(1.7, CRAWL, s) if womb else 1.0
+		if up < 1.0:
+			# On their hands and knees until there is room to stand.
+			var reach := sin(PI * part) * (1.0 - up)
+			b = b * Basis(Vector3.RIGHT, 1.32 * (1.0 - up)) * Basis(Vector3.BACK, side * 0.16 * reach)
+			p += f * -0.55 * (1.0 - up) + Vector3.UP * (0.26 * (1.0 - up) + 0.34 * smoothstep(2.1, 1.3, s) + 0.05 * reach)
 		b = b.scaled(Vector3.ONE * (0.94 + 0.12 * late))
 		if d < CLOSE:
 			_near.set_instance_transform(near, Transform3D(b, p))
@@ -298,6 +324,7 @@ func _walk(time: float) -> void:
 					_flames.set_instance_transform(lit, Transform3D(b * Basis(Vector3.RIGHT, 0.18), p + b * Vector3(0.0, 1.20, 0.38)))
 					lit += 1
 		elif left > 0.0:
+			left *= lerpf(0.55, 1.0, up)
 			_flames.set_instance_transform(lit, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * left), p + b * Vector3(0.0, 1.30, 0.36)))
 			lit += 1
 	_near.visible_instance_count = near
@@ -315,10 +342,10 @@ func _tread() -> void:
 	for k: float in [-APART, APART, APART * 2.0]:
 		var q := s + k + randf() * 0.4
 		if q > 1.0 and q < edge - 1.0:
-			out.play("boot", at(q), -20.0, randf_range(0.65, 0.85))
+			out.play("boot", at(q), -15.0, randf_range(0.65, 0.85))
 	var last := at(edge - SNUFF)
 	if order.end == End.DARK and out.ear.distance_to(last) < 14.0 and _beat % 2 == 0:
-		out.play("exhale", last + Vector3.UP * 1.3, -20.0, 1.9)
+		out.play("sigh", last + Vector3.UP * 1.3, -24.0, 0.9)
 
 
 func _is_behind(s: float) -> bool:
@@ -392,18 +419,15 @@ func _hold(dt: float, s: float, off: float) -> void:
 			rite.relent()
 		released.emit()
 		return
-	var push := 0.0
-	if s < place - ROOM:
-		push = place - ROOM - s
-	elif s > place + ROOM:
-		push = place + ROOM - s
-	if push != 0.0:
-		observer.carry(ahead(s) * clampf(push * 6.0, -1.6, 2.4) * dt)
+	# They go by steps. You are walked at the pace that comes to.
+	place += _even - _place
+	var walk := ahead(s) * clampf(STEP / Litany.BEAT + (place - s) * 0.9, 0.0, 1.9)
 	# There is only one way to be standing in a line this narrow.
 	var across := at(s) - observer.feet()
 	across.y = 0.0
 	if _aside == INF or s > _aside + 4.0:
-		observer.carry(across * minf(dt * 1.5, 1.0))
+		walk += (across * 1.4).limit_length(0.8)
+	observer.led = walk
 	rite.along = clampf((s - gate) / (edge - gate), 0.0, 1.0)
 	if order.end == End.DARK:
 		dark = maxf(dark, smoothstep(edge - 24.0, edge - SNUFF, s))

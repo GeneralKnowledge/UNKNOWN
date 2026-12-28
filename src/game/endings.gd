@@ -29,7 +29,7 @@ const ALL := {
 	"copy": "You went home. Somebody is still on the table, being told that it worked.",
 	"original": "It went home as you. Nobody there will ever know. You do.",
 	"dark": "You let it be dark. It had been waiting to be asked.",
-	"last": "You climb out. The paper is blank, and the pen is in your hand. IF THIS IS OUR CAMP, you write.",
+	"last": "You climb out. The paper is blank, and the pen is in your hand. IF THIS IS YOUR ROOM, you write.",
 }
 
 static var _found := {}

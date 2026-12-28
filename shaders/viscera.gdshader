@@ -7,6 +7,8 @@ render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 #include "haze.gdshaderinc"
 #include "settled.gdshaderinc"
 
+uniform vec3 told : source_color = vec3(1.0);   // how dark it has gone
+
 varying vec3 wp;
 varying float seed;
 
@@ -24,7 +26,7 @@ void fragment() {
 	Flesh f = flesh(vec2(UV.x * 0.5, UV.y * 2.2), seed * 9.0, 0.0);
 	float fat = texture(skin_noise, vec2(UV.x * 0.7, UV.y * 1.3) + seed * 5.0).r;
 	vec3 c = mix(f.albedo * vec3(0.95, 0.40, 0.36), vec3(0.42, 0.27, 0.15), smoothstep(0.56, 0.70, fat) * 0.7);
-	ALBEDO = mix(c, vec3(0.13, 0.004, 0.003), smoothstep(0.50, 0.62, f.bump.x * 0.4 + fat * 0.6 + 0.02));
+	ALBEDO = mix(c, vec3(0.13, 0.004, 0.003), smoothstep(0.50, 0.62, f.bump.x * 0.4 + fat * 0.6 + 0.02)) * told;
 	NORMAL_MAP = f.bump;
 	NORMAL_MAP_DEPTH = 0.7;
 	ROUGHNESS = settled(0.13, NORMAL + f.bump * 0.8);

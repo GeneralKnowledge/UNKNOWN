@@ -110,6 +110,7 @@ func _draw_in(dt: float) -> void:
 	o.held = true
 	o.sunk = lerpf(0.0, 1.22, smoothstep(2.6, 5.2, _t))
 	o.fear = minf(0.35 + _t * 0.12, 1.0)
+	o.gasping = _t > 1.5
 	struggle = lerpf(struggle, clampf(o.stick.length() + float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_S)
 			or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_D)), 0.0, 1.0), minf(dt * 4.0, 1.0))
 	# It draws, and rests, and draws. Pulling away only makes it wait.

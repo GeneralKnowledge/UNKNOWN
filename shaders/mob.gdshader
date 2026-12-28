@@ -8,11 +8,11 @@ render_mode diffuse_burley, world_vertex_coords;
 
 uniform sampler2D rock_noise : repeat_enable, filter_linear_mipmap;
 uniform vec3 origin;             // middle of the hall where they come in, on the floor
-uniform float reach = 19.0;      // metres to walk
+uniform float reach = 19.9;      // metres to walk
 uniform float wide = 10.0;       // half the width they start from
 uniform float tight = 5.2;       // and end at
 uniform float gone = 0.0;        // metres walked since the beginning
-uniform float edge = 16.6;       // metres along, where the floor stops
+uniform float edge = 17.5;        // metres along, where the floor stops
 uniform vec3 you;                // they make a little room
 uniform vec2 between = vec2(0.0, 999.0);   // only those this far from you
 uniform float beat = 0.8;
@@ -27,7 +27,11 @@ void vertex() {
 	float t = TIME / beat * 3.14159 + who * 1.3;
 	vec3 at = origin;
 	at.z += s;
-	at.x += INSTANCE_CUSTOM.y * mix(wide, tight, smoothstep(0.0, edge, s)) + sin(who * 40.0) * 0.12;
+	// Out of four doors on each side, and then wherever there is room.
+	float k = abs(INSTANCE_CUSTOM.y) * 3.999;
+	float door = sign(INSTANCE_CUSTOM.y) * (4.2 + 2.1 * floor(k) + (fract(k) - 0.5) * 1.1);
+	float spread = smoothstep(1.2, 4.5, s);
+	at.x += mix(door, INSTANCE_CUSTOM.y * mix(wide, tight, smoothstep(0.0, edge, s)), spread) + sin(who * 40.0) * 0.12 * spread;
 	// Shoulder to shoulder, and none of them quite steady.
 	at.x += sin(t * 0.5 + who * 9.0) * 0.05;
 	vec2 off = at.xz - you.xz;

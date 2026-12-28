@@ -40,7 +40,14 @@ void fragment() {
 	float rot = smoothstep(0.62 - wear.y * 0.25, 0.72 - wear.y * 0.2, a * 0.7 + b * 0.3);
 	vec3 rust = mix(vec3(0.10, 0.045, 0.018), vec3(0.045, 0.022, 0.012), b);
 	vec3 mould = vec3(0.035, 0.045, 0.028);
-	ALBEDO = mix(coat * (0.45 + 0.7 * b), mix(mould, rust, wear.x), rot);
+	// Below nothing it is a wall or a floor: it does not rot in spots, it has
+	// been damp, and that has run down.
+	float kept = clamp(-wear.y * 6.0, 0.0, 1.0);
+	rot *= 1.0 - kept;
+	float run = texture(rock_noise, vec2(wp.x + wp.z, wp.y * 0.11) * 0.31).r * 0.65 + texture(rock_noise, vec2(wp.x - wp.z, wp.y * 0.6 + wp.x) * 0.13).r * 0.35;
+	float damp = smoothstep(0.46, 0.68, run) * kept;
+	vec3 whole = coat * mix(0.45 + 0.7 * b, 0.74 + 0.22 * b, kept) * mix(vec3(1.0), vec3(0.42, 0.36, 0.25), damp * 0.8);
+	ALBEDO = mix(whole, mix(mould, rust, wear.x), rot);
 	METALLIC = wear.x * (1.0 - rot) * 0.7;
 	ROUGHNESS = settled(mix(0.45, 0.9, max(rot, b * 0.6)), NORMAL);
 	EMISSION = lit;

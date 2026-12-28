@@ -2,13 +2,13 @@ class_name Sides
 extends Node3D
 ## Whose cave it is from here on. At every turning that matters there is an arch
 ## of bone, candles, and one or two who have not gone any further. Blue goes
-## west, to those who wait in line. Red goes east, to those who are made of one
-## another.
+## one way and red the other.
 ##
 ## And in the walls between, whatever was growing has started to move.
 
-const TURNINGS := [["gut", "vigil", -1.0], ["cathedral", "shaft", -1.0], ["gut", "ford", 1.0], ["cathedral", "nest", 1.0]]
-const CREPT := [["shaft", "gut"], ["gut", "vigil"], ["gut", "ford"], ["ford", "narrows"], ["narrows", "arena"], ["kink", "cathedral"], ["nest", "maw"]]
+const TURNINGS := [["gut", "vigil", -1.0], ["cathedral", "shaft", -1.0], ["gut", "ford", 1.0], ["cathedral", "nest", 1.0],
+		["left", "kink", -1.0], ["right", "elbow", 1.0], ["kink", "west", -1.0], ["kink", "east", 1.0], ["heap", "ossuary", -1.0], ["heap", "mill", 1.0], ["well", "rites", -1.0], ["well", "yard", 1.0]]
+const CREPT := [["shaft", "gut"], ["gut", "vigil"], ["gut", "ford"], ["ford", "narrows"], ["narrows", "arena"], ["east", "cathedral"], ["west", "shaft"], ["nest", "maw"]]
 
 var cave: CaveField
 var _grows: Array[Vector3] = []
@@ -20,6 +20,8 @@ func setup(stage: Stage) -> void:
 	cave = stage.cave
 	_rng.seed = 41
 	for q: Array in TURNINGS:
+		if cave.layout.find(q[0]) < 0 or cave.layout.find(q[1]) < 0:
+			continue
 		_mark(stage, cave.layout.at(q[0]), cave.layout.at(q[1]), q[2])
 	_creep(stage)
 
