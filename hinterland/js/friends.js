@@ -8,13 +8,13 @@ import { Signs } from 'base/fly.js';
 import { FRAG } from 'base/glsl.js';
 import { DAY } from './peoples.js';
 
-const SIT = 1, AIR = 2, FLY = 4, STRIKE = 8, AWAY = 16, SEEN = 350, DRAWN = 4; // flags; how far off a figure is still drawn, and how many are
+const SIT = 1, AIR = 2, FLY = 4, STRIKE = 8, AWAY = 16, KNEEL = 32, ROBE = 64, SEEN = 350, DRAWN = 4; // flags; how far off a figure is still drawn, and how many are
 const CLOTH = [[0.07, 0.13, 0.23], [0.10, 0.20, 0.10], [0.30, 0.22, 0.06], [0.20, 0.07, 0.20]], wrap = a => a - 6.2831853 * Math.round(a / 6.2831853), $ = (tag, more = {}) => Object.assign(document.createElement(tag), more), far = m => m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
 const stored = (k, v) => { try { if (v !== undefined) localStorage.setItem(k, v); return localStorage.getItem(k) ?? ''; } catch { return v ?? ''; } };
 
 export class Friends {
   static wanted = () => !!document.querySelector('meta[name=company]');
-  // g: what main.js shares: { st, one, body, stage, skies, ground, sample, visit, soar, walls, inside, flight, fight, shell, about, old, vale, wind }.
+  // g: what main.js shares: { st, one, body, stage, skies, ground, sample, visit, soar, walls, inside, flight, fight, shell, about, old, vale, cult, wind }.
   constructor(g) {
     Object.assign(this, g, { g, all: new Map(), clock: new Clock(), world: null, id: 0, admin: false, in: false, unseen: false, t: 0, figures: [], T: null, wait: 0, o: {} });
     const m = /[#&]k=([\w-]+)/.exec(location.hash); if (m) { stored('hinterland-key', m[1]); history.replaceState(null, '', location.pathname + location.search); } this.key = m?.[1] ?? stored('hinterland-key');
@@ -45,10 +45,10 @@ export class Friends {
   }
 
   // ---------------------------------------------------------------- what is said
-  #room() { const { deep } = this.old, now = this.vale.rooms.now; return deep ? `old ${Math.round(deep.at.x)} ${Math.round(deep.at.z)} ${deep.n}` : now ? 'valley' : ''; }
+  #room() { const { deep } = this.old, now = this.vale.rooms.now; return deep ? `old ${Math.round(deep.at.x)} ${Math.round(deep.at.z)} ${deep.n}` : now?.den ? `den ${now.den.id}` : now ? 'valley' : ''; }
   #at() {
     const { st, one, body, flight, fight } = this, room = this.#room(), p = room ? this.old.place() ?? this.vale.rooms.place() : st, n = v => Math.round(v * 100) / 100, yaw = st.first ? st.yaw : one.yaw, busy = !this.shell.playing;
-    return [n(p.x), n(p.y - this.sample(p.x, p.z)), n(p.z), n(wrap(yaw)), n(Math.max(-1.2, Math.min(1.2, wrap(st.yaw - yaw)))), (this.shell.hands.resting ? SIT : 0) | (!body.ground ? AIR : 0) | (flight.on ? FLY : 0) | (fight.t < 0.3 ? STRIKE : 0) | (busy ? AWAY : 0), st.sword, room, n(st.x), n(st.y), n(st.z)];
+    return [n(p.x), n(p.y - this.sample(p.x, p.z)), n(p.z), n(wrap(yaw)), n(Math.max(-1.2, Math.min(1.2, wrap(st.yaw - yaw)))), (this.shell.hands.resting ? SIT : 0) | (!body.ground ? AIR : 0) | (flight.on ? FLY : 0) | (fight.t < 0.3 ? STRIKE : 0) | (busy ? AWAY : 0) | (this.cult.kneeling ? KNEEL : 0) | (st.cult ? ROBE : 0), st.sword, room, n(st.x), n(st.y), n(st.z)];
   }
   join() {
     if (this.lone || this.in) return; this.name = this.who.querySelector('input').value.trim() || 'Traveller'; stored('hinterland-name', this.name); this.in = true; const first = !this.g.saved(), p = [...this.all.values()].find(p => p.at);
@@ -70,7 +70,7 @@ export class Friends {
   // ---------------------------------------------------------------- once a frame
   step(dt, playing) {
     if (this.lone || !this.world) return; const now = this.clock.now(performance.now() / 1000), { st, stage, figures, signs } = this, { eye } = stage; this.#share(dt, now); if (!this.in) return; if (this.later && playing) { const f = this.later; this.later = null; this.shell.blink(f); }
-    if ((this.t += dt) > 1 / 12) { this.t = Math.min(this.t - 1 / 12, 0.05); this.link.send({ t: 'at', at: this.#at() }); } if (this.shell.hands.resting && !this.rested && this.all.size) this.shell.hint('Time passes when everybody rests.', 5); this.rested = this.shell.hands.resting;
+    if ((this.t += dt) > 1 / 12) { this.t = Math.min(this.t - 1 / 12, 0.05); this.link.send({ t: 'at', at: this.#at() }); } if (this.shell.hands.resting && !this.rested && this.all.size && !this.cult.kneeling) this.shell.hint('Time passes when everybody rests.', 5); this.rested = this.shell.hands.resting;
     const mine = this.#room(), near = [], names = [];
     for (const p of this.all.values()) {
       if (!p.at) continue; const room = p.at[7], together = room === mine, o = p.line.at(now, this.clock.rough, p.o ??= {}); let q; if (together) q = { x: o.x, y: room ? o.y : this.sample(o.x, o.z) + o.y, z: o.z }; else if (mine) continue; else q = { x: p.at[0], y: this.sample(p.at[0], p.at[2]) + p.at[1], z: p.at[2] }; p.now = q;
@@ -79,7 +79,7 @@ export class Friends {
     }
     near.sort((a, b) => a.d - b.d); near.length = Math.min(near.length, DRAWN); for (const f of figures) if (f.p && !near.some(e => e.p === f.p)) { f.p = null; f.hide(); f.into(null); }
     for (const { p, q, o, d } of near) { // each keeps the figure it has, so that nobody changes their cloak
-      let f = figures.find(f => f.p === p) ?? figures.find(f => !f.p); if (!f) figures.push(f = this.#figure()); f.p = p; const room = mine ? stage.deep : null; f.into(room); if (p.struck) { p.struck = false; f.strike(); }
+      let f = figures.find(f => f.p === p) ?? figures.find(f => !f.p); if (!f) figures.push(f = this.#figure()); f.p = p; f.wear(p.bits & ROBE ? this.cult.robe : null); const room = mine ? stage.deep : null; f.into(room); if (p.struck) { p.struck = false; f.strike(); }
       const things = d < 60 ? this.walls(q.x, q.z, 3) : [], h = (x, z) => mine ? this.ground.h(x, z) : this.sample(x, z), g = { h }, air = !!(p.bits & AIR), flat = d >= 60;
       f.update(dt, { ...q, yaw: o.yaw, gaze: p.gaze, sit: p.bits & SIT, air, sword: p.sword }, { under: flat ? () => q.y : (x, z, y) => this.body.under(x, z, y, g, things), wind: mine ? [0, 0] : this.g.wind() });
     }
