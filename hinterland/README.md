@@ -13,6 +13,17 @@ about 12.8 km, pulled out of shape by `bend()` in `js/lands.js`, each one of the
 The storm circle (`base/stormring.js`) stands east of the lake where the grass runs into the sand, at `RING` in `js/lands.js`; `level()` in
 `js/map.js` makes the ground flat and bare for it. It is a part of its own, like the lands. `js/air.js` takes its wind, its darkness and its calm from it.
 
+## The people of the open hand
+
+A people of the forest like the others (`cult` in `SORTS`, `weald/js/shire.js`): they farm, trade, marry and quarrel. Only their dark red
+robes with a pale hand tell them apart, and that most of them walk to a hill in the wood at nightfall (`rite` in `base/world.js`, which any
+people may have). `weald.cult` in `js/lands.js` says which shires have them; the game Weald on its own has none. Their hill is `hidden`: it
+is never on the map and nothing says where it is.
+
+- `js/hollow/cave.js` is what is under the hill, `cult.js` who may go down there and what comes of it, `chant.js` the singing (recorded
+  choir, licence in `VOICES.txt`: keep the credit).
+- What lives there spares them. `st.cult` says the player is one: by kneeling (Rest) in the hall for nine seconds, until they strike one.
+
 ## How it is put together
 
 - `js/lands.js` says which land lies where and tells the four games, through `base/where.js`: where each begins (`at`), whether a place
@@ -42,4 +53,5 @@ The storm circle (`base/stormring.js`) stands east of the lake where the grass r
 
 `node hinterland/tools/map.mjs [picture.ppm]` draws the map from above and checks that the four lands agree about every height.
 `node hinterland/tools/walk.mjs [names]` walks every road and border, goes through the hidden rooms, waits for a fight, saves and loads.
+`node hinterland/tools/cult.mjs [names]` goes under the hill as a stranger and as one of them, joins, leaves and saves.
 `node hinterland/tools/fly.mjs [names]` flies, lands in hard places, uses the map with a finger, and leaves in mid-air.
