@@ -59,7 +59,14 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `where.js` | Several games on one map: where each begins, what ground is its own, and whose ground runs into it |
 | `ruins.js`, `things.js`, `crops.js` | Nine kinds of ruin; small things lying about, the same ones in the same place each time; corn that grows and is cut |
 | `rooms.js` | Caves and halls reached through a door in open ground. They are built when someone comes near |
-| `beasts.js` | Deer that graze, look up and are gone; wolves that keep level after dark |
+| `moves.js`, `moves-data.js` | 84 free movements for people: see `moves.md`. Off until a game sets `stage.moves` |
+| `ledger.js` | What a world never forgets: deeds, felled trees, buildings and whose they are |
+| `trade.js` | Farms, towns and cities that feed each other, robbers, guards, bounties, rulers, wars. No drawing in it |
+| `standing.js` | What great powers make of the player, and of the player's friends |
+| `works.js` | Things built by hand, in stages: fire, cabin, farm, house, bridge; and camps, wrecks and stumps |
+| `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
+| `leaf.js` | A page of text over a paused game |
+| `beasts.js` | Deer that graze, look up and are gone; wolves that keep level after dark. With `hunt` set, wolves attack where no fire burns and deer can be killed for meat |
 | `talk.js` | What somebody says when you stop beside them, all of it true of that world |
 | `fight.js` | Blows, being hurt, being knocked out and waking up later. `st.sword`: 0 bare hands, 1 a sword, 2 a flaming axe |
 | `flame.js` | A flame on something carried. It lights the land and the rooms about it in a game whose stage is made with `torch: true` |
