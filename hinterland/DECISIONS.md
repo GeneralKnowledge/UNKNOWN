@@ -3,6 +3,8 @@
 For whoever works on Hinterland next. Each point says how it is now, what was decided, and what waits until the finite world is built.
 Written on 28 December 2026 with the tidying of the code, before the move to a repository of its own.
 
+The test for every new system (Reuben): *if something happens in the world, can we explain who caused it, what changed, who noticed, and what happens because of it?*
+
 ## The three big questions
 
 **One world or several?** One world, kept by separate systems. Each fact has one owner ("Who keeps what" in `README.md`), and the others ask it.
@@ -20,6 +22,9 @@ about 220 KB (it was 430); trade and war with their whole history are at about 1
 3. *A figure in the crowd*: drawn from the number when somebody comes near. Where they are follows from who they are and the hour, so only their death is saved.
 
 A number may turn into somebody (a soldier is sent out), and that is the only way in. Far places stay as cheap as they are: whole days at once, no walking, no bodies.
+
+Turning a number into somebody never makes anybody new: ten soldiers out of a garrison of 100 leave 90, and whoever comes home and is let go of is counted again.
+Each such step is written down, so that it can be said of anybody which number they were counted in before, and when they left it.
 
 ## Identity
 
@@ -49,6 +54,9 @@ Decided: one form, `{ id, day, kind, by, to, who, what, n, at, place, why: [ids]
 event that names it in `why`. `w` says how long it is remembered (0 to 3, 3 for ever). Systems hear of each other through events and do not call into each other.
 Joining the two books waits for the finite world. New code uses this form from now on.
 
+Ids of events are unique in the whole world, as those of persons are. Three things are related and kept apart: the *event* (what happened), the *change* (grain goes
+from one store to another, once, when it happens) and the *knowledge* (who knows of it). Reading events again never changes anything a second time.
+
 An event is not enough by itself: whoever writes it down also changes what it changed. A theft leaves one store fuller and another emptier; a death leaves a
 household without an income and a post without anybody in it.
 
@@ -68,6 +76,9 @@ Not reached yet, and to be put right in the new world:
 - Whether an animal bolts, how a blow lands and what is taken from somebody who is knocked out still use `Math.random()`.
 - Bands of wanderers are drawn a little towards the traveller, and a square of country begins 130 days before somebody first comes there. So its history
   depends on when it was visited. In a finite world every place begins on the same day.
+
+The same seed, version of the generator and settings always give the same world. That is for experiments, not a script: other first people, arrivals, weather or
+fortunes have to lead to truly different histories, and a check compares worlds for that too.
 
 ## State, history and changes to the world
 
@@ -97,14 +108,17 @@ aside and not written over. A state with a hole in it never replaces a good one.
 
 ## Next
 
-1. The move.
+1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.
 2. On paper: the record of persons, households, ties, ownership and events, with a version from the start, as part of the form of the world's data; and
    where the generator ends and the editor begins.
 3. A world that grows: land, a few groups of people, and some 150 years in which settlements, roads and trade come about for reasons. A small tool of its own that takes
    seconds, so that many worlds can be compared, with the years to look through. Nobody places a town by rule. History in numbers keeps enough
    (births, deaths, who moved, who founded what) that the persons made from it later never contradict it.
-4. A trial with about 60 people whose lives touch each other. By a first estimate a person with ties, knowledge and past takes 8 KB, so 60 fit in a browser's 5 MB, and from about 500
-   on a save has to be compressed or forget sooner.
+   Its checks: births, deaths, moves and people made out of numbers add up; every settlement has a traceable beginning; every settlement can get food, water and what it
+   lives on; people, families, events and places agree about what happened; the same seed, version and settings give the same world.
+4. A trial with about 60 people whose lives touch each other: three generations, shared households, moves between settlements, a few trades that need each other, inheritance,
+   debts and favours, knowledge that spreads imperfectly, one abuse of power, and consequences that last. By a first estimate a person with ties, knowledge and past takes 8 KB, so 60 fit in a browser's 5 MB, and from about 500
+   on a save may have to be compressed or forget sooner. Measure before deciding, also how much a phone's browser really gives.
 5. The two simulations on that one world, with one person and one event as written here.
 
-The game doesn't run the generator while somebody plays. Until 5 no new system is built on `Realms` or on the endless map, because the finite world replaces both.
+The chosen world is saved whole. The game never runs the generator, neither while somebody plays nor to open a save. Until 5 no new system is built on `Realms` or on the endless map, because the finite world replaces both.
