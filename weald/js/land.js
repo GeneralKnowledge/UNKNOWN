@@ -1,7 +1,7 @@
 // The ground of the forest: one function of place gives its height, how wet or bare it is, and how thickly the trees stand.
 import { noise, smooth, lerp, hash } from 'base/random.js';
 import { Lanes } from 'base/lanes.js';
-import { shiresNear, raw, brook } from './shire.js';
+import { shiresNear, raw, brook, mere } from './shire.js';
 import { laid } from 'base/where.js';
 
 // out.rock: above 0 bare earth, below 0 wet. out.hue: how thick the wood is.
@@ -29,6 +29,9 @@ export function own(x, z) {
   }
   h += 0.22 * noise(x / 6.3, z / 6.3, 37) + 0.35 * noise(x / 17, z / 17, 38) * wood; // roots, hollows, places where trees fell
   if (bd < w + 9) { h = lerp(h, level + 0.42, 1 - smooth(w, w + 8, bd)); h = lerp(h, level - 0.62 + 0.16 * noise(x / 2.7, z / 2.7, 39), 1 - smooth(w * 0.35, w + 0.7, bd)); wet = 1 - smooth(w - 0.4, w + 2.6, bd + 0.8 * noise(x / 4, z / 4, 40)); wood *= smooth(w + 0.5, w + 5, bd); }
+  const { m, e } = mere(x, z); if (m && e < m.r + 60) { // the shore of a mere: a strip of bare wet ground, and then the bottom going down
+    if (e < m.r + 9) { h = lerp(h, m.y - 0.35 - 5.5 * smooth(m.r - 2, m.r * 0.3, e), smooth(m.r + 8, m.r - 4, e)); wet = Math.max(wet, smooth(m.r + 5, m.r - 1, e + noise(x / 4, z / 4, 40))); } wood *= smooth(m.r + 5, m.r + 34, e + 9 * noise(x / 19, z / 19, 41));
+  }
   worn *= 1 - wet; out.rock = worn > 0.02 && worn > wet ? worn : -wet; out.hue = Math.max(0, Math.min(1, wood)); return out.h = h;
 }
-export function water(x, z) { const b = brook(x, z); return b.d < b.w + 1 ? b.level : -Infinity; }
+export function water(x, z) { const { m, e } = mere(x, z); if (m && e < m.r + 12) return m.y; const b = brook(x, z); return b.d < b.w + 1 ? b.level : -Infinity; }
