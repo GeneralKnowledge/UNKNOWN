@@ -12,7 +12,7 @@ const when = d => `year ${Math.floor(d / YEAR) + 1}, ${SEASONS[Math.floor((d % Y
 if (args[0] === 'story') {
   const w = new World(setting, +args[1] || 1);
   w.advance(YEAR * (+args[2] || 8));
-  const name = i => w.s.people[i]?.name ?? 'someone',
+  const name = i => w.who(i)?.name ?? 'someone',
     say = e =>
       [
         e.kind,

@@ -4,6 +4,7 @@
 //
 // Three levels of detail. Once a day: stores, work, hunger, births, weather, what each people decides. Once an hour: whoever is on a road.
 // Any moment: where(person, day) works out what one person is doing, for a game that wants to show it. Nobody is spared because they are watched.
+import { draw } from './random.js';
 export const GOODS = { grain: 1, timber: 1.2, tools: 5, cures: 3 };
 export const YEAR = 96,
   SEASONS = ['spring', 'summer', 'autumn', 'winter'];
@@ -36,6 +37,8 @@ export class World {
     }
     if (state) {
       this.s = state;
+      state.gone ??= {};
+      this.#bury(); // a save from before the dead were kept apart
       for (const [id, f] of Object.entries(setting.folks))
         if (!state.folks[id]) {
           state.folks[id] = { leader: null, regard: { ...f.regard }, shut: {}, truce: {}, why: {}, weary: 0 };
@@ -119,14 +122,12 @@ export class World {
   get year() {
     return Math.floor(this.day / YEAR);
   }
-  #r() {
-    let a = (this.s.rnd = (this.s.rnd + 0x6d2b79f5) | 0),
-      t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  // Chance, a stream for each kind of thing (random.js).
+  #r(of) {
+    return draw(this.s, of);
   }
-  #one(l) {
-    return l[Math.floor(this.#r() * l.length)];
+  #one(of, l) {
+    return l[Math.floor(this.#r(of) * l.length)];
   }
 
   // ---------------------------------------------------------------- the start
@@ -134,10 +135,11 @@ export class World {
     const { set } = this,
       s = (this.s = {
         seed,
-        rnd: Math.imul(seed + 1, 2654435761) | 0,
+        luck: {},
         hour: from * HOURS,
         next: 1,
-        people: {},
+        people: {}, // everybody alive, by id. An id is given once and never again.
+        gone: {}, // those who have died or left for good, as far as anybody still speaks of them: { name, folk, born, dead } by the same id
         places: {},
         roads: {},
         folks: {},
@@ -178,9 +180,13 @@ export class World {
       const adults = Math.round(p.people * 0.68);
       let couple = null;
       for (let i = 0; i < p.people; i++) {
-        const n = this.#person(id, p.folk, i < adults ? 18 + this.#r() ** 1.4 * 44 : this.#r() * 15);
+        const n = this.#person(
+          id,
+          p.folk,
+          i < adults ? 18 + this.#r('births') ** 1.4 * 44 : this.#r('births') * 15,
+        );
         if (i < adults) {
-          if (couple && Math.abs(couple.born - n.born) < 16 * YEAR && this.#r() < 0.8) {
+          if (couple && Math.abs(couple.born - n.born) < 16 * YEAR && this.#r('births') < 0.8) {
             couple.partner = n.id;
             n.partner = couple.id;
             couple = null;
@@ -190,7 +196,7 @@ export class World {
       const pairs = this.at(id).filter(n => n.partner && n.id < n.partner);
       for (const c of this.at(id))
         if (this.age(c) < 16 && pairs.length) {
-          const a = this.#one(pairs);
+          const a = this.#one('births', pairs);
           c.parents = [a.id, a.partner];
         }
       q.houses = Math.ceil(p.people / 4) + 1;
@@ -208,21 +214,17 @@ export class World {
   }
   #name(f) {
     const [a, b] = this.def(f)?.names ?? this.set.names,
-      used = new Set(
-        Object.values(this.s.people)
-          .filter(p => !p.dead)
-          .map(p => p.name),
-      );
+      used = new Set(Object.values(this.s.people).map(p => p.name));
     for (let i = 0; i < 60; i++) {
-      const n = this.#one(a) + this.#one(b);
+      const n = this.#one('names', a) + this.#one('names', b);
       if (!used.has(n)) return n;
     }
-    return this.#one(a) + this.#one(b);
+    return this.#one('names', a) + this.#one('names', b);
   }
   #person(home, folk, age, parents = []) {
     const { s } = this,
       id = s.next++,
-      r = () => this.#r(),
+      r = () => this.#r('births'),
       like = k => {
         const l = parents.map(i => s.people[i]?.[k]).filter(v => v !== undefined);
         return l.length ? clamp(sum(l, v => v) / l.length + (r() - 0.5) * 0.6, 0, 1) : r();
@@ -234,7 +236,7 @@ export class World {
       home,
       folk,
       job: age < 14 ? 'child' : 'farmer',
-      knack: this.#one(WORTH),
+      knack: this.#one('births', WORTH),
       bold: like('bold'),
       kind: like('kind'),
       greed: like('greed'),
@@ -258,6 +260,10 @@ export class World {
   here(place) {
     return this.at(place).filter(p => !p.away);
   }
+  // Anybody there is or has been, for their name.
+  who(id) {
+    return this.s.people[id] ?? this.s.gone[id];
+  }
   living() {
     return Object.values(this.s.people).filter(p => !p.dead && p.home);
   }
@@ -279,11 +285,17 @@ export class World {
     };
   }
   // What a thing is worth somewhere: dear when there is little left for as long as people like to have in hand.
-  price(place, g) {
+  price(place, g, use = this.uses(place), many = this.at(place).length) {
     if (place === this.set.mouth) return GOODS[g] * { grain: 1.7, timber: 1.5, tools: 1.35, cures: 1.6 }[g];
     const q = this.s.places[place],
-      want = this.uses(place)[g] * KEEP[g] + (g === 'tools' ? this.at(place).length * 0.6 : 0) + 0.5;
+      want = use[g] * KEEP[g] + (g === 'tools' ? many * 0.6 : 0) + 0.5;
     return GOODS[g] * clamp((want / (Math.max(0, q.stock[g]) + want * 0.12)) ** 0.85, 0.3, 7);
+  }
+  #prices(place) {
+    const [use, many] = place === this.set.mouth ? [null, 0] : [this.uses(place), this.at(place).length],
+      l = { day: this.day };
+    for (const g of WORTH) l[g] = this.price(place, g, use, many);
+    return l;
   }
   days(place) {
     return this.s.places[place].stock.grain / Math.max(0.1, this.uses(place).grain);
@@ -451,6 +463,7 @@ export class World {
         kind,
         w: weight,
         ...o,
+        ...(Array.isArray(o.at) && { at: o.at.map(Math.round) }),
         why: [...new Set(causes.filter(c => typeof c === 'number'))].slice(0, 4),
       };
     s.log.push(e);
@@ -460,19 +473,17 @@ export class World {
     return e.id;
   }
   #mark(kind, at, why, o = {}) {
-    this.s.marks.push({ kind, at, day: this.day, why, ...o });
+    this.s.marks.push({ kind, at: at.map(Math.round), day: this.day, why, ...o });
     if (this.s.marks.length > 60) this.s.marks.shift();
   }
   // Prices, and news, are only as fresh as the last person who came from there.
   #hear(place, from = null) {
     const { s } = this,
       k = s.places[place];
-    if (from && k)
-      k.know[from] = Object.fromEntries([...WORTH.map(g => [g, this.price(from, g)]), ['day', this.day]]);
+    if (from && k) k.know[from] = this.#prices(from);
     if (!from)
       for (const o in s.places)
-        if ((o !== place && s.places[o].folk) || o === this.set.mouth)
-          k.know[o] = Object.fromEntries([...WORTH.map(g => [g, this.price(o, g)]), ['day', this.day]]);
+        if ((o !== place && s.places[o].folk) || o === this.set.mouth) k.know[o] = this.#prices(o);
   }
   chain(id, deep = 6) {
     const seen = new Set(),
@@ -539,14 +550,18 @@ export class World {
         F.regard[o] += (b - F.regard[o]) * 0.0035;
       }
     }
-    if (d % YEAR === 0) this.#forget();
+    this.#bury();
+    if (d % (YEAR / 4) === 0) this.#forget();
   }
   #forget() {
     // small things go; what they led to keeps its reason
     const { s } = this,
       d = this.day,
-      used = new Set(s.log.filter(e => e.w > 1 || d - e.day < YEAR).flatMap(e => e.why));
-    s.log = s.log.filter(e => e.w === 3 || used.has(e.id) || d - e.day < YEAR * [0.5, 2, 12][e.w]);
+      // What strangers did to each other out in the open, and nobody who lives here was in it, is not talked about for a week.
+      theirs = e => e.w < 2 && !(e.place ?? e.from ?? e.to ?? e.road) && !e.who?.some(i => s.people[i]?.home),
+      long = e => (theirs(e) ? 6 : YEAR * [0.5, 2, 12, Infinity][e.w]),
+      used = new Set(s.log.filter(e => !theirs(e) && (e.w > 1 || d - e.day < YEAR)).flatMap(e => e.why));
+    s.log = s.log.filter(e => used.has(e.id) || d - e.day < long(e));
     this.byId = null;
     const have = new Set(s.log.map(e => e.id));
     for (const p of Object.values(s.places)) for (const i in p.heard) if (!have.has(+i)) delete p.heard[i];
@@ -554,27 +569,37 @@ export class World {
       ...s.log.flatMap(e => e.who ?? []),
       ...this.living().flatMap(p => [p.partner, ...p.parents]),
     ]);
+    for (const id in s.gone) if (!kept.has(+id)) delete s.gone[id];
+  }
+  // Whoever died, or crossed this country and left it, is by the next day no longer one of its people, only somebody who was. For that day they
+  // stay, because a game may be showing how it happened.
+  #bury() {
+    const { s } = this;
     for (const p of Object.values(s.people))
-      if (((p.dead && d - p.dead > YEAR) || (p.gone && !p.home)) && !kept.has(p.id)) delete s.people[p.id];
+      if ((p.dead ?? (p.home ? Infinity : p.gone) ?? Infinity) < this.day - 1) {
+        const { name, folk, born, dead } = p;
+        s.gone[p.id] = { name, folk, born: Math.round(born), dead };
+        delete s.people[p.id];
+      }
   }
   #weather() {
     const { s } = this,
       k = this.season,
-      r = this.#r(),
+      r = this.#r('weather'),
       sky = s.sky;
     sky.why = null;
-    sky.rain = 0.85 + 0.3 * this.#r();
-    sky.cold = 0.8 + 0.5 * this.#r();
+    sky.rain = 0.85 + 0.3 * this.#r('weather');
+    sky.cold = 0.8 + 0.5 * this.#r('weather');
     if ((k === 1 && r < 0.17) || (k === 2 && r < 0.07)) {
-      sky.rain = 0.35 + 0.2 * this.#r();
+      sky.rain = 0.35 + 0.2 * this.#r('weather');
       sky.why = this.#log('drought', { season: k }, [], 2);
     } else if ((k === 0 && r < 0.42) || (k === 2 && r < 0.16)) {
-      sky.high = 8 + Math.floor(this.#r() * 12);
+      sky.high = 8 + Math.floor(this.#r('weather') * 12);
       const e = (sky.why = this.#log('flood', { season: k }, [], 1));
       for (const x of this.set.roads)
         if (x.crossing === 'bridge') {
           const q = s.roads[x.id],
-            hit = this.#r() ** 2 * 1.0 * (1.35 - q.whole * 0.55);
+            hit = this.#r('weather') ** 2 * 1.0 * (1.35 - q.whole * 0.55);
           q.whole = Math.max(0, q.whole - hit);
           if (q.whole < 0.35) {
             this.event(e).w = 2;
@@ -589,7 +614,7 @@ export class World {
       if (s.places[id].folk) {
         if (sky.why) s.places[id].heard[sky.why] = this.day;
         s.places[id].blight = 1;
-        if (k === 1 && this.#r() < 0.07) {
+        if (k === 1 && this.#r('weather') < 0.07) {
           s.places[id].blight = 0.35;
           s.places[id].why.food = this.#log('blight', { place: id }, [], 2);
         } else if (sky.rain < 0.6) s.places[id].why.food = sky.why;
@@ -656,9 +681,9 @@ export class World {
       !q.sick &&
       (this.def(q.folk).kin ?? 'human') === 'human' &&
       !(q.safe > this.day) &&
-      this.#r() < 0.0009 * (1 + 4 * q.hunger + (q.chill > 5 ? 3 : 0) + all.length / 30)
+      this.#r('places') < 0.0009 * (1 + 4 * q.hunger + (q.chill > 5 ? 3 : 0) + all.length / 30)
     ) {
-      q.sick = 10 + Math.floor(this.#r() * 16);
+      q.sick = 10 + Math.floor(this.#r('places') * 16);
       q.why.sick = this.#log('sickness', { place: id }, [q.why.hunger, q.why.sickFrom], 2);
     } else if (q.sick && !--q.sick) q.safe = this.day + YEAR * 1.5; // whoever has had it does not take it again soon
     for (const p of all) {
@@ -666,7 +691,7 @@ export class World {
       p.health = clamp(
         p.health +
           (q.hunger > 0.3 ? -0.022 * q.hunger : heal) -
-          (q.sick && !p.away && this.#r() < 0.3 ? (q.stock.cures > 1 ? 0.05 : 0.11) : 0) -
+          (q.sick && !p.away && this.#r('places') < 0.3 ? (q.stock.cures > 1 ? 0.05 : 0.11) : 0) -
           (q.chill > 6 ? 0.008 : 0),
         0,
         1,
@@ -677,7 +702,7 @@ export class World {
     const others = all.filter(p => p.folk !== q.folk),
       stay = others.length / all.length;
     q.unrest = clamp(q.unrest + (stay > 0.4 ? 0.004 + 0.02 * q.hunger : -0.01), 0, 1.2);
-    if (q.unrest > 0.7 && others.length && this.#r() < 0.06) {
+    if (q.unrest > 0.7 && others.length && this.#r('places') < 0.06) {
       const f = others[0].folk,
         R = others.filter(p => p.folk === f && !p.away && this.age(p) > 16),
         G = this.fighters(id).filter(p => p.folk === q.folk);
@@ -702,20 +727,20 @@ export class World {
       this.def(q.folk).kin === 'machine' &&
       q.stock.tools > all.length * 0.9 + 7 &&
       all.length < (P.room ?? 24) &&
-      this.#r() < 0.02
+      this.#r('places') < 0.02
     ) {
       q.stock.tools -= 6;
       const n = this.#person(id, q.folk, 20);
       this.#log('made', { who: [n.id], place: id }, [], 0);
     }
-    if (all.length > q.houses * 5 && q.stock.timber > 34 && this.#r() < 0.12) {
+    if (all.length > q.houses * 5 && q.stock.timber > 34 && this.#r('places') < 0.12) {
       q.stock.timber -= 28;
       if (q.burnt) q.burnt--;
       q.houses++;
       this.#log('house built', { place: id }, [], 0);
     }
     for (const p of others)
-      if (this.#r() < 0.0004 + (p.partner && s.people[p.partner]?.folk === q.folk ? 0.001 : 0))
+      if (this.#r('places') < 0.0004 + (p.partner && s.people[p.partner]?.folk === q.folk ? 0.001 : 0))
         p.folk = q.folk;
   }
   // Iron is not made here any more: it is taken out of what others left. When one ruin gives out the next is opened, and some people mind.
@@ -779,8 +804,9 @@ export class World {
         tools: GIVES.tools * (P.forge ?? 0.6),
         cures: GIVES.cures * P.herbs * q.woods,
       },
+      prices = this.#prices(id),
       worth = g => {
-        const near = this.price(id, g) / GOODS[g],
+        const near = prices[g] / GOODS[g],
           far = (reach[g] ?? 0) / GOODS[g];
         return (
           GOODS[g] *
@@ -862,14 +888,14 @@ export class World {
               : a < 3
                 ? 0.0004
                 : 0.00004;
-      if (this.#r() < old || (p.health < 0.12 && this.#r() < 0.1)) {
+      if (this.#r('lives') < old || (p.health < 0.12 && this.#r('lives') < 0.1)) {
         this.#die(p, p.health < 0.3 ? (q?.sick ? 'sickness' : 'hunger') : a > 48 ? 'age' : 'mishap', [
           p.health < 0.3 ? (q?.sick ? q.why.sick : q?.why.hunger) : null,
         ]);
         continue;
       }
       if (p.away || a < 17 || kin !== 'human') continue;
-      if (!p.partner && a < 60 && this.#r() < 0.02) {
+      if (!p.partner && a < 60 && this.#r('lives') < 0.02) {
         const o = this.here(p.home).find(
           o =>
             o !== p &&
@@ -899,9 +925,9 @@ export class World {
         q.hunger < 0.12 &&
         this.days(p.home) > 9 &&
         this.at(p.home).length < (this.set.places[p.home].room ?? 24) &&
-        this.#r() < 0.0036
+        this.#r('lives') < 0.0036
       ) {
-        const c = this.#person(p.home, this.#r() < 0.5 ? p.folk : o.folk, 0, [p.id, o.id]);
+        const c = this.#person(p.home, this.#r('lives') < 0.5 ? p.folk : o.folk, 0, [p.id, o.id]);
         this.#log('born', { who: [c.id, p.id, o.id], place: p.home }, [], 0);
       }
       p.esteem = clamp(p.esteem + (p.job === 'leader' ? -0.006 * q.hunger : 0.00006 * (0.5 + p.kind)), 0, 2);
@@ -945,7 +971,12 @@ export class World {
       rival = able
         .filter(p => p !== n && p.bold + p.greed > 0.9)
         .sort((a, b) => b.bold + b.esteem - a.bold - a.esteem)[0];
-    if (!n || !rival || (!violent && this.#r() > 0.12) || (violent && F.shaken < 1.5 && this.#r() > 0.45))
+    if (
+      !n ||
+      !rival ||
+      (!violent && this.#r('peoples') > 0.12) ||
+      (violent && F.shaken < 1.5 && this.#r('peoples') > 0.45)
+    )
       return;
     if (rival.home !== n.home && s.places[rival.home]?.folk === f)
       this.#rise(rival, rival.home, f, e, 'broke away');
@@ -954,8 +985,8 @@ export class World {
         k = this.#log('feud', { folk: f, place: n.home, who: [n.id, rival.id] }, [e], 2);
       F.weary += 0.2;
       for (const p of l)
-        if (this.#r() < 0.4) {
-          p.health -= 0.3 + 0.6 * this.#r();
+        if (this.#r('peoples') < 0.4) {
+          p.health -= 0.3 + 0.6 * this.#r('peoples');
           if (p.health < 0.1 && p !== n) this.#die(p, 'violence', [k], 'fight');
           else p.health = Math.max(0.15, p.health);
         }
@@ -978,11 +1009,11 @@ export class World {
     s.made[id] = {
       name: `${p.name}'s people`,
       from,
-      chooses: this.#one(['strength', 'esteem']),
+      chooses: this.#one('peoples', ['strength', 'esteem']),
       kin: old.kin,
       names: old.names,
       wants: { ...old.wants, rule: clamp((old.wants.rule ?? 0) + p.bold - 0.4, 0, 1) },
-      colour: Math.floor(this.#r() * 1e6),
+      colour: Math.floor(this.#r('peoples') * 1e6),
       regard: {},
     };
     for (const o in s.folks)
@@ -998,7 +1029,7 @@ export class World {
     q.folk = id;
     q.unrest = 0;
     for (const o of this.at(place))
-      if (o.folk === from && (o === p || kind !== 'broke away' || this.#r() < 0.75)) o.folk = id;
+      if (o.folk === from && (o === p || kind !== 'broke away' || this.#r('peoples') < 0.75)) o.folk = id;
     const k = this.#log(kind, { folk: id, against: from, place, who: [p.id] }, [e], 3);
     q.why.taken = k;
     p.job = 'leader';
@@ -1038,7 +1069,7 @@ export class World {
               this.holds(o).some(h => this.way(h, id, o, true)),
           )
           .sort((a, b) => this.might(this.folk(b)) - this.might(this.folk(a)))[0];
-      if (near && (this.#r() < 0.45 || !here.length || Object.keys(s.folks).length > 14)) {
+      if (near && (this.#r('peoples') < 0.45 || !here.length || Object.keys(s.folks).length > 14)) {
         const q = s.places[id];
         q.folk = near;
         q.unrest = 0.3;
@@ -1062,7 +1093,7 @@ export class World {
       } else if (here.length) this.#rise(here[0], id, f, k, 'took over');
     }
     for (const p of this.folk(f))
-      if (s.places[p.home]?.folk && this.#r() < 0.5) p.folk = s.places[p.home].folk;
+      if (s.places[p.home]?.folk && this.#r('peoples') < 0.5) p.folk = s.places[p.home].folk;
   }
   // ---------------------------------------------------------------- the one who plays
   // What a people thinks of the stranger, -1 to 1. Below about -0.35 they do not talk, they reach for what is at hand.
@@ -1152,8 +1183,8 @@ export class World {
     const { s } = this,
       dead = [];
     for (const p of [...l])
-      if (this.#r() < hard * (soft && p.home ? 0.3 : 1)) {
-        p.health -= 0.2 + this.#r() * 0.75;
+      if (this.#r('fights') < hard * (soft && p.home ? 0.3 : 1)) {
+        p.health -= 0.2 + this.#r('fights') * 0.75;
         if (p.health <= 0.08) dead.push(p);
         else p.health = Math.max(0.1, p.health);
       }
@@ -1344,18 +1375,23 @@ export class World {
       const men = this.fighters(id).filter(p => p.folk === f && p.job !== 'leader' && p.health > 0.7),
         q = s.places[id];
       if (q.hunger > 0.05 || (q.stock.grain && this.days(id) < 16)) continue;
-      if (out > 1 || men.length < 3 || this.#r() > (out ? 0.03 : 0.16)) continue;
+      if (out > 1 || men.length < 3 || this.#r('roads') > (out ? 0.03 : 0.16)) continue;
       const who = men
         .sort((a, b) => ((a.id * 7 + this.day) % 11) - ((b.id * 7 + this.day) % 11))
-        .slice(0, Math.min(men.length - 1, 2 + Math.floor(this.#r() * 4)));
+        .slice(0, Math.min(men.length - 1, 2 + Math.floor(this.#r('roads') * 4)));
       if (!set.roam) {
-        const to = this.#one(Object.keys(s.places).filter(o => o !== id));
+        const to = this.#one(
+          'roads',
+          Object.keys(s.places).filter(o => o !== id),
+        );
         this.#send('band', id, to, who);
         return;
       }
       const at = set.places[id].at,
         near = set.roam.spots.filter(q => Math.hypot(q[0] - at[0], q[1] - at[1]) < 1700),
-        stops = Array.from({ length: 2 + Math.floor(this.#r() * 3) }, () => this.#one(near)).filter(Boolean);
+        stops = Array.from({ length: 2 + Math.floor(this.#r('roads') * 3) }, () =>
+          this.#one('roads', near),
+        ).filter(Boolean);
       if (!stops.length) continue;
       const c = {
         id: s.next++,
@@ -1439,7 +1475,7 @@ export class World {
           d = Math.hypot(q[0] - here[0], q[1] - here[1]);
         if (d > 190) continue;
         c.met[o.id] = this.day;
-        if (!o.free && this.#r() < 0.6) continue;
+        if (!o.free && this.#r('roads') < 0.6) continue;
         if (o.met && typeof o.met === 'object') o.met[c.id] = this.day;
         const A = s.folks[c.folk],
           rg = Math.min(A.regard[o.folk] ?? 0, s.folks[o.folk]?.regard[c.folk] ?? 0),
@@ -1451,7 +1487,7 @@ export class World {
           (o.kind === 'raid' ||
             o.kind === 'war' ||
             rg < -0.18 ||
-            this.#r() < 0.18 + (goods ? 0.25 * (this.leader(c.folk)?.greed ?? 0.5) : 0) - rg * 0.3);
+            this.#r('roads') < 0.18 + (goods ? 0.25 * (this.leader(c.folk)?.greed ?? 0.5) : 0) - rg * 0.3);
         if (foul && us < them * 0.55) {
           const k = 105 / (d || 1);
           c.Q = this.#round(here[0] - (q[0] - here[0]) * k, here[1] - (q[1] - here[1]) * k);
@@ -1491,8 +1527,8 @@ export class World {
         for (const g of WORTH) s.places[c.from].stock[g] += c.load[g] ?? 0;
         return this.#home(c);
       }
-      c.rest = 1 + Math.floor(this.#r() * 4);
-      c.load.tools = (c.load.tools ?? 0) + this.#r() * 0.4;
+      c.rest = 1 + Math.floor(this.#r('roads') * 4);
+      c.load.tools = (c.load.tools ?? 0) + this.#r('roads') * 0.4;
       if (c.stops.length) c.goal = c.stops.shift();
       else this.#back(c);
       return;
@@ -1513,12 +1549,12 @@ export class World {
       R = set.roam;
     if (!R?.folks?.length) return;
     for (let k = 0; k < 4; k++) {
-      if (s.parties.filter(c => c.out).length >= (R.most ?? 9) || this.#r() > 0.8) continue;
-      const f = this.#one(R.folks),
+      if (s.parties.filter(c => c.out).length >= (R.most ?? 9) || this.#r('roads') > 0.8) continue;
+      const f = this.#one('roads', R.folks),
         d = this.def(f),
         [X, Z, S] = R.box,
         edge = n => {
-          const t = 0.12 + 0.76 * this.#r();
+          const t = 0.12 + 0.76 * this.#r('roads');
           return n === 0
             ? [X, Z + t * S]
             : n === 1
@@ -1527,20 +1563,22 @@ export class World {
                 ? [X + t * S, Z]
                 : [X + t * S, Z + S];
         },
-        a = Math.floor(this.#r() * 4),
+        a = Math.floor(this.#r('roads') * 4),
         P = edge(a),
-        n = d.few + Math.floor(this.#r() * (d.many - d.few + 1)),
+        n = d.few + Math.floor(this.#r('roads') * (d.many - d.few + 1)),
         who = [];
       for (let i = 0; i < n; i++) {
-        const p = this.#person(null, f, 19 + this.#r() * 36);
+        const p = this.#person(null, f, 19 + this.#r('roads') * 36);
         p.job = d.arms > 0.3 ? 'guard' : 'merchant';
         who.push(p);
       }
-      const stops = Array.from({ length: 1 + Math.floor(this.#r() * 3) }, () => this.#one(R.spots)),
+      const stops = Array.from({ length: 1 + Math.floor(this.#r('roads') * 3) }, () =>
+          this.#one('roads', R.spots),
+        ),
         w = this.toward;
-      if (w && this.#r() < 0.6) {
-        const b = this.#r() * 6.283,
-          l = 40 + 160 * this.#r();
+      if (w && this.#r('roads') < 0.6) {
+        const b = this.#r('roads') * 6.283,
+          l = 40 + 160 * this.#r('roads');
         stops[0] = [w[0] + Math.sin(b) * l, w[1] + Math.cos(b) * l];
       }
       const c = {
@@ -1556,7 +1594,7 @@ export class World {
         gone: 0,
         pace: 105,
         who: who.map(p => p.id),
-        load: d.goods ? { grain: 8 + 10 * this.#r(), tools: 2 * this.#r() } : {},
+        load: d.goods ? { grain: 8 + 10 * this.#r('roads'), tools: 2 * this.#r('roads') } : {},
         coin: 0,
         why: [],
         news: [],
@@ -1566,9 +1604,9 @@ export class World {
         goal: stops.shift(),
         stops,
         met: {},
-        out: edge((a + 1 + Math.floor(this.#r() * 3)) % 4),
+        out: edge((a + 1 + Math.floor(this.#r('roads') * 3)) % 4),
         since: this.day,
-        rest: Math.floor(this.#r() * 12),
+        rest: Math.floor(this.#r('roads') * 12),
       };
       for (const p of who) p.away = c.id;
       s.parties.push(c);
@@ -1627,8 +1665,8 @@ export class World {
     const us = c.who.map(i => s.people[i]);
     if (!them.length) return true;
     const B = them[0].folk,
-      a = this.might(us) * (0.6 + this.#r() * 0.8),
-      b = this.might(them) * (0.6 + this.#r() * 0.8) * (other ? 1 : 1.25),
+      a = this.might(us) * (0.6 + this.#r('fights') * 0.8),
+      b = this.might(them) * (0.6 + this.#r('fights') * 0.8) * (other ? 1 : 1.25),
       won = a > b,
       at = this.#spot(c),
       kind = other
@@ -1706,7 +1744,7 @@ export class World {
       }
       c.news = Object.keys(q.heard);
     }
-    if (q?.sick && this.#r() < 0.5) c.ill = q.why.sick;
+    if (q?.sick && this.#r('roads') < 0.5) c.ill = q.why.sick;
     if (
       c.ill &&
       c.homeward &&
@@ -1901,7 +1939,7 @@ export class World {
     }
     c.saw = {
       id: c.to,
-      know: Object.fromEntries([...WORTH.map(g => [g, this.price(c.to, g)]), ['day', this.day]]),
+      know: this.#prices(c.to),
     };
     if (!out) {
       this.#regard(q.folk, c.folk, 0.018);
@@ -1914,7 +1952,8 @@ export class World {
       q = s.places[id],
       m = this.here(id).filter(p => p.job === 'merchant' && p.health > 0.6);
     if (!m.length || this.stuck) return;
-    const use = this.uses(id);
+    const use = this.uses(id),
+      home = this.#prices(id);
     let best = null;
     for (const to in q.know) {
       if (to === id || !this.open(id, to)) continue;
@@ -1929,9 +1968,9 @@ export class World {
       const load = {};
       let cap = CAP * 2;
       for (const g of WORTH.slice().sort(
-        (a, b) => (K[b] - this.price(id, b)) / GOODS[b] - (K[a] - this.price(id, a)) / GOODS[a],
+        (a, b) => (K[b] - home[b]) / GOODS[b] - (K[a] - home[a]) / GOODS[a],
       )) {
-        const mine = this.price(id, g),
+        const mine = home[g],
           over =
             q.stock[g] - use[g] * (g === 'grain' ? 30 : 14) - (g === 'tools' ? this.at(id).length * 0.35 : 0),
           n = Math.min(cap, over);
@@ -1942,7 +1981,7 @@ export class World {
         }
       }
       for (const g of WORTH) {
-        const mine = this.price(id, g);
+        const mine = home[g];
         if (mine > K[g] * 1.15)
           gain += Math.min(CAP, (q.coin + gain) / Math.max(0.2, K[g])) * (mine - K[g]) * 0.7;
       }
@@ -2008,7 +2047,7 @@ export class World {
         (all.length < 6 ? 0.25 : 0) -
         p.faith * 0.25 -
         (p.job === 'leader' ? 0.35 : 0);
-      if (tired < 0.3 || this.#r() > tired * 0.7) continue;
+      if (tired < 0.3 || this.#r('lives') > tired * 0.7) continue;
       const to =
         this.#haven(p, id) ??
         (q.hunger > 0.4 && this.way(id, this.set.mouth, p.folk) ? this.set.mouth : null);
@@ -2034,7 +2073,7 @@ export class World {
       if (!s.folks[f].leader && this.folk(f).length > 2) this.#choose(f, [q.why.leaving]);
     // too many for the place: some of the young go and try another
     const room = this.set.places[id].room ?? 24;
-    if (all.length > room * 0.86 && q.hunger < 0.1 && this.days(id) > 22 && this.#r() < 0.1) {
+    if (all.length > room * 0.86 && q.hunger < 0.1 && this.days(id) > 22 && this.#r('lives') < 0.1) {
       const free = Object.keys(s.places).filter(
           o =>
             !s.places[o].folk &&
@@ -2092,14 +2131,14 @@ export class World {
     const { s } = this,
       m = this.set.mouth,
       n = this.living().length;
-    if (this.#r() > 0.2 * clamp((this.set.most ?? 60) / n - 0.75, 0, 1.6)) return;
+    if (this.#r('roads') > 0.2 * clamp((this.set.most ?? 60) / n - 0.75, 0, 1.6)) return;
     const from = this.set.places[m];
     if (!from) return;
     const live = Object.keys(s.places).filter(id => s.places[id].folk && id !== m);
     if (!live.length) {
       const id = Object.keys(this.set.places).find(i => i !== m && this.set.places[i].people),
         f = this.set.places[id].folk;
-      const who = Array.from({ length: 6 }, () => this.#person(m, f, 18 + this.#r() * 20));
+      const who = Array.from({ length: 6 }, () => this.#person(m, f, 18 + this.#r('roads') * 20));
       this.#send('founding', m, id, who, { load: { grain: 260, timber: 40, tools: 6, cures: 3 }, coin: 30 });
       return;
     }
@@ -2111,19 +2150,19 @@ export class World {
           q.hunger * 2 -
           (q.sick ? 0.5 : 0) +
           0.45 * busy +
-          this.#r() * 0.8 -
+          this.#r('roads') * 0.8 -
           this.at(id).length / 40
         );
       },
       id = live.reduce((a, b) => (fit(b) > fit(a) ? b : a)),
       f = s.places[id].folk;
     if (!this.way(m, id, f)) return;
-    const a = this.#person(m, f, 19 + this.#r() * 16),
-      b = this.#person(m, f, 19 + this.#r() * 16);
+    const a = this.#person(m, f, 19 + this.#r('roads') * 16),
+      b = this.#person(m, f, 19 + this.#r('roads') * 16);
     a.partner = b.id;
     b.partner = a.id;
     const who = [a, b];
-    if (this.#r() < 0.5) who.push(this.#person(m, f, this.#r() * 9, [a.id, b.id]));
+    if (this.#r('roads') < 0.5) who.push(this.#person(m, f, this.#r('roads') * 9, [a.id, b.id]));
     const e = this.#log('newcomers', { place: id, who: who.map(p => p.id) }, [], 1);
     this.#send('leaving', m, id, who, {}, [e]);
   }
@@ -2149,8 +2188,9 @@ export class World {
     // those who believe. Machines are an offence to them, and there is always someone in the next town who is ready to listen
     if (W.creed) {
       for (const o of others) if (this.def(o).kin === 'machine') this.#regard(f, o, -0.02 * W.creed);
-      if (this.#r() < 0.35) {
+      if (this.#r('peoples') < 0.35) {
         const id = this.#one(
+            'peoples',
             Object.keys(s.places).filter(
               i =>
                 s.places[i].folk &&
@@ -2211,17 +2251,17 @@ export class World {
         !this.calm(f, o) &&
         (F.weary > 0.45 || (L.kind > 0.75 && F.weary > 0.2)) &&
         s.folks[o].weary > 0.15 &&
-        this.#r() < 0.25 + 0.5 * L.kind
+        this.#r('peoples') < 0.25 + 0.5 * L.kind
       ) {
         const O = this.leader(o);
-        if (O && this.#r() < 0.3 + O.kind * 0.6) {
+        if (O && this.#r('peoples') < 0.3 + O.kind * 0.6) {
           const e = this.#log(
               'peace',
               { folk: f, with: o, who: [L.id, O.id], place: seat, to: this.holds(o)[0] },
               [F.why[o], s.folks[o].why[f]],
               3,
             ),
-            until = this.day + YEAR * (0.6 + this.#r());
+            until = this.day + YEAR * (0.6 + this.#r('peoples'));
           for (const [a, b] of [
             [f, o],
             [o, f],
@@ -2294,7 +2334,7 @@ export class World {
           from &&
           O &&
           s.folks[o].regard[f] > 0.02 + 0.5 * (0.5 - O.kind) &&
-          this.#r() < 0.6 * O.kind &&
+          this.#r('peoples') < 0.6 * O.kind &&
           !s.parties.some(c => c.kind === 'aid' && c.to === seat)
         ) {
           this.#help(o, from, seat);
@@ -2319,7 +2359,7 @@ export class World {
             (W.wood ?? 0) * 0.15 +
             0.4 * Math.min(1, s.folks[o].shaken ?? 0) +
             clamp(Math.log(odds(id)) * 0.35, -0.6, 0.35);
-        if (will > 0.72 && angry(o) > 0.12 && this.#r() < will - 0.35) {
+        if (will > 0.72 && angry(o) > 0.12 && this.#r('peoples') < will - 0.35) {
           const take =
               angry(o) > 0.55 &&
               odds(id) > 1.5 &&
@@ -2357,7 +2397,7 @@ export class World {
               (H ? angry(H) * 0.5 - 0.35 : 0) -
               (W.free ?? 0) * 0.2 -
               F.weary * 0.6;
-          if (will > 0.62 && this.#r() < 0.3) {
+          if (will > 0.62 && this.#r('peoples') < 0.3) {
             const who = men.slice(0, H ? 4 : 3),
               c = this.#send(
                 'claim',
@@ -2373,7 +2413,7 @@ export class World {
         }
     if (this.#fear(f) > 0.4)
       for (const id of mine)
-        if (s.places[id].wall < 3 && s.places[id].stock.timber > 50 && this.#r() < 0.3) {
+        if (s.places[id].wall < 3 && s.places[id].stock.timber > 50 && this.#r('peoples') < 0.3) {
           s.places[id].stock.timber -= 30;
           s.places[id].wall++;
           s.places[id].walled = Math.max(s.places[id].walled ?? 0, s.places[id].wall);
@@ -2385,7 +2425,7 @@ export class World {
           );
         }
     if (!busy('patrol') && men.length > 3 && this.#fear(f) > 0.2) {
-      const n = this.#one(set.roads);
+      const n = this.#one('peoples', set.roads);
       this.#send(
         'patrol',
         seat,
@@ -2485,8 +2525,8 @@ export class World {
     const B = q.folk,
       D = this.fighters(c.to),
       war = c.kind === 'war',
-      a = this.might(A) * (0.65 + this.#r() * 0.7),
-      b = this.might(D) * (0.65 + this.#r() * 0.7) * (1 + 0.22 * q.wall),
+      a = this.might(A) * (0.65 + this.#r('fights') * 0.7),
+      b = this.might(D) * (0.65 + this.#r('fights') * 0.7) * (1 + 0.22 * q.wall),
       won = a > b,
       take = war && won && a > b * 1.15,
       e = this.#log(
@@ -2521,7 +2561,7 @@ export class World {
           c.load[g] = (c.load[g] ?? 0) + n;
           q.stock[g] -= n;
         }
-      if (!take && angry + this.#r() * 0.5 > 0.8 && q.houses > 1) {
+      if (!take && angry + this.#r('fights') * 0.5 > 0.8 && q.houses > 1) {
         q.burnt++;
         q.houses--;
         this.#log('burnt', { place: c.to, folk: c.folk }, [e], 2);

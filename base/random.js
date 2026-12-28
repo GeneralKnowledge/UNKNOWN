@@ -16,6 +16,21 @@ export function rng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+// The same for a simulation that is saved and goes on another day, and with a stream of its own for every kind of thing (`of`: 'weather', 'names' ...):
+// one more draw for the weather then changes nothing about who is born. s: the simulation's own state, with a `seed`; it keeps where each stream
+// has got to in `s.luck`.
+export function draw(s, of) {
+  const luck = (s.luck ??= {});
+  let a = luck[of];
+  if (a === undefined) {
+    a = Math.imul((s.seed | 0) + 1, 2654435761);
+    for (let i = 0; i < of.length; i++) a = Math.imul(a ^ of.charCodeAt(i), 16777619);
+  }
+  luck[of] = a = (a + 0x6d2b79f5) | 0;
+  let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
 // Smooth value noise, -1..1.
 export function noise(x, z, s) {
   const ix = Math.floor(x),

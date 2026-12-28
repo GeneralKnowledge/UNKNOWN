@@ -29,7 +29,7 @@ export function ago(d, day) {
 }
 // One event as this person would put it. Null if they would not bring it up.
 function tell(w, p, e) {
-  const n = i => w.s.people[i]?.name ?? 'someone',
+  const n = i => w.who(i)?.name ?? 'someone',
     us = p.folk,
     W = w.def(us)?.wants ?? {},
     t = ago(e.day, w.day),
