@@ -61,7 +61,7 @@ void main(){
   vec4 n1=texture2D(tN,uv/9.+sd*7.),n2=texture2D(tN,uv/1.7+sd*3.),n3=texture2D(tN,uv*2.3+sd);vec3 alb;vec2 bump=vec2(0.);float glint=0.,soft=0.,foot=exp(-max(vL.y,0.)*1.6);
   if(id<.5&&vM.y<-.5){ // one whole stone, as the ice left it, with moss where the rain lies
     vec4 m1=texture2D(tN,uv/2.9+sd*5.);float crack=smoothstep(.045,.0,abs(n1.x-.5))*smoothstep(.45,.6,n2.y);alb=mix(vec3(.085,.084,.078),vec3(.205,.198,.178),n2.x*.55+n3.x*.45)*(.75+.5*n1.y);alb*=1.-.5*crack;alb=mix(alb,vec3(.27,.28,.21),smoothstep(.66,.74,n2.w*.5+n3.y*.5)*.5);
-    float ms=smoothstep(.42,.72,m1.x*.75+.42*g.y+.22*foot+.12*n3.x);alb=mix(alb,mix(vec3(.030,.052,.010),vec3(.085,.125,.022),n3.y),ms);bump=(n2.zw-.5)*.9*near+(n3.zw-.5)*.6*near;}
+    float ms=smoothstep(.42,.72,m1.x*.75+.42*g.y+.22*foot+.12*n3.x);if(vM.y<-1.5){ms=0.;alb*=vec3(1.75,1.42,1.02);}alb=mix(alb,mix(vec3(.030,.052,.010),vec3(.085,.125,.022),n3.y),ms);bump=(n2.zw-.5)*.9*near+(n3.zw-.5)*.6*near;}
   else if(id<.5){ // whatever stones the field gave up, laid dry
     float r=floor(uv.y/.27+n2.x*.35);vec2 q=vec2(uv.x/.46+hash11(r+sd*31.)*7.+n2.y*.25,uv.y/.27+n2.x*.35);vec2 i=floor(q),f=fract(q);float h=hash12(i+sd*57.),e=min(min(f.x,1.-f.x)*1.7,min(f.y,1.-f.y));
     alb=mix(vec3(.13,.12,.10),vec3(.33,.30,.25),h)*(.7+.6*n3.x);alb*=.35+.65*smoothstep(.0,.13,e);bump=(f-.5)*smoothstep(.22,.0,e)*1.1*near+(n3.zw-.5)*.5*near;alb=mix(alb,vec3(.075,.10,.035),smoothstep(.45,.75,n1.x+foot*.35)*.7);
@@ -95,6 +95,21 @@ attribute vec4 aSkin; // bone, stuff, across, along
 attribute vec4 aAt,aHow,aDo,aWho; // where, how tall | heading, where in the step, how fast 0..1.6, stoop | working, sitting, what is carried, seed | people, tone, hood, turn of the head
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
 void rot(inout vec3 p,inout vec3 n,vec2 at,float a){float c=cos(a),s=sin(a);p.yz-=at;p.yz=vec2(c*p.y-s*p.z,s*p.y+c*p.z);p.yz+=at;n.yz=vec2(c*n.y-s*n.z,s*n.y+c*n.z);} // above 0 swings what hangs forward
+#ifdef MOVES
+uniform highp sampler2D tPose;attribute vec3 aTwo; // the parts that carry this point, and how much the second does
+void part(float b,int row,vec3 p,vec3 n,out vec3 P,out vec3 N){int c=int(b+.5)*2;vec4 q=texelFetch(tPose,ivec2(c,row),0);P=p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p)+texelFetch(tPose,ivec2(c+1,row),0).xyz;N=n+2.*cross(q.xyz,cross(q.xyz,n)+q.w*n);}
+bool pose(out vec3 P,out vec3 N){
+  float b=aSkin.x,wear=floor((aDo.z+1.)/16.),g=aDo.z-wear*16.;if(b>9.5&&b<19.5&&abs(b-10.-g)>.5)return false;if(b>19.5&&mod(floor(wear/exp2(b-20.)),2.)<.5)return false;
+  vec3 p=position,n=normal,q,m;if(b>8.5&&b<9.5&&abs(aWho.z-1.)>.5&&aSkin.y>4.5&&aSkin.y<5.5)p=mix(p,vec3(0.,1.62,.01),.12);
+  #ifdef TABLE
+  int row=int(aHow.y+.5);
+  #else
+  int row=gl_InstanceID;
+  #endif
+  part(aTwo.x,row,p,n,q,m);if(aTwo.z>0.){vec3 q2,m2;part(aTwo.y,row,p,n,q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
+  vL=p;q*=aAt.w;float y=aHow.x,cy=cos(y),sy=sin(y);P=vec3(cy*q.x+sy*q.z,q.y,-sy*q.x+cy*q.z)+aAt.xyz+uFrom;N=vec3(cy*m.x+sy*m.z,m.y,-sy*m.x+cy*m.z);return true;
+}
+#else
 bool pose(out vec3 P,out vec3 N){
   vec3 p=position,n=normal;float b=aSkin.x,w=aHow.z,ph=aHow.y,W=min(aDo.x,1.),D=max(0.,aDo.x-1.),S=aDo.y,wear=floor((aDo.z+1.)/16.),g=aDo.z-wear*16.; // D: down on the ground
   if(b>9.5&&b<19.5&&abs(b-10.-g)>.5)return false;if(b>19.5){float bit=b-20.;if(mod(floor(wear/exp2(bit)),2.)<.5)return false;b=bit>.5&&bit<1.5?0.:9.;}W*=1.-D;
@@ -110,7 +125,9 @@ bool pose(out vec3 P,out vec3 N){
     float le=aHow.w+.05*w+.10*max(0.,w-1.)+W*mix(.62,.12,up)+.18*S;rot(p,n,vec2(.92,0.),-le);
   }
   p.y+=.022*w*abs(cos(ph))-.02*w-.50*S;if(D>0.){float a=1.45*D,c=cos(a),s=sin(a);p.yz=vec2(c*p.y-s*p.z,s*p.y+c*p.z);p.y+=.12*D;n.yz=vec2(c*n.y-s*n.z,s*n.y+c*n.z);}p*=aAt.w;float q=aHow.x,cy=cos(q),sy=sin(q);P=vec3(cy*p.x+sy*p.z,p.y,-sy*p.x+cy*p.z)+aAt.xyz+uFrom;N=vec3(cy*n.x+sy*n.z,n.y,-sy*n.x+cy*n.z);vL=p;return true;
-}`;
+}
+#endif
+`;
 export const crowdV = POSE + /* glsl */`
 void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}vP=P;vN=N;vF=vec4(aSkin.zw,aWho.y,aDo.w);vM=vec4(aSkin.y,aWho.x,aWho.z,0.);gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
 export const crowdF = /* glsl */`
