@@ -11,6 +11,7 @@ const GIVES = { grain: 3.7, timber: 4, tools: 0.4, cures: 1.3 }; // what a day's
 const WORK = { grain: 'farmer', timber: 'woodcutter', tools: 'digger', cures: 'gatherer' };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sum = (l, f) => l.reduce((a, v) => a + f(v), 0);
 
+export const bearing = { of: null }; // a Standing, if the game has one
 export class World {
   // setting: { folks: { id: { name, chooses, wants: { rule, wood, free }, ... } }, places: { id: { name, at, folk, people, soil, woods, herbs, ... } },
   //   roam: { spots: [[x, z], ...], solid: [[x, z, radius], ...] } where bands go when they leave the roads, and what they walk round. Without it they keep to the roads.
@@ -19,6 +20,13 @@ export class World {
   constructor(setting, seed = 1, state = null, from = 0) { // from: the day it all begins
      this.set = setting; this.ways = new Map(); for (const r of setting.roads) { let l = 0; const d = [0]; for (let i = 1; i < r.way.length; i++) d.push(l += Math.hypot(r.way[i][0] - r.way[i - 1][0], r.way[i][1] - r.way[i - 1][1])); this.ways.set(r.id, { ...r, d, long: l }); } if (state) { this.s = state; for (const [id, f] of Object.entries(setting.folks)) if (!state.folks[id]) { state.folks[id] = { leader: null, regard: { ...f.regard }, shut: {}, truce: {}, why: {}, weary: 0 }; for (const o in state.folks) if (o !== id) { state.folks[id].regard[o] ??= 0; state.folks[o].regard[id] = this.def(o).regard?.[id] ?? 0; } } } else this.#begin(seed, from); }
   save() { return JSON.stringify(this.s); }
+  // The little that has to be remembered of a world that is let go and will be grown again from its seed: whose each place was, how it stood, who
+  // had fallen out with whom, and what they all thought of whoever is playing. recall() lays it over the new one.
+  digest() { const { s } = this, r2 = v => Math.round(v * 100) / 100; return { day: this.day, you: Object.fromEntries(Object.entries(s.you).filter(([, v]) => Math.abs(v) > 0.02).map(([k, v]) => [k, r2(v)])), places: Object.fromEntries(Object.entries(s.places).filter(([, q]) => q.folk || q.left !== null).map(([k, q]) => [k, [q.folk, q.houses, q.burnt, q.graves]])), regard: Object.fromEntries(Object.entries(s.folks).filter(([f]) => this.set.folks[f]).map(([f, F]) => [f, Object.fromEntries(Object.entries(F.regard).filter(([o]) => this.set.folks[o]).map(([o, v]) => [o, r2(v)]))])), marks: s.marks.slice(-6) }; }
+  recall(d) {
+    const { s } = this, keep = Math.pow(0.992, Math.max(0, this.day - d.day)); for (const f in d.you) if (s.folks[f]) s.you[f] = d.you[f] * keep; for (const f in d.regard) for (const o in d.regard[f]) if (s.folks[f] && o in s.folks[f].regard) s.folks[f].regard[o] = d.regard[f][o];
+    for (const id in d.places) { const q = s.places[id], [folk, houses, burnt, graves] = d.places[id]; if (!q) continue; q.graves = Math.max(q.graves, graves); if (folk && this.set.folks[folk] && q.folk && q.folk !== folk) { const was = q.folk; q.folk = folk; for (const p of this.at(id)) if (p.folk === was && p.job !== 'leader') p.folk = folk; } if (q.folk) q.houses = Math.max(1, houses); q.burnt = Math.min(q.burnt, burnt); } s.marks.unshift(...d.marks.map(m => ({ ...m, why: null })));
+  }
   def(f) { return this.set.folks[f] ?? this.s.made[f]; } // what a people is like: as the setting says, or as it came to be since
   kin(p) { return this.def(p.folk)?.kin ?? 'human'; } // 'machine': eats nothing, mends itself with iron, is made and not born. 'old': few, strong, and in no hurry to die
   get day() { return Math.floor(this.s.hour / HOURS); }
@@ -194,10 +202,12 @@ export class World {
   }
   // ---------------------------------------------------------------- the one who plays
   // What a people thinks of the stranger, -1 to 1. Below about -0.35 they do not talk, they reach for what is at hand.
-  you(f) { return this.s.you[f] ?? this.def(f)?.you ?? 0; }
-  wrong(f, by) { if (this.def(f)) this.s.you[f] = clamp(this.you(f) + by, -1, 1); }
+  // What a people thinks of whoever is playing: what they have seen for themselves, who else that is friends with, and what the greater powers say (standing.js).
+  own(f) { return this.s.you[f] ?? this.def(f)?.you ?? 0; }
+  you(f) { const v = this.own(f); if (!bearing.of) return v; const r = this.s.folks[f]?.regard; let w = v + bearing.of.sway(this.def(f)); if (r) for (const o in r) if (r[o] < -0.25 && this.s.you[o] > 0.2) w += r[o] * (this.s.you[o] - 0.2) * 1.1; return clamp(w, -1, 1); }
+  wrong(f, by) { if (this.def(f)) { this.s.you[f] = clamp(this.own(f) + by, -1, 1); bearing.of?.done(this.def(f), by); } }
   // The stranger has hurt someone. Returns true if they will not get up. Nobody is safe from this, whoever they are.
-  strike(p, hurt) { const fresh = p.health; p.health -= hurt; this.wrong(p.folk, fresh > 0 ? -0.22 : 0); if (p.health > 0.05) return false; const f = p.folk, led = this.leader(f) === p; this.wrong(f, led ? -1 : -0.4); for (const o in this.s.folks) if (o !== f && (this.s.folks[o].regard[f] ?? 0) < -0.35) this.wrong(o, led ? 0.4 : 0.1); this.#die(p, 'violence', [], null, 'you'); return true; }
+  strike(p, hurt) { const fresh = p.health; if (bearing.of && fresh > 0 && p.job !== 'guard' && this.you(p.folk) > -0.4) bearing.of.wicked(p.health - hurt <= 0.05 ? 0.22 : 0.05);  p.health -= hurt; this.wrong(p.folk, fresh > 0 ? -0.22 : 0); if (p.health > 0.05) return false; const f = p.folk, led = this.leader(f) === p; this.wrong(f, led ? -1 : -0.4); for (const o in this.s.folks) if (o !== f && (this.s.folks[o].regard[f] ?? 0) < -0.35) this.wrong(o, led ? 0.4 : 0.1); this.#die(p, 'violence', [], null, 'you'); return true; }
   take(g, n, place) { const q = this.s.places[place], k = Math.min(n, q.stock[g]); q.stock[g] -= k; return k; }
   // Each people has its own way of finding who speaks for it, so it matters who dies.
   #choose(f, causes) {

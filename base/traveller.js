@@ -1,14 +1,16 @@
 // The one who walks, as a figure: seen from behind in third person, and only as a shadow in first.
-// Nothing is a recorded animation. The feet land where the ground is and stay there until they lift,
+// Unless a game has recorded movement (`stage.moves`, see moves.js), nothing is a recorded animation; and even then the feet are not. They land where the ground is and stay there until they lift,
 // the legs reach for them, the rest of the body answers, and the cloak is cloth.
 // Heading: yaw 0 looks along -z. Forward is (-sin, -cos), right is (cos, -sin), as for the eye.
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as SH from './glsl.js';
 import { smooth, lerp } from './random.js';
+import { PARTS, LANDS } from './moves.js';
 
 const CLOAK = 0, TUNIC = 1, WRAP = 2, LEATHER = 3, SKIN = 4;
 const THIGH = 0.45, SHIN = 0.45, ANKLE = 0.085, HIP = 0.925, SEG = 12;
 const W = 15, H = 11, LAPS = 5; // the cloak: threads across, threads down, how often it is put right each step
+const UPPER = [5, 6, 7, 8, 9, 10, 11, 12], UP = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0.6, 1, 1, 1, 0, 0], ARM = [0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0]; // parts of moves.js
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -26,7 +28,7 @@ const rounds = {}, round = seg => rounds[seg] ??= Float64Array.from({ length: (s
 export class Traveller {
   // cloth: the cloak's colour; dust: what the ground leaves on its hem
   constructor(stage, { cloth = [0.235, 0.105, 0.070], dust = [0.55, 0.39, 0.24] } = {}) {
-    this.stage = stage; this.yaw = 0; this.lean = 0; this.tilt = 0; this.go = 0; this.fast = 0; this.pel = HIP; this.air = 0; this.gaze = 0; this.clock = 0; this.feet = [-1, 1].map(s => ({ s, at: [0, 0, 0], from: [0, 0, 0], plant: [0, 0, 0], p: s < 0 ? 0 : 0.5, step: 1, up: 0, tip: 0, rise: 0 })); this.sway = [0, 0];
+    this.stage = stage; this.moves = stage.moves; this.yaw = 0; this.lean = 0; this.tilt = 0; this.go = 0; this.fast = 0; this.pel = HIP; this.air = 0; this.gaze = 0; this.clock = 0; this.feet = [-1, 1].map(s => ({ s, at: [0, 0, 0], from: [0, 0, 0], plant: [0, 0, 0], p: s < 0 ? 0 : 0.5, step: 1, up: 0, tip: 0, rise: 0 })); this.sway = [0, 0];
     this.uShade = { value: 1 }; this.n = 0; this.fixed = { f: [], m: [], ix: [] }; this.building = true; this.P = new Float32Array(12000); this.N = new Float32Array(12000);
     const c = this.cloth = { x: new Float64Array(W * H * 3), o: new Float64Array(W * H * 3), pin: [], links: [] }; this.home = { x: 0, y: 0, z: 0 };
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i, L = (a, b, s) => c.links.push([k, b * W + a, Math.hypot(...sub(this.#cone(i, j), this.#cone(a, b))), s]); if (i + 1 < W) L(i + 1, j, 1); if (j + 1 < H) L(i, j + 1, 1); if (i + 1 < W && j + 1 < H) L(i + 1, j + 1, 0.35); if (i > 0 && j + 1 < H) L(i - 1, j + 1, 0.35); if (j + 2 < H) L(i, j + 2, 0.12); if (i + 2 < W) L(i + 2, j, 0.12); }
@@ -45,10 +47,12 @@ export class Traveller {
   }
   // Puts the traveller somewhere, standing, all at once.
   place(p, yaw) {
-    this.yaw = yaw; this.go = this.fast = this.lean = this.tilt = this.air = 0; this.pel = HIP; this.home = { x: p.x, y: p.y, z: p.z }; const f = [-Math.sin(yaw), -Math.cos(yaw)], r = [Math.cos(yaw), -Math.sin(yaw)]; this.was = { x: p.x, z: p.z };
+    this.act = null; this.yaw = yaw; this.go = this.fast = this.lean = this.tilt = this.air = 0; this.pel = HIP; this.home = { x: p.x, y: p.y, z: p.z }; const f = [-Math.sin(yaw), -Math.cos(yaw)], r = [Math.cos(yaw), -Math.sin(yaw)]; this.was = { x: p.x, z: p.z };
     for (const q of this.feet) { q.at = [p.x + r[0] * q.s * 0.1 + f[0] * q.s * 0.05, p.y, p.z + r[1] * q.s * 0.1 + f[1] * q.s * 0.05]; q.plant = [...q.at]; q.from = [...q.at]; q.step = 1; q.up = q.tip = 0; q.swing = false; }
     this.#pose(p, 0, 0); const { x, o } = this.cloth; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const c = this.#cone(i, j), k = (j * W + i) * 3; x[k] = o[k] = p.x + r[0] * c[0] - f[0] * c[2]; x[k + 1] = o[k + 1] = p.y + c[1]; x[k + 2] = o[k + 2] = p.z + r[1] * c[0] - f[1] * c[2]; }
   }
+  // A recorded movement, once: a blow, a stagger. lands: in how many seconds a blow should arrive. hold: stay as it ends, until place() or play() again.
+  play(name, { lands, hold = false, rate = 1, arms = false } = {}) { if (this.moves?.has(name)) this.act = { name, t: 0, rate: lands && LANDS[name] ? LANDS[name] / lands : rate, long: this.moves.long(name), hold, arms }; }
   // body: the Walker. under(x, z, y): the height of what a foot would stand on. onPlant(x, z, yaw, side) each time one lands.
   // sit 0..1 kneels; air: off the ground; wind [x, z] in metres a second; slope [dy/dx, dy/dz] underfoot.
   update(dt, p, body, { under, onPlant, sit = 0, air = false, wind = [0, 0], slope = [0, 0], gaze = 0 }) {
@@ -93,17 +97,32 @@ export class Traveller {
     this.pel += (Math.max(0.28, pel) - this.pel) * (dt ? 1 - Math.exp(-dt * 20) : 1); const S = this.J ??= {};
     const lean = this.lean + 0.10 * sit, Up = unit(add(add([0, 1, 0], F, Math.tan(lean)), R, this.tilt - 0.03 * q * (1 - fast))), hip = S.hip = add(add([p.x, p.y + this.pel, p.z], F, -0.05 * fast - 0.02), R, 0.018 * (this.lead ?? 1) * Math.sin(Math.PI * u) * go * (1 - fast));
     const spin = (k, a = F, b = R) => { const c = Math.cos(k), s = Math.sin(k); return [add(a.map(v => v * c), b, -s), add(b.map(v => v * c), a, s)]; }, [, hr] = spin(0.10 * q), [cf, cr] = spin(-(0.10 + 0.10 * fast) * q); // hips turn with the leg, shoulders against it
-    S.F = F; S.R = R; S.hr = hr; S.cr = cr; S.cf = cf; S.Up = Up; S.waist = add(hip, Up, 0.16); S.chest = add(add(hip, Up, 0.36), F, 0.012 * breath + 0.02 * fast); S.neck = add(add(hip, Up, 0.52), F, 0.015 + 0.02 * fast); const nod = lerp(0.35, 0.75, fast), Hu = S.Hu = unit(mix(Up, [0, 1, 0], nod)); S.head = add(add(S.neck, Hu, 0.17), F, 0.025); [S.hf, S.hR] = spin(this.gaze * 0.75);
+    S.F = F; S.R = R; S.Uh = Up; S.hand = null; S.hr = hr; S.cr = cr; S.cf = cf; S.Up = Up; S.waist = add(hip, Up, 0.16); S.chest = add(add(hip, Up, 0.36), F, 0.012 * breath + 0.02 * fast); S.neck = add(add(hip, Up, 0.52), F, 0.015 + 0.02 * fast); const nod = lerp(0.35, 0.75, fast), Hu = S.Hu = unit(mix(Up, [0, 1, 0], nod)); S.head = add(add(S.neck, Hu, 0.17), F, 0.025); [S.hf, S.hR] = spin(this.gaze * 0.75);
     S.legs = this.feet.map(g => { const h = add(add(hip, hr, g.s * 0.088), [0, 1, 0], -0.02), a = [g.at[0], g.at[1] + ANKLE + g.up, g.at[2]], [k, e] = bend(h, a, THIGH, SHIN, add(add(F, R, g.s * 0.12), [0, 1, 0], 0.9 * sit)); return [h, k, e, g]; });
     S.arms = [-1, 1].map(s => {
       const sh = add(add(S.neck, cr, s * 0.178), Up, -0.075), sw = -q * s * lerp(0.42, 0.75, fast) + 0.06 * fast, el = lerp(0.28, 1.35, fast) * go + 0.22 * (1 - go) + 0.35 * Math.max(0, sw) * go, out = 0.13 + 0.05 * fast; let ua = unit(add(add(Up.map(v => -v * Math.cos(sw)), cf, Math.sin(sw)), cr, s * out)), fa = unit(add(add(Up.map(v => -v * Math.cos(sw + el)), cf, Math.sin(sw + el)), cr, s * (out - 0.28 * el)));
       if (sit > 0) { ua = unit(mix(ua, add(Up.map(v => -v), cf, 0.45), sit)); fa = unit(mix(fa, add(add(Up.map(v => -v * 0.45), cf, 0.9), cr, -s * 0.2), sit)); } if (this.air > 0) { const w = 0.35 * Math.sin(this.clock * 3.1 + s * 1.3); ua = unit(mix(ua, add(cr.map(v => v * s), Up, 0.35 + w), this.air)); fa = unit(mix(fa, add(add(cr.map(v => v * s), Up, 0.8 + w), cf, 0.4), this.air)); }
-      if (s > 0 && this.swing > 0) { const t = this.swing, up = t < 0.4 ? t / 0.4 : Math.max(0, 1 - (t - 0.4) / 0.25), w = Math.min(1, t * 6, (1 - t) * 4), a = lerp(0.5, 2.7, up), side = lerp(-0.45, 0.35, up); ua = unit(mix(ua, add(add(Up.map(v => -v * Math.cos(a)), cf, Math.sin(a)), cr, side), w)); fa = unit(mix(fa, add(add(Up.map(v => -v * Math.cos(a + 0.5)), cf, Math.sin(a + 0.5)), cr, side), w)); } // striking: up over the shoulder and down across
+      if (s > 0 && this.swing > 0 && !this.moves) { const t = this.swing, up = t < 0.4 ? t / 0.4 : Math.max(0, 1 - (t - 0.4) / 0.25), w = Math.min(1, t * 6, (1 - t) * 4), a = lerp(0.5, 2.7, up), side = lerp(-0.45, 0.35, up); ua = unit(mix(ua, add(add(Up.map(v => -v * Math.cos(a)), cf, Math.sin(a)), cr, side), w)); fa = unit(mix(fa, add(add(Up.map(v => -v * Math.cos(a + 0.5)), cf, Math.sin(a + 0.5)), cr, side), w)); } // striking: up over the shoulder and down across
       const e = add(sh, ua, 0.27), h = add(e, fa, 0.25); return [sh, e, h, add(h, fa, 0.13), fa];
     });
+    if (this.moves) this.#recorded(p, dt, sit);
+  }
+  // Back, arms and head as people really carry them, from recorded walks, runs and ways of standing, in step with these feet; and the whole body when it strikes.
+  #recorded(p, dt, sit) {
+    const M = this.moves, S = this.J, { go, fast } = this, out = this.scratch ??= new Float32Array(PARTS * 8), left = this.feet[0].p, A = this.A ??= new Float64Array(M.a.length), B = M.b;
+    const step = (n, o) => M.sample(n, (left + M.beat(n)) * M.long(n), o); if (go < 0.02) this.idle = (this.idle ?? 0) + dt; else this.idle = 0; const rest = this.held ? 'idle-torch' : this.armed && this.wary ? 'idle-sword' : ['idle-a', 'idle-subtle', 'idle-a', 'idle-foldarms'][this.armed ? 0 : Math.floor((this.idle ?? 0) / 14) % 4]; if (rest !== this.stood) { this.stoodWas = this.stood; this.stood = rest; this.turned = 0; } this.turned = Math.min(1, (this.turned ?? 1) + dt / 0.7);
+    M.sample(this.stood, this.clock, A); if (this.turned < 1 && this.stoodWas) { M.sample(this.stoodWas, this.clock, B); M.mix(A, B, 1 - smooth(0, 1, this.turned)); } if (go > 0.01) { M.mix(A, step('walk-relaxed', B), Math.min(1, go * 1.2)); if (fast > 0.01) M.mix(A, step('sprint', B), go * fast); if (this.held) M.mix(A, M.sample('idle-torch', this.clock, B), 0.85, ARM); }
+    M.turn(A, UPPER, -Math.max(-0.2, Math.min(0.4, this.lean - (0.045 + 0.17 * fast) * go)));
+    let w = 0, legs = 0; const act = this.act; if (act) { act.t += dt * act.rate; const end = (act.long - act.t) / act.rate; w = Math.min(1, act.t / act.rate / 0.07) * (act.hold ? 1 : smooth(0, 0.22, end)); if (!act.hold && end <= 0) { this.act = null; w = 0; } else { legs = act.arms ? 0 : w * (1 - Math.min(1, go * 1.5)); M.mix(A, M.sample(act.name, act.t, B), w, act.arms ? UP : legs > 0.5 ? null : UP); } }
+    const at = M.write(A, out, 0), y = this.yaw, c = Math.cos(y), s = Math.sin(y), v3 = (i, x, y0, z) => { const o = i * 8, X = out[o], Y = out[o + 1], Z = out[o + 2], W = out[o + 3], tx = 2 * (Y * z - Z * y0), ty = 2 * (Z * x - X * z), tz = 2 * (X * y0 - Y * x), a = x + W * tx + Y * tz - Z * ty, b = y0 + W * ty + Z * tx - X * tz, d = z + W * tz + X * ty - Y * tx; return [c * a + s * d, b, -s * a + c * d]; };
+    const spot = i => { const x = at[i * 3], z = at[i * 3 + 2]; return [p.x + (c * x + s * z) * 0.975, p.y + at[i * 3 + 1] * 0.975, p.z + (-s * x + c * z) * 0.975]; }, K = (1 - Math.min(1, sit * 2)) * (1 - this.air), to = (a, b, k = K) => mix(a, b, k), dir = (a, b, k = K) => unit(mix(a, b, k));
+    const hip = S.hip = to(S.hip, spot(0), legs); S.Uh = dir(S.Uh, v3(0, 0, 1, 0)); const Uc = dir(S.Up, v3(10, 0, 1, 0)), was = S.neck; S.hr = dir(S.hr, v3(0, 1, 0, 0)); S.cr = dir(S.cr, v3(10, 1, 0, 0)); S.cf = dir(S.cf, v3(10, 0, 0, -1)); S.waist = add(hip, S.Uh, 0.16); S.chest = add(add(S.waist, unit(add(S.Uh, Uc)), 0.20), S.cf, 0.015); S.neck = add(S.chest, Uc, 0.16); S.Up = Uc;
+    S.Hu = dir(S.Hu, v3(9, 0, 1, 0)); const g = this.gaze * 0.75, cg = Math.cos(g), sg = Math.sin(g), f = v3(9, 0, 0, -1), q = v3(9, 1, 0, 0); S.hf = dir(S.hf, add(f.map(e => e * cg), q, -sg)); S.hR = dir(S.hR, add(q.map(e => e * cg), f, sg)); S.head = add(add(S.neck, S.Hu, 0.17), S.hf, 0.025);
+    S.arms = S.arms.map((a, i) => { const sh = add(add(S.neck, S.cr, (i ? 1 : -1) * 0.178), Uc, -0.075), ua = dir(unit(sub(a[1], a[0])), v3(5 + i, 0, -1, 0)), fa = dir(a[4], v3(7 + i, 0, -1, 0)), ha = dir(a[4], v3(11 + i, 0, -1, 0)), e = add(sh, ua, 0.27), h = add(e, fa, 0.25); return [sh, e, h, add(h, ha, 0.13), fa]; }); S.hand = { w: w * K, along: v3(12, 0, 0, -1), edge: v3(12, 0, -1, 0) }; void was;
+    if (legs > 0) S.legs = S.legs.map((l, i) => { const d = v3(13 + i, 0, 0, -1), a = Math.atan2(d[1], Math.hypot(d[0], d[2])), g = l[3]; return [to(l[0], spot(1 + i), legs), to(l[1], spot(3 + i), legs), to(l[2], spot(13 + i), legs), { rise: lerp(g.rise - g.tip, a, legs), tip: 0 }]; }); else { const h = this.feet; S.legs = h.map(g => { const o = add(add(hip, S.hr, g.s * 0.088), [0, 1, 0], -0.02), a = [g.at[0], g.at[1] + ANKLE + g.up, g.at[2]], [k, e] = bend(o, a, THIGH, SHIN, add(add(S.F, S.R, g.s * 0.12), [0, 1, 0], 0.9 * sit)); return [o, k, e, g]; }); }
   }
   #cloak(dt, wind, slope) {
-    const { x, o, ends, hold, top } = this.cloth, S = this.J, n = Math.max(1, Math.min(4, Math.ceil(dt * 59))), h = dt / n, home = this.home, drop = add(add(S.waist, S.Up, -0.5), [this.sway[0] * -0.025, 0, this.sway[1] * -0.025]), keep = Math.pow(0.16, h), t = this.clock, fall = this.fall * this.air * 0.75, blow = 0.35 * Math.sqrt(wind[0] * wind[0] + wind[1] * wind[1]);
+    const { x, o, ends, hold, top } = this.cloth, S = this.J, n = Math.max(1, Math.min(4, Math.ceil(dt * 59))), h = dt / n, home = this.home, drop = add(add(S.waist, S.Uh, -0.5), [this.sway[0] * -0.025, 0, this.sway[1] * -0.025]), keep = Math.pow(0.16, h), t = this.clock, fall = this.fall * this.air * 0.75, blow = 0.35 * Math.sqrt(wind[0] * wind[0] + wind[1] * wind[1]);
     // The body as capsules: from, along, one over length squared, first radius, how much the second differs.
     const body = this.solid ??= new Float64Array(10 * 9); let nb = 0; const solid = (p, q, r0, r1) => { const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2]; body[nb++] = p[0]; body[nb++] = p[1]; body[nb++] = p[2]; body[nb++] = ux; body[nb++] = uy; body[nb++] = uz; body[nb++] = 1 / (ux * ux + uy * uy + uz * uz); body[nb++] = r0 + 0.018; body[nb++] = r1 - r0; };
     solid(S.hip, S.neck, 0.15, 0.125); solid(S.waist, drop, 0.14, 0.215); for (const l of S.legs) { solid(l[0], l[1], 0.10, 0.085); solid(l[1], l[2], 0.085, 0.07); } for (const a of S.arms) { solid(a[0], a[1], 0.075, 0.065); solid(a[1], a[3], 0.065, 0.06); }
@@ -150,15 +169,15 @@ export class Traveller {
     if (this.building) for (let i = 0; i < m - 1; i++) for (let s = 0; s < seg; s++) { const a = n0 + i * (seg + 1) + s, b = a + 1, c = a + seg + 1, d = c + 1; this.fixed.ix.push(a, c, b, b, c, d); }
   }
   #shape() {
-    const S = this.J, { hip, waist, chest, neck, head, Up, F, R, Hu, hf, hR } = S, dn = (p, k) => add(p, Up, -k);
+    const S = this.J, { hip, waist, chest, neck, head, Up, F, R, Hu, hf, hR } = S, dn = (p, k) => add(p, S.Uh, -k), up = S.Uh;
     for (const [h, k, e, g] of S.legs) {
       this.#tube([[add(h, [0, 1, 0], 0.02), 0.085, 0.09], [mix(h, k, 0.35), 0.082, 0.088], [mix(h, k, 0.8), 0.062, 0.066], [k, 0.056, 0.06], [mix(k, e, 0.2), 0.056, 0.062], [mix(k, e, 0.42), 0.053, 0.06], [mix(k, e, 0.8), 0.039, 0.042], [e, 0.041, 0.045]], R, WRAP);
       const a = g.rise - g.tip, d = add(F.map(v => v * Math.cos(a)), [0, 1, 0], Math.sin(a)), un = unit(cross(d, R)).map(v => v * (cross(d, R)[1] < 0 ? -1 : 1)), at = (z, y) => add(add(e, d, z), un, y);
       this.#tube([[at(-0.075, -0.03), 0.012, 0.014], [at(-0.065, -0.038), 0.032, 0.036], [at(-0.01, -0.03), 0.042, 0.05], [at(0.07, -0.046), 0.046, 0.034], [at(0.14, -0.056), 0.045, 0.024], [at(0.18, -0.06), 0.03, 0.016], [at(0.195, -0.06), 0.008, 0.008]], R, LEATHER, { seg: 10 });
     }
-    const cr = S.cr; this.#tube([[dn(hip, 0.10), 0.13, 0.10], [hip, 0.158, 0.115], [waist, 0.138, 0.10], [add(waist, Up, 0.09), 0.146, 0.106], [chest, 0.168, 0.118], [add(chest, Up, 0.09), 0.172, 0.105], [add(chest, Up, 0.135), 0.13, 0.08], [neck, 0.062, 0.062], [add(neck, Hu, 0.07), 0.052, 0.056]], unit(mix(S.hr, cr, 0.6)), TUNIC, { seg: 16 });
-    this.#tube([[add(waist, Up, -0.03), 0.143, 0.106], [add(waist, Up, -0.028), 0.153, 0.115], [add(waist, Up, 0.022), 0.153, 0.115], [add(waist, Up, 0.024), 0.143, 0.106]], S.hr, LEATHER, { seg: 16 });
-    const drift = [-this.sway[0] * 0.028, 0, -this.sway[1] * 0.028], legs = S.legs, down = unit(mix(Up, [0, 1, 0], 0.7)), skirt = Array.from({ length: 7 }, (_, i) => { const t = i / 6; return [add(add(add(waist, Up, -0.02), down, -0.53 * t), drift, t * t * 1.3), 0.146 + 0.085 * t, 0.108 + 0.10 * t]; });
+    const cr = S.cr; this.#tube([[dn(hip, 0.10), 0.13, 0.10], [hip, 0.158, 0.115], [waist, 0.138, 0.10], [add(waist, up, 0.09), 0.146, 0.106], [chest, 0.168, 0.118], [add(chest, Up, 0.09), 0.172, 0.105], [add(chest, Up, 0.135), 0.13, 0.08], [neck, 0.062, 0.062], [add(neck, Hu, 0.07), 0.052, 0.056]], unit(mix(S.hr, cr, 0.6)), TUNIC, { seg: 16 });
+    this.#tube([[add(waist, up, -0.03), 0.143, 0.106], [add(waist, up, -0.028), 0.153, 0.115], [add(waist, up, 0.022), 0.153, 0.115], [add(waist, up, 0.024), 0.143, 0.106]], S.hr, LEATHER, { seg: 16 });
+    const drift = [-this.sway[0] * 0.028, 0, -this.sway[1] * 0.028], legs = S.legs, down = unit(mix(up, [0, 1, 0], 0.7)), skirt = Array.from({ length: 7 }, (_, i) => { const t = i / 6; return [add(add(add(waist, up, -0.02), down, -0.53 * t), drift, t * t * 1.3), 0.146 + 0.085 * t, 0.108 + 0.10 * t]; });
     this.#tube(skirt, S.hr, TUNIC, { seg: 20, clear: legs.flatMap(l => [[l[0], l[1], 0.10], [l[1], l[2], 0.085]].map(([a, b, r]) => { const v = sub(b, a); return [a, v, 1 / dot(v, v), r]; })) });
     for (const [sh, e, h, tip, fa] of S.arms) {
       this.#tube([[add(sh, Up, 0.03), 0.03, 0.03], [sh, 0.062, 0.066], [mix(sh, e, 0.5), 0.055, 0.058], [e, 0.047, 0.05], [mix(e, h, 0.4), 0.048, 0.05], [mix(e, h, 0.95), 0.052, 0.054]], S.cr, TUNIC, { seg: 10 });
