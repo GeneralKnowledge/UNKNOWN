@@ -40,7 +40,31 @@ is never on the map and nothing says where it is.
   household keeps in its yard, and the houses and boats of those who live alone. `nobody.test` keeps it off ground where something else has its own things.
 - `js/lone.js` says where fishermen and hunters live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
   what they do all day: `where(e, i, day)` follows from the hour alone. Whoever is killed stays dead (`killed alone` in the ledger), and somebody else moves in 45 days later.
-- `js/main.js` is what they share: the one traveller, fights, taking things, the day, the sound, the menu and the save, and flying (`soar`, `land`, `foothold`).
+- `js/main.js` puts the game together, and `js/game/` holds what the lands share: see "Who keeps what".
+
+## Who keeps what
+
+Everything shares one object, `g` (in the browser's console it is `game`). Each part in `js/game/` is a function that is given `g`, keeps what
+is its own in plain variables nobody else can reach, and gives back what the others may use; `join.js` puts that on `g` and refuses
+two parts that offer the same name. `g` is frozen once the game stands. What decides and why is in `DECISIONS.md`.
+
+| What | Kept by | Everybody else |
+| --- | --- | --- |
+| The traveller: place, hour, what they carry, what is thought of them (`g.st`) | `state.js` says what there is and brings older saves up to it | may change it, but adds no field of their own |
+| Which lands are awake, their people as one crowd, which day the dunes lie as (`landT`), each land's share here | `country.js`, asking every land the same through `js/part.js` | reads `g.share`, `g.landT`, `g.crowd` |
+| The ground underfoot, what is in the way, the figure | `walking.js` | |
+| What is in reach, and the two buttons for it | `taking.js` | offers something in its `hands(st)` |
+| Fighting, and waking up afterwards | `beaten.js` | |
+| The order of one frame, how fast time goes, the hour the sky shows | `frame.js` | calls `jumped()` after changing the hour, `dazzle()` after a doorway |
+| What is heard | `hearing.js` | offers `sound()` |
+| Being somewhere else at once: `visit`, `soar`, `sleep`, `pass` | `going.js` | |
+| Title, menu, keys and buttons; the pages; news at the foot of the picture | `menu.js`, `pages.js`, `news.js` | `g.hint(line, seconds)` |
+| Saving, beginning again, setting a game aside for a test | `saving.js`, with `base/keep.js` | offers `save()` and `load()` |
+| Villagers and their quarrels, one `World` for each square of country | `base/world.js`, opened and put away by `base/realms.js` | changes it only through its methods (`strike`, `take`, `wrong`) |
+| Carts, gangs, garrisons, rulers, wars | `base/trade.js`, one `Trade` for the whole map | the same (`hit`, `settle`, `plunder`, `fell`) |
+| What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
+
+`js/lands.js` has to be loaded before any of the four games: it is the first import in `main.js`.
 
 ## The living world
 
@@ -81,6 +105,11 @@ round unseen, and the hour and the weather for all. Without a right key the page
 - From higher than `LOW` no towns, people or woods are looked after, only the ground.
 
 ## Checks
+
+`node --test hinterland/tests/*.test.mjs` runs the rules without a picture, in about 15 seconds: the same seed lives the same life, a saved world goes on
+as if it had not been saved, nobody and nothing gets lost, older saves are taken up, a broken one is put aside. Run it after every change.
+`node hinterland/tools/same.mjs old-folder` plays this copy and an older one side by side with the same luck and says where they first differ.
+For a change that is meant to change nothing.
 
 `node hinterland/tools/alone.mjs [years] [world] [file.md]` runs the world with nobody in it and says what became of it.
 

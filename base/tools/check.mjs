@@ -2,7 +2,7 @@
 // Each game, the starter and a newly made game are packed as they would be published and played in a browser:
 //   scenes    every scene of the speed test (or the opening view) is drawn; no errors, no broken shader, no blank picture
 //   phone     started by touch, walked with the left thumb, has an automatic test, paused, and found again after the page is reloaded
-//   bad save  starts from a save that cannot be read, on a page that allows no helpers
+//   bad save  starts from a save that cannot be read, on a page that allows no helpers, and puts it aside
 // --full also runs the checks each game lists in its game.json. Slower, and done before publishing.
 import fs from 'fs';
 import os from 'os';
@@ -233,6 +233,14 @@ async function phone(b, url, name, keeps) {
     `localStorage.setItem(${JSON.stringify(id)}, '{"x":')`,
   );
   bad.tell('bad save');
+  if (
+    !(await bad.p.evaluate(
+      id =>
+        localStorage.getItem(id + ' put aside') === '{"x":' && !document.getElementById('kept')?.hidden,
+      id,
+    ))
+  )
+    fault(name, 'bad save: it is not put aside, or nobody is told');
   await bad.c.close();
 }
 

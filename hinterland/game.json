@@ -8,6 +8,7 @@
   ],
   "keeps": "game.st.played = 60",
   "checks": [
+    "node --test hinterland/tests/*.test.mjs",
     "node hinterland/tools/map.mjs",
     "node hinterland/tools/walk.mjs",
     "node hinterland/tools/caravan.mjs",
