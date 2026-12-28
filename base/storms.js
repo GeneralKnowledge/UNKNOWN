@@ -65,25 +65,31 @@ export class Lightning {
   constructor(stage) { this.stage = stage; const g = quad([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); g.instanceCount = 1; for (const k of ['aU', 'aB']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(4), 1)); stage.rehearse(new THREE.Mesh(g, boltMat())); this.bolts = []; this.glow = 0; }
   // Strikes a point on the ground. Returns how far away it was, for the thunder.
   strike(x, z, top = 0) {
-    const { stage } = this, { eye } = stage, y = stage.sample(x, z, stage.clip.lv[0].T), d = Math.hypot(x - eye.x, z - eye.z), P = [], U = [], up = top || Math.max(900, d * 1.1), B = [], a = new THREE.Vector3(), b = new THREE.Vector3(), s = new THREE.Vector3(), v = new THREE.Vector3();
+    const { stage } = this, { eye } = stage, y = stage.sample(x, z, stage.clip.lv[0].T), d = Math.hypot(x - eye.x, z - eye.z), up = top || Math.max(900, d * 1.1);
+    return this.bolt([x + (Math.random() - 0.5) * 380, y + up, z + (Math.random() - 0.5) * 380], [x, y - 0.5, z], { power: 1.15 / (1 + d / 700) });
+  }
+  // From one place to another. power: how much light it throws on the land; detail: how finely it is broken (each one more doubles it);
+  // branch: how long its side branches are; soft: it lights up once and fades, where an ordinary one flickers. For any that come often.
+  bolt(from, [x, y, z], { power = 1, width = 1, detail = 6, branch = 1, rough = 0.42, soft = false } = {}) {
+    const { stage } = this, { eye } = stage, d = Math.hypot(x - eye.x, z - eye.z), P = [], U = [], B = [], a = new THREE.Vector3(), b = new THREE.Vector3(), s = new THREE.Vector3(), v = new THREE.Vector3();
     const path = (p, q, rough, w, br, depth) => {
-      let L = [p, q]; for (let i = 0; i < 6 - depth; i++) { const M = [L[0]]; for (let k = 1; k < L.length; k++) { const m = L[k - 1].clone().lerp(L[k], 0.4 + 0.2 * Math.random()), l = L[k].distanceTo(L[k - 1]) * rough; m.x += (Math.random() - 0.5) * l; m.y += (Math.random() - 0.5) * l * 0.4; m.z += (Math.random() - 0.5) * l; M.push(m, L[k]); } L = M; }
+      let L = [p, q]; for (let i = 0; i < detail - depth; i++) { const M = [L[0]]; for (let k = 1; k < L.length; k++) { const m = L[k - 1].clone().lerp(L[k], 0.4 + 0.2 * Math.random()), l = L[k].distanceTo(L[k - 1]) * rough; m.x += (Math.random() - 0.5) * l; m.y += (Math.random() - 0.5) * l * 0.4; m.z += (Math.random() - 0.5) * l; M.push(m, L[k]); } L = M; }
       for (let k = 1; k < L.length; k++) {
         a.copy(L[k - 1]); b.copy(L[k]); v.copy(a); s.subVectors(b, a).cross(v).normalize(); const f = br * (1 - 0.6 * (depth ? k / L.length : 0)), w0 = w * (0.4 + a.length() * 0.0052), w1 = w * (0.4 + b.length() * 0.0052);
         const c = [a.clone().addScaledVector(s, -w0), a.clone().addScaledVector(s, w0), b.clone().addScaledVector(s, w1), b.clone().addScaledVector(s, -w1)];
         for (const i of [0, 1, 2, 0, 2, 3]) { P.push(c[i].x, c[i].y, c[i].z); U.push(i === 0 || i === 3 ? -1 : 1); B.push(f); }
-        if (depth < 2 && Math.random() < 0.085) { const l = (120 + 260 * Math.random()) / (1 + depth), e = b.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.6, -0.55 - 0.4 * Math.random(), (Math.random() - 0.5) * 1.6).multiplyScalar(l)); path(b.clone(), e, 0.5, w * 0.6, f * 0.5, depth + 1); }
+        if (depth < 2 && Math.random() < 0.085) { const l = branch * (120 + 260 * Math.random()) / (1 + depth), e = b.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.6, -0.55 - 0.4 * Math.random(), (Math.random() - 0.5) * 1.6).multiplyScalar(l)); path(b.clone(), e, 0.5, w * 0.6, f * 0.5, depth + 1); }
       }
     };
-    path(new THREE.Vector3(x - eye.x + (Math.random() - 0.5) * 380, y + up - eye.y, z - eye.z + (Math.random() - 0.5) * 380), new THREE.Vector3(x - eye.x, y - eye.y - 0.5, z - eye.z), 0.42, 1, 1, 0);
+    path(new THREE.Vector3(from[0] - eye.x, from[1] - eye.y, from[2] - eye.z), new THREE.Vector3(x - eye.x, y - eye.y, z - eye.z), rough, width, 1, 0);
     const g = new THREE.BufferGeometry(), f = (d0, k) => new THREE.BufferAttribute(new Float32Array(d0), k); g.setAttribute('position', f(P, 3)); g.setAttribute('aU', f(U, 1)); g.setAttribute('aB', f(B, 1));
     const m = new THREE.Mesh(g, boltMat()); add(stage, m, 11);
-    this.bolts.push({ m, t: 0, x: eye.x, y: eye.y, z: eye.z }); const F = stage.U.uFlash.value; F.set(x - eye.x, 260, z - eye.z, 0); const l = Math.hypot(F.x, F.y, F.z); F.x /= l; F.y /= l; F.z /= l; this.power = 1.15 / (1 + d / 700);
+    this.bolts.push({ m, soft, t: 0, x: eye.x, y: eye.y, z: eye.z }); const F = stage.U.uFlash.value; F.set(x - eye.x, 260, z - eye.z, 0); const l = Math.hypot(F.x, F.y, F.z); F.x /= l; F.y /= l; F.z /= l; this.power = power;
     return d;
   }
   update(dt) {
     const { eye, U } = this.stage; let f = 0;
-    for (const b of [...this.bolts]) { b.t += dt; const k = b.t < 0.07 ? 1 : b.t < 0.12 ? 0.15 : b.t < 0.2 ? 0.9 : Math.max(0, 0.9 - (b.t - 0.2) * 3.2); b.m.material.uniforms.uB.value = k; b.m.position.set(b.x - eye.x, b.y - eye.y, b.z - eye.z); f = Math.max(f, k); if (b.t > 0.5) { b.m.removeFromParent(); b.m.geometry.dispose(); b.m.material.dispose(); this.bolts.splice(this.bolts.indexOf(b), 1); } }
+    for (const b of [...this.bolts]) { b.t += dt; const k = b.soft ? Math.min(1, b.t * 40) * Math.max(0, 1 - b.t / 0.45) ** 1.6 : b.t < 0.07 ? 1 : b.t < 0.12 ? 0.15 : b.t < 0.2 ? 0.9 : Math.max(0, 0.9 - (b.t - 0.2) * 3.2); b.m.material.uniforms.uB.value = k; b.m.position.set(b.x - eye.x, b.y - eye.y, b.z - eye.z); f = Math.max(f, k); if (b.t > 0.5) { b.m.removeFromParent(); b.m.geometry.dispose(); b.m.material.dispose(); this.bolts.splice(this.bolts.indexOf(b), 1); } }
     U.uFlash.value.w = f * (this.power ?? 0);
   }
 }
