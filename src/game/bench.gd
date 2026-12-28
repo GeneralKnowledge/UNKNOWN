@@ -30,6 +30,12 @@ const PLACES := {
 	"hall": ["hall", Vector3(0, 1, 18), 0.0, []],
 	"fight": ["cathedral", Vector3(-6, 1, 5), 0.6, []],
 	"crowd": ["arena", Vector3(0, 0.8, 5), 0.0, []],
+	"cages": ["cells", Vector3(0, 0.6, -18), PI, []],
+	"heap": ["heap", Vector3(-1, 0.6, -5), PI, []],
+	"crush": ["mill", Vector3(0, 0.6, 1), PI, []],
+	"bones": ["ossuary", Vector3(12, 0.6, 0), PI / 2, []],
+	"ring": ["rites", Vector3(6, 0.6, 1), 1.4, []],
+	"well": ["well", Vector3(3, 1.6, 3), 0.7, []],
 	"void": ["chasm", Vector3(-9, 0.5, 8), -0.9, ["LONG"]],
 	"skitters": ["fossil", Vector3(2, 0.2, 2), 0.8, ["skitter"]],
 	"uprights": ["ribs", Vector3(4, 0.2, -2), 1.2, ["upright", "upright", "upright"]],
@@ -121,6 +127,9 @@ func _measure(place: String) -> void:
 	_bring(p[3], cave.layout.at(p[0]))
 	if not deep and place == "fight":
 		director.feud.meet(Director.Part.CRAWLER, cave.layout.at("cathedral") + Vector3(-12, 0, -4))
+	if not deep and at.z > 40.0:
+		observer.stand_at(at, PLACES[place][2])
+		observer.camera.position = at
 	if not deep and place == "crowd":
 		observer.stand_at(at, 0.0)
 		observer.camera.position = at
@@ -242,6 +251,11 @@ func _look_round(place: String, turn: float) -> void:
 	if not deep and place == "crowd":
 		hollow.arena.on = true
 		hollow.arena.tick(1.0 / 60.0)
+	elif not deep and cam.position.z > 40.0:
+		# With whoever is walking there.
+		for p in hollow.lines:
+			p.tick(1.0 / 60.0, false)
+		hollow.further.tick(1.0 / 60.0)
 
 
 func _rock() -> Array:
