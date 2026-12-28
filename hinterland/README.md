@@ -34,7 +34,8 @@ The storm circle (`base/stormring.js`) stands east of the lake where the grass r
 - `js/wayfarers.js` gives bodies to whoever of that is near, and hands back what is done to them. Also whoever hides in the deep forest.
 - `js/city.js` is Meridian and Hartholm. Where each of the thousand is follows from who they are and the hour, so nothing about them is saved but the dead.
 - `js/powers.js` (with `base/standing.js`) says who hates whom, and so who minds whom one is friendly with.
-- `js/craft.js` is what hands can do: felling, fires, building, and what others then make of it. `js/errands.js` is what people ask for.
+- `js/craft.js` is what hands can do: felling, fires, building, and what others then make of it. `js/errands.js` is what people ask for. It holds several at once, each of its own kind: a new kind is a class with the parts listed at its top, and `js/caravan.js` is the one to copy.
+  An errand starts from something in the ledger that really happened, works on the one real thing there is (that load, that camp), and ends by itself when somebody else has settled it.
 - `base/ledger.js` (`st.book`) is what never gets forgotten: deeds, felled trees, buildings, a summary of each square of country.
 - Nothing is scripted to happen. If something ought to happen more often, change a rule, then run `tools/alone.mjs` over several worlds.
 
@@ -72,3 +73,4 @@ round unseen, and the hour and the weather for all. Without a right key the page
 `node hinterland/tools/walk.mjs [names]` walks every road and border, goes through the hidden rooms, waits for a fight, saves and loads.
 `node hinterland/tools/fly.mjs [names]` flies, lands in hard places, uses the map with a finger, and leaves in mid-air.
 `node hinterland/tools/friends.mjs [walk|sky|admin|rooms|line]` two browsers on one server (npm install in `server/` first; each part takes a minute or two).
+`node hinterland/tools/caravan.mjs [world] [full]` lives through one lost caravan eight times, meeting somebody else first each time, and once with nobody there; the endings have to differ. `full` prints every word.
