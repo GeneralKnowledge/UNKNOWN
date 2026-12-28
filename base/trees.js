@@ -54,8 +54,9 @@ const CELL = 96, SLOTS = 164; // a square of forest, and the most trees it holds
 export class Grove {
   // plant(x, z): null, or { kind, size, y } for a tree at that place. spacing: metres between places tried.
   // also(x, z, size): trees that stand in that square come what may, each { x, z, y, s: how big, kind }.
-  constructor(stage, { plant, also, spacing = 7.5, far = 1900, kinds = KINDS }) {
-    Object.assign(this, { stage, plant, also, spacing, far, kinds, near: 58, mid: 165, cells: new Map(), queue: [], amount: 1, dirty: false });
+  // stands(x, z), if a game lets trees be cut (felling.js): 1 for a whole tree, 0 for none, or how far it has grown back.
+  constructor(stage, { plant, also, stands, spacing = 7.5, far = 1900, kinds = KINDS }) {
+    Object.assign(this, { stage, plant, also, stands, spacing, far, kinds, near: 58, mid: 165, cells: new Map(), queue: [], amount: 1, dirty: false });
     this.rows = Math.min(2048, Math.ceil(Math.PI * (far / CELL + 1.5) ** 2) + 40); this.free = Array.from({ length: this.rows }, (_, i) => this.rows - 1 - i); this.data = new Float32Array(SLOTS * 2 * this.rows * 4); this.from = { value: new THREE.Vector3() };
     this.tex = new THREE.DataTexture(this.data, SLOTS * 2, this.rows, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true; this.base = { x: 0, y: 0, z: 0 };
     this.bones = kinds.map((k, i) => grow(k, 0.31 + i * 0.17)); this.close = this.bones.map(b => flesh(b, 1)); this.plain = this.bones.map(b => flesh(b, 0.24)); this.#photograph();
@@ -80,6 +81,7 @@ export class Grove {
     const row = this.free.pop(); if (row === undefined) return null; const o = row * SLOTS * 8, list = [], n = Math.floor(CELL / this.spacing), s = CELL / n, { data, base } = this; data.fill(0, o, o + SLOTS * 8);
     for (let k = 0; k < n * n && list.length < SLOTS; k++) { const q = (k * 61) % (n * n), a = q % n, b = (q - a) / n, u = i * n + a, v = j * n + b, x = (u + 0.1 + 0.8 * hash(u, v, 501)) * s, z = (v + 0.1 + 0.8 * hash(u, v, 502)) * s, t = this.plant(x, z, hash(u, v, 503), hash(u, v, 504)); if (t) list.push({ x, z, y: t.y, s: t.size, yaw: hash(u, v, 505) * 6.283, tone: hash(u, v, 506), kind: t.kind }); }
     for (const t of this.also?.(i * CELL, j * CELL, CELL) ?? []) if (list.length < SLOTS) list.push({ yaw: hash(Math.round(t.x), Math.round(t.z), 505) * 6.283, tone: hash(Math.round(t.x), Math.round(t.z), 506), ...t });
+    if (this.stands) for (let k = list.length; k--;) { const v = this.stands(list[k].x, list[k].z); if (v <= 0) list.splice(k, 1); else if (v < 1) list[k].s *= v; }
     let lo = 1e9, hi = -1e9; list.forEach((t, k) => { const p = o + k * 8; data[p] = t.x - base.x; data[p + 1] = t.y - base.y; data[p + 2] = t.z - base.z; data[p + 3] = t.s; data[p + 4] = t.yaw; data[p + 5] = t.tone; data[p + 6] = t.kind; lo = Math.min(lo, t.y); hi = Math.max(hi, t.y); });
     this.#send(row); const c = { i, j, row, list, lo, hi, box: new THREE.Box3() }; this.cells.set(i * 100000 + j, c); return c;
   }
@@ -120,5 +122,10 @@ export class Grove {
   // Tree tops near a place, for birds. Returns up to n of { x, y, z }.
   // The trees round a place are planted again, because the rule for them has changed there.
   renew(x, z, r) { for (const [k, c] of this.cells) if (Math.hypot((c.i + 0.5) * CELL - x, (c.j + 0.5) * CELL - z) < r + CELL) { this.free.push(c.row); this.cells.delete(k); } this.ci = null; this.stage.dirty(); }
+  // The one tree nearest to a place, with its square; and taking it away at once.
+  at(x, z, r = 0.1) { const c = this.cells.get(Math.floor(x / CELL) * 100000 + Math.floor(z / CELL)); let best = null, d = r; for (const t of c?.list ?? []) { const e = Math.hypot(t.x - x, t.z - z); if (e < d) { d = e; best = t; } } return best; }
+  take(t) { const c = this.cells.get(Math.floor(t.x / CELL) * 100000 + Math.floor(t.z / CELL)), i = c?.list.indexOf(t) ?? -1; if (i < 0) return; const o = c.row * SLOTS * 8, { data, base } = this; for (let k = 0; k < SLOTS; k++) if (data[o + k * 8 + 3] && Math.abs(data[o + k * 8] + base.x - t.x) < 0.02 && Math.abs(data[o + k * 8 + 2] + base.z - t.z) < 0.02) data[o + k * 8 + 3] = 0; c.list.splice(i, 1); this.#send(c.row); this.stage.dirty(); }
+  // One tree by itself, whole, as a mesh that can be laid over.
+  single(t) { const k = this.kinds[t.kind], m = new THREE.Mesh(this.close[t.kind], (this.lone ??= {})[t.kind] ??= this.stage.mat(G.treeV, G.treeF, { uTintA: { value: new THREE.Color(k.tint[0]) }, uTintB: { value: new THREE.Color(k.tint[1]) }, ...k.bark && { uBark: { value: new THREE.Vector3(...k.bark) } } }, { side: THREE.DoubleSide, defines: k.bark ? { BARK: 1 } : {} })); m.scale.setScalar(t.s); m.frustumCulled = false; m.renderOrder = 1; return m; }
   tops(x, z, r, n, rand = Math.random) { const L = []; for (const c of this.cells.values()) if (Math.abs((c.i + 0.5) * CELL - x) < r + 48 && Math.abs((c.j + 0.5) * CELL - z) < r + 48) for (const t of c.list) if (Math.hypot(t.x - x, t.z - z) < r) L.push(t); const o = []; for (let i = 0; i < n && L.length; i++) { const t = L[Math.floor(rand() * L.length)], a = rand() * 6.28, w = this.shape[t.kind].x * t.s * 0.45 * rand(); o.push({ x: t.x + Math.cos(a) * w, y: t.y + this.kinds[t.kind].high * t.s * (0.97 - 0.10 * rand()), z: t.z + Math.sin(a) * w }); } return o; }
 }

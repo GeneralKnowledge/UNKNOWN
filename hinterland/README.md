@@ -31,6 +31,32 @@ The storm circle (`base/stormring.js`) stands east of the lake where the grass r
   what they do all day: `where(e, i, day)` follows from the hour alone. Whoever is killed stays dead (`killed alone` in the ledger), and somebody else moves in 45 days later.
 - `js/main.js` is what they share: the one traveller, fights, taking things, the day, the sound, the menu and the save, and flying (`soar`, `land`, `foothold`).
 
+## The living world
+
+- `js/roads.js` turns the villages, farms, two cities and their roads into one net; `base/trade.js` runs everything on it, player or no player:
+  carts, robbers, patrols, hunters, hunger, loyalty, armouries, rulers and commanders, wars. It is plain numbers and advances by days at once.
+- `js/wayfarers.js` gives bodies to whoever of that is near, and hands back what is done to them. Also whoever hides in the deep forest.
+- `js/city.js` is Meridian and Hartholm. Where each of the thousand is follows from who they are and the hour, so nothing about them is saved but the dead.
+- `js/powers.js` (with `base/standing.js`) says who hates whom, and so who minds whom one is friendly with.
+- `js/craft.js` is what hands can do: felling, fires, building, and what others then make of it. `js/errands.js` is what people ask for.
+- `base/ledger.js` (`st.book`) is what never gets forgotten: deeds, felled trees, buildings, a summary of each square of country.
+- Nothing is scripted to happen. If something ought to happen more often, change a rule, then run `tools/alone.mjs` over several worlds.
+
+## Walking with friends
+
+`js/friends.js`, with `server/`. Only a page given out by `server/server.mjs` has it; the private link stays a game for one.
+
+    cd hinterland/server && npm install && ADMIN=... FRIEND=... npm start      # two different keys of 16 letters or more
+
+The link is the address with `#k=` and a key on the end. FRIEND's lets somebody walk along; ADMIN's also gives going to anybody, bringing them, looking
+round unseen, and the hour and the weather for all. Without a right key the page is a game for one. `KEPT` names a file for the seed, day and weather.
+
+- Shared: the land, the hour, the weather, and where everybody is, what they hold, and when they strike or sit. The server keeps the hour and the weather.
+- NOT shared: people, animals, fights, what has been taken, felled or built, trade, who has died in the cities, desert storms. Each page works those out for itself, from the same seed.
+- A page is believed about where its walker is. That is fine among friends; a game against strangers needs base/net/predict.js on both sides.
+- Time hurries only when everybody rests. Whatever sets `st.T`, `st.night` or `skies` in the admin's page is noticed and passed on; in a friend's it is put back.
+- Somebody else is a `Figure` (base/figure.js): a second `Traveller`, and a `Fight` only for what is in the hand.
+
 ## Rules
 
 - A new thing that belongs to one land goes in that land's own folder and shows up here by itself, unless it hangs on something in that
@@ -44,6 +70,9 @@ The storm circle (`base/stormring.js`) stands east of the lake where the grass r
 
 ## Checks
 
+`node hinterland/tools/alone.mjs [years] [world] [file.md]` runs the world with nobody in it and says what became of it.
+
 `node hinterland/tools/map.mjs [picture.ppm]` draws the map from above and checks that the four lands agree about every height.
 `node hinterland/tools/walk.mjs [names]` walks every road and border, goes through the hidden rooms, waits for a fight, saves and loads.
 `node hinterland/tools/fly.mjs [names]` flies, lands in hard places, uses the map with a finger, and leaves in mid-air.
+`node hinterland/tools/friends.mjs [walk|sky|admin|rooms|line]` two browsers on one server (npm install in `server/` first; each part takes a minute or two).

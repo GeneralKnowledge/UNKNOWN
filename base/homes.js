@@ -96,6 +96,6 @@ export class Homes {
     this.carts.forEach((c, i) => { const w = carts[i]; c.o.visible = !!w; if (w) { c.at.x = w.x; c.at.y = w.y; c.at.z = w.z; c.o.rotation.y = w.yaw; } }); this.also?.(dt, day);
   }
   #lights() {
-    const { eye } = this.stage, l = this.lamps ?? []; let n = 0; for (const [x, y, z, w, k] of l) { if (n >= 16) break; if (Math.hypot(x - eye.x, z - eye.z) > 900) continue; this.glowAt.setXYZW(n, x - eye.x, y - eye.y, z - eye.z, w); this.glowHow.setX(n, k); n++; } this.glow.instanceCount = n; this.glowAt.needsUpdate = this.glowHow.needsUpdate = true; const f = this.fire, U = this.U.uFire.value; if (f) U.set(f[0] - eye.x, f[1] + 0.3 - eye.y, f[2] - eye.z, 0.10 + 0.55 * (this.dark ?? 0)); else U.set(0, 0, 0, 0);
+    const { eye } = this.stage, l = this.lamps ?? []; let n = 0; for (const [x, y, z, w, k] of l) { if (n >= 16) break; if (Math.hypot(x - eye.x, z - eye.z) > 900) continue; this.glowAt.setXYZW(n, x - eye.x, y - eye.y, z - eye.z, w); this.glowHow.setX(n, k); n++; } this.glow.instanceCount = n; this.glowAt.needsUpdate = this.glowHow.needsUpdate = true; const f = this.fire, U = this.U.uFire.value; if (f) U.set(f[0] - eye.x, f[1] + 0.3 - eye.y, f[2] - eye.z, (0.10 + 0.55 * (this.dark ?? 0)) * (this.warm ?? 1)); else U.set(0, 0, 0, 0);
   }
 }
