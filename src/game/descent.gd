@@ -38,6 +38,7 @@ var hollow := Hollow.new()    ## the ways it can go
 var census := Census.new()
 var director: Director
 var props := Props.new()
+var camp := Camp.new()
 var playing := false
 var finale := false           ## past the point where anything hunts
 
@@ -214,11 +215,12 @@ func _begin() -> void:
 		t.observer = observer
 		t.in_game = true
 		t.has_book = deep
+		t.has_tools = deep
 		add_child(t)
 		t.pressed.connect(_on_touch)
 		hud.hint("Left thumb walks, right thumb looks")
 	else:
-		hud.hint("WASD walk    Shift run    Z crouch    F torch    G flare    E use" + ("    B book" if deep else ""))
+		hud.hint("WASD walk    Shift run    Z crouch    F torch" + ("    G flare    E use    B book" if deep else ""))
 	get_tree().create_timer(9.0).timeout.connect(func() -> void: hud.hint(""))
 
 
@@ -239,16 +241,10 @@ func over_a_drop(p: Vector3, margin := 0.6) -> bool:
 
 func _furnish() -> void:
 	var l := cave.layout
-	var camp := l.at("camp")
-	props.tent(camp + Vector3(-2.4, 0, 1.2), 0.5, 0.75)
-	props.bedroll(camp + Vector3(-0.6, 0, 2.6), 1.2)
-	props.bedroll(camp + Vector3(0.6, 0, 3.0), 1.5)
-	props.crate(camp + Vector3(2.6, 0, 1.6), 0.4)
-	props.crate(camp + Vector3(2.9, 0, 0.5), 1.1, 0.45)
-	props.lantern(camp + Vector3(0.7, 0, 0.6), Lamp.make(Lamp.Kind.FAILING, Color(1.0, 0.78, 0.36), 1.5, 9.0))
-	props.tally(camp, Vector3(1, 0.05, -0.2).normalized(), 87)
-	_paper(camp + Vector3(0.2, 0, -0.3), 0.4, "camp")
-	_paper(camp + Vector3(2.1, 0, 2.3), 2.0, "camp2")
+	add_child(camp)
+	camp.setup(self)
+	_papers.append(camp.rule)
+	_papers.append(camp.other)
 	# Somebody ran a line, to find the way back.
 	var way := PackedVector3Array()
 	for r in ["camp", "kink", "cathedral", "station"]:
@@ -397,14 +393,15 @@ func _check_caught(dt: float) -> void:
 
 ## What there is to do here, in as few words as possible.
 func _check_paper(eye: Vector3) -> void:
+	if not deep:
+		_glance(eye)
+		return
 	if hud.reading() or book.visible or observer.rope:
 		return
 	var text := ""
 	var o := trip.offer(eye) if trip else []
 	if not o.is_empty():
 		text = ("Use  " if touch else "E  ") + o[0]
-	elif hollow.offer(eye):
-		text = ("Use  " if touch else "E  ") + "lie down"
 	elif _papers.any(func(p: Array) -> bool: return p[0].distance_to(eye) < 2.3):
 		text = ("Use  " if touch else "E  ") + "read"
 	elif trip:
@@ -414,7 +411,26 @@ func _check_paper(eye: Vector3) -> void:
 		_offered = text
 
 
+## In The Hollow nothing is operated. A page is read by standing over it.
+func _glance(eye: Vector3) -> void:
+	var best := []
+	var least := 1.95
+	for p: Array in _papers:
+		var d := eye.distance_to(p[0])
+		if d < least and (camp.papers() or p != camp.rule and p != camp.other):
+			least = d
+			best = p
+	if best.is_empty() or hollow.busy() or _ending:
+		if hud.reading():
+			hud.put_down()
+	elif not hud.reading() or hud._paper_text.text != best[1]:
+		hud.read(best[1])
+		acoustics.play("scrape", best[0], -20.0, 1.8)
+
+
 func use() -> void:
+	if not deep:
+		return
 	if book.visible:
 		book.visible = false
 		return
@@ -429,9 +445,6 @@ func use() -> void:
 	var o := trip.offer(observer.camera.global_position) if trip else []
 	if not o.is_empty():
 		o[1].call()
-		return
-	if hollow.offer(observer.camera.global_position):
-		hollow.lie_down()
 		return
 	for p: Array in _papers:
 		if p[0].distance_to(observer.camera.global_position) < 2.3:
@@ -577,7 +590,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		return
 	match e.physical_keycode:
 		KEY_F: observer.switch_torch()
-		KEY_G: throw_flare()
+		KEY_G when deep: throw_flare()
 		KEY_E: use()
 		KEY_B, KEY_TAB: open_book()
 		KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

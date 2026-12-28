@@ -26,6 +26,7 @@ var draw_debug := false
 var debug_lines := PackedVector3Array()
 var debug_colors := PackedColorArray()
 var shown_by_stage := false
+var busy := false             ## in the middle of something that cannot wait for being looked at
 var unveiled := true
 var every_picture := false     ## posed as often as the screen is drawn
 var _far_off := false

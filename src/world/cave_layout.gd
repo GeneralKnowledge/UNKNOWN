@@ -346,6 +346,8 @@ func _hollow() -> void:
 	l.mood(camp, 0.22, 0.25, 0.3)
 	var kink := l.room("kink", -52, 1, 24, 2.2)
 	l.mood(kink, 0.4, 0.5, 0.6, 0.30)
+	# The other way on from the camp: a hole, with a rope down it.
+	l.hollows = [[Vector3(-47.3, 1.0, 43.3), Vector3(-47.3, -4.4, 43.3), 1.15, 1.0]]
 	var cathedral := l.room("cathedral", -12, 0, 6, 21.0, 0.74)
 	l.mood(cathedral, 0.55, 0.9, 0.8, 0.47)
 	var station := l.room("station", 32, 1, 25, 7.5, 0.66)

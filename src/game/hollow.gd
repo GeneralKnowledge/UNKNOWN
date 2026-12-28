@@ -22,15 +22,12 @@ var wrong := 0                ## 0: this is the camp. Otherwise how wrong it is,
 var moving := false           ## between one place and another
 var dark := 0.0
 var rng := RandomNumberGenerator.new()
-var _props := Props.new()
-var _changed: Array[Node3D] = []    ## one for each degree of wrongness
-var _sleeper := Vector3.INF
 var _crowd: MultiMesh
 var _come := 0                ## how many have come to sit with you
 var _at_camp := 0.0
 var _come_in := 0.0
-var _lamp: Lamp
-var _lamp_is := Color.WHITE
+var _doubted := false
+var _bed := 0.0               ## how long you have been standing by yours
 var _torch := 0.0
 var _spill := 0.0
 var _went := {}
@@ -55,7 +52,7 @@ func setup(p_stage: Descent, p_rite: Litany) -> void:
 	river.swept.connect(func() -> void: move("heart", 3.5))
 	heart.stopped.connect(func() -> void: stage.finish("heart", Color.BLACK, 0.2))
 	grasp.let_go.connect(func() -> void: move(_somewhere(), 3.0))
-	_dress_the_wrong_camp()
+	_seat_them()
 
 
 ## You are in somebody's line.
@@ -91,7 +88,7 @@ func tick(dt: float) -> void:
 	river.tick(dt)
 	heart.tick(dt)
 	pyre.tick(dt)
-	grasp.tick(dt, stage.playing and not moving and not stage.finale and in_line() == null and not heart.awake and not river.taken and wrong == 0)
+	grasp.tick(dt, stage.playing and not moving and not stage.finale and in_line() == null and not heart.awake and not river.taken and wrong == 0 and eye.distance_to(stage.cave.layout.at("camp")) > 7.0)
 	dark = maxf(river.dark, grasp.dark)
 	for p in lines:
 		dark = maxf(dark, smoothstep(0.35, 1.0, p.dark))
@@ -105,15 +102,24 @@ func _look_about(dt: float, eye: Vector3) -> void:
 	if eye.distance_to(l.at("crawl")) < 1.6:
 		# There was a way out of the queue. This is where it goes.
 		move("pyre", 2.0)
+	var feet := stage.observer.feet()
+	if absf(feet.y - stage.camp.hole().y) < 9.0 and Vector2(feet.x - stage.camp.hole().x, feet.z - stage.camp.hole().z).length() < 1.15:
+		_go_down()
+		return
 	if wrong > 0:
-		if eye.distance_to(l.at("kink")) < 4.0:
+		var by := (eye - stage.camp.sleeper) * Vector3(1, 0, 1) if stage.camp.sleeper != Vector3.INF else Vector3.INF
+		_bed = _bed + dt if by.length() < 1.5 else 0.0
+		if _bed > 3.5:
+			_bed = 0.0
+			lie_down()
+		elif eye.distance_to(l.at("kink")) < 4.0:
 			if wrong < LOOPS:
 				wrong += 1
-				_show_wrong()
 				_through()
 			else:
+				# That was as wrong as it gets. It lets go of you.
 				wrong = 0
-				_show_wrong()
+				move(_somewhere(), 3.0)
 		return
 	_keep_company(dt, eye)
 
@@ -125,6 +131,7 @@ func _through() -> void:
 	await stage.hud.darken(1.0, 0.5).finished
 	if not is_inside_tree():
 		return
+	_set_out()
 	var at := stage.cave.layout.at("camp")
 	o.stand_at(at + Vector3(-0.6, 0, 3.0), 0.0)
 	stage.acoustics.play("scrape", at + Vector3(0, 0, 2), -16.0, 0.8)
@@ -132,6 +139,40 @@ func _through() -> void:
 	if is_inside_tree():
 		stage.hud.darken(0.0, 1.6)
 		moving = false
+
+
+## You walk into the hole, and that is going down the rope. From the camp it
+## goes to the shaft. From what is not the camp it goes to the camp, as a rule.
+func _go_down() -> void:
+	moving = true
+	var o := stage.observer
+	o.held = true
+	stage.acoustics.play("creak", o.feet() + Vector3.UP, -8.0, 0.9)
+	stage.hud.darken(1.0, 2.6)
+	var line := stage.camp.hole()
+	for k in 170:
+		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
+		var off := (line - o.feet()) * Vector3(1, 0, 1)
+		o.carry(off * 0.06)
+		o.lowered = maxf(k - 20, 0.0) * 0.022
+		if k % 40 == 30:
+			stage.acoustics.play("creak" if k % 80 == 30 else "scrape", o.feet() + Vector3.UP * 1.5, -14.0, randf_range(1.1, 1.5))
+	o.sunk = 0.0
+	o.lowered = 0.0
+	if wrong > 0:
+		wrong = 1 if not _doubted and rng.randf() < 0.3 else 0
+		_doubted = wrong > 0
+		_set_out()
+		o.stand_at(stage.cave.layout.at("camp") + Vector3(-0.6, 0, 2.0), 0.0)
+	else:
+		o.stand_at(stage.cave.layout.at("shaft") + Vector3(0.5, 0, 1.5), 0.6)
+		stage.arrived("shaft")
+	stage.acoustics.play("boot", o.feet(), -10.0, 0.8)
+	stage.hud.darken(0.0, 2.5)
+	o.held = false
+	moving = false
 
 
 # --- From one place to another -----------------------------------------------------------
@@ -244,54 +285,21 @@ func begin_again(odd: bool) -> void:
 	_at_camp = 0.0
 	if _crowd:
 		_crowd.visible_instance_count = 0
-	if _lamp:
-		_lamp.power = 1.0
-	_show_wrong()
+	_doubted = false
+	_set_out()
 
 
-## More of everything than there was, and somebody in one of the beds.
-func _dress_the_wrong_camp() -> void:
-	var l := stage.cave.layout
-	var camp := l.at("camp")
-	add_child(_props)
-	_props.setup(stage.cave, stage.acoustics)
-	for q: Lamp in stage.get_tree().get_nodes_in_group("lamps"):
-		if q.global_position.distance_to(camp) < 6.0:
-			_lamp = q
-			_lamp_is = q.light_color
-	var had := _props.get_child_count()
-	for k in LOOPS:
-		if k == 0:
-			_props.bedroll(camp + Vector3(1.7, 0, 3.0), 1.5)
-			_props.bedroll(camp + Vector3(2.7, 0, 2.6), 1.4)
-			_props.boots(camp + Vector3(-1.5, 0, 0.6), 0.2, 6)
-			_props.writing(camp, Vector3(-1, 0.05, -0.5).normalized(), "MORNING 5\nEVENING 8\nMORNING 11\nEVENING", 0.16)
-		elif k == 1:
-			_props.tent(camp + Vector3(2.6, 0, -1.8), 2.4, 0.2)
-			_props.tent(camp + Vector3(-1.4, 0, -2.6), 1.1, 0.35)
-			for i in 9:
-				_props.boots(camp + Vector3(cos(i * 0.7) * 3.0, 0, sin(i * 0.7) * 3.0), -i * 0.7 - PI / 2)
-			_props.writing(camp, Vector3(1, 0.1, 0.3).normalized(), "WE HAVE ALL COME BACK", 0.24)
-		else:
-			_props.writing(camp, Vector3(0.1, 0.1, 1).normalized(), "STAY IN BED", 0.42, Color(0.5, 0.08, 0.05))
-		var group := Node3D.new()
-		add_child(group)
-		_changed.append(group)
-		for n in _props.get_children().slice(had):
-			n.reparent(group)
-		had = _props.get_child_count()
-	_sleeper = camp + Vector3(-0.6, 0, 2.6)
-	_sleeper += Vector3.DOWN * stage.cave.trace(_sleeper, Vector3.DOWN, 4.0)
-	# You, from behind, with the blanket up.
-	var you := MeshInstance3D.new()
-	you.mesh = MeshForge.pilgrim(true)
-	you.material_override = Tissue.material("robe")
-	(you.material_override as ShaderMaterial).set_shader_parameter("fervour", 0.0)
-	(you.material_override as ShaderMaterial).set_shader_parameter("dark", Color(0.09, 0.10, 0.10))
-	(you.material_override as ShaderMaterial).set_shader_parameter("worn", Color(0.13, 0.14, 0.13))
-	you.position = _sleeper + Vector3(0.7, 0.16, -0.3)
-	you.basis = Basis(Vector3.UP, 1.2) * Basis(Vector3.BACK, PI / 2)
-	_changed[1].add_child(you)
+## The camp, as right or as wrong as it is going to be.
+func _set_out() -> void:
+	if wrong > 0:
+		stage.camp.wrong(wrong, rng)
+	else:
+		stage.camp.right()
+
+
+## The ones who come if you do not leave. They are not there yet.
+func _seat_them() -> void:
+	var camp := stage.cave.layout.at("camp")
 	var ring: Array[Transform3D] = []
 	for i in COMPANY:
 		var a := TAU * (i * 5 % COMPANY) / COMPANY + 0.2 * sin(i * 3.0)
@@ -312,21 +320,9 @@ func _dress_the_wrong_camp() -> void:
 	mi.material_override = robe
 	mi.custom_aabb = AABB(camp - Vector3.ONE * 7.0, Vector3.ONE * 14.0)
 	add_child(mi)
-	_show_wrong()
 
 
-func _show_wrong() -> void:
-	for k in _changed.size():
-		_changed[k].visible = wrong > k
-	if _lamp:
-		_lamp.light_color = _lamp_is if wrong == 0 else [Color(0.55, 0.85, 0.75), Color(0.30, 0.45, 1.0), Color(1.0, 0.16, 0.08)][wrong - 1]
-
-
-## Lie down there?
-func offer(eye: Vector3) -> bool:
-	return wrong >= 2 and eye.distance_to(_sleeper) < 2.4
-
-
+## There is room beside you.
 func lie_down() -> void:
 	var o := stage.observer
 	o.held = true
@@ -368,7 +364,6 @@ func _keep_company(dt: float, eye: Vector3) -> void:
 	_crowd.visible_instance_count = _come
 	_come_in = lerpf(7.0, 2.0, float(_come) / COMPANY)
 	stage.acoustics.play("boot", where, -22.0, 0.7)
-	if _lamp:
-		_lamp.power = 1.0 - 0.85 * float(_come) / COMPANY
+	stage.camp.lamp.power = 1.0 - 0.85 * float(_come) / COMPANY
 	if _come == COMPANY:
 		_come_in = 9.0

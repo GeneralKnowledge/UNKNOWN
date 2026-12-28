@@ -29,6 +29,7 @@ var barrier := Callable()       ## more things in the way: point -> bool
 var crouching := false          ## touch: crouch is held for you
 
 var rope: CaveLayout.Pitch      ## what they are hanging from
+var lowered := 0.0            ## metres down a rope
 var sunk := 0.0                 ## metres nearer the floor than they would like
 var swims := false             ## where deep water carries them instead of closing over
 var depth := 0.0                ## metres of water they are standing in
@@ -293,7 +294,7 @@ func _walk(dt: float, look: Basis) -> void:
 			_footstep(-27.0 if crouch else (-9.0 if run else -16.0))
 	_breathe(dt, run and speed > 3.0)
 	var bob := sin(_stride / 0.85 * PI) * 0.03 * minf(speed / 2.0, 1.0)
-	camera.position = _feet + Vector3.UP * (_height + bob)
+	camera.position = _feet + Vector3.UP * (_height + bob - lowered)
 
 
 ## What a boot sounds like depends on what it is standing on.

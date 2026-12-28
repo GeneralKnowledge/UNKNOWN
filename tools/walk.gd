@@ -19,6 +19,7 @@ const TURNS := {
 	"ledge": ["loft", []],
 	"company": ["", []],
 	"tent": ["", ["kink"]],
+	"hole": ["", []],
 	"hand": ["", ["kink", "cathedral"]],
 }
 const WAY := ["kink", "cathedral", "station", "nest", "maw"]
@@ -85,8 +86,9 @@ func _take_a_turn() -> void:
 		"tent":
 			hollow.begin_again(true)
 			_path = PackedVector3Array([cave.layout.at("kink")])
-			_path.append(hollow._sleeper + Vector3(0, 1.6, 0.6))
-			_do[_path.size() - 1] = use
+			_path.append(cave.layout.at("camp") + Vector3(-0.6, 0, 1.5))
+		"hole":
+			_path = PackedVector3Array([camp.hole(), camp.hole()])
 		"company": _path.append(cave.layout.at("camp"))
 		"hand": _path.append(cave.layout.at("cathedral") + Vector3(float(_args.get("x", "4")), 0, float(_args.get("z", "3"))))
 	var from: String = TURNS[_args.end][0]

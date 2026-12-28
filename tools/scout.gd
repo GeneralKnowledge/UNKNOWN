@@ -50,6 +50,12 @@ func _built() -> void:
 		lamp.omni_range = 14.0
 		lamp.position = Vector3(0.7, 0.8, 0)
 		observer.camera.add_child(lamp)
+	if _args.has("odd"):
+		var rng := RandomNumberGenerator.new()
+		for k in 3:
+			if _args.odd in Camp.ODD[k]:
+				camp.wrong(k + 1, rng, _args.odd)
+				print("%s: lamp at %v, camp %v, %v" % [camp.now, camp.lamp.global_position, camp.centre, camp.transform.origin])
 	var i := 0
 	for v: String in _args.views.split(";"):
 		var f := v.split(":")
@@ -79,6 +85,8 @@ func _built() -> void:
 				vermin.tick(0.05, cam.position, -cam.basis.z, observer.torch)
 		if director.feud:
 			print("feud: bouts %d bites %d blows %d deaths %d, %.0f us" % [director.feud.bouts, director.feud.bites, director.feud.blows, director.feud.deaths, 0])
+		for c in creatures:
+			c.visible = true
 		var frames := int(_args.get("wait", "6"))
 		var began := 0
 		for k in frames:

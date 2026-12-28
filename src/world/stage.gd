@@ -110,7 +110,7 @@ func advance(dt: float) -> void:
 			_noticed[c] = _matters(c)
 		# What is round a corner lives at half speed, and what is far off round
 		# a corner at a quarter. It is heard, but nobody can see it hurry.
-		var each: int = _noticed.get(c, 1)
+		var each: int = _noticed.get(c, 1) if not c.busy else 1
 		if (_tick + i) % each == 0:
 			c.advance(dt)
 			_ears[c].tick(dt)
