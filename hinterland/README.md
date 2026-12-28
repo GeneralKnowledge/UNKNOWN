@@ -27,6 +27,17 @@ The storm circle (`base/stormring.js`) stands east of the lake where the grass r
   Everything else is shown for now; later it is meant to be found by going there.
 - `js/main.js` is what they share: the one traveller, fights, taking things, the day, the sound, the menu and the save, and flying (`soar`, `land`, `foothold`).
 
+## The living world
+
+- `js/roads.js` turns the villages, farms, two cities and their roads into one net; `base/trade.js` runs everything on it, player or no player:
+  carts, robbers, patrols, hunters, hunger, loyalty, armouries, rulers and commanders, wars. It is plain numbers and advances by days at once.
+- `js/wayfarers.js` gives bodies to whoever of that is near, and hands back what is done to them. Also whoever hides in the deep forest.
+- `js/city.js` is Meridian and Hartholm. Where each of the thousand is follows from who they are and the hour, so nothing about them is saved but the dead.
+- `js/powers.js` (with `base/standing.js`) says who hates whom, and so who minds whom one is friendly with.
+- `js/craft.js` is what hands can do: felling, fires, building, and what others then make of it. `js/errands.js` is what people ask for.
+- `base/ledger.js` (`st.book`) is what never gets forgotten: deeds, felled trees, buildings, a summary of each square of country.
+- Nothing is scripted to happen. If something ought to happen more often, change a rule, then run `tools/alone.mjs` over several worlds.
+
 ## Rules
 
 - A new thing that belongs to one land goes in that land's own folder and shows up here by itself, unless it hangs on something in that
@@ -39,6 +50,8 @@ The storm circle (`base/stormring.js`) stands east of the lake where the grass r
 - From higher than `LOW` no towns, people or woods are looked after, only the ground.
 
 ## Checks
+
+`node hinterland/tools/alone.mjs [years] [world] [file.md]` runs the world with nobody in it and says what became of it.
 
 `node hinterland/tools/map.mjs [picture.ppm]` draws the map from above and checks that the four lands agree about every height.
 `node hinterland/tools/walk.mjs [names]` walks every road and border, goes through the hidden rooms, waits for a fight, saves and loads.
