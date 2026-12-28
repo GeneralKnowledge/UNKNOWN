@@ -139,6 +139,18 @@ what it can, which may not be what the mind asked for.
 | `src/render/crowd.gd` | The people a great body is made of |
 | `src/world/quality.gd` | Low, Medium, High, Ultra: fog, light, particles, shadows, detail of bodies |
 
+**Light.** `src/world/shaft.gd` is a shaft of light with dust in it: one hollow cone, added to the
+picture, that follows the `Lamp` it belongs to. Robes catch the nearest lamps along their edges
+(`edge_light` in `shaders/haze.gdshaderinc`). Comparing four places with and without all of it, it
+costs two to six more draws and about 3% more time a frame on a software renderer.
+
+**The wood.** `src/places/grove.gd` is a set of its own, 500 m over the cave, with painted light and
+none of the cave's air (`shaders/grove*.gdshader`, `leaves.gdshader`). One number, `truth`, takes all
+of it from a morning to what it is. Its birdsong is made by `tools/make_grove.py`. To look at it:
+`tools/scout.tscn` with a view of `@WOOD:-9,0,0:0:0` (walking) or `@WOOD:20,1,0:0:0` (seconds on
+your knees). It goes from one picture to the other through light that takes a second or more to
+come and go; keep it that slow.
+
 ### The long way
 
 | File | What it does |

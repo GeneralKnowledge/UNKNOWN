@@ -49,6 +49,7 @@ var _room := "camp"
 var _safe := "camp"
 var _silence := 0.0
 var _ending := false
+var fingers: TouchControls     ## if that is how they are holding it
 var visits: Visits            ## only for whoever is testing it
 var turn := 0                 ## goes up when what was going on has been left behind
 var _warmth := 0.0
@@ -240,6 +241,7 @@ func _begin() -> void:
 		t.has_book = deep
 		t.has_tools = deep
 		add_child(t)
+		fingers = t
 		t.pressed.connect(_on_touch)
 		hud.hint("Left thumb walks, right thumb looks")
 	else:

@@ -362,6 +362,8 @@ func forget() -> void:
 	_dust.emitting = false
 	_ash.emitting = false
 	_line.watching = 0.0
+	if stage.fingers:
+		stage.fingers.bare = false
 	stage.observer.torch.visible = _torch
 	stage.observer.sunk = 0.0
 
@@ -405,6 +407,8 @@ func _process(dt: float) -> void:
 		_line.watching = 1.0
 		_be(0.0)
 		_show(false)
+		if stage.fingers:
+			stage.fingers.bare = true
 		_dust.emitting = true
 		_birds.volume_db = -40.0
 		_birds.play()

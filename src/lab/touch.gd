@@ -16,6 +16,10 @@ var observer: Observer
 var in_game := false           ## on foot only: no modes, no panel
 var has_book := false
 var has_tools := true         ## anything to throw or to work
+var bare := false:            ## nothing on the picture but the picture
+	set(v):
+		bare = v
+		_buttons.visible = not v
 var _fingers := {}             ## index -> where it is now
 var _down_at := Vector2.ZERO
 var _down_time := 0

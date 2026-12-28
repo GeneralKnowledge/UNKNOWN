@@ -83,11 +83,11 @@ func _list() -> void:
 	_stop("niche", "The bone tunnels", "ossuary", Vector3(24, 2, 98), [Vector3(14.7, 1, 98), Vector3(14.7, 1, 95.9)], 26.0, true)
 	_stop("ritual", "The ring", "rites", h._landing("rites")[0], [Vector3(-30.5, 1, 92.6), Vector3(-35.4, 1, 92.4), f.rites._place], 62.0, true)
 	_stop("up", "The well", "well", h._landing("well")[0], [Vector3(-4, 1, 66)], 75.0, true)
+	_stop("fire", "The fire", "pyre", h._landing("pyre")[0], _line(h.lines[2]), 120.0, true)
 	_stop("fight", "The monsters fighting", "cathedral", l.at("cathedral") + Vector3(-6, 1, 5), [], 14.0, true)
 	stops[-1].before = func() -> void: stage.director.feud.meet(Director.Part.CRAWLER, l.at("cathedral") + Vector3(-12, 0, -4))
 	# And the rest of them.
 	_stop("ledge", "The ledge", "loft", h._landing("loft")[0], _line(h.lines[1]))
-	_stop("fire", "The fire", "pyre", h._landing("pyre")[0], _line(h.lines[2]))
 	_stop("under", "Taken by the river", "narrows", Vector3(-22.5, 0.5, -90), [River.middle(-94.0), River.middle(-102.0), River.middle(-112.0)], 45.0)
 	_stop("heart", "The heart", "heart", h._landing("heart")[0], [], 60.0)
 	_stop("cage", "The open cage", "cells", Vector3(34, 2, 74), [Vector3(34, 1, 80.32), Vector3(31.7, 1, 80.32)])
@@ -130,7 +130,7 @@ func _line(p: Procession) -> Array:
 
 ## How long the whole test takes, in minutes, more or less.
 func minutes() -> int:
-	return 8
+	return 10
 
 
 # --- Going there ----------------------------------------------------------------------------

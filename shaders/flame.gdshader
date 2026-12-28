@@ -21,7 +21,7 @@ void vertex() {
 	flick *= sway;
 	whose = who;
 	// From the inside there is less of it than you would think.
-	seen = mix(1.0, mix(0.10, 1.0, smoothstep(0.8, 3.0, distance(at, CAMERA_POSITION_WORLD))), wild);
+	seen = mix(1.0, mix(0.16, 1.0, smoothstep(0.7, 2.4, distance(at, CAMERA_POSITION_WORLD))), wild);
 	vec3 p = at + side * (VERTEX.x + flick * VERTEX.y * VERTEX.y * 1.5) * lit + vec3(0.0, VERTEX.y * (1.0 + flick) * lit, 0.0);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
 }

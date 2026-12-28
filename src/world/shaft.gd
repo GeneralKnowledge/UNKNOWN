@@ -19,6 +19,7 @@ static func make(from: Vector3, to: Vector3, narrow: float, wide: float, colour:
 	b.mesh = _cone(narrow / wide)
 	b.lamp = of
 	b.strength = p_strength
+	b.visibility_range_end = 62.0 + from.distance_to(to) * 0.5
 	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	b._m = Tissue.material("shaft")
 	b._m.set_shader_parameter("colour", colour)
