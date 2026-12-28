@@ -62,7 +62,7 @@ export class Stage extends Frame {
       uO: u(Array.from({ length: LEVELS }, () => new THREE.Vector2())), uLod: u(new THREE.Vector3(0, WALK - 1, 0)), uCamMod: u(new THREE.Vector2()), uCam: u(new THREE.Vector3()),
       uSun: u(sky.sun), uLight: u(sky.light), uLightCol: u(sky.lightCol), uAmbUp: u(sky.ambUp), uAmbSide: u(sky.ambSide), uSunDisc: u(sky.sunDisc),
       uDustCol: col(), uExp: u(1), uHaze: u(1 / 9000), uStorm: u(0), uTime: u(0), uNight: u(0), uFrost: u(0), uHeat: u(0), uGust: u(0.3), uWind: u(new THREE.Vector2(...wind)), uHorizon: u(0),
-      uWall: u(new THREE.Vector4(0, 1, 1, 0)), uFlash: u(new THREE.Vector4(0, 1, 0, 0)), uFlashCol: col(0.7, 0.82, 1.25), uTorch: u(new THREE.Vector4()), uDim: u(new THREE.Vector3(1, 1, 1)), uMan: u(new THREE.Vector4()), uUnder: u(new THREE.Vector4(0, 0, 26, 1)), uCover: u(new THREE.Vector4(0, 1400, 0, 0)), uMist: u(new THREE.Vector4(0, 0, 20, 0.2)), uCloud: u(0), uStormy: u(0), uDusk: u(0),
+      uWall: u(new THREE.Vector4(0, 1, 1, 0)), uFlash: u(new THREE.Vector4(0, 1, 0, 0)), uFlashCol: col(0.7, 0.82, 1.25), uTorch: u(new THREE.Vector4()), uEmber: u(new THREE.Vector4()), uDim: u(new THREE.Vector3(1, 1, 1)), uMan: u(new THREE.Vector4()), uUnder: u(new THREE.Vector4(0, 0, 26, 1)), uCover: u(new THREE.Vector4(0, 1400, 0, 0)), uMist: u(new THREE.Vector4(0, 0, 20, 0.2)), uCloud: u(0), uStormy: u(0), uDusk: u(0),
     };
     Object.assign(this.U, uniforms); this.before = []; // called once a frame when the eye is set and before anything is drawn
     this.#ground(); this.#heavens();
@@ -162,11 +162,11 @@ export class Stage extends Frame {
       c.cam.position.copy(sky.light).multiplyScalar(6000); c.cam.position.y -= this.lift; c.cam.up.set(0, 1, 0); c.cam.lookAt(0, -this.lift, 0); // round the place below, for an eye in the air
       c.cam.updateMatrixWorld(); c.cam.updateProjectionMatrix();
       c.m.multiplyMatrices(c.cam.projectionMatrix, c.cam.matrixWorldInverse);
-      if (this.body) this.body.visible = i === 0;
+      if (this.body) this.body.visible = i === 0; const out = i ? this.figures?.filter(o => o.visible) : null; if (out) for (const o of out) o.visible = false; // other players (figure.js) move too, so only the near map has them
       if (this.small) for (const s of this.small) s.visible = i < 1;
       scene.overrideMaterial = this.depthMat; const hid = scene.children.filter(o => o !== solid && o.visible); for (const o of hid) o.visible = false;
       r.setRenderTarget(c.rt); r.clear(); r.render(scene, c.cam); if (this.shadeFor) { this.shadeFor(i); r.render(this.shade, c.cam); } r.setRenderTarget(null);
-      for (const o of hid) o.visible = true; scene.overrideMaterial = null; if (this.body) this.body.visible = !!this.bodySeen; if (this.small) for (const s of this.small) s.visible = true;
+      for (const o of hid) o.visible = true; scene.overrideMaterial = null; if (this.body) this.body.visible = !!this.bodySeen; if (out) for (const o of out) o.visible = true; if (this.small) for (const s of this.small) s.visible = true;
     });
     this.fresh = false; casc.forEach((c, i) => this.U.uSO.value[i].set(eye.x - c.at.x, eye.y - c.at.y, eye.z - c.at.z));
   }
@@ -199,6 +199,7 @@ export class Stage extends Frame {
     for (let l = 0; l < LEVELS; l++) { const s = S0 * 2 ** l, m = v => { v = (v / s) % 256; return v < 0 ? v + 256 : v; }; U.uO.value[l].set(m(e.x), m(e.z)); }
     const m = v => ((v % 512) + 512) % 512; U.uCamMod.value.set(m(e.x), m(e.z)); U.uCam.value.set(e.x, e.y, e.z);
     for (const p of this.placed) p.object.position.set(p.at.x - e.x, p.at.y - e.y, p.at.z - e.z);
+    if (this.ember) { const f = this.lift ? null : this.ember(e); if (f) U.uEmber.value.set(f[0] - e.x, f[1] - e.y, f[2] - e.z, (0.04 + 0.3 * U.uNight.value) * (f[3] ?? 1)); else U.uEmber.value.w = 0; } // ember(eye): the nearest fire [x, y, z, strength], if a game has any
     const burning = this.flames.filter(f => f.place(e)); U.uTorch.value.w = 0; if (burning.length && !this.lift) { const { at, light, power } = burning[0]; U.uTorch.value.set(at.x - e.x, at.y - e.y, at.z - e.z, (0.05 + 0.05 * this.overcast + 0.24 * U.uNight.value) * light * power); }
     if (this.deep) return this.#drawDeep();
     const { low, top } = clip, n = top - low; if (full || low < (this.shaded ?? low)) for (let l = low; l < top; l++) this.#shadeDunes(l); else { this.#shadeDunes(low + this.frame % n); if (fast) this.#shadeDunes(low + (this.frame * 3 + 1) % n); } this.shaded = low;

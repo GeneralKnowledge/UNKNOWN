@@ -39,7 +39,7 @@ const call = g => (kind, x, y, z, f) => { const { eye } = g.stage, dx = x - eye.
 // ------------------------------------------------------------------ the desert that is lived in
 export class Sands {
   constructor(g) {
-    this.g = g; const stage = this.stage = g.stage.part(), { eye, U } = stage; this.name = 'ashlar'; this.homes = new Towns(stage); this.homes.U.uFire.value = U.uFire.value; // the same fire lights the ground
+    this.g = g; const stage = this.stage = g.stage.part(), { eye, U } = stage; this.name = 'ashlar'; this.homes = new Towns(stage);
     this.things = only(new Relics(stage, this.homes.mat, g.st.taken.ashlar), 'ashlar'); this.people = new People(stage, this.homes, { up: (x, z) => stage.clip.h(x, z) }, { day: DAY, max: 80 }); this.ruined = new Map(); this.looking = 0; this.old = new THREE.Color();
     const extra = sand.extra; this.realms = new Realms(this.homes, { size: REALM, near: realmsNear, date: g.date, seed: () => g.st.seed, history: HISTORY, keep: 5, saved: 2, ledger: () => g.ledger, name: 'a', home: (p, world, r) => town(p, world, r.folks[p.folk]?.sort ?? 'human'), onOpen: e => extra.push(...e.homes), onPut(e) { for (let i = extra.length; i--;) if (extra[i].world === e.world) extra.splice(i, 1); } });
     this.eye = eye;

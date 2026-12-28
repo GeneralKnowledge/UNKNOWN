@@ -9,6 +9,8 @@ import { sample, out, water, home } from './map.js';
 
 const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), NAMES = [['Ald', 'Bren', 'Cor', 'Dag', 'Edda', 'Fenn', 'Gar', 'Hild', 'Isk', 'Jor', 'Kett', 'Lorn', 'Mard', 'Nev', 'Orr', 'Pell', 'Rusk', 'Sig', 'Tor', 'Wen'], ['a', 'an', 'ek', 'en', 'eth', 'ic', 'ild', 'in', 'is', 'o', 'ow', 'ra', 'ric', 'wen']];
 const cap = s => s[0].toUpperCase() + s.slice(1);
+// Where water runs over a trade road, and which way the road goes there: places for a bridge, all in the forest's near corner.
+export const FORDS = [{ id: 'a', x: -775, z: 4055, long: 9 }, { id: 'b', x: -960, z: 4756, long: 8 }];
 export function net() {
   const places = [], lines = home.lines.map((l, i) => ({ way: l.way, king: i === 3 || i === 4 })); for (const c of CITIES) places.push({ id: c.id, name: cap(c.id), kind: 'city', x: c.x, z: c.z, side: c.id === 'meridian' ? 'throne' : 'free', r: 300 });
   for (const [land, R] of [['sand', realm(0, 1)], ['wood', shire(-1, 1)]]) { for (const p of R.places) places.push({ id: land + ':' + p.id, home: p.id, name: cap(p.name), kind: 'town', land, x: p.x, z: p.z, craft: land === 'sand' ? 'iron' : 'wood', r: 130 }); for (const l of R.lines) lines.push({ way: l.way }); }
@@ -26,5 +28,5 @@ export function net() {
     if (!best || e > 5) continue; const id = t.id + ':farm' + f, { r, q, x, z } = best, i = r.way.indexOf(q); kept.splice(kept.indexOf(r), 1, { a: r.a, b: id + '+', way: r.way.slice(0, i + 1), king: r.king }, { a: id + '+', b: r.b, way: r.way.slice(i), king: r.king }, { a: id + '+', b: id, way: [q, [x + (q[0] - x) * 0.35, z + (q[1] - z) * 0.35]], lane: true }); nodes.push({ id, name: `a farm by ${t.name}`, kind: 'farm', land: t.land, x, z, side: t.side, to: t.id, yaw: Math.atan2(q[0] - x, q[1] - z) }); }
   // Deep in the trees, or among the rocks, well away from any road or house, but not so far that they could not get at one.
   const lairs = []; for (let k = 0; k < 900 && lairs.length < 26; k++) { const t = nodes[k % nodes.length], a = hash(k, 1, 734) * 6.283, d = 420 + 700 * hash(k, 2, 734), x = t.x + Math.sin(a) * d, z = t.z + Math.cos(a) * d; if (nodes.some(o => Math.hypot(o.x - x, o.z - z) < 300) || lairs.some(l => D(l, [x, z]) < 420) || Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 60) continue; let e = 1e9; for (const r of kept) for (const p of r.way) e = Math.min(e, D(p, [x, z])); if (e < 130 || e > 520 || level(x, z) > 3.2) continue; sample(x, z); if (shares(x, z)[WEALD] > 0.5 && out.hue < 0.55) continue; lairs.push([Math.round(x), Math.round(z)]); }
-  return { sides: { throne: { name: 'Meridian', seat: 'meridian' }, free: { name: 'Hartholm', seat: 'hartholm' } }, nodes, roads: kept, lairs, solid: [[LAKE.x, LAKE.z, LAKE.r + 20], ...CITIES.map(c => [c.x, c.z, 255])], names: NAMES };
+  return { fords: FORDS, sides: { throne: { name: 'Meridian', seat: 'meridian' }, free: { name: 'Hartholm', seat: 'hartholm' } }, nodes, roads: kept, lairs, solid: [[LAKE.x, LAKE.z, LAKE.r + 20], ...CITIES.map(c => [c.x, c.z, 255])], names: NAMES };
 }
