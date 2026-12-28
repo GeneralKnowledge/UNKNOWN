@@ -1,277 +1,121 @@
-# UNKNOWN
+<p align="center">
+  <a href="https://unknown.avedeus.ovh"><img src="docs/page/cover.jpg" width="100%" alt="UNKNOWN: The Hollow. In torchlight, a pale thing made of too many human arms and legs crouches on wet red rock."></a>
+</p>
 
-A first-person horror game in Godot 4, set in a cave that is alive, and the
-procedural creature engine underneath it. No creature is animated by hand. Each
-is a body plan and a set of numbers; how it moves comes out of contacts,
-weight, reach and joint limits.
+<h3 align="center">Something in the cave is singing. Follow it.</h3>
 
-**The Hollow** is the game: a small cave with many ways through it and
-twenty-five endings. Each one builds to its end and puts you back at the camp. Sometimes it
-is not quite the camp, and that is for you to notice. Nothing is operated or
-carried: you walk, look, and walk into things. **The long way** (*The whole cave* on the title) wraps a
-larger cave around it: 18 more chambers, drops that need a rope, a flooded way,
-two lost expeditions, and a survey book that fills in as you take stations at
-the striped poles. It is saved as you go. **The creature lab** is where the creatures can be
-watched, taken apart and grown; it opens from the title screen, or
-in a browser from `index.html?go=lab`.
+<p align="center">
+  <a href="https://unknown.avedeus.ovh"><img src="docs/page/play.png" width="330" alt="Play in your browser, free"></a>
+</p>
 
-Rules everything here follows:
+<p align="center">
+  Free. No download, no account. Works on a computer or a phone.<br>
+  <b>Best in the dark, with headphones.</b>
+</p>
 
-- The player hears a creature before seeing it. Its sounds come from what its
-  body is really doing, never from a loop of monster noise.
-- What the cave makes is built from human anatomy at human size, in the wrong
-  number. What it fights has nothing human in it.
-- In The Hollow nothing hunts you and nothing jumps out.
-- A limb moves for a reason, is timed to arrive when it is needed, and is
-  otherwise still.
-- The singing is the map. It gets louder and fuller the nearer you are.
+<p align="center">
+  <img src="docs/page/loop.webp" width="100%" alt="Moving footage from the game: creatures caught in torchlight as they crawl through the cave.">
+</p>
 
-## Run it
+## About the game
 
-Open the folder in Godot 4.5 or newer and press F5, or:
+> **HEADCOUNT**
+>
+> Morning 5<br>
+> Evening 8<br>
+> Morning 11
+>
+> *We have stopped doing this. They are all very polite.*
 
-    godot --path .
+A survey team went down into a cave. You go down after them with a torch, and somewhere far below you a choir is singing.
 
-There are no plugins. Meshes, materials and the caves are generated when it
-starts. The sounds are in `assets/audio`, written by the two scripts in
-`tools/make_*.py`, so they can be changed and made again (Python with NumPy and
-SciPy, and ffmpeg).
+**UNKNOWN: The Hollow** is a short first-person horror game about finding out what the singing is for. The cave is alive. It has met people, and it has been trying to make them. It keeps getting the number of arms wrong.
 
-In the game: `WASD` and mouse, `Shift` to run (loud), `Z` or `Ctrl` to crouch
-(quiet), `F` torch. The long way adds `G` flare, `E` to use or read, `B` or `Tab` for the survey book. On a phone: left thumb walks, right
-thumb looks, and there are buttons for the rest.
+You have no weapon and no health bar. You have your ears, your light, and the choice of whether to keep walking.
 
-In the lab:
+## Screenshots
 
-| Key | |
+<table>
+  <tr>
+    <td width="50%"><a href="docs/page/long-one.jpg"><img src="docs/page/long-one.jpg" alt="A body as long as a train carriage crosses the great cavern on human arms and legs"></a></td>
+    <td width="50%"><a href="docs/page/mass.jpg"><img src="docs/page/mass.jpg" alt="A huge ball of folded arms and legs beside a stone pillar in the torchlight"></a></td>
+  </tr>
+  <tr>
+    <td><a href="docs/page/walker.jpg"><img src="docs/page/walker.jpg" alt="A long pale body hangs from the ceiling by its arms"></a></td>
+    <td><a href="docs/page/drifters.jpg"><img src="docs/page/drifters.jpg" alt="Pale floating things trail their tendrils through the dark"></a></td>
+  </tr>
+  <tr>
+    <td><a href="docs/page/upright.jpg"><img src="docs/page/upright.jpg" alt="A bent figure with too many hands reaches for a survey pole"></a></td>
+    <td><a href="docs/page/hall.jpg"><img src="docs/page/hall.jpg" alt="A row of candles, and an enormous open-mouthed face in the dark above them"></a></td>
+  </tr>
+</table>
+
+## What you'll find down there
+
+- **A choir that leads you.** There is no map and no marker in The Hollow. The singing grows louder and fuller as you get closer, so you find your way by listening.
+- **Creatures nobody animated.** Every body works out for itself where to put its hands. They reach, brace, climb and squeeze, and they never do it quite the same way twice.
+- **You'll hear it first.** Each sound comes from what a body is really doing: a palm on wet rock, a weight being dragged, a breath.
+- **Things that live here.** Some hang from the ceiling, some drift, some dig. Loose hands scatter from your light and gather again behind you. Not all of them care about you.
+- **What the others left.** Read what the team wrote down, while they were still sure who was who.
+
+## Three ways to play
+
+| | |
 |---|---|
-| `1` `2` `3` | Follow the creature, fly, or stand in the cave on foot |
-| `W` `A` `S` `D`, mouse | Move and look (hold right mouse when following) |
-| `Shift`, `Z` or `Ctrl` | Faster (and louder), crouch (and quieter). Use `Z` in a browser: `Ctrl+W` closes the tab |
-| Left click | Following or flying: call the creature to that spot |
-| `G` | Throw a flare |
-| `F` | Torch |
-| `L` | Work lights |
-| `X` | Show forces, footholds and routes |
-| `C` | Next creature |
-| `Tab` | Hide the panel |
+| **The Hollow** | The short game. About three minutes if you walk straight to the singing, with two ways it can end. Start here. |
+| **The whole cave** | The long way down. Eighteen more chambers, drops that need a rope, a flooded passage, two lost expeditions, and a survey book that draws your map as you go. It saves your progress. |
+| **The creature lab** | Build your own. Change a creature's limbs, faces, skin and temper while it is alive, breed it, compare it with its relatives, then let it loose in the cave. [Open the lab](https://unknown.avedeus.ovh/?go=lab) |
 
-The panel changes the selected creature while it is alive. Anatomy sliders
-regrow it on the spot. "Grow something unknown" makes a random organism,
-"Mutate this one" makes a relative.
+<p align="center"><img src="docs/page/lab.jpg" width="80%" alt="The creature lab: a knot of fifty limbs and many heads on a grid, with sliders for its anatomy"></p>
 
-Good things to try:
+## Coming next
 
-- **The Amalgamation**: call it down the narrow tunnel near the crook.
-  Then set *Bracing skill* to 0 and call it across the nave at full speed.
-- **The Long One**: raise *Body flexibility*, or lower it until it cannot take
-  the corners and has to back out.
-- **The Ceiling Crawler**: once it is overhead, lower *Grip*.
-- Stand on foot with the torch off. Then run.
+The next version of The Hollow has **twenty-five endings**. Each one puts you back at the camp where you started, and sometimes it is not quite the same camp. There are two cults, and things in the cave that were never human. It is being tested now, and the browser version will change over when it is ready.
 
-### In a browser
+## Before you play
 
-Install Godot's web export templates, then:
+This game contains body horror, blood, religious imagery and flickering light.
 
-    mkdir -p build/web && touch build/.gdignore
-    godot --headless --path . --export-release Web
+---
 
-Serve `build/web` from any web server. It is a single-threaded build, so the
-host needs no special headers, and the download is about 17 MB if the server
-compresses it. It uses Godot's simpler renderer, which has no volumetric fog,
-ambient occlusion or light passing through skin. Its fog is worked out in a small
-picture each frame and looked up by every surface (`haze_atlas.gdshader`). On a touchscreen it adds a thumb stick
-and buttons (`touch.gd`), and it lowers its own resolution when the frame rate
-is poor (`web_fit.gd`).
+## Controls
 
-## How it works
+| | Computer | Phone |
+|---|---|---|
+| Walk | `W` `A` `S` `D` | Left thumb |
+| Look | Mouse | Right thumb |
+| Run (loud) | `Shift` | Push the left thumb all the way |
+| Crouch (quiet) | `Z` | Button |
+| Torch | `F` | Button |
+| Throw a flare | `G` | Button |
+| Pick up, read or climb | `E` | Button |
+| Survey book (whole cave only) | `B` | Button |
 
-**The cave** (`src/world`) is a graph of rooms and tunnels turned into one
-signed distance field. The same field makes the visible mesh, stops bodies,
-offers footholds, blocks sight and predicts impacts, so what you see is what
-the creatures feel. The graph is what they plan routes with.
+## What you need
 
-**A limb** (`src/creature/limb.gd`) is a chain of any number of bones solved
-with FABRIK. `foothold.gd` searches real rock for a place to put it.
-`gait.gd` only says which limbs may lift; each limb decides whether it wants to.
-Limbs beyond *Full-IK limbs* use a cheaper two-bone knee solved on the GPU, but
-still choose and hold real footholds.
+- **To play in the browser:** an up-to-date browser and about 17 MB of data. The first visit can take a minute or so to load. If it runs slowly, choose a lower detail setting on the title screen.
+- **To play on your computer:** the free [Godot](https://godotengine.org/download) engine, version 4.5 or newer. This version has deeper fog, better shadows and more detailed bodies.
 
-**Body plans** (`src/plans`) supply the physics:
+## Install it on your computer
 
-| Plan | Idea |
-|---|---|
-| `mass_plan.gd` | A 162-point soft body. It rolls by moving its own weight ahead of its contact patch. Planted limbs pull and push. It looks ahead along its own momentum and puts arms out before it hits. |
-| `spine_plan.gd` | A chain with a maximum bend per joint, body and self collision. Its length and stiffness decide which corners it can take. When jammed it backs up, leads with its tail, or tries another way. |
-| `hub_plan.gd` | A body slung between any number of legs. Floor, wall and ceiling are not separate modes. It stays up only while its planted legs can carry its weight. |
+1. Download [Godot 4.5 or newer](https://godotengine.org/download). There is nothing to install, just unzip it.
+2. On this page, press the green **Code** button, then **Download ZIP**, and unzip that too.
+3. Open Godot, choose **Import**, and pick the `project.godot` file in the folder you unzipped.
+4. Press `F5` to play.
 
-**Mind and senses** (`mind.gd`, `senses.gd`) turn sound, sight and light into a
-place to be and an urgency. They are imperfect on purpose. The body then does
-what it can, which may not be what the mind asked for.
+The code here is ahead of the browser version, so you will get the unfinished next version described above.
 
-### The Hollow
+If you use a terminal:
 
-| File | What it does |
-|---|---|
-| `src/game/descent.gd` | The game: what was left behind, being caught, the end |
-| `src/game/director.gd` | Decides what is near you, never what it does there. The creatures are on their way to the singing too; noise and light turn a passer-by into something else |
-| `src/game/hollow.gd` | Which way it goes: where the lines, the river, the hand and the hole lead, and what comes round again |
-| `src/game/camp.gd` | The camp, and 22 ways for it not to be the camp |
-| `src/game/endings.gd` | The twenty-five endings, and which have been found |
-| `src/game/further.gd`, `src/places/` | The second way round, beyond the station: the cages, the heap, the crush, the bones, the ring, the well, the way that gets smaller, the copy |
-| `src/render/body_forge.gd`, `src/world/gore.gd` | People who hold still, and what came out of them |
-| `src/game/arena.gd` | The crowd, the giant, the audience. Its flashes of faces come at most about twice a second, never fill the screen with red, and can be switched off on the title |
-| `src/life/feud.gd` | The beasts, and their war with what the cave makes |
-| `src/render/beast_forge.gd`, `src/plans/beast_plan.gd` | A beast from a seed: bones, hide, horns, and how it stands and springs |
-| `src/world/river.gd`, `serpent.gd` | The river, and what swims in it |
-| `src/world/sides.gd` | Red and blue marks at the turnings |
-| `src/audio/chant.gd` | The singing, in five layers mixed by how far there is left to walk, then the climb |
-| `src/audio/acoustics.gd` | Sound comes down tunnels: it is heard from the mouth of whichever one it travelled, as far off as the walk is long, duller for each bend |
-| `src/audio/foley.gd` | Turns contacts, drag, rolling, strain and breath into sound |
-| `src/world/atmosphere.gd` | One coarse map of fog, ground mist and growth, shared by the air, rock, water and dust |
-| `src/world/vermin.gd` | The loose hands |
-| `src/world/wall_people.gd` | Those in the walls |
-| `src/world/sanctum.gd` | What the singing is for |
-| `src/render/crowd.gd` | The people a great body is made of |
-| `src/world/quality.gd` | Low, Medium, High, Ultra: fog, light, particles, shadows, detail of bodies |
+    git clone https://github.com/GeneralKnowledge/UNKNOWN.git
+    godot --path UNKNOWN
 
-### The long way
+## For the curious
 
-| File | What it does |
-|---|---|
-| `src/game/expedition.gd` | Stations, finds, ropes, what was written, saving |
-| `src/game/survey_book.gd` | The page with the map on it |
-| `src/life/ecology.gd` | Who lives where, and the first real sighting. Decides what is near, never what it does |
-| `src/life/habit.gd` | One individual's temper and what it is doing: resting, copying, hiding, digging, warning, following the singing |
-| `src/life/life.gd` | What everything alive can notice about everything else: size, tremors, song |
-| `src/life/skitters.gd`, `drifters.gd`, `burrows.gd` | The small ones, in numbers, and turned earth |
-| `src/world/sightlines.gd` | What can be seen from each room, so the rest is not drawn |
+UNKNOWN is made in Godot 4 with no plugins. The cave, the creatures and their skin are all generated by code. The same description of the rock draws the walls, stops bodies, offers handholds and carries sound, so what you see is what the creatures feel.
 
-Uprights, wall walkers and burrowers are ordinary `Creature`s on the existing
-body plans.
+[**How it works**](docs/TECHNICAL.md) covers the creature engine, the cave, the sound, performance, tests, how to build the browser version, and the known limits.
 
-**After changing the cave**, bake it again, or it will open slowly and draw
-everything:
+## Credits
 
-    godot --headless --path . -s tools/bake.gd
-
-**After changing how bodies are shaped** (`mesh_forge.gd`, `mass_surface.gd`) or
-who lives in the cave, do the same for the shapes in `assets/forms`. A test
-fails if they are out of date:
-
-    godot --headless --rendering-method gl_compatibility --path . res://tools/forms.tscn
-
-If rock seems to be missing, `scenes/gaps.tscn` (in a browser,
-`index.html?gaps=1`) looks for blocks that are not drawn.
-On a real graphics card there were 28 of them: Godot's browser renderer draws
-everything's distance first and its colour second, two programs moved the same
-rock to places a hair apart, and the colour was thrown away. So that first
-drawing is off in browsers (`depth_prepass/enable.web`), and anything a shader
-moves with `breathe()` lands on half millimetres.
-
-### Speed
-
-`scenes/bench.tscn` (also *Speed test* on the title) stands in fixed
-places and records frame times, slowest 1%, draws, triangles, creatures,
-lights, memory and load time. `docs/baseline.json` is the game before the long
-way. `docs/long-way.json` is after.
-
-Measured in a browser on a GTX 1060 Max-Q laptop, 1600x900, Medium, sound on,
-no frame limit. Frames a second; "before" is the game before the long way
-(8e9c7ea), "after" is 20b1bdb. With the usual limit of 60 it averages 55 to 60,
-and 47 with everything at once:
-
-| Place | Before | After | Slowest 1% after |
-|---|---|---|---|
-| Camp | 71 | 185 | 102 |
-| Narrow way | 70 | 178 | 112 |
-| Great cavern | 24 | 71 | 38 |
-| Station | 27 | 76 | 50 |
-| Nest | 26 | 67 | 52 |
-| The mass, close | 25 | 55 | 38 |
-| Hall | 41 | 89 | 68 |
-| The void | new | 79 | 54 |
-| Skitters | new | 114 | 72 |
-| Upright Ones | new | 162 | 106 |
-| Everything at once | new | 47 | 36 |
-
-The target is 60, and never long below 45. What it took, and what to keep in mind:
-
-- **The processor is the limit there, not the graphics card.** Timings from a
-  software renderer say nothing about it. Measure on real hardware.
-- **Measure with sound on.** A browser stays silent until somebody presses
-  something, and silence is much cheaper. In a browser, open
-  `index.html?bench=1&quality=1&frames=120` and click once while it loads.
-  `&only=nest,mass` picks places and `&why=1` prices each part of the picture.
-- **`web/shell.html` holds the biggest savings**: it stops the engine sending
-  344 messages a second for every sound, stops it waiting for the drawing at the
-  end of every frame, and builds graphics programs in the background, only those
-  that are used. Keep all three when changing the page.
-- **Nothing is drawn twice for its depth** in a browser; see the missing rock
-  above. That made it faster too.
-- **Starting an Ogg costs half a millisecond.** Short sounds are kept as QOA in
-  `assets/audio/quick`. After `tools/make_sounds.py`, run `tools/quicken.gd`.
-- **Anything done for the first time makes the picture stop.** `Rehearsal`
-  draws every surface under every kind of light, and reads the short sounds,
-  from the title on. In a browser a surface it has not met yet is missing from
-  the picture for a moment instead.
-
-### Adding things
-
-- **A parameter:** add an `@export` and a line in `SPECS` in
-  `creature_config.gd`. Its slider appears by itself.
-- **A creature:** add a preset in the same file.
-- **A body plan:** extend `Creature`, fill in `_grow`, `_live` and
-  `_draw_body`, and add it to the `Plan` enum and `Creature.spawn`.
-- **A passage:** add a room or tunnel in `cave_layout.gd`, then bake.
-
-## Tests
-
-    godot --headless --path . -s tests/run_tests.gd
-    godot --headless --path . -s tests/run_tests.gd -- spine
-
-They run the creatures and measure them: planted feet do not slide, spines stay
-within their joint limits, a mass cannot propel itself in mid-air, a stiff
-spine fails a corner that a supple one passes, and so on.
-
-`tools/walk.tscn` plays the whole game by following the singing and prints what
-it met, with any ending (`end=kneel`, `leave`, `queue`, `red` and so on).
-`tests/hollow.tscn` checks the camp, the lines, the feud and the arena.
-`tools/fight.tscn` watches one fight. `tools/scout.tscn`
-takes stills of any place in it.
-
-`tools/trial.gd` prints one creature's progress for tuning, and
-`tools/shots.tscn` renders stills and film frames of a staged scene. Both
-explain their arguments at the top of the script.
-
-### The singing
-
-`tools/make_chant.py` sings the *Dies irae*, a thirteenth-century chant for the
-dead, with the recorded choir in `tools/voices`. The recordings come from the
-MuseScore General soundfont (MIT licence, notice in `assets/audio/VOICES.txt`,
-which ships with the game). The tune and words are in the public domain.
-
-To check a change to any sound, have the bot listen to a whole game:
-
-    godot --headless --fixed-fps 60 --path . res://tools/walk.tscn -- end=kneel log=/tmp/heard.txt
-    python3 tools/mixdown.py /tmp/heard.txt /tmp/heard
-
-It writes a recording, a second one as a phone speaker would play it, and how
-far the singing stands above everything else (8 dB on the short way).
-
-## Known limits
-
-- It was built on a machine with no graphics card or speakers. Frame rate has
-  been measured on one laptop and on no phone. The sound's loudness and timing
-  were checked from measurements, not by ear.
-- One game cave, about three minutes long. It is a vertical slice.
-- Being caught wakes you at the last chamber. There is no health, inventory or
-  saving.
-- The chant is recorded singers holding single notes, joined up into a tune. The
-  consonants are made, so the Latin is clear but not perfect.
-- The browser version is plainer than the desktop one: less fog depth, fewer
-  shadows, simpler bodies at a distance.
-- The Long One at its default stiffness can spend a minute or more working out
-  a tight corner, and does not always get through.
-- Limbs do not collide with each other, and creatures do not collide with one
-  another.
+Made by [GeneralKnowledge](https://github.com/GeneralKnowledge). The choir sings the *Dies irae*, a thirteenth-century chant for the dead, using recordings from [MuseScore General](assets/audio/VOICES.txt) by S. Christian Collins, Michael Cowgill and Frank Wen.
