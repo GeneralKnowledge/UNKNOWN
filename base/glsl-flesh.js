@@ -66,6 +66,9 @@ ${FRAG}
 #ifndef WET
 #define WET 1.
 #endif
+#ifndef COLD
+#define COLD vec3(.70,1.02,1.04) // what PALE turns it towards
+#endif
 #ifndef LAMPS
 #define LAMPS 2. // which lamps count besides: from this one on
 #endif
@@ -97,7 +100,7 @@ void main(){
   float vein=abs(n2.x-.5+.35*(n1.x-.5));alb=mix(alb,vec3(.24,.17,.24),smoothstep(.020,.0,vein)*smoothstep(.45,.6,n1.w)*.55*near);
   alb*=.86+.28*n3.x;alb=mix(alb,mix(vec3(.62,.43,.20),vec3(.80,.62,.36),n1.x)*(.7+.5*n2.x),uSkin*.72);
   #ifdef PALE
-  alb=mix(alb,dot(alb,vec3(.3,.5,.2))*vec3(.70,1.02,1.04),PALE*(1.-.45*smoothstep(.60,.80,n1.y))); // cold, and in places not
+  alb=mix(alb,dot(alb,vec3(.3,.5,.2))*COLD,PALE*(1.-.45*smoothstep(.60,.80,n1.y))); // cold, and in places not
   #endif
   #ifdef TINT
   alb=TINT*(.62+.55*n1.x)*(.85+.3*n2.x);
