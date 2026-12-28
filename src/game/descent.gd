@@ -91,6 +91,10 @@ func _ready() -> void:
 	director = Ecology.new() if deep else Director.new()
 	add_child(director)
 	director.setup(self)
+	if not deep:
+		director.feud = Feud.new()
+		add_child(director.feud)
+		director.feud.setup(self)
 	add_child(census)
 	census.setup(self)
 	if deep:
