@@ -5,7 +5,7 @@ export const DAY = 2100, RATE = 12; // seconds in a day, as in ../js/peoples.js;
 const KINDS = ['storm', 'clear', 'fair', 'broken', 'rain', 'misty'], drift = r => r < 0.22 ? 'clear' : r < 0.60 ? 'fair' : r < 0.80 ? 'broken' : r < 0.84 ? 'rain' : r < 0.90 ? 'storm' : 'misty'; // as base/air.js drifts
 const num = (v, most = 1e7) => Number.isFinite(v) && Math.abs(v) < most, same = (a, b) => { const p = Buffer.from(String(a ?? '')), q = Buffer.from(String(b ?? '')); return q.length > 0 && p.length === q.length && timingSafeEqual(p, q); };
 export const clean = s => [...String(s ?? '').normalize('NFC').replace(/[^\p{L}\p{N}\p{P}\p{Zs}]/gu, '').trim()].slice(0, 20).join('') || 'Traveller';
-// What a page says about where it is: [x, height, z, yaw, gaze, flags, what is in the hand, room, x, y, z in that room].
+// What a page says about where it is: [x, height, z, yaw, gaze, flags, what is in the hand, room, x, y, z in that room]. Flags: 1 rests, 32 kneels (time doesn't hurry for that).
 const place = s => Array.isArray(s) && s.length === 11 && s.every((v, i) => i === 7 ? typeof v === 'string' && v.length < 40 : num(v)) ? s : null;
 
 export class Room {
@@ -28,7 +28,7 @@ export class Room {
       p.send({ t: 'welcome', id: p.id, admin: p.role === 'admin', now: this.now, world: this.world, all: [...this.here.values()].filter(q => q.in && this.#sees(p, q)).map(q => this.#card(q)) });
     } else if (!p.role) return;
     else if (m.t === 'join') { if (!p.in && [...this.here.values()].filter(q => q.in).length >= this.most) return p.send({ t: 'full' }); const s = place(m.at); if (!s) return; p.name = clean(m.name); p.at = s; p.in = true; this.#tell({ t: 'came', p: this.#card(p), at: s }, q => this.#sees(q, p)); }
-    else if (m.t === 'at') { p.at = place(m.at) ?? p.at; p.rest = !!((p.at?.[5] ?? 0) & 1); }
+    else if (m.t === 'at') { p.at = place(m.at) ?? p.at; p.rest = ((p.at?.[5] ?? 0) & 33) === 1; }
     else if (p.role !== 'admin') return;
     // From here on only for whoever looks after it.
     else if (m.t === 'world') { const w = this.world; if (num(m.T) && m.T >= w.T && m.T < w.T + 5000) w.T = m.T; if (m.night === null || num(m.night)) w.night = m.night; if (KINDS.includes(m.sky)) w.sky = m.sky; if (typeof m.held === 'boolean') w.held = m.held; this.left = 300; this.#world(); }
