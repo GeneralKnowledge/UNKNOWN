@@ -432,8 +432,8 @@ static func pilgrim(standing: bool, close := false) -> ArrayMesh:
 
 
 ## One of hundreds. Still round, only not very.
-static func one_of_many() -> ArrayMesh:
-	return Forms.mesh("pilgrim_many", _make_pilgrim.bind(true, true, 16, 12))
+static func one_of_many(standing := true) -> ArrayMesh:
+	return Forms.mesh("pilgrim_many" if standing else "pilgrim_down_many", _make_pilgrim.bind(standing, true, 16, 12) if standing else _make_pilgrim.bind(standing, true, 18, 16))
 
 
 static func _make_pilgrim(standing: bool, few: bool, rings := 0, sides := 0) -> ArrayMesh:
@@ -496,6 +496,11 @@ static func far(mesh: ArrayMesh, cell := 0.055) -> ArrayMesh:
 		var name := mesh.resource_name + "_far" + ("" if is_equal_approx(cell, 0.055) else "_%d" % roundi(cell * 1000.0))
 		_far[key] = Forms.mesh(name, make) if mesh.resource_name else make.call()
 	return _far[key]
+
+
+## Half of them, for a few steps away.
+static func some(mesh: ArrayMesh) -> ArrayMesh:
+	return far(mesh, snappedf(mesh.get_aabb().get_longest_axis_size() * 0.053, 0.001))
 
 
 static func _make_far(mesh: ArrayMesh, cell: float) -> ArrayMesh:

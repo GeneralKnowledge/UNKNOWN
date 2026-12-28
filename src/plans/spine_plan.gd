@@ -415,6 +415,11 @@ func _satisfy(dt: float) -> void:
 	# Two joints apart, a chain bent by angle a spans 2 L cos(a / 2).
 	var min_span := 2.0 * seg_len * cos(max_bend() * 0.5)
 	touching = 0
+	# Room to spare only shrinks as fast as something moves, so whoever had
+	# plenty a moment ago need not ask the rock again.
+	var asked := _q.duplicate()
+	var spare := PackedFloat32Array()
+	spare.resize(n)
 	for it in ITERATIONS:
 		for k in n - 1:
 			var i := k if travel > 0 else n - 2 - k
@@ -433,22 +438,29 @@ func _satisfy(dt: float) -> void:
 				_q[i + 2] += c
 				_q[i + 1] += (( _q[i] + _q[i + 2]) * 0.5 - _q[i + 1]) * 0.12
 		for i in n:
+			if spare[i] > 0.0 and _q[i].distance_squared_to(asked[i]) < spare[i] * spare[i]:
+				continue
 			var s := cave.probe(_q[i])
 			var r := radius[i]
+			asked[i] = _q[i]
+			spare[i] = (s.w - r) * 0.8
 			if s.w < r:
 				_q[i] += Vector3(s.x, s.y, s.z) * (r - s.w)
 				if it == ITERATIONS - 1:
 					touching += 1
 	# It can lie across itself but not pass through itself. Spread over frames.
 	for i in range(_tick % 3, n, 3):
-		for j in range(i + 4, n):
+		var j := i + 4
+		while j < n:
 			var d := _q[j] - _q[i]
 			var r := radius[i] + radius[j]
-			if d.length_squared() < r * r:
-				var len := maxf(d.length(), 0.01)
+			var len := maxf(d.length(), 0.01)
+			if len < r:
 				var c := d * (0.4 * (r - len) / len)
 				_q[i] -= c
 				_q[j] += c
+			# The next ones along cannot be nearer than the spine lets them.
+			j += maxi(int((len - r * 1.5) / (seg_len * 1.1)), 1)
 	for i in n:
 		v[i] = ((_q[i] - p[i]) / dt).limit_length(cfg.speed * 3.0 + 12.0)
 		p[i] = _q[i]

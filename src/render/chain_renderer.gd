@@ -40,8 +40,8 @@ func setup(p_chains: int, max_joints: int, rings: int, sides: int, rng_seed: int
 	top_level = true
 
 
-func coarse(on: bool) -> void:
-	multimesh.mesh = MeshForge.tube(maxi(_rings / 3, 8), mini(_sides, 6)) if on else MeshForge.tube(_rings, _sides)
+func coarse(how: int) -> void:
+	multimesh.mesh = MeshForge.tube(maxi(_rings / 3, 8), mini(_sides, 6)) if how >= 2 else MeshForge.tube(maxi(_rings * 2 / 3, 8), mini(_sides, 8)) if how == 1 else MeshForge.tube(_rings, _sides)
 
 
 func style(param: String, value: Variant) -> void:

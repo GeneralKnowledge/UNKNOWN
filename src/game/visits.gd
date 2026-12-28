@@ -327,6 +327,14 @@ func run(only := PackedStringArray()) -> void:
 		await _watch(s)
 		if not testing or not is_inside_tree():
 			break
+	if testing and (only.is_empty() or only[0] == "why"):
+		_run.why = {}
+		for s in stops:
+			if s.key in ["works", "river", "doors"] and testing:
+				_run.doing = "What costs the most: " + s.name
+				_send(false)
+				await go(s)
+				_run.why[s.key] = await _ask_why()
 	var whole := testing
 	testing = false
 	stage.observer.stick = Vector2.ZERO
@@ -343,6 +351,65 @@ func run(only := PackedStringArray()) -> void:
 
 func stop() -> void:
 	testing = false
+
+
+## Stands still and goes without one thing at a time. Milliseconds a picture
+## takes, and how many of them each thing was costing.
+func _ask_why() -> Dictionary:
+	here = null       # nobody walks
+	var w := stage.get_window()
+	var scale := w.scaling_3d_scale
+	var smooth := stage.get_viewport().msaa_3d
+	var without := {
+		"everything standing still": func(off: bool) -> void: stage.set_physics_process(not off),
+		"creatures": _unseen.bind(stage.creatures),
+		"rock": _unseen.bind(stage.find_children("*", "MeshInstance3D", false, false)),
+		"what hangs from it": _unseen.bind([stage.dressing]),
+		"people and machines": _unseen.bind([stage.hollow, stage.sanctum, stage.people, stage.vermin, stage.props]),
+		"half the pixels": func(off: bool) -> void: w.scaling_3d_scale = scale * (0.707 if off else 1.0),
+		"smooth edges": func(off: bool) -> void: stage.get_viewport().msaa_3d = Viewport.MSAA_DISABLED if off else smooth,
+	}
+	var out := {}
+	for f in stage.find_children("*", "WebFit", true, false):
+		f.set_process(false)
+	await get_tree().create_timer(1.5).timeout
+	var plain := await _pace()
+	out["as it is"] = snappedf(plain, 0.1)
+	for what: String in without:
+		without[what].call(true)
+		var ms := await _pace()
+		without[what].call(false)
+		var again := await _pace()
+		out[what] = snappedf((plain + again) * 0.5 - ms, 0.1)
+		plain = again
+	for f in stage.find_children("*", "WebFit", true, false):
+		f.set_process(true)
+	print("why ", out)
+	return out
+
+
+func _unseen(off: bool, what: Array) -> void:
+	for top: Node in what:
+		if top:
+			for g: Node in [top] + top.find_children("*", "GeometryInstance3D", true, false):
+				if g is GeometryInstance3D:
+					g.layers = 0 if off else 1
+
+
+## The middle one of a second's worth.
+func _pace() -> float:
+	for k in 4:
+		await get_tree().process_frame
+	var times := PackedFloat32Array()
+	var began := Time.get_ticks_usec()
+	var was := began
+	while times.size() < 8 or Time.get_ticks_usec() - began < 900000:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		times.append((now - was) / 1000.0)
+		was = now
+	times.sort()
+	return times[times.size() / 2]
 
 
 func _watch(s: Stop) -> void:

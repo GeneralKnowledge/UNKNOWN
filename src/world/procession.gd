@@ -22,6 +22,7 @@ const STEP := 0.64            ## metres to a beat
 const FINE := 0.25            ## metres between samples of the way
 const CLOSE := 6.0            ## nearer than this they are drawn in full
 const FAR := 55.0
+const SMALL := 11.0           ## and further than this, with much less
 const CRAWL := 3.6            ## metres before they are on their feet
 const SNUFF := 9.0            ## metres of the way with no light left in it
 
@@ -73,6 +74,13 @@ var _aside := INF             ## metres along, of the way out
 var _you := 0.0               ## metres along, when you are in it
 var _near: MultiMesh
 var _far: MultiMesh
+var _small: MultiMesh         ## and those too far off to tell apart
+var sight: Sightlines
+var _posed := -1
+var _nearest := 0.0           ## the part of the way that is nearest to you
+var _nearest_far := 0.0
+var _searched := 0
+var _from := Vector3.INF
 var _flames: MultiMesh
 var _others: MultiMesh
 var _robes: ShaderMaterial
@@ -93,12 +101,13 @@ func setup(p_cave: CaveField, p_out: Acoustics, p_rite: Litany, p_observer: Obse
 	_robes = Tissue.material("robe")
 	_robes.set_shader_parameter("dark", order.cloth)
 	_robes.set_shader_parameter("worn", order.worn)
-	_robes.set_shader_parameter("walking", 1.0)
+	_robes.set_shader_parameter("walking", 2.0)
 	if order.end == End.DARK:
 		_robes.set_shader_parameter("gloom", Vector2(at(edge - 9.0).z, at(edge - 1.0).z))
 	var body := MeshForge.pilgrim(true)
 	_near = _many(MeshForge.pilgrim(true, true), _robes)
 	_far = _many(body if Quality.lite() else MeshForge.far(body), _robes)
+	_small = _many(MeshForge.one_of_many(), _robes) if Quality.lite() else null
 	var card := QuadMesh.new()
 	card.size = Vector2(0.24, 0.24)
 	card.center_offset = Vector3(0, 0.11, 0)
@@ -106,7 +115,7 @@ func setup(p_cave: CaveField, p_out: Acoustics, p_rite: Litany, p_observer: Obse
 	flame.shader = load("res://shaders/flame.gdshader")
 	flame.set_shader_parameter("core", order.core)
 	flame.set_shader_parameter("halo_colour", order.halo)
-	flame.set_shader_parameter("walking", 1.0)
+	flame.set_shader_parameter("walking", 2.0)
 	_flames = _many(order.burden if order.burden else card, order.paint if order.burden else flame)
 	if order.other:
 		_others = _many(order.other, order.paint)
@@ -115,12 +124,15 @@ func setup(p_cave: CaveField, p_out: Acoustics, p_rite: Litany, p_observer: Obse
 
 ## Has to be given somewhere to come from, by whoever has a stage.
 func open_wall(stage: Stage) -> void:
+	sight = stage.sight
 	womb = Womb.make(stage, self, at(0.0) + Vector3.UP * 0.62, ahead(0.3))
 
 
 func _many(mesh: Mesh, m: Material) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	# Which of them it is. Their places in the list change with who is in view.
+	mm.use_custom_data = m == _robes or not order.burden
 	mm.mesh = mesh
 	mm.instance_count = count
 	var mi := MultiMeshInstance3D.new()
@@ -277,9 +289,15 @@ func _walk(time: float) -> void:
 	if int(beats) != _beat:
 		_beat = int(beats)
 		_tread()
+	# Where they stand is worked out once for every picture, however many steps
+	# of the clock went into it.
+	if _posed == Engine.get_process_frames() and Engine.is_in_physics_frame():
+		return
+	_posed = Engine.get_process_frames()
 	var eye := out.ear
 	var near := 0
 	var far := 0
+	var small := 0
 	var lit := 0
 	var odd := 0
 	var side := 1.0 if _beat % 2 else -1.0
@@ -291,7 +309,7 @@ func _walk(time: float) -> void:
 		var s := whereabouts(i)
 		var p := at(s)
 		var d := p.distance_to(eye)
-		if d > FAR:
+		if d > FAR or sight and not sight.shows(p, 2.5 + d * 0.15):
 			continue
 		if inside or _gap > 0.0:
 			s -= _gap * APART * float(_is_behind(s))
@@ -322,9 +340,15 @@ func _walk(time: float) -> void:
 		b = b.scaled(Vector3.ONE * (0.94 + 0.12 * late))
 		if d < CLOSE:
 			_near.set_instance_transform(near, Transform3D(b, p))
+			_near.set_instance_custom_data(near, Color(late, 0, 0))
 			near += 1
+		elif _small and d > SMALL:
+			_small.set_instance_transform(small, Transform3D(b, p))
+			_small.set_instance_custom_data(small, Color(late, 0, 0))
+			small += 1
 		else:
 			_far.set_instance_transform(far, Transform3D(b, p))
+			_far.set_instance_custom_data(far, Color(late, 0, 0))
 			far += 1
 		var left := clampf((edge - SNUFF - s + 0.3) / 0.3, 0.0, 1.0) if order.end == End.DARK else 1.0 - clampf(beyond * 2.0, 0.0, 1.0)
 		if order.burden:
@@ -339,9 +363,12 @@ func _walk(time: float) -> void:
 		elif left > 0.0:
 			left *= lerpf(0.55, 1.0, up)
 			_flames.set_instance_transform(lit, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * left), p + b * Vector3(0.0, 1.30, 0.36)))
+			_flames.set_instance_custom_data(lit, Color(late, 0, 0))
 			lit += 1
 	_near.visible_instance_count = near
 	_far.visible_instance_count = far
+	if _small:
+		_small.visible_instance_count = small
 	_flames.visible_instance_count = lit
 	if _others:
 		_others.visible_instance_count = odd
@@ -381,9 +408,23 @@ func your_place() -> float:
 func tick(dt: float, leads := true, time := -1.0) -> void:
 	_clock += dt
 	var eye := observer.camera.global_position
-	if not inside and out.ear.distance_to(at(nearest(eye))) > FAR:
+	# The whole length of it is searched now and then. In between it is a step
+	# or two from where it was.
+	_searched -= 1
+	if inside:
+		_nearest = nearest(eye, _you - 3.0, _you + 4.0)
+	elif _searched <= 0 or eye.distance_squared_to(_from) > 1.0:
+		_searched = 10
+		_from = eye
+		_nearest = nearest(eye)
+	elif _nearest_far < FAR:
+		_nearest = nearest(eye, _nearest - 2.0, _nearest + 2.0)
+	_nearest_far = eye.distance_to(at(_nearest))
+	if not inside and _nearest_far > FAR:
 		_near.visible_instance_count = 0
 		_far.visible_instance_count = 0
+		if _small:
+			_small.visible_instance_count = 0
 		_flames.visible_instance_count = 0
 		if _others:
 			_others.visible_instance_count = 0
@@ -395,7 +436,7 @@ func tick(dt: float, leads := true, time := -1.0) -> void:
 		# They go on from the same foot, and still on the beat.
 		_stopped = maxf(_stopped, now - _late)
 	_walk(_stopped)
-	var s := nearest(eye) if not inside else nearest(eye, _you - 3.0, _you + 4.0)
+	var s := _nearest
 	var off := Vector2(at(s).x - eye.x, at(s).z - eye.z).length()
 	if leads:
 		rite.at = at(s) + Vector3.UP * 1.4

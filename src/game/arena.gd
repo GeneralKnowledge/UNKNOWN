@@ -67,6 +67,10 @@ func setup(p_stage: Descent) -> void:
 	_gather()
 	_offer()
 	_measure()
+	# Those it is made of see to themselves.
+	for n in get_children():
+		if n is GeometryInstance3D or n is Node3D and n.get_script() == null and not n is Light3D:
+			stage.sight.watch(n, AABB(_floor + Vector3(-11, 0, -4), Vector3(22, 8, 20)))
 	add_child(_close)
 	_close.fov = 52.0
 	_close.near = 0.03
@@ -281,6 +285,8 @@ func tick(dt: float) -> void:
 	var o := stage.observer
 	var feet := o.feet()
 	var here := absf(feet.x - _floor.x) < 17.0 and feet.z < -92.0 and feet.z > -156.0
+	# Nor is any of it seen from the engine, whatever the rock between them allows.
+	visible = o.camera.global_position.distance_to(_floor) < 44.0
 	if here and not _seated and feet.z < -96.0:
 		_seat()
 	elif _seated and not here:

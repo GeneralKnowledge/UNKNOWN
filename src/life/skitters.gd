@@ -151,7 +151,7 @@ func _dress() -> void:
 		var s := sites[i]
 		var y := s.n.cross(Vector3(_rng.randfn(), 0.1, _rng.randfn())).normalized()
 		meat.put(i, Basis(y.cross(s.n), y, s.n) * Basis.from_scale(Vector3(1.0, 0.9, 0.7)), s.food - s.n * 0.05, 0, 0, i * 1.7 + 30.0, 0)
-	meat.coarse(true)
+	meat.coarse(2)
 	meat.upload(cave.layout.bounds)
 	add_child(meat)
 

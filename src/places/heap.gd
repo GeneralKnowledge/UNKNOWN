@@ -52,6 +52,7 @@ func setup(p_stage: Descent, rite: Litany) -> void:
 	line = Procession.new()
 	add_child(line)
 	line.setup(cave, stage.acoustics, rite, stage.observer, o)
+	line.sight = stage.sight
 	line.gone.connect(func() -> void:
 		rite.hush()
 		stage.finish("heads", Color.BLACK, 2.5))

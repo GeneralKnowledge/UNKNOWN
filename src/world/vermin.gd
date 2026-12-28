@@ -38,10 +38,14 @@ class Rite:
 	var members := 0
 
 var cave: CaveField
+var sight: Sightlines
 var out: Acoustics
 var _all: Array[One] = []
 var _rites: Array[Rite] = []
 var _view: PartRenderer
+var _small: PartRenderer      ## those a few steps away or more
+var _drawn := 0
+var _drawn_small := 0
 var _rng := RandomNumberGenerator.new()
 var _rustle: Acoustics.Voice
 var _tap_in := 0.0
@@ -64,13 +68,19 @@ func setup(p_cave: CaveField, p_out: Acoustics) -> void:
 		_all.append(o)
 	for _i in 4:
 		_rites.append(Rite.new())
-	_view = PartRenderer.new()
-	_view.setup(MeshForge.hand(), "hand", _all.size(), 23)
-	(_view.material_override as ShaderMaterial).set_shader_parameter("clings", 1.0)
-	if Quality.lite():
-		_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_view)
+	_view = _hands(MeshForge.hand())
+	_small = _hands(MeshForge.far(MeshForge.hand(), 0.07))
 	_rustle = out.voice("rustle", -29.0)
+
+
+func _hands(mesh: ArrayMesh) -> PartRenderer:
+	var v := PartRenderer.new()
+	v.setup(mesh, "hand", _all.size(), 23)
+	(v.material_override as ShaderMaterial).set_shader_parameter("clings", 1.0)
+	if Quality.lite():
+		v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(v)
+	return v
 
 
 func tick(each_dt: float, eye: Vector3, look: Vector3, torch: SpotLight3D) -> void:
@@ -81,7 +91,8 @@ func tick(each_dt: float, eye: Vector3, look: Vector3, torch: SpotLight3D) -> vo
 	var alive := cave.layout.growth_at(eye)
 	var wanted := int(_all.size() * clampf(0.06 + alive * 1.1, 0.0, 1.0))
 	var moving := 0
-	var shown := 0
+	_drawn = 0
+	_drawn_small = 0
 	var heard := Vector3.ZERO
 	for r in _rites:
 		r.beat += each_dt
@@ -98,8 +109,7 @@ func tick(each_dt: float, eye: Vector3, look: Vector3, torch: SpotLight3D) -> vo
 		if away > 9.0:
 			# At that distance every other picture is often enough.
 			if (i + _turn) % 2:
-				_draw(shown, o)
-				shown += 1
+				_draw(o, away)
 				moving += int(o.state == RUN)
 				heard += o.pos if o.state == RUN else Vector3.ZERO
 				continue
@@ -119,9 +129,9 @@ func tick(each_dt: float, eye: Vector3, look: Vector3, torch: SpotLight3D) -> vo
 			_move(o, dt)
 			moving += 1
 			heard += o.pos
-		_draw(shown, o)
-		shown += 1
-	_view.upload(AABB(eye - Vector3.ONE * 40, Vector3.ONE * 80), shown)
+		_draw(o, away)
+	_view.upload(AABB(eye - Vector3.ONE * 40, Vector3.ONE * 80), _drawn)
+	_small.upload(AABB(eye - Vector3.ONE * 40, Vector3.ONE * 80), _drawn_small)
 	_rustle.level = clampf(moving / 26.0, 0.0, 1.0)
 	_rustle.pitch = 0.9
 	_tap_in -= each_dt
@@ -274,7 +284,9 @@ func _stand(o: One, blend: float) -> void:
 	o.dir = _flat(o.dir, o.n)
 
 
-func _draw(i: int, o: One) -> void:
+func _draw(o: One, away: float) -> void:
+	if sight and not sight.shows(o.pos, 0.4 + away * 0.15):
+		return
 	var curl := 0.52
 	var phase := 0.0001 + o.walked * 34.0
 	if o.state == RITE:
@@ -285,4 +297,7 @@ func _draw(i: int, o: One) -> void:
 		# One finger, now and then.
 		curl = 0.52 + 0.03 * sin(Senses.now * 0.7 + o.seed)
 	var b := Basis(o.dir.cross(o.n), o.dir, o.n) * Basis(Vector3.RIGHT, 0.42)
-	_view.put(i, b * Basis.from_scale(Vector3(o.side, 1, 1) * o.size), o.pos + o.n * o.size * 0.36 - o.dir * o.size * 0.4, curl, 0.9, o.seed, phase)
+	var far := away > 6.0
+	(_small if far else _view).put(_drawn_small if far else _drawn, b * Basis.from_scale(Vector3(o.side, 1, 1) * o.size), o.pos + o.n * o.size * 0.36 - o.dir * o.size * 0.4, curl, 0.9, o.seed, phase)
+	_drawn_small += int(far)
+	_drawn += int(not far)

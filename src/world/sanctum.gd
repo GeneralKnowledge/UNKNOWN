@@ -21,7 +21,7 @@ var watched := false          ## the congregation has turned round
 
 var _at: Vector3              ## floor under the figure
 var _brow: Vector3            ## centre of the head
-var _rough := false
+var _rough := -1               ## how coarsely those on the doors are drawn
 var _doors: Array[Node3D] = []
 var _wheels: Array = []       ## [node, radians per second]
 var _face: Face
@@ -30,8 +30,8 @@ var _arms := ChainRenderer.new()
 var _palms: PartRenderer
 var _sun: ShaderMaterial
 var _robes: ShaderMaterial
-var _kneeling: MultiMesh
-var _standing: MultiMesh
+var _blocks: Array = []         ## [node, all of the mesh, less of it, middle], of those in rows
+var _seats: Array = []          ## [multimesh, which], for each of _where
 var _where: Array[Transform3D] = []
 var _on_the_way: Array = []     ## seen before the doors are
 var _turned: PackedFloat32Array = []
@@ -312,6 +312,10 @@ func _build_wheels() -> void:
 		if trunks.is_empty():
 			trunks.append(Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO))
 		_carve_people(hub, trunks, limbs)
+		if Quality.lite():
+			# Nobody gets nearer to them than the height of a house.
+			for r in hub.get_children():
+				r.call("coarse", 1 if r is ChainRenderer or r.get("kind") == "head" else 3)
 
 
 ## Six thighs, in six sleeves, and a strap round whoever is in the middle.
@@ -395,9 +399,8 @@ func _gather(room: CaveLayout.Room) -> void:
 		var foot := _floor(q)
 		late.append(Transform3D(Basis(Vector3.UP, atan2(room.pos.x - foot.x, room.pos.z - foot.z)), foot))
 		candles.append(Transform3D(Basis.IDENTITY, _floor(q + Vector3(0.5, 0, -0.5))))
-	_kneeling = _crowd(MeshForge.pilgrim(false), down)
-	_standing = _crowd(MeshForge.pilgrim(true), up)
-	_where = down + up
+	_crowd(false, down)
+	_crowd(true, up)
 	_turned.resize(_where.size())
 	_on_the_way = [_many(MeshForge.pilgrim(false), _robes, late)]
 	_on_the_way += _light_candles(candles)
@@ -407,9 +410,22 @@ func _floor(p: Vector3) -> Vector3:
 	return p + Vector3.DOWN * (cave.trace(p, Vector3.DOWN, 20.0) + 0.02)
 
 
-func _crowd(mesh: Mesh, where: Array[Transform3D]) -> MultiMesh:
-	var mi := _many(mesh, _robes, where)
-	return mi.multimesh
+## In blocks, so that only those in front of you are drawn, and those a long way
+## off with less.
+func _crowd(standing: bool, where: Array[Transform3D]) -> void:
+	var blocks := {}
+	for t in where:
+		var key := Vector2i((Vector2(t.origin.x, t.origin.z) / 7.0).floor())
+		if not blocks.has(key):
+			blocks[key] = [] as Array[Transform3D]
+		blocks[key].append(t)
+	var full := MeshForge.pilgrim(standing)
+	for key: Vector2i in blocks:
+		var mi := _many(full, _robes, blocks[key])
+		_blocks.append([mi, full, MeshForge.one_of_many(standing) if Quality.lite() else full, mi.get_aabb()])
+		for i in blocks[key].size():
+			_seats.append([mi.multimesh, i])
+		_where.append_array(blocks[key])
 
 
 func _many(mesh: Mesh, m: Material, where: Array[Transform3D]) -> MultiMeshInstance3D:
@@ -488,8 +504,7 @@ func forget() -> void:
 	watched = false
 	for i in _where.size():
 		_turned[i] = 0.0
-		var mm := _kneeling if i < _kneeling.instance_count else _standing
-		mm.set_instance_transform(i if i < _kneeling.instance_count else i - _kneeling.instance_count, _where[i])
+		_seats[i][0].set_instance_transform(_seats[i][1], _where[i])
 
 
 # --- Time --------------------------------------------------------------------------------
@@ -500,15 +515,22 @@ func tick(dt: float) -> void:
 	for n in get_children():
 		if n is Node3D:
 			n.visible = n in _on_the_way or (here < 95.0 if n in _doors else (here < 110.0 and (open > 0.0 or n is Lamp)))
-	if Quality.lite() and (here > 20.0) != _rough:
+	var rough := 3 if out.ear.distance_to(threshold()) > 9.0 else 2 if here > 20.0 else 0
+	if Quality.lite() and rough != _rough:
 		# Those on the doors are small from a long way off.
-		_rough = here > 20.0
+		_rough = rough
 		for d in _doors:
 			for r in d.get_children():
 				if r is ChainRenderer or r is PartRenderer:
 					r.coarse(_rough)
 	if here > 90.0 and glory <= 0.0:
 		return
+	if open > 0.0:
+		for b: Array in _blocks:
+			var box: AABB = b[3]
+			var mesh: Mesh = b[2] if out.ear.distance_to(out.ear.clamp(box.position, box.end)) > 7.0 else b[1]
+			if b[0].multimesh.mesh != mesh:
+				b[0].multimesh.mesh = mesh
 	if chant.climbing >= 0.0:
 		# Doors that size take as long as the music does.
 		var t := clampf((chant.climbing - 3.0) / 16.0, 0.0, 1.0)
@@ -548,8 +570,7 @@ func _turn_round(dt: float) -> void:
 		var home := xf.basis.get_euler().y
 		var to := atan2(out.ear.x - xf.origin.x, out.ear.z - xf.origin.z)
 		var b := Basis(Vector3.UP, lerp_angle(home, to, s)) * Basis.from_scale(xf.basis.get_scale())
-		var mm := _kneeling if i < _kneeling.instance_count else _standing
-		mm.set_instance_transform(i if i < _kneeling.instance_count else i - _kneeling.instance_count, Transform3D(b, xf.origin))
+		_seats[i][0].set_instance_transform(_seats[i][1], Transform3D(b, xf.origin))
 
 
 ## Doors are in the way until they are not.

@@ -94,6 +94,8 @@ func _built() -> void:
 		if not f[0].begins_with("@"):
 			director.enter_room(f[0])
 		for k in (0 if f[0].begins_with("@") else int(float(_args.get("seconds", "0")) * 60.0)):
+			sight.look(cam.global_position)
+			sight.frame(cam)
 			director.tick(1.0 / 60.0)
 			advance(1.0 / 60.0)
 			if _args.has("arena"):

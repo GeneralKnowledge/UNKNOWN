@@ -70,11 +70,11 @@ func setup(cave: CaveField) -> void:
 				if not cave.layout.indoors(at):
 					polyps[which].append(one)
 	for k in 3:
-		_scatter(_spike(k), rock, hanging[k])
-	_scatter(_spike(3), rock, standing)
+		_scatter(_spike(k), rock, hanging[k], _spike(k, true))
+	_scatter(_spike(3), rock, standing, _spike(3, true))
 	_scatter(_lump(), rock, rubble)
 	for k in 2:
-		_scatter(_polyp(k), growth_material, polyps[k])
+		_scatter(_polyp(k), growth_material, polyps[k], _polyp(k, true))
 
 
 func _somewhere(r: CaveLayout.Room) -> Vector3:
@@ -93,13 +93,15 @@ func _stand(at: Vector3, up: Vector3, wide: float, tall: float) -> Transform3D:
 	return Transform3D(b * Basis.from_scale(Vector3(wide, tall, wide)), at)
 
 
-func _scatter(mesh: Mesh, material: Material, where: Array) -> void:
+## `less`: the same shape, for blocks that are some way off.
+func _scatter(mesh: Mesh, material: Material, where: Array, less: Mesh = null) -> void:
 	if where.is_empty():
 		return
 	# In blocks, so that only what is near the view is drawn.
+	var wide := 12.0 if Quality.lite() else 16.0
 	var blocks := {}
 	for t: Transform3D in where:
-		var key := Vector3i((t.origin / 16.0).floor())
+		var key := Vector3i((t.origin / wide).floor())
 		if not blocks.has(key):
 			blocks[key] = []
 		blocks[key].append(t)
@@ -117,8 +119,17 @@ func _scatter(mesh: Mesh, material: Material, where: Array) -> void:
 		if Quality.lite():
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.visibility_range_end = 34.0
+		var box := AABB(Vector3(key) * wide - Vector3.ONE, Vector3.ONE * (wide + 2.0))
 		add_child(mi)
-		scattered.append([mi, AABB(Vector3(key) * 16.0 - Vector3.ONE, Vector3.ONE * 18.0)])
+		scattered.append([mi, box])
+		if less and Quality.lite():
+			var far: MultiMeshInstance3D = mi.duplicate()
+			far.multimesh = mm.duplicate()
+			far.multimesh.mesh = less
+			mi.visibility_range_end = 16.0
+			far.visibility_range_begin = 16.0
+			add_child(far)
+			scattered.append([far, box])
 
 
 ## Turned on a lathe that wobbled. Unit height along Y, tip at 1.
@@ -153,8 +164,8 @@ func _lathe(rings: int, sides: int, profile: Callable, wobble: float, s: int) ->
 	return MeshForge._commit(v, n, idx, {Mesh.ARRAY_TEX_UV: uv})
 
 
-func _spike(k: int) -> ArrayMesh:
-	return _lathe(14, 9, func(t: float) -> float:
+func _spike(k: int, few := false) -> ArrayMesh:
+	return _lathe(7 if few else 14, 5 if few else 9, func(t: float) -> float:
 		var r := pow(1.0 - t, 0.8 if k == 1 else 1.25) + 0.35 * exp(-t * 14.0)
 		r *= 1.0 + 0.13 * sin(t * (23.0 + k * 9.0))
 		return maxf(r, 0.004), 0.25 if k == 2 else 0.1, k)
@@ -182,8 +193,8 @@ func _lump() -> ArrayMesh:
 
 
 ## A stalk with a swollen, open end, or a sealed pod.
-func _polyp(k: int) -> ArrayMesh:
-	return _lathe(12, 9, func(t: float) -> float:
+func _polyp(k: int, few := false) -> ArrayMesh:
+	return _lathe(8 if few else 12, 6 if few else 9, func(t: float) -> float:
 		if k == 0:
 			return 0.30 + 0.45 * exp(-t * 7.0) + 0.75 * exp(-pow((t - 0.86) / 0.13, 2.0)) - 0.7 * smoothstep(0.93, 1.0, t)
 		return maxf(sin(PI * pow(t, 0.75)), 0.02) * 1.1 + 0.3 * exp(-t * 9.0), 0.35, k)

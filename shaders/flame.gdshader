@@ -13,7 +13,7 @@ varying float seen;
 
 void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
-	float who = mix(fract(sin(dot(at.xz, vec2(12.9, 78.2))) * 4375.5), fract(float(INSTANCE_ID) * 0.618), walking) * 40.0;
+	float who = mix(fract(sin(dot(at.xz, vec2(12.9, 78.2))) * 4375.5), walking > 1.5 ? INSTANCE_CUSTOM.x : fract(float(INSTANCE_ID) * 0.618), min(walking, 1.0)) * 40.0;
 	// One that has been pinched out has no height left.
 	float lit = length(MODEL_MATRIX[1].xyz);
 	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), CAMERA_POSITION_WORLD - at));

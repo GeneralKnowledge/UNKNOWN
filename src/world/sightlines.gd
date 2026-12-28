@@ -17,6 +17,7 @@ var _room := -2
 var _tunnel := -2
 var _watched: Array = []      ## [node, cells it is in]
 var hidden := 0
+var _view: Array[Plane] = []    ## the sides of the picture, where nothing outside it matters
 
 
 func _init(p_cave: CaveField) -> void:
@@ -126,6 +127,25 @@ func forget() -> void:
 
 func sees(box: AABB) -> bool:
 	return _now.is_empty() or _any(_cells(box))
+
+
+## Whether something this large at p could be in the picture. For whatever is
+## placed one by one, many at a time.
+func shows(p: Vector3, reach: float) -> bool:
+	if not _now.is_empty():
+		var c := _cell(p)
+		if not _now[c.x + n.x * (c.y + n.y * c.z)]:
+			return false
+	for side in _view:
+		if side.distance_to(p) > reach:
+			return false
+	return true
+
+
+## A little wider than the picture is: whoever is looking may be turning.
+func frame(camera: Camera3D) -> void:
+	# With lamps that cast shadows, what is behind you is not out of the picture.
+	_view = camera.get_frustum().slice(2) if Quality.lite() else ([] as Array[Plane])
 
 
 func _any(cells: PackedInt32Array) -> bool:

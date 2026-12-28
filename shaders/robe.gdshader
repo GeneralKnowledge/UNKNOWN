@@ -11,15 +11,15 @@ uniform vec3 dark = vec3(0.085, 0.030, 0.018);
 uniform vec3 worn = vec3(0.120, 0.080, 0.035);
 uniform vec2 gloom = vec2(-1000.0, -1001.0);   // z where the light gives out, from and to
 
-uniform float walking = 0.0;     // 1: they are moved by whoever walks them
+uniform float walking = 0.0;     // 1: they are moved by whoever walks them; 2: and each has its number
 
 varying vec3 wp;
 varying vec3 lp;
 
 void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
-	float who = mix(fract(sin(dot(at.xz, vec2(12.9, 78.2))) * 4375.5), fract(float(INSTANCE_ID) * 0.618), walking);
-	float lean = sin(TIME * 0.785 + who * 0.9) * 0.05 * fervour * (1.0 - walking);
+	float who = mix(fract(sin(dot(at.xz, vec2(12.9, 78.2))) * 4375.5), walking > 1.5 ? INSTANCE_CUSTOM.x : fract(float(INSTANCE_ID) * 0.618), min(walking, 1.0));
+	float lean = sin(TIME * 0.785 + who * 0.9) * 0.05 * fervour * (1.0 - min(walking, 1.0));
 	float up = VERTEX.y;
 	lp = VERTEX + who * 7.0;
 	VERTEX.z += lean * up * up;

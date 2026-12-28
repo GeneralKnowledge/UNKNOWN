@@ -9,6 +9,7 @@ const HANDS := 90
 const WAKE := 9.0
 
 var cave: CaveField
+var sight: Sightlines
 var out: Acoustics
 var _faces: Array[Face] = []
 var _face_at: Array[Transform3D] = []
@@ -16,6 +17,7 @@ var _awake: PackedFloat32Array = []
 var _hand_at: Array[Transform3D] = []
 var _hand_seed: PackedFloat32Array = []
 var _view: PartRenderer
+var _small: PartRenderer      ## faces too far off to make out
 var _hands: PartRenderer
 var _rng := RandomNumberGenerator.new()
 var _turn := 0
@@ -45,20 +47,22 @@ func setup(p_cave: CaveField, p_out: Acoustics) -> void:
 	for i in int(HANDS * share):
 		_hand_at.append(_in_the_wall(spots, _rng.randf_range(0.18, 0.21)))
 		_hand_seed.append(_rng.randf() * 40.0)
-	_view = PartRenderer.new()
-	_view.setup(MeshForge.head(Quality.current().crowd), "head", _faces.size(), 5)
-	add_child(_view)
-	if Quality.lite():
-		_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_hands = PartRenderer.new()
-	_hands.setup(MeshForge.hand(), "hand", _hand_at.size(), 5)
-	add_child(_hands)
-	if Quality.lite():
-		_hands.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	(_hands.material_override as ShaderMaterial).set_shader_parameter("clings", 1.0)
-	(_view.material_override as ShaderMaterial).set_shader_parameter("clings", 1.0)
+	var head := MeshForge.head(Quality.current().crowd)
+	_view = _many(head, "head", _faces.size())
+	_small = _many(MeshForge.far(head, 0.02), "head", _faces.size())
+	_hands = _many(MeshForge.hand(), "hand", _hand_at.size())
 	for i in _faces.size():
 		_faces[i].put(_view, i, _face_at[i])
+
+
+func _many(mesh: ArrayMesh, shader: String, count: int) -> PartRenderer:
+	var v := PartRenderer.new()
+	v.setup(mesh, shader, count, 5)
+	(v.material_override as ShaderMaterial).set_shader_parameter("clings", 1.0)
+	if Quality.lite():
+		v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(v)
+	return v
 
 
 func _in_the_wall(spots: Array, size: float) -> Transform3D:
@@ -90,6 +94,7 @@ func tick(dt: float, torch: SpotLight3D) -> void:
 	var nearest := INF
 	var who := -1
 	var shown := 0
+	var small := 0
 	for i in _faces.size():
 		var xf := _face_at[i]
 		var d := eye.distance_to(xf.origin)
@@ -102,18 +107,23 @@ func tick(dt: float, torch: SpotLight3D) -> void:
 		if _awake[i] < 0.25:
 			f.lid = lerpf(f.lid, 0.97, minf(dt * 4.0, 1.0))
 			f.mouth = lerpf(f.mouth, 0.08 + 0.05 * sin(Senses.now * 0.9 + i), minf(dt * 2.0, 1.0))
-		# Breathing, in the wall, on and off the beat.
-		var swell := 1.0 + 0.02 * sin(Senses.now * 1.3 + i)
-		f.put(_view, shown, xf.scaled_local(Vector3(swell, 1.0, swell)))
 		if _awake[i] > 0.4 and d < nearest:
 			nearest = d
 			who = i
-		shown += 1
+		if sight and not sight.shows(xf.origin, 1.0 + d * 0.15):
+			continue
+		# Breathing, in the wall, on and off the beat.
+		var swell := 1.0 + 0.02 * sin(Senses.now * 1.3 + i)
+		var far := d > 9.0
+		f.put(_small if far else _view, small if far else shown, xf.scaled_local(Vector3(swell, 1.0, swell)))
+		small += int(far)
+		shown += int(not far)
 	_view.upload(cave.layout.bounds, shown)
+	_small.upload(cave.layout.bounds, small)
 	shown = 0
 	for i in _hand_at.size():
 		var xf := _hand_at[i]
-		if eye.distance_to(xf.origin) > WAKE * 3.0:
+		if eye.distance_to(xf.origin) > WAKE * 3.0 or sight and not sight.shows(xf.origin, 0.6 + eye.distance_to(xf.origin) * 0.15):
 			continue
 		var s := _hand_seed[i]
 		var close := clampf(1.0 - eye.distance_to(xf.origin) / 5.0, 0.0, 1.0)

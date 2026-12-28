@@ -29,7 +29,7 @@ var shown_by_stage := false
 var busy := false             ## in the middle of something that cannot wait for being looked at
 var unveiled := true
 var every_picture := false     ## posed as often as the screen is drawn
-var _far_off := false
+var _far_off := 0
 var headless := false         ## skip drawing entirely (tests)
 var tails: Array[Tail] = []
 var feelers: Array[Limb] = []
@@ -349,7 +349,9 @@ func unveil(on: bool) -> void:
 
 ## Further than you could count its fingers, it is drawn with less.
 func stand_off(metres: float) -> void:
-	var far := metres > (11.0 if _far_off else 14.0)
+	var far := 2 if metres > (11.0 if _far_off == 2 else 14.0) else 0
+	if far == 0 and Quality.lite() and metres > (5.0 if _far_off else 6.0):
+		far = 1
 	if far == _far_off:
 		return
 	_far_off = far

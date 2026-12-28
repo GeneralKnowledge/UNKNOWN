@@ -69,9 +69,11 @@ func build(layout: CaveLayout) -> void:
 		people = WallPeople.new()
 		add_child(people)
 		people.setup(cave, acoustics)
+		people.sight = sight
 		vermin = Vermin.new()
 		add_child(vermin)
 		vermin.setup(cave, acoustics)
+		vermin.sight = sight
 	observer.cave = cave
 	observer.out = acoustics
 	observer.waded.connect(air.ripple)
@@ -181,6 +183,7 @@ func _process(dt: float) -> void:
 		return
 	air.follow(observer.torch, dt)
 	sight.look(observer.camera.global_position)
+	sight.frame(observer.camera)
 	if people:
 		people.tick(dt, observer.torch)
 		vermin.tick(dt, observer.camera.global_position, -observer.camera.global_basis.z, observer.torch)

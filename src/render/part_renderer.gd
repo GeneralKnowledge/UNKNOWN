@@ -3,18 +3,24 @@ extends MultiMeshInstance3D
 ## Rigid-ish parts (hands, heads) as one multimesh with per-instance custom data.
 
 var count: int
+var kind := ""                ## which shader: hand, or head
 var _buf: PackedFloat32Array
 var _near: ArrayMesh
 
 
 func setup(mesh: Mesh, shader_name: String, p_count: int, rng_seed: int) -> void:
 	count = p_count
+	kind = shader_name
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
 	multimesh.mesh = mesh
 	_near = mesh
-	MeshForge.far(mesh)     # made now, not the first time one is seen a long way off
+	# Made now, not the first time one is seen a long way off.
+	if not "_far" in mesh.resource_name:
+		MeshForge.far(mesh)
+		if Quality.lite():
+			MeshForge.some(mesh)
 	multimesh.instance_count = count
 	var m := Tissue.material(shader_name)
 	Tissue.complexion(m, rng_seed)
@@ -44,9 +50,10 @@ func put(i: int, b: Basis, p: Vector3, c0: float, c1: float, c2: float, c3: floa
 	_buf[o + 15] = c3
 
 
-## Fewer triangles while it is far off.
-func coarse(on: bool) -> void:
-	multimesh.mesh = MeshForge.far(_near) if on else _near
+## Fewer triangles while it is far off: 0 all of them, 1 a few steps away, 2 too
+## far to count its fingers, 3 no more than a shape.
+func coarse(how: int) -> void:
+	multimesh.mesh = _near if how == 0 else MeshForge.some(_near) if how == 1 else MeshForge.far(_near, 0.055 if how == 2 else 0.09)
 
 
 ## drawn: how many were put this time, if not all.

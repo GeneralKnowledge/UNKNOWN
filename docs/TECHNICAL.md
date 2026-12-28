@@ -318,3 +318,22 @@ lays heaps so that each thing rests on another.
 
 The staff, the sorters, the lungs and what the factory knows about you are in
 `staff.gd`, `sorters.gd`, `organs.gd` and `expected.gd` under `src/places/`.
+
+## Not drawing what nobody can see
+
+On a phone the time goes into triangles more than into anything else, so
+whatever is placed one by one asks first. `Sightlines.shows(p, reach)` says
+whether something at `p` could be in the picture: not behind rock, and, in the
+browser renderer, not outside the view. The walkers, the loose hands and the
+faces in the wall use it. The rows in the engine are split into blocks.
+
+Detail goes down in steps. `PartRenderer.coarse(how)` takes 0 (all of it), 1 (a
+few steps away), 2 (too far to count fingers) and 3 (a shape). The thinned
+meshes are kept in `assets/forms`, so remake those after changing a mesh.
+
+What a walker looks like must not depend on its place in the list, which changes
+as people come into view: it has its own number in the instance's custom data.
+
+The automatic test ends by standing still in the three slowest places and going
+without one thing at a time. The answers are under `why` in its results.
+`-- visits=why` does only that.
