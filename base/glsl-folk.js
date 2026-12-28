@@ -1,6 +1,11 @@
 // What people make and wear, and the people themselves when there are many of them.
 import { COMMON, FRAG, SIGNS } from './glsl.js';
 
+// An open hand, the fingers up: below 0 inside it. p: about -1 to 1.
+export const HAND = /* glsl */`
+float finger(vec2 p,vec2 a,vec2 b,float r){vec2 q=p-a,v=b-a;return length(q-v*clamp(dot(q,v)/dot(v,v),0.,1.))-r;}
+float handSign(vec2 p){float d=length((p-vec2(0.,-.24))*vec2(1.,.86))-.31;d=min(d,finger(p,vec2(-.20,-.10),vec2(-.36,.40),.070));d=min(d,finger(p,vec2(-.08,0.),vec2(-.13,.62),.075));d=min(d,finger(p,vec2(.06,0.),vec2(.10,.66),.075));d=min(d,finger(p,vec2(.19,-.06),vec2(.33,.50),.070));d=min(d,finger(p,vec2(.20,-.34),vec2(.58,.02),.080));return max(d,.085-length(p-vec2(0.,-.24)));}`;
+
 // Lit by sun and sky, and after dark by the nearest fire.
 const LIT = /* glsl */`
 uniform vec4 uFire; // where the nearest fire is, and how strong
@@ -31,6 +36,7 @@ varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FO
 uniform float uBare; // how much mud has come off the walls
 uniform vec3 uOld,uDaub; // the colour of the old stone here, and of the mud people build with
 ${SIGNS}
+${HAND}
 float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,v=b-a;return length(q-v*sat(dot(q,v)/dot(v,v)));}
 // What somebody with a nail, a coal or a wet hand has left on a wall. One in three squares has something. x: how much, y: which colour.
 vec2 scrawl(vec2 uv,float sd){
@@ -53,6 +59,7 @@ float signOf(vec2 p,float k){ // what each people paints on its cloth
   if(k<5.5)return min(max(abs(p.x)-.07,abs(p.y)-.62),max(abs(p.y-.2)-.07,abs(p.x)-.36));
   if(k<6.5){vec2 q=abs(p);return min(max(max(q.x,q.y)-.44,.32-max(q.x,q.y)),length(p)-.12);}
   if(k<7.5)return min(abs(length(p-vec2(0.,.2))-.24),abs(length(p+vec2(0.,.2))-.24))-.05;
+  if(k>8.5)return handSign(p*1.05);
   return min(min(length(p-vec2(0.,.34)),length(p-vec2(-.32,-.2))),length(p-vec2(.32,-.2)))-.13;
 }
 void main(){
