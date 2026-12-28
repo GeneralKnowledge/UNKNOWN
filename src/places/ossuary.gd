@@ -144,7 +144,7 @@ func tick(dt: float) -> void:
 	if times >= LAST and not free and not _done:
 		_done = true
 		stage.finish("round", Color.BLACK, 6.0)
-	if off < -1.42 and niche:
+	if off < -1.3 and niche:
 		var before := _stood
 		_stood += dt
 		if before < 1.5 and _stood >= 1.5:

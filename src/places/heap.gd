@@ -44,7 +44,7 @@ func setup(p_stage: Descent, rite: Litany) -> void:
 	# There and back again.
 	var o := Procession.Order.new()
 	var c := mid + Vector3.UP * 1.3
-	o.corners = PackedVector3Array([Vector3(35.6, 2.3, 115.5), Vector3(35.5, 2.3, 108), c + Vector3(3.6, 0, 3.4), c + Vector3(3.5, 0, -1.2), c + Vector3(0.8, 0, -3.5), c + Vector3(-2.9, 0, -2.4), c + Vector3(-3.7, 0, 1.4), Vector3(32.4, 2.3, 107), Vector3(32.3, 2.3, 115.5)])
+	o.corners = PackedVector3Array([Vector3(35.0, 2.3, 115.5), Vector3(34.9, 2.3, 105.6), Vector3(36.6, 2.3, 103.6), c + Vector3(3.6, 0, 3.4), c + Vector3(3.5, 0, -1.2), c + Vector3(0.8, 0, -3.5), c + Vector3(-2.9, 0, -2.4), c + Vector3(-3.7, 0, 1.4), Vector3(32.4, 2.3, 107), Vector3(32.3, 2.3, 115.5)])
 	o.gate = c + Vector3(3.6, 0, 1.5)
 	o.stop = c + Vector3(0.6, 0, -3.3)
 	o.end = Procession.End.HEAP
@@ -90,7 +90,7 @@ func _four_nails() -> void:
 func tick(dt: float) -> void:
 	var o := stage.observer
 	var off := (o.feet() - _nails_at) * Vector3(1, 0, 1)
-	if off.length() < 1.05 and not _done:
+	if off.length() < 1.5 and not _done:
 		nails += dt
 		o.fear = clampf(nails / 5.0, 0.0, 1.0)
 		if fmod(nails, 1.2) < dt:
