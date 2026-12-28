@@ -25,7 +25,7 @@ const town = (p, folks) => { const f = folks[p.folk]; return { x: p.x, z: p.z, n
 const squares = new Map(), kinds = { a: [REALM, realmAt, realm], w: [SHIRE, shireAt, shire] };
 function square(k, i, j) {
   const [, , make] = kinds[k], r = make(i, j), lines = r.lines.map(l => ({ way: l.way, use: l.use, m: 34 })); if (k === 'a') for (const l of across(i, j).lines) lines.push({ way: l.way, use: l.use, m: 34 });
-  return { lines, places: [...r.places.map(p => town(p, r.folks)), ...r.ruins.map(q => ruin(q, r.set.words?.ruins ?? {}))] };
+  return { lines, places: [...r.places.map(p => town(p, r.folks)), ...r.ruins.filter(q => !q.hidden).map(q => ruin(q, r.set.words?.ruins ?? {}))] };
 }
 const WONDER = { temple: 'The temple', ring: 'A broken ring', blades: 'The blades', village: 'A buried village', stair: 'A stair to nothing', statue: 'A watcher', door: 'The door', vault: 'A vault', needle: 'The needle', mountain: 'The mountain that is not one', giant: 'The buried one', span: 'The broken road', arena: 'The arena', bowl: 'The bowl' }, GREAT = new Set(['temple', 'mountain', 'giant', 'span', 'arena', 'needle', 'door']);
 const cells = new Map(), CELL = 3800; // the old desert, in squares of its own

@@ -36,7 +36,7 @@ export function shares(x, z) { if (x !== nx || z !== nz) { weigh(near, x, z, 0);
 export function reach(x, z) { if (x !== fx || z !== fz) { weigh(far, x, z, 700); fx = x; fz = z; } return far; } // the same, with borders some 2 km wide
 export const most = (x, z) => { const w = shares(x, z); let b = 0; for (let i = 1; i < 4; i++) if (w[i] > w[b]) b = i; return b; };
 
-where.at = AT; where.more = { verdure: { end: LAKE.z - 120, open: [1250, 2050] } };
+where.at = AT; where.more = { verdure: { end: LAKE.z - 120, open: [1250, 2050] }, weald: { cult: (i, j, k) => i === 0 && j === 1 || k < 0.16 } }; // cult: in which squares of the forest the people of the open hand have made one of the clearings
 where.fits = (game, x, z, r) => { const g = NAMES.indexOf(game), ok = (a, b) => shares(a, b)[g] > 0.97; return ok(x, z) && (!r || ok(x + r, z) && ok(x - r, z) && ok(x, z + r) && ok(x, z - r)); };
 // 1 well inside a land, 0 before its border begins. A border is 330 m either way, and at that distance the wide one still holds back a fifth.
 where.inner = (game, x, z) => { const g = NAMES.indexOf(game); if (shares(x, z)[g] < 0.9999) return 0; return smooth(0.80, 0.93, reach(x, z)[g]); };

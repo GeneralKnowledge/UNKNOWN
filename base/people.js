@@ -23,16 +23,22 @@ export class People {
     }
   }
   #inPlace(p, h, world, day) {
-    h.drawn = world.s.places[p.home].houses; const off = hash(p.id, 1, 895) * SLOT, k = Math.floor((day + off) / SLOT), t0 = k * SLOT - off, now = world.where(p, t0 + 1e-4).doing, was = world.where(p, t0 - SLOT * 0.5).doing; if (now === 'travelling' || was === 'travelling') return null;
+    const rite = world.rite?.(p, day); if (rite) return this.#rite(p, h, rite, day);
+    h.drawn = world.s.places[p.home].houses; const off = hash(p.id, 1, 895) * SLOT, k = Math.floor((day + off) / SLOT), t0 = k * SLOT - off, fire = q => q.k === undefined ? q.doing : 'by the fire', now = fire(world.where(p, t0 + 1e-4)), was = fire(world.where(p, t0 - SLOT * 0.5)); if (now === 'travelling' || was === 'travelling') return null;
     const A = this.#spot(p, h, was, k - 1), B = this.#spot(p, h, now, k), dx = B[0] - A[0], dz = B[1] - A[1], far = Math.hypot(dx, dz), gone = (day - t0) * this.secs, v = Math.max(1.25, far / (SLOT * this.secs * 0.8)), u = far < 0.05 ? 1 : Math.min(1, gone * v / far); let x = A[0] + dx * u, z = A[1] + dz * u; const inside = now === 'asleep' || now === 'ill'; if (u >= 1 && inside) { if (!this.fray.has(this.id(world, p))) return null; return { x: h.x + x, z: h.z + z, yaw: 0, gear: (LOOK[p.job] ?? [0, 0, GEAR.none])[2], doing: now }; } // hurt or roused from bed, they are still about
     if (u < 1) { for (const m of h.plots.slice(0, h.drawn)) { const c = Math.cos(m.yaw), s = Math.sin(m.yaw), ex = x - m.x, ez = z - m.z, a = ex * c - ez * s, b = ex * s + ez * c, W = m.w / 2 + 0.5, D = m.d / 2 + 0.6; if (Math.abs(a) < W && Math.abs(b) < D && !(inside && u > 0.9)) { const q = D - Math.abs(b) < W - Math.abs(a) ? [a, Math.sign(b || 1) * D] : [Math.sign(a || 1) * W, b]; x = m.x + q[0] * c + q[1] * s; z = m.z - q[0] * s + q[1] * c; } } const e = Math.hypot(x, z); if (e < 2.2 && now !== 'by the fire') { x *= 2.2 / (e || 1); z *= 2.2 / (e || 1); } }
     const yaw = u < 1 ? Math.atan2(-dx, -dz) : now === 'by the fire' ? Math.atan2(x, z) : hash(p.id, k, 896) * 6.283, L = LOOK[now] ?? [0, 0, GEAR.none]; return { x: h.x + x, z: h.z + z, yaw, work: u >= 1 && B[2] ? L[0] : 0, sit: u >= 1 ? L[1] : 0, gear: L[2], doing: now };
+  }
+  // On the way to where their people go at night, or back from it; nobody sees them while they are there.
+  #rite(p, h, { k, back, way, doing }, day) {
+    if (k >= 1) return null; const long = way.reduce((a, q, i) => a + (i ? Math.hypot(q[0] - way[i - 1][0], q[1] - way[i - 1][1]) : 0), 0), at = m => { m = Math.max(0, Math.min(long, m)); for (let i = 1; ; i++) { const A = way[i - 1], B = way[i], l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (m <= l || i === way.length - 1) return [A[0] + (B[0] - A[0]) * m / l, A[1] + (B[1] - A[1]) * m / l]; m -= l; } };
+    const a = at(k * long - 1.2), b = at(k * long + 1.2), c = at(k * long), s = back ? -1 : 1, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, off = (p.id % 2 ? 0.45 : -0.45) * smooth(1, 0.95, k), [fx, fz] = this.#spot(p, h, 'by the fire', 0), e = 1 - smooth(0, 0.14, k); return { x: c[0] - (b[1] - a[1]) / l * off + (h.x + fx - way[0][0]) * e, z: c[1] + (b[0] - a[0]) / l * off + (h.z + fz - way[0][1]) * e, yaw: Math.atan2(-(b[0] - a[0]) * s, -(b[1] - a[1]) * s), work: 0, sit: 0, gear: GEAR.none, doing, light: p.id % 3 === 0 };
   }
   // How someone looks: whose colours, how old, and what a people puts on those who guard it.
   look(world, p, o = {}) {
     const a = world.age(p), kin = world.kin(p), d = world.def(p.folk), old = kin === 'old', tall = a < 16 ? 0.42 + 0.56 * smooth(0, 16, a) : (old ? 1.22 : kin === 'machine' ? 1.04 : 0.94) + 0.12 * hash(p.id, 2, 897), arms = p.job === 'guard' || p.job === 'leader' && d.chooses === 'strength', steel = d.arms ?? 0.5;
     let gear = o.gear ?? GEAR.none, wear = 0; if (arms || o.armed) { if (gear === GEAR.none && o.armed || gear === GEAR.spear) gear = hash(p.id, 5, 897) < steel * 0.7 ? GEAR.sword : GEAR.spear; if (hash(p.id, 6, 897) < steel) wear += WEAR.helmet; if (hash(p.id, 7, 897) < steel - 0.2) wear += WEAR.plates; }
-    return { id: (world.tag ?? 0) * 1e5 + p.id, p, world, tall, folk: colours(world, p.folk).dye, tone: hash(p.id, 3, 897), hood: KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3), stoop: kin === 'human' ? 0.02 + 0.28 * smooth(52, 74, a) + (p.health < 0.6 ? 0.15 : 0) : 0, work: 0, sit: 0, ...o, gear, wear };
+    return { id: (world.tag ?? 0) * 1e5 + p.id, p, world, tall, folk: colours(world, p.folk).dye, tone: hash(p.id, 3, 897), hood: d.robe ? 4 : KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3), stoop: kin === 'human' ? 0.02 + 0.28 * smooth(52, 74, a) + (p.health < 0.6 ? 0.15 : 0) : 0, work: 0, sit: 0, ...o, gear, wear };
   }
   // Everyone near enough to be seen, and the carts and fires of those on the road.
   update(dt, day, st, playing) {

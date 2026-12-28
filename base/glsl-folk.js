@@ -116,6 +116,7 @@ bool pose(out vec3 P,out vec3 N){
     if(b>8.5&&b<9.5){float a=aWho.w,cc=cos(a),ss=sin(a);p.xz=vec2(cc*p.x+ss*p.z,-ss*p.x+cc*p.z);n.xz=vec2(cc*n.x+ss*n.z,-ss*n.x+cc*n.z);if(abs(aWho.z-1.)>.5&&aSkin.y>4.5&&aSkin.y<5.5)p=mix(p,vec3(0.,1.62,.01),.12);}
     float le=aHow.w+.05*w+.10*max(0.,w-1.)+W*mix(.62,.12,up)+.18*S;rot(p,n,vec2(.92,0.),-le);
   }
+  if(aWho.z>3.5){if(b<.5&&aSkin.y<.5&&position.y<.99){float k=(.99-position.y)/.43*(1.-S)*(1.-D);p.y-=.50*k;p.xz*=1.+.30*k;p.z+=.055*w*sin(ph)*k;}if(aSkin.y>4.5&&aSkin.y<5.5)p=(p-vec3(0.,1.62,.02))*vec3(1.22,1.13,1.24)+vec3(0.,1.62,-.012);} // a robe to the ground, and a deep hood
   p.y+=.022*w*abs(cos(ph))-.02*w-.50*S;if(D>0.){float a=1.45*D,c=cos(a),s=sin(a);p.yz=vec2(c*p.y-s*p.z,s*p.y+c*p.z);p.y+=.12*D;n.yz=vec2(c*n.y-s*n.z,s*n.y+c*n.z);}p*=aAt.w;float q=aHow.x,cy=cos(q),sy=sin(q);P=vec3(cy*p.x+sy*p.z,p.y,-sy*p.x+cy*p.z)+aAt.xyz+uFrom;N=vec3(cy*n.x+sy*n.z,n.y,-sy*n.x+cy*n.z);vL=p;return true;
 }`;
 export const crowdV = POSE + /* glsl */`
@@ -123,6 +124,7 @@ void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}vP=P;v
 export const crowdF = /* glsl */`
 ${FRAG}
 ${LIT}
+${HAND}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FOLKS];
 void main(){
   float d=length(vP),id=vM.x,tone=vF.z;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec4 n1=texture2D(tN,vF.xy*1.4+vF.w*7.),n2=texture2D(tN,vF.xy*6.+vF.w);
@@ -131,7 +133,8 @@ void main(){
   if(kind>1.5&&kind<2.5){ // a machine: worn plate, joints of dark iron, a light behind the face
     if(id<.5&&vL.y>.95||id>.5&&id<3.5){alb=mix(vec3(.20,.195,.185),vec3(.26,.13,.065),smoothstep(.35,.75,n1.x+.25*fract(tone*5.)));alb*=.45+.55*smoothstep(.0,.08,abs(fract(vF.y*6.)-.5));glint=.6;}
     if(id>1.5&&id<2.5&&vL.y>1.3){float a=abs(vF.x-.75);if(a<.12&&abs(vF.y-1.66)<.018){gl_FragColor=vec4(film(air(vec3(1.,.55,.15)*.8,vP)),1.);return;}}}
-  if(kind>2.5){alb=id<.5?mix(vec3(.42,.38,.31),folk,.25):id>1.5&&id<2.5&&vL.y>1.3?vec3(.36,.24,.08):alb;if(id>1.5&&id<2.5)glint=1.;} // the old ones, in pale robes, with faces of gilded metal
+  if(kind>3.5&&(id<1.5||id>2.5&&id<3.5&&vL.y>.6||id>4.5&&id<5.5)){alb=folk*(.88+.24*fract(tone*7.3));if(id<.5&&abs(vL.x)<.155&&vL.y>1.&&vL.y<1.45){float s=handSign(vec2(vL.x,vL.y-1.235)/.155);alb=mix(alb,vec3(.55,.50,.36),1.-smoothstep(-.04,.04,s));}} // everybody in the one colour, with the open hand on it
+  if(kind>2.5&&kind<3.5){alb=id<.5?mix(vec3(.42,.38,.31),folk,.25):id>1.5&&id<2.5&&vL.y>1.3?vec3(.36,.24,.08):alb;if(id>1.5&&id<2.5)glint=1.;} // the old ones, in pale robes, with faces of gilded metal
   if(id>5.5)glint=.8;alb*=(.72+.56*n1.x)*(.88+.24*n2.x);float hem=smoothstep(.6,0.,vL.y);alb=mix(alb,vec3(.13,.10,.065),hem*.45*step(id,3.5));
   vec3 c=lit(alb,n,normalize(vN),vP,step(id,.5));if(glint>0.){vec3 h=normalize(uLight+V);c+=uLightCol*pow(sat(dot(n,h)),26.)*glint*.16*softSand(vP.xz,vP.y+uCam.y)+skyAt(reflect(-V,n))*glint*.07;}c*=.72+.28*smoothstep(0.,.9,vL.y);gl_FragColor=vec4(film(air(c,vP)),1.);
 }`;

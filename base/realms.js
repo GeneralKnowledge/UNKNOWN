@@ -10,7 +10,7 @@ export class Realms {
   constructor(homes, { size, near, home, date, seed, history = 130, keep = 7, saved = 5, onOpen = () => {}, onPut = () => {} }) { Object.assign(this, { homes, size, near, home, date, seed, history, keep, saved, onOpen, onPut }); this.live = new Map(); this.kept = new Map(); this.next = 1; }
   get worlds() { return [...this.live.values()].map(e => e.world); }
   open(r) {
-    let world = null; const old = this.kept.get(r.key); this.kept.delete(r.key); if (old) try { world = new World(r.set, 0, JSON.parse(old)); } catch { /* begun afresh */ } world ??= new World(r.set, Math.floor(hash(r.i, r.j, this.seed()) * 1e6), null, Math.max(0, Math.floor(this.date()) - this.history)); world.tag = this.next++ % 900;
+    let world = null; const old = this.kept.get(r.key); this.kept.delete(r.key); if (old) try { world = new World(r.set, 0, JSON.parse(old)); } catch { /* begun afresh */ } if (world && Object.values(world.s.places).some(q => q.folk && !world.def(q.folk))) world = null; /* kept from when somebody else lived here */ world ??= new World(r.set, Math.floor(hash(r.i, r.j, this.seed()) * 1e6), null, Math.max(0, Math.floor(this.date()) - this.history)); world.tag = this.next++ % 900;
     const e = { r, world, ready: false, homes: r.places.map(p => this.home(p, world, r)) }; this.live.set(r.key, e); return e;
   }
   put(e) { this.live.delete(e.r.key); if (e.world.day > this.history) { this.kept.set(e.r.key, e.world.save()); if (this.kept.size > this.keep) this.kept.delete(this.kept.keys().next().value); } for (const h of e.homes) this.homes.drop(h.id); this.homes.list = this.homes.list.filter(h => h.world !== e.world); this.onPut(e); }
