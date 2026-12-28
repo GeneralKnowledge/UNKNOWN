@@ -9,6 +9,7 @@ import * as atlas from '../atlas.js';
 import { sample, water } from '../map.js';
 import { ERG } from '../lands.js';
 import { Friends } from '../friends.js';
+import { VERSION, STEPS, sound as sane } from './state.js';
 
 export function menu(g) {
   const { stage, st, sound, weather, skies, air, look, old, quality, fight, places } = g,
@@ -38,6 +39,9 @@ export function menu(g) {
     ]);
   const shell = new Shell({
     id: 'hinterland-1',
+    version: VERSION,
+    steps: STEPS,
+    sound: sane,
     title: 'Hinterland',
     line: 'Every road you have not taken starts here.',
     touchHow:

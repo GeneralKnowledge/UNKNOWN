@@ -442,7 +442,7 @@ export class Craft {
         node = trade.nearNode(o),
         N = trade.s.nodes[node.id],
         close = Math.hypot(node.x - o.x, node.z - o.z),
-        who = () => trade.name();
+        who = () => trade.name('settlers');
       if (o.harm && o.done < 1) {
         if (N.hunger < 0.3) o.done = Math.min(1, o.done + 0.012);
         if (o.done >= 1) o.harm = 0;

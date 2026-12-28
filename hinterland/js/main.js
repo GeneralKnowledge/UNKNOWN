@@ -1,6 +1,8 @@
 // Hinterland: every land there is so far, on one map that can be walked across. What every game shares is in base/. The lands are the
 // four games' own (desert/, ashlar/, valley/, weald/). This file only puts the game together: each part in game/ is a function that is given
 // `g`, the one object they all share, and adds to it what the others may use. README.md says which part keeps what.
+// First of all: it tells the four games where each of them lies, before any of them is loaded.
+import { shares, reach, ERG, ASHLAR, VERDURE, WEALD, CITIES } from './lands.js';
 import { Vector2 } from 'base/vendor/three.module.min.js';
 import { Stage } from 'base/stage.js';
 import { Walker } from 'base/walker.js';
@@ -20,7 +22,6 @@ import { Standing } from 'base/standing.js';
 import { Ledger } from 'base/ledger.js';
 import { builtNear } from 'desert/js/world.js';
 import { waysNear } from 'ashlar/js/land.js';
-import { shares, reach, ERG, ASHLAR, VERDURE, WEALD, CITIES } from './lands.js';
 import { sample, out, water, linkWays, home } from './map.js';
 import { ground as cover } from './shade.js';
 import { forest, growing } from './grows.js';
@@ -199,15 +200,20 @@ async function begin() {
   await friends?.meet();
   const seed = () => friends?.seed ?? (window.BASE_TEST ? 5 : Math.floor(Math.random() * 1e6)),
     anew = () => g.afresh(seed(), window.BASE_TEST && !friends?.world ? 10 : undefined);
-  const s = shell.load(),
-    saved =
-      !!s &&
-      (friends?.seed === undefined || (s.seed === friends.seed && s.T < friends.world.T + 0.5)) &&
-      Number.isFinite(s.x) &&
-      Number.isFinite(s.z) &&
-      s.played > 20;
-  if (saved) g.recall(s);
-  else {
+  const s = shell.load();
+  let saved =
+    !!s &&
+    (friends?.seed === undefined || (s.seed === friends.seed && s.T < friends.world.T + 0.5)) &&
+    s.played > 20;
+  if (saved)
+    try {
+      g.recall(s);
+    } catch (e) {
+      console.error('The game that was kept could not be taken up.', e);
+      shell.unread();
+      saved = false;
+    }
+  if (!saved) {
     anew();
     Object.assign(st, START());
     st.y = sample(st.x, st.z);

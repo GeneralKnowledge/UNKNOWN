@@ -97,9 +97,9 @@ class Waiting {
       she: who.she,
       born: who.born,
       kin,
-      lost: killed?.name ?? trade.name(),
+      lost: killed?.name ?? trade.name('errands'),
       dead: !!killed,
-      name: trade.name(),
+      name: trade.name('errands'),
       since: Math.floor(M.day),
       step: 0,
       line: 0,
@@ -546,10 +546,9 @@ export class Errands {
     };
     roads.pals = gang => this.list.some(k => k.pals?.(gang));
   }
-  // st.task was once a single record, before there were kinds.
   get book() {
     const { st } = this.g;
-    return (st.task = Array.isArray(st.task) ? st.task : st.task ? [{ ...st.task, kind: 'waiting' }] : []);
+    return (st.task ??= []);
   }
   of(kind) {
     return this.book.find(t => t.kind === kind) ?? null;

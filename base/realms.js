@@ -55,7 +55,8 @@ export class Realms {
     if (old)
       try {
         world = new World(r.set, 0, JSON.parse(old));
-      } catch {
+      } catch (e) {
+        console.warn(`The square ${r.key} could not be read, and is grown again from its seed.`, e);
         fresh = true;
       }
     if (world && Object.values(world.s.places).some(q => q.folk && !world.def(q.folk))) {

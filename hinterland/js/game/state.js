@@ -59,3 +59,19 @@ export function restore(st, saved) {
   o.out = false;
   return fill(st, o);
 }
+
+// ---- how a game is written down. Whenever that changes: VERSION one up, one more step at the end of STEPS, and a test in tests/state.test.mjs
+// that an older game is still taken up. base/keep.js counts the steps through.
+export const VERSION = 1;
+export const STEPS = [
+  // 0, everything before 28 December 2026
+  s => {
+    if (!s.axe) s.sword = 2; // from before there was anything to hold but the axe
+    s.axe = 1;
+    if (s.task && !Array.isArray(s.task)) s.task = [{ ...s.task, kind: 'waiting' }]; // there was only one errand once
+    s.seed ??= 1;
+    return s;
+  },
+];
+// Can somebody go on from here?
+export const sound = s => ['x', 'z', 'T', 'era', 'seed', 'played'].every(k => Number.isFinite(s[k]));

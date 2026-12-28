@@ -874,8 +874,7 @@ export class World {
 
   // ---------------------------------------------------------------- lives
   #lives() {
-    const { s } = this,
-      d = this.day;
+    const { s } = this;
     for (const p of this.living()) {
       const a = this.age(p),
         q = s.places[p.home],
@@ -1423,7 +1422,7 @@ export class World {
     }
   }
   #wander(c) {
-    const { s, set } = this,
+    const { s } = this,
       who = c.who.map(i => s.people[i]).filter(p => p && !p.dead);
     c.P = c.Q;
     if (!who.length || (c.out && this.day - c.since > 12)) return this.#gone(c);
@@ -1846,8 +1845,7 @@ export class World {
         this.#hear(c.to);
         return this.#work(c.to, true);
       case 'mend': {
-        const r = s.roads[c.road],
-          first = r.whole;
+        const r = s.roads[c.road];
         r.whole = Math.min(1, r.whole + 0.11 * who.length);
         c.days = (c.days ?? 0) + 1;
         if (r.whole >= 1 || c.days > 9) {

@@ -434,8 +434,7 @@ export class Trade {
     if (s.t % STEPS === 0) this.#dawn();
   }
   #mind(p, light) {
-    const { s } = this,
-      slow = p.kind === 'cart' ? 24 : p.kind === 'host' ? 25 : p.kind === 'flight' ? 60 : 29;
+    const slow = p.kind === 'cart' ? 24 : p.kind === 'host' ? 25 : p.kind === 'flight' ? 60 : 29;
     if (p.held) {
       p.px = p.x;
       p.pz = p.z;

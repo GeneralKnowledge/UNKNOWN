@@ -316,7 +316,8 @@ export class Valley extends Part {
   load(w) {
     try {
       if (w) this.#take(new World(setting, 0, JSON.parse(w)));
-    } catch {
+    } catch (e) {
+      console.warn('The valley could not be read, and is grown again from its seed.', e);
       this.world = null;
     }
   }
