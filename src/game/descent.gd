@@ -49,6 +49,8 @@ var _room := "camp"
 var _safe := "camp"
 var _silence := 0.0
 var _ending := false
+var visits: Visits            ## only for whoever is testing it
+var turn := 0                 ## goes up when what was going on has been left behind
 var _warmth := 0.0
 var _odd_last := false        ## the first beginning is always the real one, and never two wrong ones together
 var _start := "camp"
@@ -84,6 +86,7 @@ func _ready() -> void:
 	add_child(rite)
 	rite.setup(acoustics, chant)
 	observer.barrier = _blocks
+	observer.fence = func(p: Vector3) -> Vector3: return camp.fence(p)
 	add_child(props)
 	props.sight = sight
 	props.setup(cave, acoustics)
@@ -130,6 +133,21 @@ func _ready() -> void:
 
 
 func _built() -> void:
+	if front_door and deep and Visits.allowed():
+		hud.offer_test(func() -> void:
+			Visits.asked = true
+			_choose("short"))
+	elif front_door and Visits.allowed():
+		visits = Visits.new()
+		add_child(visits)
+		visits.setup(self)
+		hud.show_places(visits)
+		if Visits.asked:
+			Visits.asked = false
+			hud._places.visible = true
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("visits="):
+				visits.run.call_deferred(a.get_slice("=", 1).split(","))
 	if OS.has_feature("web"):
 		print("title after %d ms" % int(JavaScriptBridge.eval("performance.now()", true)))
 	# index.html?bench=1 goes straight to the measuring.
@@ -146,7 +164,7 @@ func _built() -> void:
 func _arrive() -> bool:
 	if at_once:
 		return false
-	short_way = not Expedition.saved()
+	short_way = not Expedition.saved() or not OS.has_feature("web") and Visits.allowed()
 	if OS.has_feature("web") and not _arrived:
 		_arrived = true
 		var asked := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('go') || ''", true))
@@ -360,7 +378,8 @@ func _mix(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	super(dt)
-	hud.offer_leaving(front_door and playing and not _ending and (touch or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED))
+	hud.offer_places(visits != null and playing and (touch or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED), visits != null and visits.testing)
+	hud.offer_leaving(front_door and playing and not (visits and visits.testing) and not _ending and (touch or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED))
 	if cave:
 		# There is a hill between him and them.
 		sanctum.visible = not hollow.arena.on
@@ -480,6 +499,8 @@ func open_book() -> void:
 
 func _finish(dt: float, eye: Vector3) -> void:
 	if not finale:
+		if not deep:
+			(camp as FirstRoom).shade(dt)
 		if eye.distance_to(sanctum.threshold()) < 7.0:
 			finale = true
 			chant.climb()
@@ -514,11 +535,14 @@ func finish(key: String, colour: Color, time: float, passed := false) -> void:
 		return
 	_ending = true
 	hollow.last = key
+	var mine := turn
+	if visits:
+		visits.over(key)
 	observer.held = true
 	hud.hint("")
 	hud.darken(1.0, time, colour)
 	await get_tree().create_timer(time + 0.5).timeout
-	if not is_inside_tree():
+	if not is_inside_tree() or turn != mine:
 		return
 	if colour != Color.BLACK:
 		hud.veil.color = colour
@@ -527,22 +551,22 @@ func finish(key: String, colour: Color, time: float, passed := false) -> void:
 	elif passed:
 		await get_tree().create_timer(4.0).timeout
 		for k in 5:
-			if not is_inside_tree():
+			if not is_inside_tree() or turn != mine:
 				return
 			acoustics.play("boot", observer.camera.position + Vector3(0, -1.6, 4.5 - k), -14.0, 0.75)
 			await get_tree().create_timer(Litany.BEAT).timeout
 	else:
 		await get_tree().create_timer(1.5).timeout
-	if not is_inside_tree():
+	if not is_inside_tree() or turn != mine:
 		return
 	var fresh := Endings.reach(key)
 	hud.say(Endings.ALL[key], 8.0)
 	await get_tree().create_timer(2.5).timeout
-	if not is_inside_tree():
+	if not is_inside_tree() or turn != mine:
 		return
 	hud.hint(Endings.tally() + ("" if fresh else ", and you have been here before"))
 	await get_tree().create_timer(6.5).timeout
-	if not is_inside_tree():
+	if not is_inside_tree() or turn != mine:
 		return
 	hud.hint("")
 	if deep:
@@ -556,23 +580,31 @@ func finish(key: String, colour: Color, time: float, passed := false) -> void:
 func _wake() -> void:
 	var odd := not _odd_last and hollow.rng.randf() < (0.7 if hollow.round_number == 0 else 0.35)
 	_odd_last = odd
-	hollow.begin_again(odd)
-	director.start_over()
-	_silence = 0.0
-	_warmth = 0.0
-	_grip = 0.0
-	finale = false
-	_room = _start
-	_safe = _start
+	var mine := turn
+	start_over(odd)
+	_ending = true
 	camp.arrive()
 	observer.sunk = 1.25
 	create_tween().tween_property(observer, "sunk", 0.0, 3.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).set_delay(2.0)
 	hud.darken(0.0, 5.0)
 	hud.say(AGAIN[(hollow.round_number - 1) % AGAIN.size()], 6.0)
 	await get_tree().create_timer(4.0).timeout
-	if is_inside_tree():
+	if is_inside_tree() and turn == mine:
 		observer.held = false
 		_ending = false
+
+
+## Everything back as it was, and nothing shown of it.
+func start_over(odd: bool) -> void:
+	hollow.begin_again(odd)
+	director.start_over()
+	_silence = 0.0
+	_warmth = 0.0
+	_grip = 0.0
+	finale = false
+	_ending = false
+	_room = _start
+	_safe = _start
 
 
 ## You have been put down in another part of it.

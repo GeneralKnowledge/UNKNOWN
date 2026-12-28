@@ -85,6 +85,8 @@ func _built() -> void:
 				hollow.arena.on = true
 				hollow.arena._front = observer.feet().z + 1.6
 			hollow.tick(1.0 / 60.0)
+			if not deep:
+				(camp as FirstRoom).shade(1.0 / 60.0)
 			hollow.heart.along = float(_args.get("heart", "0"))
 			if k % 3 == 0:
 				vermin.tick(0.05, cam.position, -cam.basis.z, observer.torch)

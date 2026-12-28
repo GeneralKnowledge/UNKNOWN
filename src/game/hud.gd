@@ -182,6 +182,86 @@ func _build_title() -> void:
 	_set_ready(false)
 
 
+# --- For testing. See Visits ------------------------------------------------------------------
+
+var _places: Control
+var _places_way := Button.new()
+var _halt := Button.new()
+
+func offer_test(then: Callable) -> void:
+	_other("Test", then).disabled = false
+
+
+func show_places(v: Visits) -> void:
+	offer_test(func() -> void: _places.visible = true)
+	_places = ColorRect.new()
+	(_places as ColorRect).color = Color(0.03, 0.025, 0.02, 0.96)
+	_places.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_places.visible = false
+	_plain(_places)
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_places.add_child(scroll)
+	var all := VBoxContainer.new()
+	all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	all.add_theme_constant_override("separation", 10)
+	scroll.add_child(all)
+	var top := HFlowContainer.new()
+	top.add_theme_constant_override("h_separation", 8)
+	top.add_theme_constant_override("v_separation", 8)
+	all.add_child(top)
+	_press(top, "Run the whole test, about %d minutes" % v.minutes(), func() -> void: v.run())
+	_press(top, "Close", Callable())
+	for main: bool in [true, false]:
+		var l := Label.new()
+		l.text = "Go to one of the main places. You walk the last part." if main else "The other endings"
+		l.add_theme_font_size_override("font_size", 13)
+		l.add_theme_color_override("font_color", INK.darkened(0.25))
+		all.add_child(l)
+		var some := HFlowContainer.new()
+		some.add_theme_constant_override("h_separation", 8)
+		some.add_theme_constant_override("v_separation", 8)
+		all.add_child(some)
+		for s in v.stops:
+			if s.walked == main:
+				_press(some, s.name, func() -> void: v.go(s))
+	add_child(_places)
+	for b: Button in [_places_way, _halt]:
+		b.custom_minimum_size = Vector2(56, 44)
+		b.focus_mode = Control.FOCUS_NONE
+		b.modulate.a = 0.75
+		b.visible = false
+		add_child(b)
+	_places_way.text = "Places"
+	_places_way.position = Vector2(76, 12)
+	_places_way.pressed.connect(func() -> void: _places.visible = true)
+	_halt.text = "Stop the test"
+	_halt.position = Vector2(12, 12)
+	_halt.pressed.connect(v.stop)
+	move_child(_places, -1)
+
+
+func _press(on: Control, what: String, then: Callable) -> void:
+	var b := Button.new()
+	b.text = what
+	b.custom_minimum_size.y = 46
+	b.add_theme_font_size_override("font_size", 15)
+	b.pressed.connect(func() -> void:
+		_places.visible = false
+		if then.is_valid():
+			then.call())
+	on.add_child(b)
+
+
+## While it walks by itself there is only a way to stop it.
+func offer_places(yes: bool, by_itself := false) -> void:
+	if _places == null:
+		return
+	_places_way.visible = yes and not by_itself and _sure <= 0.0
+	_halt.visible = by_itself
+
+
 ## Words with nothing behind them but the room.
 func _legible(l: Label) -> void:
 	l.add_theme_color_override("font_outline_color", Color(0.02, 0.015, 0.01, 0.85))

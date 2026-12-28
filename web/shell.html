@@ -266,6 +266,78 @@ $GODOT_HEAD_INCLUDE
 	};
 })();
 </script>
+<script>
+// For whoever is testing it: where the results of the test go. See src/game/visits.gd.
+(function () {
+	const rest = (ms) => new Promise((f) => setTimeout(f, ms, null));
+	let id = '', doc = null, ready = null, line = Promise.resolve(), sent = false, trouble = '', awake = null;
+	const post = (data) => {
+		line = line.then(async () => {
+			try {
+				await ready;
+				if (!doc) { sent = false; return; }
+				await Promise.race([doc.set(data), rest(15000).then(() => { throw new Error('too slow'); })]);
+				sent = true;
+			} catch (e) { sent = false; trouble = String(e.message || e.code || e); }
+		});
+		return line;
+	};
+	const about = () => ({ agent: navigator.userAgent, screen: [screen.width, screen.height, devicePixelRatio], at: new Date().toISOString() });
+	const lock = () => { try { navigator.wakeLock.request('screen').then((l) => { awake = l; }, () => {}); } catch (e) {} };
+	window.unknownTest = {
+		allowed: () => !!(window.claude && window.claude.use) || /[?&]test=1/.test(location.search),
+		begin() {
+			id = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
+			doc = null; sent = false; trouble = '';
+			lock();
+			ready = (async () => {
+				if (!window.claude || !window.claude.use) return;
+				const db = await Promise.race([window.claude.use('db'), rest(60000)]);
+				if (db) doc = db.doc('runs/' + id);
+			})().catch((e) => { trouble = String(e.message || e); });
+		},
+		save(json) { post({ ...JSON.parse(json), ...about() }); },
+		async finish(json, sheet) {
+			const r = { ...JSON.parse(json), ...about() };
+			if (awake) awake.release().catch(() => {});
+			const box = this.page(r);
+			if (sheet && window.claude && window.claude.use) {
+				try {
+					const assets = await Promise.race([window.claude.use('assets'), rest(10000)]);
+					const bytes = Uint8Array.from(atob(sheet), (c) => c.charCodeAt(0));
+					if (assets) r.sheet = ((await Promise.race([assets.upload(new Blob([bytes], { type: 'image/jpeg' })), rest(30000)])) || {}).id || '';
+				} catch (e) { r.sheetTrouble = String(e.message || e.code || e); }
+			}
+			await Promise.race([post(r), rest(20000)]);
+			if (trouble) r.trouble = trouble;
+			box.said.textContent = sent ? 'The results have been sent to Claude. There is nothing to copy.' : 'The results could not be sent from here. Press Copy results and paste them to Claude.';
+		},
+		page(r) {
+			const d = document.createElement('div');
+			d.style.cssText = 'position:fixed;inset:0;z-index:5;overflow:auto;background:rgba(8,6,5,.96);color:#cfc6b4;padding:20px max(20px,env(safe-area-inset-left));font:16px/1.45 Georgia,serif;-webkit-overflow-scrolling:touch;touch-action:pan-y';
+			const add = (tag, text, to) => { const e = document.createElement(tag); e.textContent = text; (to || d).appendChild(e); return e; };
+			add('h1', r.done ? 'The test is finished' : 'The test was stopped').style.fontSize = '26px';
+			const said = add('p', 'Sending the results');
+			said.style.margin = '8px 0';
+			const row = add('div', '');
+			row.style.cssText = 'display:flex;gap:10px;margin:12px 0';
+			const press = (text, then) => { const b = add('button', text, row); b.style.cssText = 'min-height:46px;padding:0 18px;font:inherit;color:#cfc6b4;background:#17110e;border:1px solid #6a6255'; b.onclick = () => then(b); };
+			press('Close', () => d.remove());
+			press('Copy results', async (b) => {
+				const s = JSON.stringify(r);
+				try { await navigator.clipboard.writeText(s); } catch (e) { const t = add('textarea', ''); t.value = s; t.select(); document.execCommand('copy'); t.remove(); }
+				b.textContent = 'Copied';
+			});
+			for (const k in r.places) {
+				const p = r.places[k];
+				add('div', p.name + ': ' + Math.round(p.fps) + ' frames a second, slowest ' + Math.round(p.low));
+			}
+			document.body.appendChild(d);
+			return { said };
+		},
+	};
+})();
+</script>
 <script src="$GODOT_URL"></script>
 <script>
 {

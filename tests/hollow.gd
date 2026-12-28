@@ -79,6 +79,14 @@ func test_every_place_you_can_be_put_down_in() -> void:
 		check(cave.trace(at, Vector3.DOWN, 9.0) < 4.0, "%s has no floor" % place)
 
 
+func test_nobody_sees_past_the_boards() -> void:
+	for k in 72:
+		var out := Vector3(sin(TAU * k / 72.0), 0, cos(TAU * k / 72.0)) * 5.4
+		var q := camp.fence(camp.centre + out) - camp.centre
+		var in_door := absf(absf(q.x) - FirstRoom.DOOR) < 0.7
+		check(absf(q.x) < FirstRoom.SIDE - 0.3 and q.z < FirstRoom.BACK - 0.3 and (q.z > FirstRoom.FRONT + 0.3 or in_door), "somebody can stand at %v" % q)
+
+
 func test_every_line_can_be_walked() -> void:
 	for p in hollow.lines:
 		# Where they come out of the wall they are not on their feet yet.

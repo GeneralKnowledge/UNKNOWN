@@ -34,6 +34,7 @@ const ALL := {
 
 static var _found := {}
 static var _read := false
+static var counting := true    ## not while somebody is only testing, see Visits
 
 
 static func found() -> Dictionary:
@@ -49,7 +50,7 @@ static func found() -> Dictionary:
 
 ## True the first time.
 static func reach(key: String) -> bool:
-	if found().has(key):
+	if not counting or found().has(key):
 		return false
 	_found[key] = true
 	var f := ConfigFile.new()

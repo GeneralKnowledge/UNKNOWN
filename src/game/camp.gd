@@ -96,6 +96,11 @@ func hole() -> Vector3:
 
 
 ## Puts you in it.
+## Nearest place to p that is not in one of its walls. A tent has none.
+func fence(p: Vector3) -> Vector3:
+	return p
+
+
 func arrive() -> void:
 	stage.observer.stand_at(centre + HERE, FACING)
 	stage.observer.pitch = DOWNCAST

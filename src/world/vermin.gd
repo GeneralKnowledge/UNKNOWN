@@ -70,7 +70,7 @@ func setup(p_cave: CaveField, p_out: Acoustics) -> void:
 	if Quality.lite():
 		_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_view)
-	_rustle = out.voice("rustle", -18.0)
+	_rustle = out.voice("rustle", -29.0)
 
 
 func tick(each_dt: float, eye: Vector3, look: Vector3, torch: SpotLight3D) -> void:
@@ -123,7 +123,7 @@ func tick(each_dt: float, eye: Vector3, look: Vector3, torch: SpotLight3D) -> vo
 		shown += 1
 	_view.upload(AABB(eye - Vector3.ONE * 40, Vector3.ONE * 80), shown)
 	_rustle.level = clampf(moving / 26.0, 0.0, 1.0)
-	_rustle.pitch = 1.5
+	_rustle.pitch = 0.9
 	_tap_in -= each_dt
 	if moving > 0:
 		_rustle.pos = heard / moving
@@ -131,7 +131,7 @@ func tick(each_dt: float, eye: Vector3, look: Vector3, torch: SpotLight3D) -> vo
 			_tap_in = _rng.randf_range(0.03, 0.12) * (1.0 + 6.0 / moving)
 			var o := _all[_rng.randi() % _all.size()]
 			if o.out and o.state == RUN:
-				out.play("tap", o.pos, -17.0, _rng.randf_range(1.3, 2.0))
+				out.play("tap", o.pos, -23.0, _rng.randf_range(0.8, 1.3))
 
 
 ## Somewhere near that is not being looked at.

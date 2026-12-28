@@ -8,6 +8,9 @@ extends Camp
 ## that is not yours and you come round to another that is less so. The way out
 ## of it is down.
 
+const SIDE := 4.82            ## metres from the middle to the walls
+const BACK := 5.32
+const FRONT := -5.30
 const STAND := Vector3(0.0, 0, 3.4)        ## where you stand, from the middle of the room
 const LOOK := -0.02
 const DOOR := 3.1                          ## each side of the middle
@@ -40,6 +43,43 @@ func setup(p_stage: Descent) -> void:
 
 func hole() -> Vector3:
 	return centre + SHAFT
+
+
+## A light made for a cave is too much for a room.
+func shade(dt: float) -> void:
+	var q := stage.observer.camera.global_position - centre
+	var here := q.y > -2.0 and absf(q.x) < SIDE + 0.5 and q.z < BACK + 0.5
+	var full := stage.hollow._torch
+	var t := stage.observer.torch
+	var want := full
+	if here:
+		# How far off the boards are, the way you are looking.
+		var look := -stage.observer.camera.global_basis.z
+		var far := 4.0
+		for k in 3:
+			var room: Vector3 = [Vector3(SIDE, 0, 0), Vector3(0, TALL, 0), Vector3(0, 0, BACK)][k]
+			if absf(look[k]) > 0.05 and not (k == 2 and look.z < 0.0 and q.z < FRONT):
+				far = minf(far, ((room[k] if look[k] > 0.0 else (0.0 if k == 1 else -room[k])) - q[k]) / look[k])
+		want *= lerpf(0.20 * pow(clampf(far / 3.0, 0.12, 1.0), 1.5), 1.0, smoothstep(FRONT, FRONT - 7.0, q.z))
+	t.light_energy = move_toward(t.light_energy, want, dt * full * 1.5)
+
+
+## The boards stand in front of the rock, so the rock cannot keep you off them.
+func fence(p: Vector3) -> Vector3:
+	const OFF := 0.36
+	var q := p - centre
+	if q.y < -2.5 or q.z > BACK + 1.0 or q.z < FRONT - 6.0 or absf(q.x) > SIDE + 1.5:
+		return p
+	var side := signf(q.x)
+	if q.z < FRONT + OFF:
+		var over := absf(q.x) - DOOR
+		if q.z > FRONT - 0.25 and absf(over) > 0.90 - OFF + 0.12:
+			q.z = FRONT + OFF       # that was the wall, not the door
+		else:
+			q.x = side * (DOOR + clampf(over, OFF - 0.90, 0.90 - OFF))
+	q.x = clampf(q.x, OFF - SIDE, SIDE - OFF)
+	q.z = minf(q.z, BACK - OFF)
+	return centre + q
 
 
 func arrive() -> void:
@@ -116,6 +156,7 @@ func _lay_out() -> void:
 func _wall_in(p: Props) -> void:
 	var green := p.paint(Color(0.115, 0.165, 0.135), 0.0, -0.05)
 	var plaster := p.paint(Color(0.47, 0.44, 0.35), 0.0, -0.28)
+	var above := p.paint(Color(0.34, 0.32, 0.25), 0.0, -0.28)
 	var wood := p.paint(Color(0.115, 0.062, 0.035), 0.0, 0.40)
 	var pale := p.paint(Color(0.44, 0.41, 0.33), 0.0, -0.15)
 	var dark := p.paint(Color(0.045, 0.042, 0.045), 0.0, -0.2)
@@ -136,9 +177,9 @@ func _wall_in(p: Props) -> void:
 			var from := maxf(low, 1.18)
 			if high > from:
 				p.box(n, Vector3(w + 0.01, high - from, 0.05), plaster, _at(m.x, (high + from) * 0.5, m.y), Vector3(0, turn, 0))
-	var x := 4.82
-	var back := 5.32
-	var front := -5.30
+	var x := SIDE
+	var back := BACK
+	var front := FRONT
 	wall.call(Vector2(-x, back), Vector2(-x, front), 0.0, TALL)
 	wall.call(Vector2(x, front), Vector2(x, back), 0.0, TALL)
 	wall.call(Vector2(x, back), Vector2(-x, back), 0.0, TALL)
@@ -174,7 +215,7 @@ func _wall_in(p: Props) -> void:
 	for i in 10:
 		for j in 11:
 			if sin(i * 12.9 + j * 78.2) < 0.72:
-				p.box(n, Vector3(0.96, 0.03, 0.99), plaster, _at(-4.5 + i, TALL - 0.01, 4.9 - j), Vector3(0.0, 0, 0.03 * sin(i * 3.0 + j)))
+				p.box(n, Vector3(0.96, 0.03, 0.99), above, _at(-4.5 + i, TALL - 0.01, 4.9 - j), Vector3(0.0, 0, 0.03 * sin(i * 3.0 + j)))
 
 
 ## Iron, and a mattress with somebody's shape in it.

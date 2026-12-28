@@ -28,6 +28,7 @@ var stick := Vector2.ZERO        ## touch: x right, y back
 var held := false              ## may look but not walk
 var led := Vector3.INF         ## the pace somebody else is setting, for this step only
 var barrier := Callable()       ## more things in the way: point -> bool
+var fence := Callable()         ## walls that are not rock: point -> where it may be
 var crouching := false          ## touch: crouch is held for you
 
 var rope: CaveLayout.Pitch      ## what they are hanging from
@@ -293,6 +294,8 @@ func _walk(dt: float, look: Basis) -> void:
 				if n.y > 0.55:
 					_grounded = true
 					_vel.y = maxf(_vel.y, 0.0)
+	if fence.is_valid():
+		_feet = fence.call(_feet + Vector3.UP) - Vector3.UP
 	var speed := Vector2(_vel.x, _vel.z).length()
 	if _grounded and speed > 0.5:
 		_stride += speed * dt

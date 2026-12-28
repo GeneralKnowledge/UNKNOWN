@@ -120,6 +120,7 @@ what it can, which may not be what the mind asked for.
 | `src/game/hollow.gd` | Which way it goes: where the lines, the river, the hand and the hole lead, and what comes round again |
 | `src/game/first_room.gd` | The room it starts in: a left door, a right door, a hole, and 25 ways for it not to be the same room |
 | `src/world/procession.gd`, `womb.gd` | The queue and the lines like it, and what in the wall they crawl out of. Nothing arrives out of bare rock |
+| `src/game/visits.gd` | For testing: a list that goes straight to any place, and a test that walks the main ones by itself and sends the frame rates and pictures to the page's `runs` collection. Shown on the private page and at `index.html?test=1`; `-- visits=all` runs it on a desktop, `visits=queue,doors` only some |
 | `src/game/endings.gd` | The twenty-five endings, and which have been found |
 | `src/game/further.gd`, `src/places/` | The second way round, beyond the station: the cages, the heap, the crush, the bones, the ring, the well, the way that gets smaller, the copy |
 | `src/render/body_forge.gd`, `src/world/gore.gd` | People who hold still, and what came out of them |

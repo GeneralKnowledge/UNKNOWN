@@ -40,7 +40,7 @@ static func make(p_kind: Kind, colour: Color, p_strength: float, metres: float) 
 func wire(out: Acoustics) -> void:
 	_out = out
 	if kind == Kind.FAILING or kind == Kind.STEADY:
-		_hum = out.voice("hum", -20.0)
+		_hum = out.voice("hum", -27.0)
 
 
 func _process(dt: float) -> void:
