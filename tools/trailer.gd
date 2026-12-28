@@ -62,6 +62,7 @@ func _built() -> void:
 	for p in hollow.lines:
 		p.own_time = true
 	_torch_power = observer.torch.light_energy
+	RenderingServer.frame_pre_draw.connect(_rings_on_time)
 	var shots: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tools/trailer.json")).shots
 	var only: PackedStringArray = _args.get("only", "").split(",", false)
 	var done := {}
@@ -119,6 +120,20 @@ func _live() -> void:
 	hud.feel(0.0)
 	if _each.is_valid():
 		_each.call(_t)
+
+
+## Rings on water are dated by the clock on the wall. Filmed a frame a second,
+## that runs far ahead of the shaders' own time, and the water adds up to black.
+## Done last of all before the picture is drawn, because the game sets them too.
+func _rings_on_time() -> void:
+	var air := hollow.stage.air
+	var shown := Engine.get_frames_drawn() / 30.0
+	var now := PackedVector4Array()
+	for r in air._rings:
+		now.append(Vector4(r.x, r.y, shown - (air._clock - r.z), r.w))
+	for skin: ShaderMaterial in [air._water] + air.rivers:
+		if skin:
+			skin.set_shader_parameter("rings", now)
 
 
 func _light(at: Vector3, colour: Color, power: float, reach := 9.0) -> void:
@@ -239,11 +254,11 @@ func _river() -> Move:
 	var on := snake.head - from
 	snake._s = 8.0
 	var side := Vector3(3.3, 0, 0)
-	var m := Move.new([[0.0, from + side + on * 1.9 + Vector3.UP * 1.0, from], [1.0, from + side + on * 3.1 + Vector3.UP * 1.0, from]], 0.3)
+	var m := Move.new([[0.0, from + side + on * 1.9 + Vector3.UP * 0.75, from + Vector3.UP * 0.6], [1.0, from + side + on * 3.1 + Vector3.UP * 0.75, from + Vector3.UP * 0.6]], 0.3)
 	_each = func(_x: float) -> void:
 		_light(snake.head + Vector3(1.2, 2.0, -1.0), Color(1.0, 0.45, 0.32), 1.8, 9.0)
 		for k: Array in m.keys:       # it is watched as it goes by
-			k[2] = (k[2] as Vector3).lerp(snake.head, 0.12)
+			k[2] = (k[2] as Vector3).lerp(snake.head + Vector3.UP * 0.6, 0.12)
 	return m
 
 

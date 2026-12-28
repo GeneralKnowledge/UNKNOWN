@@ -18,6 +18,8 @@ import numpy as np
 
 FPS = 30
 COVER = 74.4                  # seconds in: him, lit from both sides
+# Everything a little lighter, except black, which stays black.
+LIGHTER = r"scale=out_range=tv,format=yuv420p,lutyuv=y=16+219*pow(max(val-16\,0)/219\,1/1.14)"
 SHOTS = json.loads((Path(__file__).parent / "trailer.json").read_text())["shots"]
 
 
@@ -57,15 +59,14 @@ def main(film, score, out):
     out = Path(out)
     with TemporaryDirectory() as seq:
         n = 0
-        first = next(Path(film).glob("*_0000.jpg"))
         black = Path(seq) / "black.jpg"
-        ffmpeg("-i", first, "-vf", "drawbox=color=black:t=fill", "-frames:v", 1, black)
+        ffmpeg("-f", "lavfi", "-i", "color=black:s=1920x1080", "-vf", "scale=out_range=pc,format=yuvj420p", "-frames:v", 1, black)
         for s in SHOTS:
             assert n == round(s["at"] * FPS), s
             for f in range(round(s["for"] * FPS)):
                 (Path(seq) / f"{n:05d}.jpg").symlink_to(black if "film" not in s else (Path(film) / f"{s['film']}_{f:04d}.jpg").resolve(strict=True))
                 n += 1
-        ffmpeg("-framerate", FPS, "-i", f"{seq}/%05d.jpg", "-i", score, "-vf", "hqdn3d=1.5:1.5:3:3,eq=gamma=1.14,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", 21, "-c:a", "aac", "-b:a", "192k", "-t", n / FPS, "-movflags", "+faststart", out)
+        ffmpeg("-framerate", FPS, "-i", f"{seq}/%05d.jpg", "-i", score, "-vf", f"hqdn3d=1.5:1.5:3:3,{LIGHTER}", "-c:v", "libx264", "-preset", "slow", "-crf", 21, "-c:a", "aac", "-b:a", "192k", "-t", n / FPS, "-movflags", "+faststart", out)
     small = out.with_name(out.stem + "_720p.mp4")
     with TemporaryDirectory() as d:
         for k in (1, 2):
