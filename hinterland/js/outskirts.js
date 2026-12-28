@@ -32,11 +32,11 @@ export const road = (x, z) => { const w = [...shares(x, z)]; return Math.min(lin
 // How often each thing turns up beside a road, and away from one.
 const often = o => Object.entries(o).flatMap(([k, n]) => Array(n).fill(k));
 const bare = o => often(o).map(k => KINDS[k + ' dry'] ? k + ' dry' : k); // where it never rains no moss grows
-const BESIDE = { pebbles: 9, rock2: 5, dung: 8, dung2: 8, wheel: 3, wheel2: 2, wheel3: 3, axle: 2, planks: 4, smashed: 3, crate: 2, barrel: 1, staves: 2, sack: 2, sacks: 1, rope: 3, shoe: 4, boots: 1, boot: 3, bucket: 2, basket: 1, jug: 3, shards: 4, rag: 4, hat: 2, post: 2, seat: 2, marker: 3, yoke: 1, spade: 1, bones: 2 };
+const BESIDE = { pebbles: 9, rock2: 5, dung: 8, dung2: 8, wheel: 3, wheel2: 2, wheel3: 3, axle: 2, planks: 4, smashed: 3, crate: 2, barrel: 1, staves: 2, sack: 2, sacks: 1, rope: 3, shoe: 4, boots: 1, boot: 3, bucket: 2, basket: 1, jug: 3, shards: 4, rag: 4, hat: 2, post: 2, seat: 2, marker: 3, yoke: 1, spade: 1, bones: 2, spill: 7, stop: 6, heap: 5 };
 const LISTS = {
   busy: often(BESIDE), green: often({ ...BESIDE, twigs: 5, twigs2: 3, branch: 5, log: 1, faggot: 3, fence: 3, billets: 2, feathers: 1 }), dry: bare({ ...BESIDE, drybush: 6, shards: 7, jug: 5, bones: 4, deadwood: 1 }),
-  wood: often({ twigs: 10, twigs2: 5, branch: 13, log: 7, rock1: 7, rock2: 8, rock3: 4, pebbles: 5, mushrooms: 9, cones: 7, feathers: 4, deadwood: 3, faggot: 1, arrow: 1, bones: 2, boot: 1, marker: 1 }), meadow: often({ rock1: 6, rock2: 7, rock3: 4, pebbles: 6, twigs2: 4, feathers: 3, bones: 1, mushrooms: 2, deadwood: 1, marker: 1, hat: 1 }),
-  sand: bare({ pebbles: 9, rock1: 7, rock2: 8, rock3: 5, drybush: 9, deadwood: 3, bones: 3, shards: 3, marker: 1, jug: 1, rag: 1 }), waste: bare({ pebbles: 7, rock1: 5, rock2: 5, rock3: 4, drybush: 4, deadwood: 2, bones: 1 }), // nobody has dropped anything in the old desert
+  wood: often({ windfall: 9, outcrop: 7, stop: 1, twigs: 10, twigs2: 5, branch: 13, log: 7, rock1: 7, rock2: 8, rock3: 4, pebbles: 5, mushrooms: 9, cones: 7, feathers: 4, deadwood: 3, faggot: 1, arrow: 1, bones: 2, boot: 1, marker: 1 }), meadow: often({ outcrop: 5, rock1: 6, rock2: 7, rock3: 4, pebbles: 6, twigs2: 4, feathers: 3, bones: 1, mushrooms: 2, deadwood: 1, marker: 1, hat: 1 }),
+  sand: bare({ outcrop: 6, pebbles: 9, rock1: 7, rock2: 8, rock3: 5, drybush: 9, deadwood: 3, bones: 3, shards: 3, marker: 1, jug: 1, rag: 1 }), waste: bare({ outcrop: 3, pebbles: 7, rock1: 5, rock2: 5, rock3: 4, drybush: 4, deadwood: 2, bones: 1 }), // nobody has dropped anything in the old desert
 };
 const settled = (x, z, r) => [...realmsNear(x, z, r), ...shiresNear(x, z, r)].some(o => o.places.some(p => Math.hypot(p.x - x, p.z - z) < r) || o.ruins.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 3)) || lived.homes.some(h => Math.hypot(h.x - x, h.z - z) < r);
 export const nobody = { test: () => false }; // a place where somebody else has things of their own: main.js may say
