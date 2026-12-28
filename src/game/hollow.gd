@@ -8,7 +8,6 @@ extends Node3D
 ## not always the camp.
 
 const LOOPS := 3              ## times the wrong camp comes round before it lets you out
-const COMPANY := 12
 
 var stage: Descent
 var rite: Litany
@@ -28,10 +27,6 @@ var wrong := 0                ## 0: this is the camp. Otherwise how wrong it is,
 var moving := false           ## between one place and another
 var dark := 0.0
 var rng := RandomNumberGenerator.new()
-var _crowd: MultiMesh
-var _come := 0                ## how many have come to sit with you
-var _at_camp := 0.0
-var _come_in := 0.0
 var _doubted := false
 var _bed := 0.0               ## how long you have been standing by yours
 var _torch := 0.0
@@ -71,7 +66,6 @@ func setup(p_stage: Descent, p_rite: Litany) -> void:
 	river.swept.connect(func() -> void: move("heart", 3.5))
 	heart.stopped.connect(func() -> void: stage.finish("heart", Color.BLACK, 0.2))
 	grasp.let_go.connect(func() -> void: move(_somewhere(), 3.0))
-	_seat_them()
 
 
 ## You are in somebody's line.
@@ -88,7 +82,7 @@ func busy() -> bool:
 
 
 func blocks(p: Vector3) -> bool:
-	return heart.blocks(p)
+	return heart.blocks(p) or further != null and not lines[1].inside and further.well.blocks(p)
 
 
 func tick(dt: float) -> void:
@@ -144,7 +138,8 @@ func _look_about(dt: float, eye: Vector3) -> void:
 				wrong = 0
 				move(_somewhere(), 3.0)
 		return
-	_keep_company(dt, eye)
+	if not stage.deep and (stage.camp as FirstRoom).sat_down(dt):
+		stage.finish("last", Color.BLACK, 6.0)
 
 
 ## Behind the door is the room. It is done in the dark, while you squeeze by.
@@ -189,11 +184,6 @@ func _go_down() -> void:
 		_doubted = wrong > 0
 		_set_out()
 		stage.camp.arrive()
-	elif Endings.found().size() == Endings.ALL.size() - 1 and not Endings.found().has("last"):
-		# There is only the one left, and it was always down here.
-		moving = false
-		stage.finish("last", Color.BLACK, 0.0)
-		return
 	elif _drops % 2 == 0 and further:
 		moving = false
 		move("twin", 1.5)
@@ -246,12 +236,12 @@ func _landing(place: String) -> Array:
 	match place:
 		"heart": return [l.at("heart") + Vector3(1.0, 0, 5.8), 0.0]
 		"pyre": return [l.at("pyre") + Vector3(4.4, 0, 4.4), PI / 4]
-		"loft": return [l.at("loft") + Vector3(1.8, 0, 1.8), 1.1]
+		"loft" when stage.deep: return [l.at("loft") + Vector3(1.8, 0, 1.8), 1.1]
 		"vigil": return [l.at("vigil") + Vector3(3.8, 0, 2.5), 0.7]
-		"nest": return [l.at("nest") + Vector3(-3.0, 0, 3.0), 0.4]
+		"nest": return [l.at("nest") + (Vector3(-3.0, 0, 3.0) if stage.deep else Vector3(-2.0, 0.6, 1.0)), 0.4 if stage.deep else -1.2]
 		"ford": return [l.at("ford") + Vector3(1.6, 0, 1.0), 0.1]
-		"cells": return [Vector3(34, 2.2, 45.0), PI]
-		"rites": return [l.at("rites") + Vector3(6.2, 0.8, 1.0), 1.4]
+		"cells": return [Vector3(Cells.MID, 2.2, 31.6), PI]
+		"rites": return [l.at("rites") + Vector3(6.2, 0.8, 0.4), 1.4]
 		"well": return [l.at("well") + Vector3(2.0, 0, 3.0), 0.6]
 		"ossuary": return [Vector3(20, 2.2, 98), PI / 2]
 		"twin": return [Vector3(-1.2, 2.4, 122.6), 1.9]
@@ -262,11 +252,15 @@ func _landing(place: String) -> Array:
 func _somewhere() -> String:
 	var found := Endings.found()
 	var fresh: Array[String] = []
-	var all: Array[String] = ["loft", "pyre", "vigil", "nest", "ford"]
+	var all: Array[String] = ["pyre", "vigil", "nest", "ford"]
 	var ends := [["loft", "ledge"], ["pyre", "fire"], ["vigil", "queue"], ["ford", "heart"]]
+	if stage.deep:
+		all.append("loft")
+	else:
+		ends[0][0] = "well"
 	if further:
 		all.append_array(["cells", "rites", "well", "ossuary", "twin"])
-		ends.append_array([["cells", "mill"], ["rites", "pattern"], ["well", "up"], ["ossuary", "round"], ["twin", "copy"], ["twin", "original"]])
+		ends.append_array([["cells", "mill"], ["rites", "pattern"], ["well", "up"], ["ossuary", "niche"], ["twin", "copy"], ["twin", "original"], ["twin", "dispatch"], ["rites", "tool"]])
 	for q: Array in ends:
 		if not found.has(q[1]) and not _went.has(q[0]):
 			fresh.append(q[0])
@@ -330,10 +324,6 @@ func begin_again(odd: bool) -> void:
 	o.spill.light_energy = _spill
 	o.torch.visible = true
 	o.crouching = false
-	_come = 0
-	_at_camp = 0.0
-	if _crowd:
-		_crowd.visible_instance_count = 0
 	_doubted = false
 	_set_out()
 
@@ -346,73 +336,9 @@ func _set_out() -> void:
 		stage.camp.right()
 
 
-## The ones who come if you do not leave. They are not there yet.
-func _seat_them() -> void:
-	var camp := stage.cave.layout.at("camp")
-	var ring: Array[Transform3D] = []
-	for i in COMPANY:
-		var a := TAU * (i * 5 % COMPANY) / COMPANY + 0.2 * sin(i * 3.0)
-		var p := camp + (Vector3(cos(a), 0, sin(a)) * minf(3.7, stage.cave.trace(camp, Vector3(cos(a), 0, sin(a)), 6.0) - 0.45) if stage.deep else Vector3(cos(a) * 3.0, 0, 0.9 + sin(a) * 2.6))
-		p += Vector3.DOWN * stage.cave.trace(p, Vector3.DOWN, 4.0)
-		ring.append(Transform3D(Basis(Vector3.UP, atan2(camp.x - p.x, camp.z - p.z)), p))
-	var robe := Tissue.material("robe")
-	robe.set_shader_parameter("fervour", 0.0)
-	_crowd = MultiMesh.new()
-	_crowd.transform_format = MultiMesh.TRANSFORM_3D
-	_crowd.mesh = MeshForge.pilgrim(false)
-	_crowd.instance_count = COMPANY
-	for i in COMPANY:
-		_crowd.set_instance_transform(i, ring[i])
-	_crowd.visible_instance_count = 0
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = _crowd
-	mi.material_override = robe
-	mi.custom_aabb = AABB(camp - Vector3.ONE * 7.0, Vector3.ONE * 14.0)
-	add_child(mi)
-
-
 ## There is room beside you.
 func lie_down() -> void:
 	var o := stage.observer
 	o.held = true
 	create_tween().tween_property(o, "sunk", 1.3, 3.0).set_trans(Tween.TRANS_SINE)
 	stage.finish("tent", Color.BLACK, 5.0)
-
-
-## Somebody who does not leave the camp is not left alone in it. Nobody is seen
-## to arrive.
-func _keep_company(dt: float, eye: Vector3) -> void:
-	var camp := stage.cave.layout.at("camp")
-	if eye.distance_to(camp) > 6.5:
-		_at_camp = 0.0
-		return
-	_at_camp += dt
-	if _at_camp < 50.0:
-		return
-	_come_in -= dt
-	if _come >= COMPANY:
-		if _come_in <= 0.0:
-			stage.finish("company", Color.BLACK, 0.0)
-		return
-	if _come_in > 0.0:
-		return
-	# Whichever place is behind you.
-	var look := -stage.observer.camera.global_basis.z
-	var seat := -1
-	for i in range(_come, COMPANY):
-		if (_crowd.get_instance_transform(i).origin + Vector3.UP * 0.6 - eye).normalized().dot(look) < 0.45:
-			seat = i
-			break
-	if seat < 0:
-		return
-	var there := _crowd.get_instance_transform(seat)
-	_crowd.set_instance_transform(seat, _crowd.get_instance_transform(_come))
-	_crowd.set_instance_transform(_come, there)
-	var where := there.origin
-	_come += 1
-	_crowd.visible_instance_count = _come
-	_come_in = lerpf(7.0, 2.0, float(_come) / COMPANY)
-	stage.acoustics.play("boot", where, -22.0, 0.7)
-	stage.camp.lamp.power = 1.0 - 0.85 * float(_come) / COMPANY
-	if _come == COMPANY:
-		_come_in = 9.0

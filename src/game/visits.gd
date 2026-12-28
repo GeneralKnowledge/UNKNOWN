@@ -71,32 +71,37 @@ func _list() -> void:
 	var bed := l.at("camp") + Vector3(-4.6, 0, -0.5)
 	var hole := stage.camp.hole()
 	# The large ones first, in the order the test walks them.
-	_stop("room", "The first room", "camp", l.at("camp") + FirstRoom.STAND, [], 9.0, true)
-	_stop("queue", "The queue", "vigil", h._landing("vigil")[0], [l.at("vigil")] + _line(h.lines[0]), 80.0, true)
+	_stop("room", "The office", "camp", l.at("camp") + FirstRoom.STAND, [], 9.0, true)
+	_stop("queue", "The hopper, and the queue for it", "vigil", h._landing("vigil")[0], [l.at("vigil")] + _line(h.lines[0]), 80.0, true)
 	_stop("womb", "What they crawl out of", "shaft", l.at("shaft") + Vector3(-0.4, 0, -0.1), [h.lines[0].womb.global_position + h.lines[0].womb.global_basis.z * 2.6], 14.0, true)
-	_stop("river", "The blood river", "ford", l.at("ford") + Vector3(1.5, 0, 1.0), [l.at("ford") + Vector3(-1.2, 0, 2.6)], 14.0, true)
-	_stop("doors", "The great doors", "maw", Vector3(doors.x, doors.y, doors.z + 13.0), [doors + Vector3(0, 0, 2.5), _until_open, doors, doors + Vector3(0, 0, -20), _kneel], 95.0, true)
-	_stop("arena", "The arena", "arena", Vector3(-21, 1, -112), [l.at("arena"), l.at("arena") + Vector3(4, 0, -1)], 62.0, true)
-	_stop("mill", "The crush", "heap", Vector3(32.5, 2, 106), [Vector3(34, 1, 119)], 45.0, true)
-	_stop("cells", "The cages", "cells", Vector3(34, 2, 50), [Vector3(34, 1, 66)], 18.0, true)
-	_stop("heads", "The heap of heads", "heap", Vector3(34, 2, 87), [Vector3(31, 1, 92), f.heap.line.at(f.heap.line.gate + 1.0), f.heap.line.at(f.heap.line.gate + 4.0)], 45.0, true)
-	_stop("niche", "The bone tunnels", "ossuary", Vector3(24, 2, 98), [Vector3(14.7, 1, 98), Vector3(14.7, 1, 95.9)], 26.0, true)
-	_stop("ritual", "The ring", "rites", h._landing("rites")[0], [Vector3(-30.5, 1, 92.6), Vector3(-35.4, 1, 92.4), f.rites._place], 62.0, true)
-	_stop("up", "The well", "well", h._landing("well")[0], [Vector3(-4, 1, 66)], 75.0, true)
-	_stop("fire", "The fire", "pyre", h._landing("pyre")[0], _line(h.lines[2]), 120.0, true)
+	_stop("river", "The blood main", "ford", l.at("ford") + Vector3(1.5, 0, 1.0), [l.at("ford") + Vector3(-1.2, 0, 2.6)], 14.0, true)
+	_stop("doors", "The engine", "maw", Vector3(doors.x, doors.y, doors.z + 13.0), [doors + Vector3(0, 0, 2.5), _until_open, doors, doors + Vector3(0, 0, -20), _kneel], 95.0, true)
+	_stop("arena", "The measuring hall", "arena", Vector3(-21, 1, -112), [l.at("arena"), l.at("arena") + Vector3(4, 0, -1)], 62.0, true)
+	_stop("mill", "The press", "heap", Vector3(32.5, 2, 106), [Vector3(34, 1, 119)], 45.0, true)
+	_stop("bleeding", "The bleeding hall", "kink", Vector3(-53.2, 2, 24.6), [Vector3(-53.4, 1, 16), Vector3(-53.0, 1, 5)], 16.0, true)
+	_stop("works", "The bottom end of the engine", "cathedral", Vector3(-31, 1.5, 4), [Vector3(-26.5, 1, 2.0)], 14.0, true)
+	_stop("cells", "The holding pens", "cells", Vector3(Cells.MID, 2, 32), [Vector3(Cells.MID, 1, 46)], 18.0, true)
+	_stop("heads", "Sorting", "heap", Vector3(33.5, 2, 90.6), [Vector3(31, 1, 93), f.heap.line.at(f.heap.line.gate + 1.0), f.heap.line.at(f.heap.line.gate + 4.0)], 45.0, true)
+	_stop("niche", "The bones", "ossuary", Vector3(24, 2, 98), [Vector3(14.7, 1, 98), Vector3(14.7, 1, 95.9)], 26.0, true)
+	_stop("ritual", "Assembly", "rites", h._landing("rites")[0], [Vector3(-30.6, 1, 94.4), Vector3(-34.4, 1, 92.9), f.rites._place], 40.0, true)
+	_stop("up", "The hoist", "well", h._landing("well")[0], [Vector3(-4, 1, 66)], 75.0, true)
+	_stop("fire", "The boiler", "pyre", h._landing("pyre")[0], _line(h.lines[2]), 120.0, true)
 	_stop("haul", "The Long One going by", "cathedral", l.at("cathedral") + Vector3(-6, 1, 5), [], 14.0, true)
-	stops[-1].before = func() -> void: stage.director.send(Director.Part.LONG, ["cathedral", "nest", "maw"])
+	stops[-1].before = func() -> void: stage.director.send(Director.Part.LONG, ["cathedral", "gut", "maw"])
 	# And the rest of them.
-	_stop("ledge", "The ledge", "loft", h._landing("loft")[0], _line(h.lines[1]))
+	_stop("rejects", "Rejects", "nest", h._landing("nest")[0], [l.at("nest")], 14.0, true)
+	_stop("dispatch", "Inspection, passed", "twin", h._landing("twin")[0], [Vector3(-7.5, 1, 121.6), Vector3(-14, 1, 122), Vector3(-30, 1, 122), Vector3(-45, 1, 122), Vector3(-59.6, 1, 122)], 60.0, true)
+	_stop("shift", "A place in the row", "kink", Vector3(-53.4, 2, 13.5), [Bleeding.PLACE], 65.0)
+	_stop("stoppage", "The place at the wheel", "cathedral", Vector3(-28, 1.5, 2.0), [_to_the_gap], 60.0)
+	_stop("tool", "The table with your number", "rites", h._landing("rites")[0], [Vector3(-31.8, 1, 103.6), Rites.AT + Rites.NEXT], 60.0)
+	_stop("ledge", "The counterweight", "well", h._landing("well")[0], _line(h.lines[1]))
 	_stop("under", "Taken by the river", "narrows", Vector3(-22.5, 0.5, -90), [River.middle(-94.0), River.middle(-102.0), River.middle(-112.0)], 45.0)
 	_stop("heart", "The heart", "heart", h._landing("heart")[0], [], 60.0)
-	_stop("cage", "The open cage", "cells", Vector3(34, 2, 74), [Vector3(34, 1, 80.32), Vector3(31.7, 1, 80.32)])
-	_stop("held", "The hands in the cages", "cells", Vector3(34, 2, 47), [Vector3(34, 1, 50), Vector3(36.5, 1, 52)])
-	_stop("nails", "The nails", "heap", Vector3(34, 2, 87), [Vector3(31, 1, 92), f.heap._nails_at])
-	_stop("round", "The bones, going round", "ossuary", Vector3(20, 2.2, 98), [Vector3(-24, 1, 98)], 90.0)
-	_stop("pattern", "The pattern", "rites", h._landing("rites")[0], [Vector3(-34, 1, 98)], 60.0)
+	_stop("cage", "The open cage", "cells", Vector3(Cells.MID, 2, 44), [Vector3(Cells.MID, 1, Cells.FIRST + Cells.OPEN * Cells.EACH), Vector3(Cells.MID - 2.3, 1, Cells.FIRST + Cells.OPEN * Cells.EACH)])
+	_stop("held", "The hands in the cages", "cells", Vector3(Cells.MID, 2, 35), [Vector3(Cells.MID, 1, 38), Vector3(Cells.MID + 2.5, 1, 40)])
+	_stop("pattern", "The pattern", "rites", h._landing("rites")[0], [Vector3(-30.2, 1, 98), Vector3(-34, 1, 98)], 60.0)
 	_stop("small", "The passage that shrinks", "rites", Vector3(-31, 2, 93), [Vector3(-36, 1, 92.6), Vector3(-36, 1, 82), Vector3(-36, 1, 70.5)])
-	_stop("copy", "The copy", "twin", h._landing("twin")[0], [Vector3(-1.0, 1, 122), Vector3(5.5, 1, 122)], 60.0)
+	_stop("copy", "The copy", "twin", h._landing("twin")[0], [Vector3(-2.0, 1, 121.6), Twin.YOURS + Vector3(0.55, 0, -0.6)], 60.0)
 	_stop("original", "The other copy", "twin", h._landing("twin")[0], [Vector3(-2, 1, 121)], 60.0)
 	_stop("tent", "The wrong room, and the bed", "camp", l.at("camp") + Vector3(-2.0, 1, 2.4), [bed], 30.0, false, true)
 	stops[-1].before = func() -> void:
@@ -104,8 +109,6 @@ func _list() -> void:
 		for k in 20:
 			if stage.camp.sleeper == Vector3.INF:
 				stage.camp.wrong(2, h.rng)
-	_stop("company", "Staying in the room", "camp", l.at("camp") + FirstRoom.STAND, [_turn_about], 90.0)
-	stops[-1].before = func() -> void: h._at_camp = 42.0
 	_stop("dark", "Without the torch", "cathedral", l.at("cathedral") + Vector3(-2, 1, 3), [], 45.0)
 	stops[-1].before = func() -> void: stage.observer.torch.visible = false
 	_stop("hole", "The hole in the floor", "camp", hole + Vector3(0, 1, 2.6), [hole], 20.0)
@@ -198,8 +201,12 @@ func _kneel(_dt: float) -> bool:
 	return false
 
 
-func _turn_about(dt: float) -> bool:
-	stage.observer.yaw += dt * 0.5
+## It goes round, and so there is no saying beforehand where it is.
+func _to_the_gap(dt: float) -> bool:
+	var o := stage.observer
+	var to := (stage.hollow.further.engine.gap() - o.feet()) * Vector3(1, 0, 1)
+	o.yaw = lerp_angle(o.yaw, atan2(-to.x, -to.z), 1.0 - exp(-3.0 * dt))
+	o.stick = Vector2(0, -0.9 if to.length() > 0.5 else 0.0)
 	return false
 
 
@@ -219,7 +226,7 @@ func _physics_process(dt: float) -> void:
 	var what: Variant = here.way[_step]
 	if what is Callable:
 		o.stick = Vector2.ZERO
-		if what.call(dt):
+		if what.call(dt) and _over < 0.0:
 			_next()
 		return
 	var eye := o.camera.global_position

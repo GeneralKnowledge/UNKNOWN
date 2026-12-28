@@ -16,7 +16,7 @@ const TURNS := {
 	"queue": ["", ["left", "kink", "west", "shaft", "gut", "vigil"]],
 	"heart": ["", ["left", "kink", "west", "shaft", "gut", "ford"]],
 	"fire": ["pyre", []],
-	"ledge": ["loft", []],
+	"ledge": ["well", []],
 	"company": ["", []],
 	"tent": ["", ["left"]],
 	"hole": ["", []],

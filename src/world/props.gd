@@ -132,6 +132,8 @@ func box(to: Node3D, size: Vector3, m: Material, at: Vector3, turn := Vector3.ZE
 
 
 func rod(to: Node3D, a: Vector3, b: Vector3, r: float, m: Material) -> void:
+	if a.distance_to(b) < 0.002:
+		return
 	var c := CylinderMesh.new()
 	c.top_radius = r
 	c.bottom_radius = r

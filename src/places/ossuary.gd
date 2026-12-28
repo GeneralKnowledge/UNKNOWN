@@ -1,9 +1,9 @@
 class_name Ossuary
 extends Node3D
-## A passage with walls of bone. It is fifty metres long. You can walk down it
-## for as long as you like.
+## The store. Fifty metres of it, stacked like timber, and dry, and nothing out of
+## its place. It goes on for longer than it is, unless you turn round.
 ##
-## It lets go of whoever turns round.
+## Every so often there is a shelf with nobody on it. It has been measured.
 
 const AT := 98.0              ## z of the middle of it
 const FLOOR := 1.0
@@ -13,7 +13,7 @@ const HALF := 1.62
 const ROUND := 8.0
 const BACK := -7.0            ## x that is the same place as the one eight metres before
 const NICHE := -1.3           ## and this far along each time, somebody is missing
-const LAST := 9
+const ENOUGH := 6             ## times past, and then it has made its point
 
 var stage: Descent
 var times := 0                ## how often you have come by
@@ -60,7 +60,36 @@ func setup(p_stage: Descent) -> void:
 		_writing.append(l)
 	_heed = Tissue.material("skull")
 	Flock.of(stage, self, BodyForge.skull(), _heed, skulls, 0.0, 20.0, 0.030, 4.0)
+	_label()
 	Flock.of(stage, self, Flock.card(0.20), Flock.fire(0.0), flames, 99.0, 26.0, 0.0)
+
+
+## By what it is, which side, and how long, on every shelf.
+func _label() -> void:
+	const WHAT := ["FEMUR  L", "FEMUR  R", "TIBIA  L", "TIBIA  R", "HUMERUS  L", "HUMERUS  R", "SKULL"]
+	var w := Works.open(stage, self)
+	var x := WEST - fposmod(WEST, 2.0) + 2.0
+	while x < EAST - 0.5:
+		var lap := int(fposmod(x, ROUND) / 2.0)      # the same every time round, or it would show
+		w.next()
+		for side: float in [-1.0, 1.0]:
+			var turn := 0.0 if side < 0.0 else PI
+			var z := AT + side * (HALF - 0.055)
+			if side < 0.0 and _in_niche(x, 0.35):
+				continue
+			w.box(w.bench, Vector3(0.055, 2.75, 0.07), w.steel, Vector3(x + 0.98, FLOOR + 1.375, z))
+			for row in 2:
+				w.box(w.bench, Vector3(1.95, 0.075, 0.035), w.steel, Vector3(x, FLOOR + 0.50 + row * 1.44, z))
+				w.plate("%s   %d-%d" % [WHAT[(lap * 2 + row + int(side > 0.0) * 3) % 7], 38 + lap * 2, 39 + lap * 2], Vector3(x, FLOOR + 0.50 + row * 1.44, z - side * 0.03), turn, 0.045, Works.PLATE, Works.INK)
+		x += 2.0
+	# And yours.
+	x = NICHE - ROUND * 4.0
+	while x < EAST:
+		if x > WEST + 1.0:
+			w.next()
+			w.plate("178 CM   71 KG   LEFT-HANDED\nDUE TODAY", Vector3(x, FLOOR + 2.12, AT - HALF + 0.05), 0.0, 0.06, Works.PLATE, Works.INK)
+		x += ROUND
+	w.close(AABB(Vector3(WEST, 1, AT - 2), Vector3(EAST - WEST, 4, 4)))
 
 
 func _in_niche(x: float, more := 0.0) -> bool:
@@ -135,15 +164,14 @@ func tick(dt: float) -> void:
 		_high += ROUND
 		o.carry(Vector3(ROUND, 0, 0))
 		o.camera.position.x += ROUND
+		if times >= ENOUGH:
+			free = true
 		if times == 3:
 			for l in _writing:
 				l.visible = true
 	_turned = lerpf(_turned, clampf((times - 1) / 4.0, 0.0, 1.0), minf(dt * 0.4, 1.0))
 	_heed.set_shader_parameter("heed", _turned)
 	o.fear = clampf(times * 0.11, 0.0, 0.9)
-	if times >= LAST and not free and not _done:
-		_done = true
-		stage.finish("round", Color.BLACK, 6.0)
 	if off < -1.3 and niche:
 		var before := _stood
 		_stood += dt

@@ -29,7 +29,7 @@ const PLACES := {
 	"mass": ["maw", Vector3(3, 0.4, 3), 0.8, ["MASS"]],
 	"hall": ["hall", Vector3(0, 1, 18), 0.0, []],
 	"crowd": ["arena", Vector3(0, 0.8, 5), 0.0, []],
-	"cages": ["cells", Vector3(0, 0.6, -18), PI, []],
+	"cages": ["cells", Vector3(0, 0.6, -10), PI, []],
 	"heap": ["heap", Vector3(-1, 0.6, -5), PI, []],
 	"crush": ["mill", Vector3(0, 0.6, 1), PI, []],
 	"bones": ["ossuary", Vector3(12, 0.6, 0), PI / 2, []],

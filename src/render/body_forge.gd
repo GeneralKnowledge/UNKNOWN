@@ -92,6 +92,47 @@ static func _pose(name: String) -> Pose:
 			p.nod = Vector3(-0.85, 0.0, 0.12)
 			p.moves = "none"
 			p.blood = Vector2(0.5, 0.5)
+		"works":     # at something in front of them, about as high as a table
+			p.body = Transform3D(Basis(Vector3.RIGHT, 0.24), Vector3(0, up - 0.02, -0.02))
+			p.arms = [[Vector3(0.05, -0.20, 0.46), Vector3(-0.6, -1, 0)], [Vector3(-0.07, -0.16, 0.48), Vector3(0.6, -1, 0)]]
+			p.nod = Vector3(0.45, 0.0, 0.0)
+			p.blood = Vector2(0.1, 0.8)
+		"pushes":    # both hands on a bar
+			p.body = Transform3D(Basis(Vector3.RIGHT, 0.42), Vector3(0, up - 0.08, -0.05))
+			p.arms = [[Vector3(0.02, 0.02, 0.50), Vector3(-0.8, -1, 0)], [Vector3(-0.02, 0.02, 0.50), Vector3(0.8, -1, 0)]]
+			p.legs = [[Vector3(-0.02, -0.76, 0.02), Vector3.BACK], [Vector3(0.02, -0.70, -0.42), Vector3.BACK]]
+			p.nod = Vector3(-0.1, 0.0, 0.05)
+			p.moves = "none"
+			p.blood = Vector2(0.1, 0.1)
+		"reject_a":  # put on the wrong way round
+			p.body = Transform3D(Basis.IDENTITY, Vector3(0, up, 0))
+			p.nod = Vector3(0.05, PI, 0.0)
+			p.moves = "none"
+			p.blood = Vector2(0.0, 0.0)
+		"reject_b":  # one short
+			p.body = Transform3D(Basis(Vector3.BACK, 0.04), Vector3(0, up, 0))
+			p.arms = [[Vector3.ZERO, Vector3.BACK], [Vector3(0.06, -0.50, 0.06), Vector3.BACK]]
+			p.nod = Vector3(0.25, 0.1, 0.35)
+			p.moves = "none"
+			p.blood = Vector2(0.0, 0.0)
+		"reject_c":  # nothing on the end of it
+			p.body = Transform3D(Basis.IDENTITY, Vector3(0, up, 0))
+			p.head = false
+			p.moves = "none"
+			p.blood = Vector2(0.0, 0.0)
+		"reject_d":  # more than was asked for
+			p.body = Transform3D(Basis.IDENTITY, Vector3(0, up, 0))
+			p.arms = [[Vector3(-0.1, -0.5, 0.05), Vector3.BACK], [Vector3(0.1, -0.5, 0.05), Vector3.BACK], [Vector3(-0.30, -0.36, 0.14), Vector3.BACK], [Vector3(0.30, -0.36, 0.14), Vector3.BACK]]
+			p.nod = Vector3(0.1, -0.15, -0.1)
+			p.moves = "none"
+			p.blood = Vector2(0.0, 0.0)
+		"sits":      # on a chair, reading something that lies on a desk
+			p.body = Transform3D(Basis(Vector3.RIGHT, 0.20), Vector3(0, 0.70, 0))
+			p.arms = [[Vector3(0.04, -0.30, 0.40), Vector3(-0.6, -1, -0.2)], [Vector3(-0.06, -0.28, 0.42), Vector3(0.6, -1, -0.2)]]
+			p.legs = [[Vector3(-0.03, -0.36, 0.42), Vector3(0, 1, 1)], [Vector3(0.03, -0.36, 0.40), Vector3(0, 1, 1)]]
+			p.nod = Vector3(0.55, 0.0, 0.0)
+			p.moves = "none"
+			p.blood = Vector2(0.0, 0.0)
 		"half":      # what the mill has had some of
 			p.body = Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, 0.34, 0))
 			p.arms = [[Vector3(-0.14, -0.20, 0.50), Vector3.UP], [Vector3(0.18, 0.06, 0.52), Vector3.UP]]
@@ -134,8 +175,8 @@ static func _join(p: Pose) -> ArrayMesh:
 		b.add(MeshForge.head(3), neck, func(at: Vector3) -> Vector2: return Vector2(sway.call(at) * 1.1, p.blood.x * 0.8))
 	for arm: bool in [true, false]:
 		var all: Array = p.arms if arm else p.legs
-		for k in 2:
-			var side := -1.0 if k == 0 else 1.0
+		for k in all.size():
+			var side := -1.0 if k % 2 == 0 else 1.0
 			var root := (Torso.SHOULDER if arm else Torso.HIP) * Vector3(side, 1, 1)
 			var by: Vector3 = all[k][0]
 			if by == Vector3.ZERO:

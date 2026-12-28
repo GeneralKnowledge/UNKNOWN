@@ -1,14 +1,11 @@
 class_name Heap
 extends Node3D
-## Where the heads go. They are brought one at a time and put down with care, and
-## they have all got the same face. It is not a face you can see from inside.
+## Sorting. Heads with heads, arms with arms, by size and by side. They are brought
+## one at a time and put down with care, and they have all got the same face. It is
+## not a face you can see from inside.
 
 var stage: Descent
 var line := Procession.new()
-var nails := 0.0
-var _nails_at := Vector3.ZERO
-var _done := false
-
 
 func setup(p_stage: Descent, rite: Litany) -> void:
 	stage = p_stage
@@ -29,19 +26,12 @@ func setup(p_stage: Descent, rite: Litany) -> void:
 		heads.append(Transform3D(Basis(Vector3.UP, atan2(to.x, to.z) + r.randfn() * 0.5) * Basis(Vector3.RIGHT, r.randfn() * 0.35) * Basis(Vector3.BACK, r.randfn() * 0.45), p + Vector3.UP * (up - 0.06)))
 	var one := Flock.body("alike")
 	Flock.of(stage, self, BodyForge.head(), one, heads, 8.0, 40.0, 0.05)
-	# The rest of them is somewhere else in the room.
-	for arm: bool in [true, false]:
-		var pile: Array[Transform3D] = []
-		for i in 46:
-			var p := cave.layout.at("heap") + Vector3(-4.0 if arm else 5.2, 0, -2.6 if arm else -2.0) + Vector3(r.randfn(), 0, r.randfn()) * 0.75
-			p += Vector3.DOWN * cave.trace(p, Vector3.DOWN, 5.0)
-			pile.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU) * Basis(Vector3.BACK, PI / 2 + r.randfn() * 0.25), p + Vector3.UP * (0.06 + 0.5 * r.randf() * exp(-Vector2(p.x - cave.layout.at("heap").x + (4.0 if arm else -5.2), p.z - cave.layout.at("heap").z + 2.3).length_squared()))))
-		Flock.of(stage, self, BodyForge.limb(arm), one, pile, 8.0, 30.0, 0.05)
-	var lamp := Lamp.make(Lamp.Kind.STEADY, Color(1.0, 0.42, 0.20), 4.2, 13.0)
+	_bins(one, r)
+	var lamp := Lamp.make(Lamp.Kind.STEADY, Color(1.0, 0.82, 0.58), 4.2, 13.0)
 	lamp.position = mid + Vector3(-0.5, 4.2, -2.0)
 	add_child(lamp)
 	add_child(Shaft.make(lamp.position + Vector3(0, stage.cave.trace(lamp.position, Vector3.UP, 9.0), 0), mid + Vector3(0.2, 0, 0.2), 0.4, 2.7, Color.WHITE, 0.4, lamp, 0.9, 0.7))
-	stage.gore.spill(mid, 9.0)
+	stage.gore.spill(mid, 5.0)
 	# There and back again.
 	var o := Procession.Order.new()
 	var c := mid + Vector3.UP * 1.3
@@ -49,8 +39,8 @@ func setup(p_stage: Descent, rite: Litany) -> void:
 	o.gate = c + Vector3(3.6, 0, 1.5)
 	o.stop = c + Vector3(0.6, 0, -3.3)
 	o.end = Procession.End.HEAP
-	o.cloth = Color(0.150, 0.026, 0.020)
-	o.worn = Color(0.185, 0.070, 0.045)
+	o.cloth = Color(0.028, 0.048, 0.125)
+	o.worn = Color(0.065, 0.090, 0.150)
 	o.burden = BodyForge.head()
 	o.other = BodyForge.limb(false)
 	o.paint = one
@@ -60,50 +50,58 @@ func setup(p_stage: Descent, rite: Litany) -> void:
 	line.gone.connect(func() -> void:
 		rite.hush()
 		stage.finish("heads", Color.BLACK, 2.5))
-	_four_nails()
 
 
-## A place on the wall, with nobody in it.
-func _four_nails() -> void:
-	var cave := stage.cave
-	var from := cave.layout.at("heap") + Vector3(-1.0, 0.2, 0)
-	var dir := Vector3(-0.72, 0.0, 0.69).normalized()
-	var p := from + dir * cave.trace(from, dir, 14.0)
-	var s := cave.probe(p - dir * 0.3)
-	var n := (Vector3(s.x, 0, s.z)).normalized()
-	_nails_at = p
-	var here := Node3D.new()
-	here.transform = Transform3D(Basis(Vector3.UP.cross(n), Vector3.UP, n), p + n * 0.12)
-	add_child(here)
-	var props := Props.new()
-	props.setup(cave, stage.acoustics)
-	here.add_child(props)
-	var iron := props.paint(Color(0.16, 0.12, 0.10), 0.8, 0.3)
-	for q: Vector2 in [Vector2(-0.72, 0.75), Vector2(0.72, 0.75), Vector2(-0.09, -1.15), Vector2(0.09, -1.15)]:
-		props.rod(props, Vector3(q.x, q.y, -0.25), Vector3(q.x, q.y + 0.03, 0.16), 0.018, iron)
-		here.add_child(Flock.label("|", 0.55, Transform3D(Basis.IDENTITY, Vector3(q.x, q.y - 0.42, 0.03))))
-	here.add_child(Flock.label("YOURS", 0.20, Transform3D(Basis(Vector3.BACK, 0.06), Vector3(0, 1.15, 0.05))))
-	var glow := Lamp.make(Lamp.Kind.LIVING, Color(1.0, 0.25, 0.12), 1.6, 5.0)
-	glow.position = p + n * 1.6 + Vector3.UP * 0.8
-	add_child(glow)
+## One for everything there are two of, and then by length. Nothing is put in the wrong one.
+func _bins(one: Material, r: RandomNumberGenerator) -> void:
+	var w := Works.open(stage, self)
+	var arms: Array[Transform3D] = []
+	var legs: Array[Transform3D] = []
+	var hands: Array[Transform3D] = []
+	var all := [["ARMS  L", 0], ["ARMS  R", 0], ["HANDS", 2], ["LEGS  L", 1], ["LEGS  R", 1]]
+	for side: float in [-1.0, 1.0]:
+		var x := 41.8 if side > 0.0 else 28.0
+		for k in all.size():
+			var z := 91.4 + k * 1.72 if side < 0.0 else 91.4 + k * 1.72 + (4.0 if k > 2 else 0.0)
+			if side < 0.0 and k > 2:
+				continue          # that is where the bones begin
+			var at := Vector3(x, 1.0, z)
+			w.next()
+			w.bin(at, -side * PI / 2, Vector3(1.55, 0.95, 1.25), all[k][0])
+			w.letter("%d" % (Fittings.HEADS - (3 if side > 0.0 and k == 0 else 0)), at + Vector3(-side * 0.70, 0.20, 0), -side * PI / 2, 0.11, Works.INK)
+			var what: Array[Transform3D] = [arms, legs, hands][all[k][1]]
+			for i in (26 if int(all[k][1]) < 2 else 40):
+				var up := 0.25 + 0.85 * float(i) / (26.0 if int(all[k][1]) < 2 else 40.0)
+				var lie := Basis(Vector3.UP, r.randfn() * 0.10 + (PI if i % 2 else 0.0)) * Basis(Vector3.RIGHT, PI / 2 + r.randfn() * 0.10)
+				if int(all[k][1]) == 2:
+					lie = Basis(Vector3.UP, r.randf() * TAU) * Basis(Vector3.RIGHT, r.randf_range(0.8, 2.2)) * Basis.from_scale(Vector3.ONE * 0.19)
+					what.append(Transform3D(lie, at + Vector3(r.randf_range(-0.45, 0.45), up, r.randf_range(-0.6, 0.6))))
+				else:
+					what.append(Transform3D(lie, at + Vector3(r.randf_range(-0.48, 0.48), up, -0.42 if i % 2 == 0 else 0.42)))
+	Flock.of(stage, self, BodyForge.limb(true), one, arms, 4.0, 30.0, 0.05)
+	Flock.of(stage, self, BodyForge.limb(false), one, legs, 4.0, 30.0, 0.05)
+	Flock.of(stage, self, MeshForge.hand(), Tissue.material("hand"), hands, 2.0, 24.0, 0.05)
+	w.next()
+	w.plate("PARTS\nSORTING", Vector3(34.0, 5.4, 105.88), PI, 0.28, Works.PARTS)
+	w.plate("HEADS HERE.  ONE AT A TIME.  FACE THE WAY OUT", Vector3(34.0, 4.3, 105.88), PI, 0.14)
+	w.board("HEADS", Fittings.HEADS % 80, Vector3(37.6, 3.6, 105.86), PI, "over 160.  of %d" % Fittings.HEADS)
+	w.plate("PRESS", Vector3(30.3, 4.3, 105.88), PI, 0.2, Works.PARTS)
+	w.plate("BONES", Vector3(27.42, 4.7, 98.0), PI / 2, 0.2, Works.PARTS)
+	w.plate("IF IT IS STILL WARM\nPUT IT BACK", Vector3(42.38, 3.4, 97.4), -PI / 2, 0.14)
+	# Rails overhead, and hooks that have been unloaded.
+	for x: float in [30.0, 38.0]:
+		w.next()
+		w.rod(w.bench, Vector3(x, 6.4, 89.8), Vector3(x, 6.4, 105.8), 0.06, w.steel)
+		for k in 9:
+			var p := Vector3(x, 6.4, 90.8 + k * 1.75)
+			w.rod(w.bench, p, p + Vector3(0, -1.0, 0), 0.016, w.steel)
+			w.box(w.bench, Vector3(0.03, 0.05, 0.20), w.steel, p + Vector3(0, -1.02, 0.08))
+	w.close(AABB(Vector3(25, 0, 89), Vector3(18, 8, 18)))
 
 
-func tick(dt: float) -> void:
-	var o := stage.observer
-	var off := (o.feet() - _nails_at) * Vector3(1, 0, 1)
-	if off.length() < 1.5 and not _done:
-		nails += dt
-		o.fear = clampf(nails / 5.0, 0.0, 1.0)
-		if fmod(nails, 1.2) < dt:
-			stage.acoustics.play("tap", _nails_at, -12.0, 0.5)
-		if nails > 5.0:
-			_done = true
-			stage.finish("nails", Color.BLACK, 1.5)
-	else:
-		nails = 0.0
+func tick(_dt: float) -> void:
+	pass
 
 
 func forget() -> void:
-	nails = 0.0
-	_done = false
 	line.forget()

@@ -383,6 +383,12 @@ func _mesh_chunk(c: int) -> void:
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = idx
+	if not layout.lined.is_empty():
+		var over := PackedColorArray()
+		for v in verts:
+			over.append(layout.lining(v))
+		if over.count(Color.WHITE) < over.size():
+			arrays[Mesh.ARRAY_COLOR] = over
 	_meshes[c] = arrays
 
 

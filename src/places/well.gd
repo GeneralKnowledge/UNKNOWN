@@ -1,7 +1,11 @@
 class_name Well
 extends Node3D
-## It goes up. There is somebody at the top of it, holding on with both hands,
-## and looking down to see what is in the bottom.
+## The hoist. What comes up it comes out of the pit, on chains, and goes by, and
+## goes on up. For it to come up something has to go down, and there is a line of
+## people for that.
+##
+## There is somebody at the top of it, holding on with both hands, and looking
+## down to see what is in the bottom.
 
 const AT := Vector3(-4, 0, 66)
 const SIZE := 25.0
@@ -19,6 +23,11 @@ var _throat: MeshInstance3D
 var _day: MeshInstance3D
 var _breath: Acoustics.Voice
 var _glow: Array[Lamp] = []
+var _chains: Array[Node3D] = []
+var _run := 0.0
+var _clank := 0.0
+
+const LOAD := 4.6             ## metres from one load to the next
 
 
 func setup(p_stage: Descent) -> void:
@@ -67,10 +76,67 @@ func setup(p_stage: Descent) -> void:
 	back.position = Vector3(AT.x, 100.0, AT.z)
 	add_child(back)
 	add_child(Shaft.make(Vector3(AT.x + 1.5, 62.0, AT.z + 1.0), Vector3(AT.x, _floor, AT.z), 1.2, 4.2, Color(0.85, 0.80, 0.66), 0.4, null, 0.9, 0.35))
-	stage.gore.spill(Vector3(AT.x, _floor, AT.z), 9.0)
+	_hang_chains()
 	_breath = stage.acoustics.voice("rumble", -10.0)
 	_breath.pitch = 0.6
 	_breath.pos = Vector3(AT.x, 20.0, AT.z)
+
+
+## Three of them, out of the hole and out of sight. Nothing on them is moving by itself.
+func _hang_chains() -> void:
+	var w := Works.open(stage, self)
+	var pit := CaveLayout.PIT
+	var link := []
+	for k in 11:
+		link.append([Vector3(0, 0.21 + k * 0.42, 0), Vector3(0.07 if k % 2 else 0.025, 0.46, 0.025 if k % 2 else 0.07)])
+	var hook := [[Vector3(0, -0.15, 0), Vector3(0.05, 0.5, 0.05)], [Vector3(0.0, -0.42, 0.06), Vector3(0.05, 0.05, 0.16)]]
+	for k in 3:
+		var a := TAU * k / 3.0 + 0.5
+		var n := Node3D.new()
+		n.position = Vector3(pit.x, 0, pit.z) + Vector3(sin(a), 0, cos(a)) * 1.05
+		add_child(n)
+		_chains.append(n)
+		var many := 13
+		for q: Array in [[Flock.boxes(link), w.iron], [Flock.boxes(hook), w.iron], [MeshForge.far(BodyForge.who("hung"), 0.045), Flock.body("")]]:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = q[0]
+			mm.instance_count = many
+			for i in many:
+				mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i * 2.1 + k), Vector3(0, -LOAD * 2.0 + i * LOAD - (0.45 if q[1] != w.iron else 0.0), 0)))
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			mi.material_override = q[1]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.add_child(mi)
+	# A kerb of steel round the pit, a rail, and a place to step from.
+	for k in 28:
+		var a := TAU * k / 28.0
+		var p := pit + Vector3(sin(a), 0, cos(a)) * 2.08
+		p.y = _floor
+		w.box(w.bench, Vector3(0.50, 0.22, 0.22), w.steel, p + Vector3(0, 0.05, 0), Vector3(0, a, 0))
+		if cos(a) < 0.80:
+			w.rod(w.bench, p, p + Vector3.UP * 1.05, 0.028, w.steel)
+			var b := TAU * (k + 1) / 28.0
+			var q := pit + Vector3(sin(b), 0, cos(b)) * 2.08
+			for y: float in [0.55, 1.05]:
+				w.rod(w.bench, Vector3(p.x, _floor + y, p.z), Vector3(q.x, _floor + y, q.z), 0.024, w.steel)
+	w.next()
+	w.grating(Vector3(pit.x - 0.75, _floor + 0.10, pit.z + 1.75), Vector2(1.5, 1.9))
+	for side: float in [-1.0, 1.0]:
+		w.rod(w.bench, Vector3(pit.x + side * 0.85, _floor, pit.z + 3.6), Vector3(pit.x + side * 0.85, _floor + 1.05, pit.z + 3.6), 0.028, w.steel)
+		w.rod(w.bench, Vector3(pit.x + side * 0.85, _floor + 1.05, pit.z + 3.6), Vector3(pit.x + side * 0.85, _floor + 1.05, pit.z + 2.0), 0.024, w.steel)
+	var post := Vector3(pit.x + 2.5, _floor, pit.z + 2.6)
+	for s: float in [-0.5, 0.5]:
+		w.rod(w.bench, post + Vector3(s, 0, 0), post + Vector3(s, 2.2, 0), 0.03, w.iron)
+	w.plate("COUNTERWEIGHT\nSTAFF ONLY", post + Vector3(0, 1.85, 0.05), 0.0, 0.16, Works.PARTS)
+	w.letter("70 KG EACH. PLEASE BE EXACT", post + Vector3(0, 1.42, 0.05), 0.0, 0.09, Works.PLATE)
+	w.close(AABB(pit - Vector3(5, 3, 5), Vector3(10, 8, 12)))
+
+
+## You cannot walk into it, unless it is your turn.
+func blocks(p: Vector3) -> bool:
+	return Vector2(p.x - CaveLayout.PIT.x, p.z - CaveLayout.PIT.z).length() < 2.3 and p.y > -3.0 and p.y < 5.0
 
 
 ## Above where the cave leaves off.
@@ -143,6 +209,16 @@ func tick(dt: float) -> void:
 	var on := here(feet)
 	var near := on or Vector2(feet.x - AT.x, feet.z - AT.z).length() < 26.0
 	_him.visible = near
+	for n in _chains:
+		n.visible = near
+	if near:
+		_run += dt * 0.55
+		_clank -= dt
+		if _clank <= 0.0:
+			_clank = 0.76
+			stage.acoustics.play("tap", CaveLayout.PIT + Vector3(0, 4, 0), -20.0, randf_range(0.35, 0.42))
+		for k in 3:
+			_chains[k].position.y = fposmod(_run + k * LOAD / 3.0, LOAD)
 	_throat.visible = near
 	_day.visible = near
 	_breath.level = float(near)

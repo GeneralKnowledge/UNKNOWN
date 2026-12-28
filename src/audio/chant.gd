@@ -30,6 +30,7 @@ var under := 0.0              ## dB it gives way to the other singing, see Litan
 var carries := 1.0            ## how much further than usual the faintest of it reaches
 var tides := false            ## it comes and goes, and what lives here answers to it
 var shy := 0.0                ## dB it holds back by when it is still a long way off
+var hush := 0.0               ## 1: they have all stopped, in the middle of a word
 var _tide_in := 55.0
 var _tide := -1.0             ## seconds into one
 
@@ -124,6 +125,6 @@ func _process(dt: float) -> void:
 		# stay until it has overtaken them, the low ones longest.
 		var give_way := clampf((climbing - 4.0) / (16.0 if key == "chant_drone" else 10.0), 0.0, 1.0)
 		var want: float = l[2] + 26.0 * (pow(here, 0.7) - 1.0) - give_way * 30.0 + under - shy * smoothstep(80.0, 190.0, away) if here > 0.01 and not over else -80.0
-		a.volume_db = lerpf(a.volume_db, want, 1.0 - exp(-1.2 * dt))
+		a.volume_db = lerpf(a.volume_db, want - hush * 60.0, 1.0 - exp(-(1.2 + hush * 9.0) * dt))
 		# At arm's length in the right direction: loudness is set above.
 		a.global_position = a.global_position.lerp(_out.ear + _dir * 4.0, 1.0 - exp(-1.2 * dt))

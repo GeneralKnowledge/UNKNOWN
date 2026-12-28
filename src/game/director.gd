@@ -22,9 +22,9 @@ var _think := 0.0
 func setup(p_stage: Descent) -> void:
 	stage = p_stage
 	var l := stage.cave.layout
-	_enter(Part.CHOIR, CreatureConfig.choir(), l.at("nest") + Vector3(5.5, 0.4, -1.5))
+	_enter(Part.CHOIR, CreatureConfig.choir(), l.at("nest") + Vector3(5.5, 0.4, -1.5) if stage.deep else l.at("cathedral") + Vector3(11.5, 0.4, 5.5))
 	_enter(Part.LONG, CreatureConfig.long_one(), l.at("gut"))
-	_enter(Part.CRAWLER, CreatureConfig.ceiling_crawler(), l.at("station") + Vector3(-1, 1, 1))
+	_enter(Part.CRAWLER, CreatureConfig.ceiling_crawler(), l.at("station" if stage.deep else "shaft") + Vector3(-1, 1, 1))
 	_enter(Part.MASS, CreatureConfig.amalgamation(), l.at("maw"))
 	_enter(Part.ATTEMPT, CreatureConfig.attempt(), l.at("shaft"))
 	for p: int in [Part.LONG, Part.CRAWLER, Part.MASS, Part.ATTEMPT]:
@@ -74,7 +74,7 @@ func enter_room(room: String) -> void:
 		"cathedral":
 			if _once(room):
 				# It goes across the far side, on its way to the singing.
-				send(Part.LONG, ["cathedral", "nest", "maw"])
+				send(Part.LONG, ["cathedral", "nest", "maw"] if stage.deep else ["cathedral", "gut", "maw"])
 				send(Part.CRAWLER, ["cathedral"])
 				send(Part.ATTEMPT, ["cathedral"])
 		"station":
@@ -83,7 +83,7 @@ func enter_room(room: String) -> void:
 		"nest", "gut":
 			# It is in the next passage, whichever way the player came.
 			if _once("deep"):
-				send(Part.MASS, [room, "cathedral", "nest", "maw"])
+				send(Part.MASS, [room, "cathedral", "nest", "maw"] if stage.deep else ["gut", "maw"])
 
 
 func tick(dt: float) -> void:
@@ -107,7 +107,7 @@ func tick(dt: float) -> void:
 			continue
 		if not c.mind.frozen_goal or _curious.erase(part):
 			# Lost interest. Back to the pilgrimage.
-			send(part, ["maw", "gut", "cathedral", "nest", "maw"] if part != Part.CRAWLER else [["cathedral", "station", "nest", "gut"].pick_random()])
+			send(part, (["maw", "gut", "cathedral", "nest", "maw"] if stage.deep else ["maw", "gut", "cathedral", "gut", "maw"]) if part != Part.CRAWLER else [["cathedral", "station" if stage.deep else "shaft", "nest" if stage.deep else "gut", "gut"].pick_random()])
 		elif c.centre().distance_to(c.mind.goal) < 5.0 or part == Part.LONG and (c as SpinePlan).p[0].distance_to(c.mind.goal) < 5.0:
 			_next(part)
 		if _think <= 0.0 and _provoked(part, c, d, eye):

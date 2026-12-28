@@ -14,6 +14,12 @@ const NOTES := {
 	"nest": "It has got my hands right. It has got my mother's hands right, and I never told it about her.\n\nIt isn't hunting us. It is practising.",
 	"maw": "Please do not think it is God.\n\nPlease do not think that knowing better will help you when you see it.",
 }
+## The same, for the short way, where it is somebody's place of work.
+const MEMOS := {
+	"nest": "TO: ALL DEPARTMENTS\n\nWe still have not heard who signs for the ones in here.\n\nUntil we do, please go on dusting them. Please stop giving them names.",
+	"maw": "TO: ENGINE\n\nSomebody has asked again what it is for.\n\nPlease remind staff that it is for keeping going. It was going when we came.",
+	"gut": "TO: FLUIDS\n\nYou were 1 short on Thursday. Parts have offered to make it up out of their own people.\n\nPlease thank them, and count again.",
+}
 const AGAIN := [
 	"You wake up. You are almost the same.",
 	"You wake up. It is getting better at you.",
@@ -269,10 +275,23 @@ func _furnish() -> void:
 	_papers.append(camp.other)
 	# Somebody ran a line, to find the way back.
 	var way := PackedVector3Array()
-	for r in ["camp", "kink", "cathedral", "station"] if deep else ["kink", "cathedral", "station"]:
+	var c := l.at("cathedral")
+	for q: Array in [["nest", Vector3(-3, 1.5, -4), 1.7], ["maw", Vector3(3, 2, 2), 1.4], ["gut", Vector3(0, 1.5, 0), 1.4], ["shaft", Vector3(0, 2, 0), 1.2]] if deep else [["maw", Vector3(3, 2, 2), 1.4], ["gut", Vector3(0, 1.5, 0), 1.4], ["shaft", Vector3(0, 2, 0), 1.2]]:
+		var glow := Lamp.make(Lamp.Kind.LIVING, Color(0.80, 0.34, 0.16), q[2], 13.0)
+		glow.position = l.at(q[0]) + q[1]
+		add_child(glow)
+	if not deep:
+		_papers.append([props.paper(l.at("nest") + Vector3(-8.0, 0.4, 3.6), 0.2), MEMOS.nest])
+		_papers.append([props.paper(l.at("maw") + Vector3(1.5, 0, 1.0), 2.6), MEMOS.maw])
+		_papers.append([props.paper(l.at("gut") + Vector3(-1.5, 0, 1.0), 0.6), MEMOS.gut])
+		for q: Array in [[Vector3(6, 3, -13), 3.0, 20.0], [Vector3(-11, 5, -14), 2.4, 18.0]]:
+			var far := Lamp.make(Lamp.Kind.LIVING, Color(0.72, 0.56, 0.34), q[1], q[2])
+			far.position = c + q[0]
+			add_child(far)
+		return
+	for r in ["camp", "kink", "cathedral", "station"]:
 		way.append(l.at(r))
 	props.cable(way)
-	var c := l.at("cathedral")
 	props.lantern(l.at("kink").lerp(c, 0.45), Lamp.make(Lamp.Kind.FAILING, Color(0.86, 0.80, 0.34), 1.0, 7.0))
 	props.work_light(c + Vector3(-11, 0, 5), 2.3, Lamp.make(Lamp.Kind.FAILING, Color(0.62, 0.78, 0.86), 3.0, 18.0))
 	var dead := Lamp.make(Lamp.Kind.STEADY, Color.WHITE, 1.0, 5.0)
@@ -298,10 +317,6 @@ func _furnish() -> void:
 	radio.level = 1.0
 	_paper(l.at("nest") + Vector3(-2.5, 0, 1.5), 0.2, "nest")
 	_paper(l.at("maw") + Vector3(1.5, 0, 1.0), 2.6, "maw")
-	for q: Array in [["nest", Vector3(-3, 1.5, -4), 1.7], ["maw", Vector3(3, 2, 2), 1.4], ["gut", Vector3(0, 1.5, 0), 1.4], ["shaft", Vector3(0, 2, 0), 1.2]]:
-		var glow := Lamp.make(Lamp.Kind.LIVING, Color(0.80, 0.34, 0.16), q[2], 13.0)
-		glow.position = l.at(q[0]) + q[1]
-		add_child(glow)
 
 
 ## Everything above The Hollow.

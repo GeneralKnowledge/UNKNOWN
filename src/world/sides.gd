@@ -48,7 +48,7 @@ func _mark(stage: Stage, from: Vector3, to: Vector3, side: float) -> void:
 				break
 		if at != from:
 			break
-	if at == from:
+	if at == from or cave.layout.indoors(at):
 		return
 	var here := Node3D.new()
 	add_child(here)

@@ -1,8 +1,8 @@
 class_name Further
 extends Node3D
-## Beyond the station. A second way round, for anybody who does not go in at the
-## doors: the cages, the heap, whatever they are all being pushed towards, and
-## the bones, the ring and the well on the way back.
+## What has been built: the other department, all of it, and whatever is fitted on
+## both sides. The pens, the hoist, sorting, the press, the store, assembly,
+## inspection, dispatch, and the ones nobody has signed for.
 ##
 ## It also knows about the ones who are nailed up, what gets written on the wall
 ## for you, and what happens if you only stand there with the light off.
@@ -11,11 +11,12 @@ const DARK := 25.0            ## seconds without a light
 
 ## What the wall past the door says about how it went last time.
 const REMARKS := {
-	"kneel": "YOU KNELT", "leave": "YOU DID NOT LEAVE", "queue": "YOU WAITED YOUR TURN", "ledge": "STILL FALLING", "fire": "WARM ENOUGH",
-	"heart": "KEEP BEATING", "red": "RED THEN", "blue": "BLUE THEN", "tent": "WHICH ONE GOT UP", "company": "THEY MISS YOU",
-	"mill": "MIND THE STEP", "cage": "IT WAS NOT LOCKED", "held": "THEY REMEMBER YOUR HANDS", "heads": "THERE IS ANOTHER ON TOP", "nails": "FOUR",
-	"niche": "SOMEBODY IS IN YOUR PLACE", "round": "TURN ROUND", "ritual": "TWELVE", "pattern": "PATTERN PATTERN PATTERN", "small": "MIND YOUR HEAD",
+	"kneel": "YOU KNELT", "leave": "YOU DID NOT LEAVE", "queue": "YOU WAITED YOUR TURN", "ledge": "THE LOAD ARRIVED", "fire": "WARM ENOUGH",
+	"heart": "KEEP BEATING", "measured": "WITHIN TOLERANCE", "tent": "WHICH ONE GOT UP",
+	"mill": "MIND THE STEP", "cage": "IT WAS NOT LOCKED", "held": "THEY REMEMBER YOUR HANDS", "heads": "THERE IS ANOTHER ON TOP",
+	"niche": "SOMEBODY IS IN YOUR PLACE", "ritual": "TWELVE", "pattern": "PATTERN PATTERN PATTERN", "small": "MIND YOUR HEAD",
 	"up": "LOOK DOWN", "copy": "HOW IS THE OTHER ONE", "original": "THE OTHER ONE SAYS HELLO", "dark": "LEAVE IT ON", "last": "AGAIN",
+	"shift": "SAME TIME TOMORROW", "tool": "GOOD WORK LAST NIGHT", "stoppage": "NO STOPPAGES TODAY", "dispatch": "RETURNED TO SENDER",
 }
 
 var stage: Descent
@@ -27,6 +28,12 @@ var rites := Rites.new()
 var well := Well.new()
 var taper := Taper.new()
 var twin := Twin.new()
+var bleeding := Bleeding.new()
+var engine := EngineRoom.new()
+var dispatch := Dispatch.new()
+var rejects := Rejects.new()
+var fittings := Fittings.new()
+var hatches := Hatches.new()
 var _walls: Array[Props] = [null, null]    ## past the left door, and past the right
 var _last := ""
 var _took := -1               ## which door it was the time before
@@ -43,26 +50,25 @@ func setup(p_stage: Descent, rite: Litany) -> void:
 	heap.setup(stage, rite)
 	for n: Node3D in [mill, ossuary, rites, well, taper, twin]:
 		n.setup(stage)
+	for n: Node3D in [bleeding, engine, dispatch, rejects, fittings, hatches]:
+		add_child(n)
+		n.setup(stage)
 	_nail_them_up()
 	remark("")
-	# On what is left standing between the two ways.
-	var from := stage.cave.layout.at("kink") + Vector3.UP * 0.9
-	var on := Vector3(0.08, 0, -1).normalized()
-	add_child(Flock.label("IT DOES NOT\nMATTER WHICH", 0.27, Transform3D(Basis(Vector3.UP, atan2(-on.x, -on.z)), from + on * (stage.cave.trace(from, on, 12.0) - 0.22)), Color(0.42, 0.02, 0.012)))
 
 
 ## You are somewhere out here, and it has its own ideas about how you feel.
 func within() -> bool:
 	var p := stage.observer.feet()
-	return p.z > 40.0 and p.x > -44.0 and p.x < 47.0
+	return p.z > 28.5 and p.x > -44.0 and p.x < 47.0 or dispatch.here(p) or bleeding.here(p)
 
 
 func busy() -> bool:
-	return cells._hold >= 0.0 or cells._in > 0.6 or mill.on or rites.busy() or well.busy() or taper.busy() or twin.busy() or heap.nails > 1.0 or ossuary._stood > 1.0
+	return cells._hold >= 0.0 or cells._in > 0.6 or mill.on or rites.busy() or well.busy() or taper.busy() or twin.busy() or ossuary._stood > 1.0 or bleeding.busy() or engine.busy()
 
 
 func tick(dt: float) -> void:
-	var far := stage.observer.feet().z > 34.0
+	var far := stage.observer.feet().z > 26.5
 	if within():
 		stage.observer.fear = move_toward(stage.observer.fear, 0.0, dt * 0.6)
 	for n: Node3D in [cells, heap, mill, ossuary, rites, well, taper, twin]:
@@ -70,7 +76,9 @@ func tick(dt: float) -> void:
 			n.visible = far or n == well
 		if far or n == mill or n == well or n == cells:
 			n.tick(dt)
-	stage.observer.fear = maxf(stage.observer.fear, maxf(maxf(rites.fear, well.fear), maxf(taper.fear, twin.fear))) if far else stage.observer.fear
+	for n: Node3D in [bleeding, engine, dispatch, hatches]:
+		n.tick(dt)
+	stage.observer.fear = maxf(stage.observer.fear, maxf(maxf(rites.fear, well.fear), maxf(maxf(taper.fear, twin.fear), dispatch.fear))) if far else stage.observer.fear
 	_sit_in_the_dark(dt)
 	for side in 2:
 		if stage.observer.feet().distance_to(stage.cave.layout.at(["left", "right"][side])) < 3.0:
@@ -103,7 +111,7 @@ func forget() -> void:
 	_taking = -1
 	_dark = 0.0
 	_gone = false
-	for n: Node3D in [cells, heap, mill, ossuary, rites, well, taper, twin]:
+	for n: Node3D in [cells, heap, mill, ossuary, rites, well, taper, twin, bleeding, engine, dispatch]:
 		n.forget()
 
 
@@ -159,7 +167,7 @@ func _nail_them_up() -> void:
 		else:
 			var room: CaveLayout.Room = l.rooms[r.randi() % l.rooms.size()]
 			from = room.stand
-		if from.distance_to(l.at("camp")) < 13.0 or from.distance_to(l.at("left")) < 4.0 or from.distance_to(l.at("right")) < 4.0 or Ossuary.AT - 5.0 < from.z and from.x > -28.0 and from.x < 30.0 or cells.here(from) or taper.here(from) or twin.here(from):
+		if from.distance_to(l.at("camp")) < 13.0 or from.distance_to(l.at("left")) < 4.0 or from.distance_to(l.at("right")) < 4.0 or Ossuary.AT - 5.0 < from.z and from.x > -28.0 and from.x < 30.0 or cells.here(from) or taper.here(from) or twin.here(from) or cave.layout.indoors(from):
 			continue
 		if cave.dist(from) < 0.4:
 			continue

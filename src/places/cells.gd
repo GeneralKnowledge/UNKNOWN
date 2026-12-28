@@ -1,13 +1,15 @@
 class_name Cells
 extends Node3D
-## Row after row after row. There is one way through, down the middle, and it is
-## only just wider than two arms are long.
+## Where they wait. Every pen has a number and every pen is swept, and there is one
+## way through, down the middle, only just wider than two arms are long.
 
 const AISLE := 1.25
-const FIRST := 43.6
+const FLOOR := 1.0
+const MID := -29.0            ## x of it
+const FIRST := 32.2
 const EACH := 2.16
-const MANY := 20
-const OPEN := 17              ## the one nobody is in
+const MANY := 11
+const OPEN := 8              ## the one nobody is in
 
 var stage: Descent
 var ending := ""
@@ -30,8 +32,8 @@ func setup(p_stage: Descent) -> void:
 		for k in MANY:
 			for row in 4:
 				for side: float in [-1.0, 1.0]:
-					var at := Vector3(34.0 + side * (AISLE + 1.05 + row * 2.75), 1.0 + tier * 2.42, FIRST + k * EACH)
-					if absf(at.x - 34.0) > 10.6:
+					var at := Vector3(MID + side * (AISLE + 1.05 + row * 2.75), 1.0 + tier * 2.42, FIRST + k * EACH)
+					if absf(at.x - MID) > 10.6:
 						continue
 					var turn := Basis(Vector3.UP, -side * PI / 2)
 					if not (k == OPEN and row == 0 and side < 0.0 and tier == 0):
@@ -51,7 +53,7 @@ func setup(p_stage: Descent) -> void:
 	for pose: String in who:
 		Flock.of(stage, self, BodyForge.who(pose), _begging, who[pose], 1.5, 26.0, 0.09, 5.0)
 	# The empty one, and its door.
-	var there := Transform3D(Basis(Vector3.UP, PI / 2), Vector3(34.0 - AISLE - 1.05, 1.0, FIRST + OPEN * EACH))
+	var there := Transform3D(Basis(Vector3.UP, PI / 2), Vector3(MID - AISLE - 1.05, 1.0, FIRST + OPEN * EACH))
 	var bare := MeshInstance3D.new()
 	bare.mesh = _cage(false)
 	bare.material_override = iron
@@ -67,20 +69,40 @@ func setup(p_stage: Descent) -> void:
 	_door.material_override = iron
 	_door.transform = there * Transform3D(Basis(Vector3.UP, -1.9), Vector3(-1.0, 0, 0.95))
 	add_child(_door)
-	for z: float in [48.0, 60.0, 72.0, 83.0]:
-		var lamp := Lamp.make(Lamp.Kind.FAILING, Color(0.86, 0.80, 0.42), 4.0, 12.0)
-		lamp.position = Vector3(34, 5.6, z)
+	for z: float in [35.0, 44.0, 53.0]:
+		var lamp := Lamp.make(Lamp.Kind.STEADY, Color(0.80, 0.90, 0.92), 4.0, 12.0)
+		lamp.position = Vector3(MID, 5.9, z)
 		lamp.wire(stage.acoustics)
 		add_child(lamp)
-		add_child(Shaft.make(lamp.position + Vector3.UP * 0.1, Vector3(34, 0.2, z), 0.12, 2.1, Color.WHITE, 0.42, lamp, 0.5))
-	stage.gore.spill(Vector3(34, 1, 55), 13.0)
-	stage.gore.spill(Vector3(34, 1, 76), 13.0)
+		add_child(Shaft.make(lamp.position + Vector3.UP * 0.1, Vector3(MID, 0.2, z), 0.12, 2.1, Color.WHITE, 0.42, lamp, 0.5))
+	_label()
 	_moan = stage.acoustics.voice("moan", -13.0)
 	_moan.pitch = 1.25
 
 
+## Straight, and in order, and the same height on every one.
+func _label() -> void:
+	var w := Works.open(stage, self)
+	for k in MANY:
+		w.next()
+		for side: float in [-1.0, 1.0]:
+			var number := k * 8 + (1 if side < 0.0 else 5)
+			w.plate("%03d" % number, Vector3(MID + side * (AISLE + 0.07), 3.18, FIRST + k * EACH), -side * PI / 2, 0.15, Works.PLATE, Works.INK)
+			if k == OPEN and side < 0.0:
+				w.plate("RESERVED", Vector3(MID - AISLE - 0.02, 2.86, FIRST + k * EACH), PI / 2, 0.09)
+		# What the floor is washed with goes down here.
+		w.grating(Vector3(MID - 0.16, FLOOR + 0.01, FIRST + (k - 0.5) * EACH), Vector2(0.32, EACH))
+	w.next()
+	w.plate("PARTS\nHOLDING", Vector3(MID, 5.0, 57.28), PI, 0.26, Works.PARTS)
+	w.board("IN HOLDING", MANY * 8, Vector3(MID - 1.7, 4.4, 30.52), 0.0, "of 88")
+	w.plate("PLEASE DO NOT\nMAKE PROMISES", Vector3(MID + 1.7, 4.5, 30.52), 0.0, 0.17)
+	for side: float in [-1.0, 1.0]:
+		w.pipe([Vector3(MID + side * 1.6, 6.35, 30.6), Vector3(MID + side * 1.6, 6.35, 57.2)], 0.07, w.steel)
+	w.close(AABB(Vector3(MID - 12, 0, 30), Vector3(24, 7, 28)))
+
+
 func here(p: Vector3) -> bool:
-	return absf(p.x - 34.0) < 12.0 and p.z > 40.5 and p.z < 87.5 and p.y > 0.0
+	return absf(p.x - MID) < 12.0 and p.z > 29.5 and p.z < 58.5 and p.y > 0.0
 
 
 func tick(dt: float) -> void:
@@ -91,11 +113,11 @@ func tick(dt: float) -> void:
 	if not on:
 		_by = 0.0
 		return
-	_moan.pos = Vector3(34 + 4.0 * sin(Senses.now * 0.3), 2.0, clampf(feet.z + 5.0, 45.0, 84.0))
+	_moan.pos = Vector3(MID + 4.0 * sin(Senses.now * 0.3), 2.0, clampf(feet.z + 5.0, 33.0, 56.0))
 	if _hold >= 0.0:
 		_keep(dt, feet)
 		return
-	var off := feet.x - 34.0
+	var off := feet.x - MID
 	var door_z := FIRST + OPEN * EACH
 	var in_door := absf(feet.z - door_z) < 0.72 and off < 0.0
 	if off < -AISLE - 0.25 and in_door:
@@ -107,7 +129,7 @@ func tick(dt: float) -> void:
 	_say -= dt
 	if _say <= 0.0:
 		_say = randf_range(0.8, 2.4)
-		var from := Vector3(34 + (AISLE + 0.4) * signf(randf() - 0.5), 2.2, feet.z + randf_range(-5.0, 7.0))
+		var from := Vector3(MID + (AISLE + 0.4) * signf(randf() - 0.5), 2.2, feet.z + randf_range(-5.0, 7.0))
 		stage.acoustics.play("voice", from, randf_range(-20.0, -13.0), randf_range(0.9, 1.35))
 		if randf() < 0.3:
 			stage.acoustics.play("palm", from, -14.0, 1.3)
@@ -124,8 +146,8 @@ func tick(dt: float) -> void:
 func _keep(dt: float, feet: Vector3) -> void:
 	_hold += dt
 	var o := stage.observer
-	var side := signf(feet.x - 34.0)
-	o.carry(Vector3((34.0 + side * (AISLE + 0.10) - feet.x) * minf(dt * 0.8, 1.0), 0, 0))
+	var side := signf(feet.x - MID)
+	o.carry(Vector3((MID + side * (AISLE + 0.10) - feet.x) * minf(dt * 0.8, 1.0), 0, 0))
 	o.yaw = lerp_angle(o.yaw, -side * PI / 2, dt * 0.9)
 	_say -= dt
 	if _say <= 0.0:
@@ -142,7 +164,7 @@ func _shut_in(dt: float) -> void:
 	_in += dt
 	# There is not much room.
 	var feet := o.feet()
-	var mid := Vector3(34.0 - AISLE - 1.05, 0, FIRST + OPEN * EACH)
+	var mid := Vector3(MID - AISLE - 1.05, 0, FIRST + OPEN * EACH)
 	o.carry(Vector3(clampf(feet.x, mid.x - 0.55, mid.x + 0.45) - feet.x, 0, clampf(feet.z, mid.z - 0.6, mid.z + 0.6) - feet.z))
 	if before < 0.6 and _in >= 0.6:
 		stage.acoustics.play("creak", _door.global_position + Vector3.UP, -6.0, 0.6)

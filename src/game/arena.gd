@@ -1,7 +1,9 @@
 class_name Arena
 extends Node3D
-## Where both sides bring what they have, and what they both came from stands in
-## the middle and is lit from two directions.
+## The measuring hall. At the end of the week both departments bring what they
+## have, and it is read out, and what is short is made up on the spot. What they
+## both came from stands in the middle, lit from two directions: the standard
+## drawing, that everybody is measured against.
 ##
 ## A crowd closes behind you and does not stop walking. Along the walls on the
 ## one hand is everything that was made from people, on the other everything that
@@ -64,6 +66,7 @@ func setup(p_stage: Descent) -> void:
 	_raise_him()
 	_gather()
 	_offer()
+	_measure()
 	add_child(_close)
 	_close.fov = 52.0
 	_close.near = 0.03
@@ -244,6 +247,29 @@ func _offer() -> void:
 	Flock.of(stage, self, Flock.boxes([[Vector3(0, 4.0, 0), Vector3(0.03, 8.0, 0.03)]]), cord, hung, 99.0, 45.0, 0.0)
 	# It all runs towards him.
 	stage.gore.spill(_floor, 11.0)
+
+
+## The totals, and a line on the floor for each of you to stand on.
+func _measure() -> void:
+	var w := Works.open(stage, self)
+	for side: float in [-1.0, 1.0]:
+		var p := _floor + Vector3(side * 7.0, 0, 3.0)
+		p.y = w.floor_at(p + Vector3.UP * 2.0)
+		w.next()
+		# A scale each, and the needles do not agree.
+		w.box(w.bench, Vector3(1.8, 0.14, 1.8), w.steel, p + Vector3(0, 0.10, 0))
+		w.rod(w.bench, p + Vector3(side * 0.95, 0, -0.6), p + Vector3(side * 0.95, 4.2, -0.6), 0.09, w.steel)
+		w.gauge(p + Vector3(side * 0.95, 4.0, -0.5), 0.0, 0.5 + 0.06 * side, 0.62)
+		w.plate("PARTS" if side < 0.0 else "FLUIDS", p + Vector3(side * 0.95, 5.05, -0.5), 0.0, 0.34, Works.PARTS if side < 0.0 else Works.FLUIDS)
+		w.board("THIS WEEK", 74 if side > 0.0 else 73, p + Vector3(side * 0.95, 2.45, -0.45), 0.0, "of 74" if side > 0.0 else "of 74.  ONE SHORT")
+	# Heights, on a rule beside him, up to his.
+	w.next()
+	var foot := _floor + Vector3(3.75, 0, 0.4)
+	w.box(w.bench, Vector3(0.34, 8.6, 0.06), w.white, foot + Vector3(0, 4.9, 0))
+	for k in 44:
+		w.box(w.bench, Vector3(0.24 if k % 5 == 0 else 0.12, 0.02, 0.01), w.black, foot + Vector3(-0.05, 0.75 + k * 0.19, 0.035))
+	w.plate("STANDARD", foot + Vector3(0, 0.62, 0.10), 0.0, 0.13, Works.PLATE, Works.INK)
+	w.close(AABB(_floor - Vector3(10, 1, 4), Vector3(20, 12, 12)))
 
 
 # --- What happens -----------------------------------------------------------------------------
@@ -472,7 +498,7 @@ func _done() -> void:
 	on = false
 	t = -1.0
 	stage.rite.hush()
-	stage.finish("blue" if stage.observer.feet().x < _floor.x else "red", Color.BLACK, 0.15)
+	stage.finish("measured", Color.BLACK, 0.15)
 
 
 func forget() -> void:

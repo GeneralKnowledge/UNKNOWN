@@ -42,10 +42,11 @@ const ASKED := [
 ]
 ## What they were, each time, as far as the file is concerned.
 const HELD := {
-	"kneel": "WITNESS", "leave": "RETURNED", "queue": "NEXT", "ledge": "COUNTERWEIGHT", "fire": "FUEL", "heart": "PUMP", "red": "FLUIDS", "blue": "PARTS",
-	"tent": "SPARE", "company": "COMPANY", "mill": "RAW MATERIAL", "cage": "STOCK", "held": "HANDLING", "heads": "SURPLUS", "nails": "FIXTURE",
-	"niche": "MASONRY", "round": "BEARING", "ritual": "SEAL", "pattern": "PATTERN", "small": "GASKET", "up": "BALLAST", "copy": "DUPLICATE",
+	"kneel": "WITNESS", "leave": "RETURNED", "queue": "NEXT", "ledge": "COUNTERWEIGHT", "fire": "FUEL", "heart": "PUMP", "measured": "STANDARD",
+	"tent": "SPARE", "mill": "RAW MATERIAL", "cage": "STOCK", "held": "HANDLING", "heads": "SURPLUS",
+	"niche": "MASONRY", "ritual": "SEAL", "pattern": "PATTERN", "small": "GASKET", "up": "BALLAST", "copy": "DUPLICATE",
 	"original": "ORIGINAL", "dark": "STORAGE", "last": "MANAGEMENT",
+	"shift": "STAFF", "tool": "TOOL", "stoppage": "PART", "dispatch": "RETURNED TO SENDER",
 }
 ## By how much: hardly, plainly, altogether.
 const ODD := [
@@ -465,6 +466,29 @@ func _suggest(p: Props, side: float) -> void:
 	_say(p, "SUGGESTED", 0.19, Color(0.90, 1.0, 0.92), n.position + Vector3(0, 0, 0.04))
 
 
+# --- The other side of the desk -------------------------------------------------------------
+
+var _sitting := 0.0
+
+
+## Only one position is left, and the chair that goes with it is empty.
+func vacant() -> bool:
+	return Endings.found().size() == Endings.ALL.size() - 1 and not Endings.found().has("last")
+
+
+## You have gone round behind the desk and stood there, as if you worked here.
+func sat_down(dt: float) -> bool:
+	var q := stage.observer.feet() - centre - SEAT
+	if now != "" or not vacant() or Vector2(q.x, q.z + 0.25).length() > 0.9:
+		_sitting = 0.0
+		return false
+	_sitting += dt
+	var o := stage.observer
+	o.sunk = minf(_sitting * 0.25, 0.45)
+	o.yaw = lerp_angle(o.yaw, PI, dt * 1.5)
+	return _sitting > 3.0
+
+
 # --- The form --------------------------------------------------------------------------------
 
 ## A few questions out of all there are, for this time round.
@@ -497,6 +521,8 @@ func _form() -> String:
 		for k in 2:
 			t += "      [%s]  %s" % ["x" if i < _answered and int(q[3]) == k else "  ", q[1 + k]]
 		t += "\n"
+	if vacant():
+		return t + "\n5.  There is one position left. Would you like to sit down?\n      It is on the other side of this desk."
 	t += "\n5.  Which door would you like?\n      We suggest the %s. You may have either.\n" % ["left", "right"][suggested]
 	if now == "rule turned":
 		return t + "\nIf this is your office, go down.\nIf anything has changed, choose a door."

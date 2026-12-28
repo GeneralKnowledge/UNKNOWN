@@ -1,10 +1,12 @@
 class_name Sanctum
 extends Node3D
-## The hall at the end, and what is worshipped in it.
+## The engine, or the top end of it, and what sees to it.
 ##
 ## It is a person. It is made the way everything here is made, from arms and
 ## legs and trunks and one face, only this time whoever was making it got it
-## right, at forty times the size. Wheels of the others turn behind its head.
+## right, at forty times the size. Its arms are the connecting rods. The wheels
+## they turn are made of the others, and either side of it thigh bones go up and
+## down in steel. The staff sing so that it keeps time.
 
 const DOOR := 5.3
 const HEAD := 46.0            ## how many times life size
@@ -35,6 +37,8 @@ var _turned: PackedFloat32Array = []
 var _lamps: Array[Lamp] = []
 var _rng := RandomNumberGenerator.new()
 var _look := Vector2.ZERO
+var _crank := 0.0             ## how far round
+var _strokes: Array[Node3D] = []
 
 
 func setup(p_cave: CaveField, p_out: Acoustics, p_chant: Chant) -> void:
@@ -48,6 +52,7 @@ func setup(p_cave: CaveField, p_out: Acoustics, p_chant: Chant) -> void:
 	_hang_doors(room)
 	_build_figure()
 	_build_wheels()
+	_build_rods()
 	_gather(room)
 	_light()
 
@@ -241,7 +246,10 @@ func _pose(dt: float) -> void:
 		var shoulder := body * (Torso.SHOULDER * Vector3(side * 0.86, 1.0 - 0.22 * tier, 1.0) - Vector3(0, 0, 0.03 * tier))
 		var shut: Vector3 = [Vector3(side * 0.05, -0.05, 0.34), Vector3(side * 0.12, -0.20, 0.30), Vector3(side * 0.18, -0.34, 0.28)][tier]
 		var wide: Vector3 = [Vector3(side * 0.52, 0.34, 0.12), Vector3(side * 0.60, 0.02, 0.16), Vector3(side * 0.16, -0.18, 0.42)][tier]
-		var reach := body * (shut.lerp(wide, clampf(ease * 1.4 - tier * 0.12, 0.0, 1.0)) + Vector3(0, 0.006 * sin(Senses.now * 0.5 + tier), 0))
+		# Round, and round, whatever it was thinking of.
+		var turn := _crank + tier * TAU / 3.0 + (0.0 if side > 0.0 else PI)
+		wide += Vector3(cos(turn) * side, sin(turn), 0.0) * [0.10, 0.075, 0.05][tier]
+		var reach := body * shut.lerp(wide, clampf(ease * 1.4 - tier * 0.12, 0.0, 1.0))
 		var pole := Vector3(side * 0.7, -0.8, -0.3).normalized()
 		var elbow := bend(shoulder, reach, pole, Limb.ARM[0] * size, Limb.ARM[1] * size)
 		var end := elbow + elbow.direction_to(reach) * Limb.ARM[1] * size
@@ -298,6 +306,52 @@ func _build_wheels() -> void:
 		_carve_people(hub, trunks, limbs)
 
 
+## Six thighs, in six sleeves, and a strap round whoever is in the middle.
+func _build_rods() -> void:
+	var w := Props.new()
+	add_child(w)
+	w.setup(cave, out)
+	var steel := w.paint(Color(0.34, 0.31, 0.27), 0.75, 0.12)
+	var iron := w.paint(Color(0.13, 0.11, 0.09), 0.6, 0.35)
+	var bone := w.paint(Color(0.56, 0.48, 0.34), 0.0, 0.08)
+	for k in 6:
+		var side := -1.0 if k < 3 else 1.0
+		var at := _at + Vector3(side * (8.4 + 3.6 * (k % 3)), 0, -0.5 + 2.1 * (k % 3))
+		at.y = _floor(at + Vector3(0, 6, 0)).y
+		var n := Node3D.new()
+		w.add_child(n)
+		for q: Array in [[1.25, -1.0, 6.0], [1.45, 5.6, 6.1], [1.50, -1.0, 0.5], [1.36, 2.6, 2.95], [1.36, 4.1, 4.45]]:
+			w.rod(n, at + Vector3(0, q[1], 0), at + Vector3(0, q[2], 0), q[0], steel)
+		for i in 10:
+			var a := TAU * i / 10.0
+			w.rod(n, at + Vector3(cos(a) * 1.35, 6.1, sin(a) * 1.35), at + Vector3(cos(a) * 1.35, 6.3, sin(a) * 1.35), 0.09, iron)
+		var up := Node3D.new()
+		add_child(up)
+		up.position = at
+		up.set_meta("low", at.y)
+		var mi := MeshInstance3D.new()
+		mi.mesh = Works.femur()
+		mi.material_override = bone
+		mi.scale = Vector3(8.0, 9.0, 8.0)
+		mi.position.y = 1.2
+		up.add_child(mi)
+		_strokes.append(up)
+	var strap := Node3D.new()
+	w.add_child(strap)
+	for y: float in [-0.10, 0.10]:
+		var c := _brow + Vector3(0, (-0.485 + y - 0.02) * HEAD * 0.86, 0)
+		for k in 20:
+			var a := TAU * k / 20.0
+			var b := TAU * (k + 1) / 20.0
+			var p := c + Vector3(cos(a) * 7.4, 0, sin(a) * 5.0)
+			var q := c + Vector3(cos(b) * 7.4, 0, sin(b) * 5.0)
+			var mi := w.box(strap, Vector3(p.distance_to(q) + 0.1, 0.9, 0.12), iron, (p + q) * 0.5)
+			mi.rotation.y = -atan2(q.z - p.z, q.x - p.x)
+	w.combine()
+	for m: Node in w.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).visibility_range_end = 0.0
+
+
 # --- The faithful ------------------------------------------------------------------------
 
 func _gather(room: CaveLayout.Room) -> void:
@@ -328,6 +382,8 @@ func _gather(room: CaveLayout.Room) -> void:
 		candles.append(Transform3D(Basis.IDENTITY, _floor(_at + Vector3(sin(a) * _rng.randf_range(7.5, 11.0), 3.0, cos(a) * _rng.randf_range(7.5, 11.0)))))
 	# Some have not reached the doors yet.
 	for q: Vector3 in [Vector3(13.4, 1, -52), Vector3(18.8, 1, -56), Vector3(13.6, 1, -61), Vector3(24, 1, -38), Vector3(36, 1, -13), Vector3(44.5, 1, -17), Vector3(-14, 1, -42), Vector3(-7, 1.5, -11)]:
+		if cave.layout.indoors(q):
+			continue
 		var foot := _floor(q)
 		late.append(Transform3D(Basis(Vector3.UP, atan2(room.pos.x - foot.x, room.pos.z - foot.z)), foot))
 		candles.append(Transform3D(Basis.IDENTITY, _floor(q + Vector3(0.5, 0, -0.5))))
@@ -451,6 +507,9 @@ func tick(dt: float) -> void:
 	_doors[1].rotation.y = -open * 1.75
 	for w: Array in _wheels:
 		w[0].rotation.z += w[1] * dt * (0.25 + glory * 1.5) * (1.0 - awake * 0.9)
+	_crank += dt * (0.15 + 0.45 * glory) * (1.0 - awake)
+	for k in _strokes.size():
+		_strokes[k].position.y = _strokes[k].get_meta("low") + 1.5 * sin(_crank * 2.0 + k * TAU / 6.0)
 	var bright := 0.10 + 0.90 * glory * glory
 	_sun.set_shader_parameter("power", bright * 1.5 * (1.0 - 0.45 * awake))
 	for l in _lamps:

@@ -1,7 +1,8 @@
 class_name Twin
 extends Node3D
-## A clean room with two tables in it. It worked. It works every time. There are
-## two doors, and whoever leaves is the one who left.
+## Inspection. A clean room with two tables in it, and somebody with a form. It
+## worked. It works every time. One of the doors says PASS and the other does not,
+## and whoever lies down again is the one who stays.
 
 const AT := Vector3(-4, 1, 122)
 const YOURS := Vector3(-2.4, 1, 124.2)
@@ -18,6 +19,7 @@ var _poses := {}
 var _lamp: Lamp
 var _hum: Acoustics.Voice
 var _done := false
+var _lain := 0.0
 
 
 func setup(p_stage: Descent) -> void:
@@ -26,7 +28,6 @@ func setup(p_stage: Descent) -> void:
 	add_child(props)
 	props.setup(stage.cave, stage.acoustics)
 	var steel := props.paint(Color(0.42, 0.44, 0.43), 0.75, 0.06)
-	var tile := props.paint(Color(0.50, 0.54, 0.50), 0.0, 0.10)
 	var dark := props.paint(Color(0.05, 0.05, 0.05), 0.2, 0.5)
 	for p: Vector3 in [YOURS, ITS]:
 		var n := props.ground(p + Vector3.UP * 0.5)
@@ -36,20 +37,14 @@ func setup(p_stage: Descent) -> void:
 			props.box(n, Vector3(0.03, 0.07, 2.1), steel, Vector3(x, 0.87, 0))
 		for z: float in [-0.7, 0.1, 0.75]:
 			props.box(n, Vector3(0.09, 0.015, 0.05), dark, Vector3(0.52, 0.86, z))
-	# White once. The wall behind them, and the floor.
-	for x in 11:
-		for y in 5:
-			if absf(sin(x * 7.1 + y * 3.7)) > 0.12:
-				props.box(props, Vector3(0.97, 0.80, 0.03), tile, Vector3(-9.0 + x, 1.45 + y * 0.84, 127.72))
-				props.box(props, Vector3(0.97, 0.80, 0.03), tile, Vector3(-9.0 + x, 1.45 + y * 0.84, 116.28))
 	for side: float in [-1.0, 1.0]:
 		var there := AT + Vector3(side * 5.92, 0, 0)
 		for z: float in [-1.0, 1.0]:
 			props.box(props, Vector3(0.18, 2.5, 0.16), steel, there + Vector3(0, 1.25, z))
 		props.box(props, Vector3(0.18, 0.16, 2.2), steel, there + Vector3(0, 2.55, 0))
-		var sign_ := Flock.label("ORIGINAL", 0.17, Transform3D(Basis(Vector3.UP, -side * PI / 2), there + Vector3(-side * 0.12, 2.86, 0)), Color(0.62, 0.66, 0.60))
-		add_child(sign_)
+		add_child(Flock.label("PASS" if side < 0.0 else "REJECT", 0.24, Transform3D(Basis(Vector3.UP, -side * PI / 2), there + Vector3(-side * 0.12, 2.90, 0)), Color(0.62, 0.66, 0.60)))
 	props.combine()
+	_inspector()
 	_lamp = Lamp.make(Lamp.Kind.STEADY, Color(0.80, 0.95, 0.88), 5.0, 12.0)
 	_lamp.position = AT + Vector3(0, 3.6, 0.5)
 	add_child(_lamp)
@@ -68,6 +63,30 @@ func setup(p_stage: Descent) -> void:
 	_hum.pitch = 1.9
 	_hum.pos = _lamp.position
 	forget()
+
+
+## He has not looked up yet. He only needs the one thing that is different.
+func _inspector() -> void:
+	var w := Works.open(stage, self)
+	var at := AT + Vector3(0.0, 0, -3.6)
+	w.box(w.bench, Vector3(1.7, 0.05, 0.75), w.steel, at + Vector3(0, 0.95, 0))
+	for x: float in [-0.78, 0.78]:
+		w.box(w.bench, Vector3(0.06, 0.95, 0.66), w.steel, at + Vector3(x, 0.47, 0))
+	for k in 2:
+		w.box(w.bench, Vector3(0.23, 0.02, 0.32), w.white, at + Vector3(-0.3 + 0.6 * k, 0.99, 0.05), Vector3(0, 0.1 * k, 0))
+	w.plate("INSPECTION", AT + Vector3(0, 3.0, -5.62), 0.0, 0.30, Works.INK)
+	w.plate("ONE OF THESE IS SATISFACTORY", AT + Vector3(0, 2.45, -5.62), 0.0, 0.12, Works.PLATE, Works.INK)
+	w.board("PASSED", 74, AT + Vector3(4.2, 2.3, -5.60), 0.0, "no address")
+	w.close(AABB(AT - Vector3(7, 1, 7), Vector3(14, 6, 14)))
+	var cloth := Flock.cloth(0.0)
+	cloth.set_shader_parameter("dark", Color(0.10, 0.105, 0.10))
+	cloth.set_shader_parameter("worn", Color(0.20, 0.205, 0.195))
+	cloth.set_shader_parameter("fervour", 0.0)
+	var him := MeshInstance3D.new()
+	him.mesh = MeshForge.pilgrim(true, true)
+	him.material_override = cloth
+	him.position = at + Vector3(0, 0, -0.75)
+	add_child(him)
 
 
 func here(p: Vector3) -> bool:
@@ -108,9 +127,17 @@ func tick(dt: float) -> void:
 		it.rotation.y = lerp_angle(it.rotation.y, atan2(to.x, to.z), minf(dt * 1.6, 1.0))
 	if _done:
 		return
-	if feet.x < AT.x - 7.6 or feet.x > AT.x + 7.6:
+	# Back where you started, and let them get on with it.
+	_lain = _lain + dt if ((feet - YOURS) * Vector3(1, 0, 1)).length() < 1.0 and t > 9.0 else 0.0
+	if _lain > 4.0:
 		_done = true
 		stage.finish("copy", Color(0.72, 0.80, 0.76), 5.0)
+	elif feet.x > AT.x + 7.6:
+		_done = true
+		stage.hollow.move("nest", 2.0)
+	elif feet.x < AT.x - 7.6:
+		step = 5           # you have passed, and it is not waited for
+		_next = INF
 	elif step == 5 and t > _next:
 		_done = true
 		stage.finish("original", Color.BLACK, 6.0)
@@ -139,6 +166,7 @@ func forget() -> void:
 	_next = 8.0
 	_off = 0.0
 	_done = false
+	_lain = 0.0
 	fear = 0.0
 	_lamp.power = 1.0
 	var lying: MeshInstance3D = _poses.lying

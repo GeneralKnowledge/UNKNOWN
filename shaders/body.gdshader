@@ -48,9 +48,9 @@ void fragment() {
 	float weave = texture(skin_noise, lp.xy * vec2(3.0, 9.0) + lp.z * 2.0).r;
 	float rag = smoothstep(-0.25, -0.45, is.y + (weave - 0.5) * 0.6) * (1.0 - clothed);
 	float covered = max(clothed, rag);
-	c = mix(c, mix(vec3(0.17, 0.155, 0.13), cloth, clothed) * (0.5 + 0.9 * weave), covered);
+	c = mix(c, mix(vec3(0.17, 0.155, 0.13), cloth, clothed) * mix(0.5 + 0.9 * weave, 0.75 + 0.3 * weave, clothed), covered);
 	float dirt = texture(skin_noise, lp.zy * 1.7 + seed * 3.0).r;
-	c *= mix(0.45, 1.0, smoothstep(0.35, 0.60, dirt));
+	c *= mix(mix(0.45, 0.86, clothed), 1.0, smoothstep(0.35, 0.60, dirt));
 	// It ran down, whichever way down was.
 	float ran = texture(skin_noise, vec2((wp.x + wp.z) * 2.3 + seed * 5.0, wp.y * 0.30)).r;
 	float blood = smoothstep(0.58, 0.51, ran + 0.185 - (is.y < 0.0 ? 0.3 : is.y) * 0.19 * gore) * step(0.02, abs(is.y) * gore);

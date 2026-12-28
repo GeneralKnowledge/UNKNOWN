@@ -18,11 +18,15 @@ global uniform vec4 spilt_3;
 
 varying vec3 wp;
 varying vec3 wn;
+varying vec2 cover;               // tiles or concrete, and whose stripe is on it
+varying float bare;              // 1 where it is still rock
 
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	vec3 off = breathe(wp, wn, air_at(wp + wn * 1.2).a, TIME) * (1.0 - dressing);
+	bare = COLOR.r;
+	cover = COLOR.gb;
+	vec3 off = bare * breathe(wp, wn, air_at(wp + wn * 1.2).a, TIME) * (1.0 - dressing);
 	VERTEX += off;
 	wp += off;
 }
@@ -71,8 +75,77 @@ vec2 clawed(vec2 at) {
 	return vec2(smoothstep(0.013, 0.004, mine), smoothstep(0.030, 0.010, mine)) * on * ends;
 }
 
+// What somebody has put over the rock: tiles, or concrete as it came out of the
+// boards. Nobody has to look at three sides of it, so it is cheap as well.
+void built(vec4 air, inout vec3 albedo, inout vec3 n, inout float rough) {
+	vec3 side = abs(normalize(wn));
+	vec2 at = side.y > max(side.x, side.z) ? wp.xz : (side.x > side.z ? wp.zy : wp.xy);
+	vec3 square = side.y > max(side.x, side.z) ? vec3(0.0, sign(wn.y), 0.0) : (side.x > side.z ? vec3(sign(wn.x), 0.0, 0.0) : vec3(0.0, 0.0, sign(wn.z)));
+	n = normalize(mix(square, normalize(wn), 0.25));
+	float standing = step(side.y, max(side.x, side.z));
+	float width = length(fwidth(wp)) + 0.0005;
+	float old = texture(rock_noise, at * 0.075 + 0.2).r;
+	float fine = texture(rock_noise, at * 0.61).r;
+	vec3 stripe = mix(vec3(0.26, 0.016, 0.012), vec3(0.018, 0.045, 0.21), cover.y);
+	float whose = smoothstep(0.1, 0.4, abs(cover.y - 0.5));
+	float band = standing * whose * smoothstep(0.04 + width, 0.04, abs(wp.y - 2.36) - 0.07);
+	if (cover.x > 0.5) {
+		vec2 size = mix(vec2(0.30, 0.30), vec2(0.30, 0.15), standing);
+		vec2 cell = at / size;
+		cell.x += 0.5 * standing * step(0.5, fract(floor(cell.y) * 0.5));
+		vec2 to = (0.5 - abs(fract(cell) - 0.5)) * size;
+		float joint = 1.0 - smoothstep(0.003, 0.004 + width, min(to.x, to.y));
+		joint *= clamp(0.02 / width, 0.0, 1.0);
+		float each = fract(sin(dot(floor(cell), vec2(12.9898, 78.233))) * 43758.5453);
+		albedo = vec3(0.37, 0.40, 0.375) * (0.86 + 0.18 * each * clamp(0.08 / width, 0.0, 1.0));
+		albedo = mix(albedo, stripe * 1.3, band);
+		albedo = mix(albedo, vec3(0.14, 0.135, 0.12), step(0.988, each));
+		albedo = mix(albedo, vec3(0.10, 0.095, 0.08), joint * 0.8);
+		rough = mix(0.16 + 0.14 * each, 0.8, max(joint, step(0.988, each)));
+		n = normalize(n + (vec3(each, fract(each * 7.0), fract(each * 13.0)) - 0.5) * 0.035 * clamp(0.03 / width, 0.0, 1.0));
+	} else {
+		vec2 cell = at / vec2(2.4, 1.2);
+		vec2 to = (0.5 - abs(fract(cell) - 0.5)) * vec2(2.4, 1.2);
+		float joint = (1.0 - smoothstep(0.006, 0.010 + width, min(to.x, to.y))) * clamp(0.04 / width, 0.0, 1.0);
+		float each = fract(sin(dot(floor(cell), vec2(39.34, 11.13))) * 43758.5453);
+		vec2 tie = abs(abs(fract(cell) - 0.5) * vec2(2.4, 1.2) - vec2(0.8, 0.3));
+		float hole = standing * (1.0 - smoothstep(0.018, 0.022 + width, length(tie)));
+		albedo = vec3(0.235, 0.232, 0.22) * (0.82 + 0.22 * each) * (0.72 + 0.5 * fine);
+		albedo = mix(albedo, stripe, band * 0.85);
+		albedo *= 1.0 - 0.6 * max(joint, hole);
+		rough = 0.86 - 0.25 * smoothstep(0.55, 0.4, old) * (1.0 - standing);
+	}
+	// It is cleaned every day. It has been a great many days.
+	albedo *= mix(1.0, 0.62, smoothstep(0.46, 0.66, old + 0.08 * fine));
+	float foot = wp.y - 1.0;
+	albedo *= mix(0.6, 1.0, max(1.0 - standing, smoothstep(0.0, 0.35, foot)));
+}
+
 void fragment() {
 	vec4 air = air_at(wp + normalize(wn) * 0.8);
+	if (bare < 0.5) {
+		vec3 made;
+		vec3 way;
+		float dull;
+		built(air, made, way, dull);
+		float worst = max(max(spill(spilt_0), spill(spilt_1)), max(spill(spilt_2), spill(spilt_3)));
+		if (worst > 0.01) {
+			float down = smoothstep(0.5, 0.8, way.y);
+			float over = abs(way.x) > abs(way.z) ? wp.z : wp.x;
+			float ran = smoothstep(0.55, 0.62, texture(rock_noise, vec2(over * 0.42, wp.y * 0.026 + 0.1)).r + worst * 0.09) * smoothstep(4.2, 2.6, wp.y);
+			float lies = smoothstep(0.52, 0.56, texture(rock_noise, wp.xz * 0.11 + 0.31).r + worst * 0.11);
+			float blood = worst * mix(ran, lies, down) * step(-0.5, way.y);
+			made = mix(made, vec3(0.20, 0.006, 0.004), blood * 0.95);
+			dull = mix(dull, 0.12, blood);
+		}
+		ALBEDO = made;
+		SPECULAR = 0.45;
+		NORMAL = facing(normalize(mat3(VIEW_MATRIX) * way), VIEW);
+		ROUGHNESS = settled(dull, NORMAL);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		FOG = surface_haze(wp, CAMERA_POSITION_WORLD, SCREEN_UV);
+#endif
+	} else {
 	vec3 n = normalize(wn);
 	vec3 w = pow(abs(n), vec3(4.0));
 	w /= w.x + w.y + w.z;
@@ -220,4 +293,5 @@ void fragment() {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	FOG = surface_haze(wp, CAMERA_POSITION_WORLD, SCREEN_UV);
 #endif
+	}
 }

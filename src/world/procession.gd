@@ -151,17 +151,25 @@ static func queue(l: CaveLayout) -> Order:
 	return o
 
 
-## Round the loft, and out of the hole in its side.
+## Off the platform of the hoist, or out of the hole in the side of the loft.
+## Something has to go down for the rest to come up.
 static func ledge(l: CaveLayout) -> Order:
 	var o := Order.new()
 	o.born = true
-	var c := l.at("loft")
-	var way := l.tunnels[l.links[l.find("loft")][1]]
-	var on := (way.to - way.from).normalized()
-	o.corners = PackedVector3Array([c + Vector3(-2.8, 0, -0.6), c + Vector3(-2.2, 0, 2.2), c + Vector3(0.6, 0, 2.4)])
-	o.gate = o.corners[0]
-	for k in 5:
-		o.corners.append(way.from + on * (5.0 + k * 4.0))
+	if l.find("loft") >= 0:
+		var c := l.at("loft")
+		var way := l.tunnels[l.links[l.find("loft")][1]]
+		var on := (way.to - way.from).normalized()
+		o.corners = PackedVector3Array([c + Vector3(-2.8, 0, -0.6), c + Vector3(-2.2, 0, 2.2), c + Vector3(0.6, 0, 2.4)])
+		o.gate = o.corners[0]
+		for k in 5:
+			o.corners.append(way.from + on * (5.0 + k * 4.0))
+	else:
+		var p := CaveLayout.PIT + Vector3.UP * 1.2
+		o.corners = PackedVector3Array([p + Vector3(8.2, 0, 1.4), p + Vector3(6.2, 0, 3.6), p + Vector3(1.6, 0, 5.4), p + Vector3(0, 0, 4.4), p + Vector3(0, 0, 3.0), p + Vector3(0, 0, -1.2)])
+		o.gate = o.corners[2]
+		o.cloth = Color(0.028, 0.048, 0.125)
+		o.worn = Color(0.065, 0.090, 0.150)
 	o.end = End.FALL
 	o.smooth = 2
 	return o

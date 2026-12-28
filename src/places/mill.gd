@@ -1,6 +1,6 @@
 class_name Mill
 extends Node3D
-## They have all come, from both sides, and they are all going the same way. You
+## The press. They have all come, from both sides, and they are all going the same way. You
 ## are somewhere in the middle. Nobody is holding you. There are only a great
 ## many of them behind.
 
@@ -71,6 +71,7 @@ func setup(p_stage: Descent) -> void:
 	_touch.set_shader_parameter("between", Vector2(0.0, NEAR))
 	_build_rollers()
 	_build_doors()
+	_fit()
 	_red = Lamp.make(Lamp.Kind.LIVING, Color(1.0, 0.12, 0.05), 26.0, 20.0)
 	_red.position = Vector3(34, 4.6, 127.6)
 	add_child(_red)
@@ -163,8 +164,29 @@ func _build_rollers() -> void:
 		_rollers.append(n)
 
 
+## What it says on the walls, for those who can still see the walls.
+func _fit() -> void:
+	var w := Works.open(stage, self)
+	w.plate("PRESS", Vector3(34, 9.4, 131.7), PI, 0.7, Works.PARTS)
+	w.plate("KEEP MOVING", Vector3(34, 7.9, 131.7), PI, 0.34)
+	for side: float in [-1.0, 1.0]:
+		w.next()
+		# The frame that holds the rollers up, and what turns them.
+		w.box(w.bench, Vector3(0.9, 8.5, 2.4), w.steel, Vector3(34 + side * 10.6, 3.5, 131.2))
+		w.box(w.bench, Vector3(1.1, 1.3, 1.3), w.iron, Vector3(34 + side * 10.5, 2.0, 131.4))
+		w.gauge(Vector3(34 + side * 10.6, 5.6, 129.95), PI, 0.93, 0.42)
+		w.board("TONNES", 61 if side < 0.0 else 60, Vector3(34 + side * 11.85, 3.6, 121.0), -side * PI / 2, "before lunch")
+		w.pipe([Vector3(34 + side * 11.6, 7.4, 111.4), Vector3(34 + side * 11.6, 7.4, 131.5)], 0.16)
+		w.pipe([Vector3(34 + side * 11.6, 8.0, 111.4), Vector3(34 + side * 11.6, 8.0, 131.5)], 0.10)
+	# A steel lip where the floor stops, striped for safety.
+	w.next()
+	for k in 24:
+		w.box(w.bench, Vector3(0.95, 0.03, 0.42), w.paint(Color(0.40, 0.30, 0.03) if k % 2 else Color(0.03, 0.03, 0.03), 0.0, 0.1), Vector3(22.6 + k, FLOOR + 0.02, 127.6), Vector3(0, 0.5, 0))
+	w.close(AABB(Vector3(22, 0, 111), Vector3(24, 12, 21)))
+
+
 func here(p: Vector3) -> bool:
-	return absf(p.x - 34.0) < 13.0 and p.z > 104.0 and p.z < 135.0
+	return absf(p.x - 34.0) < 13.0 and p.z > 106.0 and p.z < 135.0
 
 
 func tick(dt: float) -> void:
