@@ -145,7 +145,9 @@ func _look_at(who: String, from: Vector3) -> void:
 	var cam := observer.camera
 	cam.position -= from
 	var at := cam.position
-	if who == "HAND":
+	if who == "SNAKE":
+		at = hollow.serpent.head
+	elif who == "HAND":
 		var best := INF
 		for h in vermin._all:
 			if h.out and h.pos.distance_to(cam.position) < best:

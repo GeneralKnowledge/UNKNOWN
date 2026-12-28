@@ -119,11 +119,12 @@ static func genes_of(seed_value: int, kind := -1) -> Genes:
 	return g
 
 
+static var heft := 1.0               ## of the next one made. Some are not seen often
 static var _made := {}
 
 
 static func of(seed_value: int, kind := -1) -> BeastForge:
-	var key := [seed_value, kind]
+	var key := [seed_value, kind, heft]
 	if not _made.has(key):
 		if _made.size() > 24:
 			_made.clear()
@@ -134,6 +135,7 @@ static func of(seed_value: int, kind := -1) -> BeastForge:
 
 func _make(g: Genes, seed_value: int) -> void:
 	genes = g
+	g.size *= heft
 	_rng.seed = seed_value + 77
 	_sides = 12 if Quality.lite() else 16
 	_lay_trunk()
