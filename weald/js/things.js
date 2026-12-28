@@ -4,7 +4,7 @@ import { Things as Any } from 'base/things.js';
 import { STONE, DAUB, WOOD, BURNT, STRAW, IRON, EARTH, OLD, cart } from 'base/homes.js';
 import { hash } from 'base/random.js';
 import { sample, out, road, waysNear, glade } from './land.js';
-import { shiresNear, brook } from './shire.js';
+import { shiresNear, brook, mere } from './shire.js';
 
 const no = { solid: false }, W = { mat: WOOD }, w = { mat: WOOD, ...no }, S = { mat: STONE, course: -1 }, I = { mat: IRON, ...no }, bone = { mat: DAUB, ...no };
 // A trunk lying down, in eight-sided lengths: thick at -z, thin at +z, sunk a little.
@@ -42,7 +42,7 @@ const KINDS = {
 };
 const DEEP = ['fallen', 'fallen', 'fallen2', 'fallen2', 'rotten', 'rotten', 'stump', 'boulder', 'boulder', 'stones', 'stones', 'ring', 'antler', 'bones', 'fallen'], ODD = ['ribbons', 'head', 'column', 'paving', 'bower', 'grave', 'sword', 'helmet', 'arrows', 'camp', 'snare', 'mile', 'bones', 'clamp', 'column'], ROAD = ['cross', 'mile', 'paving', 'paving', 'camp', 'cart', 'grave', 'stump', 'axed', 'cords', 'ribbons', 'hung', 'stones', 'bones', 'fallen2'], NEAR = ['stump', 'stump', 'axed', 'cords', 'cords', 'clamp', 'hives', 'snare', 'stakes', 'fallen2', 'cart'];
 function choose(i, j, x, z) {
-  let near = 1e9, ruin = 1e9; for (const o of shiresNear(x, z, 160)) { for (const p of o.places) near = Math.min(near, Math.hypot(p.x - x, p.z - z)); for (const q of o.ruins) ruin = Math.min(ruin, Math.hypot(q.x - x, q.z - z) - q.r); } if (near < 48 || ruin < 3 || brook(x, z).d < 9) return null;
+  let near = 1e9, ruin = 1e9; for (const o of shiresNear(x, z, 160)) { for (const p of o.places) near = Math.min(near, Math.hypot(p.x - x, p.z - z)); for (const q of o.ruins) ruin = Math.min(ruin, Math.hypot(q.x - x, q.z - z) - q.r); } if (near < 48 || ruin < 3 || brook(x, z).d < 9) return null; { const { m, e } = mere(x, z); if (m && e < m.r + 14) return null; }
   const r = road(x, z), n = hash(i, j, 781) < (near < 150 ? 0.7 : 0.8) ? 1 + (hash(i, j, 782) < 0.42) : 0; return [n, h => { const l = near < 150 ? NEAR : r < 15 && h(1) < 0.6 ? ROAD : h(1) > 0.88 ? ODD : DEEP; return l[Math.floor(h(2) * l.length)]; }];
 }
 export class Things extends Any { constructor(stage, mat, taken) { super(stage, mat, taken, { kinds: KINDS, choose, sample, road, waysNear }); } }

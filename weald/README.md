@@ -6,6 +6,7 @@ the forest takes back whatever they leave. Serve the repository's root folder an
 | File | What it does |
 | --- | --- |
 | `js/shire.js` | One square of 2.56 km: its hills and brooks, who has made clearings in it, their names, the ways between them, the ruins |
+| `mereOf()` in `js/shire.js` | A lake a brook runs into, in about seven squares of ten. `where.taken` in `base/where.js` may keep one away |
 | `js/land.js` | The ground as one function of place, how thickly the trees stand, glades, and the very old trees |
 | `js/grows.js` | Oak, beech, fir and birch, which grows where, and what grows under them |
 | `js/brooks.js` | The water in the brooks and how it sounds |
