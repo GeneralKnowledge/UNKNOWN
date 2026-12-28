@@ -27,6 +27,21 @@ The storm circle (`base/stormring.js`) stands east of the lake where the grass r
   Everything else is shown for now; later it is meant to be found by going there.
 - `js/main.js` is what they share: the one traveller, fights, taking things, the day, the sound, the menu and the save, and flying (`soar`, `land`, `foothold`).
 
+## Walking with friends
+
+`js/friends.js`, with `server/`. Only a page given out by `server/server.mjs` has it; the private link stays a game for one.
+
+    cd hinterland/server && npm install && ADMIN=... FRIEND=... npm start      # two different keys of 16 letters or more
+
+The link is the address with `#k=` and a key on the end. FRIEND's lets somebody walk along; ADMIN's also gives going to anybody, bringing them, looking
+round unseen, and the hour and the weather for all. Without a right key the page is a game for one. `KEPT` names a file for the seed, day and weather.
+
+- Shared: the land, the hour, the weather, and where everybody is, what they hold, and when they strike or sit. The server keeps the hour and the weather.
+- NOT shared: people, animals, fights, what has been taken, desert storms. Each page works those out for itself, from the same seed.
+- A page is believed about where its walker is. That is fine among friends; a game against strangers needs base/net/predict.js on both sides.
+- Time hurries only when everybody rests. Whatever sets `st.T`, `st.night` or `skies` in the admin's page is noticed and passed on; in a friend's it is put back.
+- Somebody else is a `Figure` (base/figure.js): a second `Traveller`, and a `Fight` only for what is in the hand.
+
 ## Rules
 
 - A new thing that belongs to one land goes in that land's own folder and shows up here by itself, unless it hangs on something in that
@@ -43,3 +58,4 @@ The storm circle (`base/stormring.js`) stands east of the lake where the grass r
 `node hinterland/tools/map.mjs [picture.ppm]` draws the map from above and checks that the four lands agree about every height.
 `node hinterland/tools/walk.mjs [names]` walks every road and border, goes through the hidden rooms, waits for a fight, saves and loads.
 `node hinterland/tools/fly.mjs [names]` flies, lands in hard places, uses the map with a finger, and leaves in mid-air.
+`node hinterland/tools/friends.mjs [walk|sky|admin|rooms|line]` two browsers on one server (npm install in `server/` first; each part takes a minute or two).
