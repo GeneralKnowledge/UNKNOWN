@@ -104,6 +104,22 @@ glow_color_3={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+spilt_0={
+"type": "vec4",
+"value": Vector4(0, -900, 0, 0.1)
+}
+spilt_1={
+"type": "vec4",
+"value": Vector4(0, -900, 0, 0.1)
+}
+spilt_2={
+"type": "vec4",
+"value": Vector4(0, -900, 0, 0.1)
+}
+spilt_3={
+"type": "vec4",
+"value": Vector4(0, -900, 0, 0.1)
+}
 pulse={
 "type": "float",
 "value": 0.0

@@ -50,6 +50,12 @@ func _built() -> void:
 		lamp.omni_range = 14.0
 		lamp.position = Vector3(0.7, 0.8, 0)
 		observer.camera.add_child(lamp)
+	if _args.has("odd"):
+		var rng := RandomNumberGenerator.new()
+		for k in 3:
+			if _args.odd in FirstRoom.ODD[k]:
+				camp.wrong(k + 1, rng, _args.odd)
+				print("%s: lamp at %v, camp %v, %v" % [camp.now, camp.lamp.global_position, camp.centre, camp.transform.origin])
 	var i := 0
 	for v: String in _args.views.split(";"):
 		var f := v.split(":")
@@ -59,6 +65,7 @@ func _built() -> void:
 		cam.basis = Basis(Vector3.UP, float(f[2])) * Basis(Vector3.RIGHT, float(f[3]))
 		if f[0].begins_with("@"):
 			_look_at(f[0].substr(1), Vector3(o[0], o[1], o[2]))
+		observer.stand_at(cam.position, float(f[2]))
 		observer.torch.transform = cam.transform.translated_local(Vector3(0.18, -0.16, 0))
 		observer.spill.position = cam.position - cam.basis.z
 		observer.spill.visible = observer.torch.visible
@@ -73,8 +80,29 @@ func _built() -> void:
 		for k in (0 if f[0].begins_with("@") else int(float(_args.get("seconds", "0")) * 60.0)):
 			director.tick(1.0 / 60.0)
 			advance(1.0 / 60.0)
+			if _args.has("arena"):
+				hollow.arena.t = float(_args.arena)
+				hollow.arena.on = true
+				hollow.arena._front = observer.feet().z + 1.6
+			hollow.tick(1.0 / 60.0)
+			hollow.heart.along = float(_args.get("heart", "0"))
 			if k % 3 == 0:
 				vermin.tick(0.05, cam.position, -cam.basis.z, observer.torch)
+		if director.feud and _args.has("arena"):
+			for b in director.feud.beasts:
+				print("%v %s %s" % [b.pos, b.visible, BeastPlan.Do.keys()[b.act]])
+		if director.feud:
+			print("feud: bouts %d bites %d blows %d deaths %d, %.0f us" % [director.feud.bouts, director.feud.bites, director.feud.blows, director.feud.deaths, 0])
+		for c in creatures:
+			c.visible = true
+		if _args.has("face"):
+			hollow.arena._held = 0.0
+			for k in 60:
+				hollow.arena._next = 0.0
+				hollow.arena.last_gap = 1.0
+				hollow.arena._show(0.01)
+				if hollow.arena._held > 0.0:
+					break
 		var frames := int(_args.get("wait", "6"))
 		var began := 0
 		for k in frames:
@@ -109,6 +137,10 @@ func _weigh() -> void:
 		if mesh:
 			all.append([mesh.get_faces().size() / 3 * times / 1000.0, times, g.get_parent().get_script().get_global_name() if g.get_parent().get_script() else g.get_parent().name, box.get_center()])
 	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var by := {}
+	for q: Array in all:
+		by[q[2]] = by.get(q[2], 0.0) + q[0]
+	print("   ", by)
 	for i in mini(12, all.size()):
 		print("   %7.1f k  x%d  %s  %v" % all[i])
 
@@ -117,7 +149,11 @@ func _look_at(who: String, from: Vector3) -> void:
 	var cam := observer.camera
 	cam.position -= from
 	var at := cam.position
-	if who == "HAND":
+	if who == "SNAKE":
+		at = hollow.serpent.head
+	elif who == "ROOT":
+		at = hollow.sides.somewhere_it_grows() + Vector3.UP * 0.2
+	elif who == "HAND":
 		var best := INF
 		for h in vermin._all:
 			if h.out and h.pos.distance_to(cam.position) < best:
@@ -142,7 +178,7 @@ func _look_at(who: String, from: Vector3) -> void:
 				best = h.body.centre().distance_to(cam.position)
 				at = h.body.centre()
 	else:
-		at = director.cast[Director.Part[who]].centre()
+		at = director.cast[Director.Part[who]].centre() if who != "BEAST" else director.feud._any().centre() if director.feud.on() else director.feud.beasts[0].centre()
 	var dir := from.normalized()
 	cam.position = at + dir * minf(from.length(), maxf(cave.trace(at + dir * 0.4, dir, from.length()), 0.3))
 	cam.look_at(at)

@@ -10,15 +10,19 @@ signal quality_picked(level: int)
 
 const INK := Color(0.80, 0.76, 0.68)
 
+var dimmed := 0.0
 var veil := ColorRect.new()
 var _lens := ColorRect.new()
 var _glass: ShaderMaterial
 var _title := VBoxContainer.new()
 var _name := Label.new()
 var _advice := Label.new()
-var _ways := GridContainer.new()
+var _ways := VBoxContainer.new()
+var _others := HFlowContainer.new()
+var _settings := VBoxContainer.new()
 var _again: Button
-var _deep_words: Label
+var _whole: Button
+var _warning := Label.new()
 var _leave := Button.new()
 var _sure := 0.0              ## seconds left in which a second press leaves
 var _hint := Label.new()
@@ -91,24 +95,41 @@ func _build_title() -> void:
 	_name.text = "UNKNOWN"
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name.add_theme_color_override("font_color", INK)
+	var wide := FontVariation.new()
+	wide.base_font = ThemeDB.fallback_font
+	wide.spacing_glyph = 16
+	wide.variation_embolden = -0.35
+	_name.add_theme_font_override("font", wide)
+	_plain(_title)
 	_title.add_child(_name)
-	_advice.text = "Best in the dark, with headphones."
+	_advice.text = "Best in the dark, with headphones." + ("" if Endings.found().is_empty() else "   " + Endings.tally() + " found")
 	_advice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_advice.add_theme_color_override("font_color", INK.darkened(0.35))
+	_advice.add_theme_color_override("font_color", INK.darkened(0.12))
+	_legible(_advice)
 	_title.add_child(_advice)
 	_ways.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_ways.add_theme_constant_override("h_separation", 10)
-	_ways.add_theme_constant_override("v_separation", 10)
+	_ways.add_theme_constant_override("separation", 10)
 	_title.add_child(_ways)
-	_again = _way("Carry on", "The whole cave, where you stopped", func() -> void: begun.emit("carry on"))
+	_way("Enter The Hollow", "Two doors. %d endings." % Endings.ALL.size(), func() -> void: begun.emit("short"))
+	_others.alignment = FlowContainer.ALIGNMENT_CENTER
+	_others.add_theme_constant_override("h_separation", 8)
+	_others.add_theme_constant_override("v_separation", 8)
+	_title.add_child(_others)
+	_again = _other("Carry on in the whole cave", func() -> void: begun.emit("carry on"))
 	_again.visible = false
-	_way("The Hollow", "The short game, about 3 minutes", func() -> void: begun.emit("short"))
-	var cave := _way("The whole cave", "", func() -> void: begun.emit("long"))
-	_deep_words = cave.get_child(0).get_child(1)
-	_way("Creature lab", "Shape, breed and release your own", func() -> void: lab_wanted.emit())
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_title.add_child(row)
+	_whole = _other("The whole cave", func() -> void: begun.emit("long"))
+	_other("Creature lab", func() -> void: lab_wanted.emit())
+	var more := _other("Settings", Callable())
+	more.toggle_mode = true
+	more.toggled.connect(func(yes: bool) -> void:
+		_settings.visible = yes
+		_fit_title())
+	_settings.visible = false
+	_settings.add_theme_constant_override("separation", 6)
+	_title.add_child(_settings)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	_settings.add_child(row)
 	var pick := OptionButton.new()
 	for n: String in Quality.NAMES:
 		pick.add_item(n + " detail")
@@ -122,13 +143,27 @@ func _build_title() -> void:
 	measure.custom_minimum_size.y = 44
 	measure.pressed.connect(func() -> void: begun.emit("measure"))
 	row.add_child(measure)
+	var faces := CheckButton.new()
+	faces.text = "Flashing images"
+	faces.tooltip_text = "One room ends in quick flashes of faces. Off, it does without them."
+	faces.button_pressed = Arena.shows_faces()
+	faces.custom_minimum_size.y = 44
+	faces.toggled.connect(func(yes: bool) -> void: Arena.show_faces(yes))
+	row.add_child(faces)
 	var thanks := Label.new()
-	thanks.text = "Choir recordings: MuseScore General, S. Christian Collins, Michael Cowgill, Frank Wen"
+	thanks.text = "Choir recordings: MuseScore General, S. Christian Collins, Michael Cowgill, Frank Wen. Footsteps: Kenney. Breaths: bacruz666, GentlemanWalrus."
 	thanks.add_theme_font_size_override("font_size", 10)
 	thanks.add_theme_color_override("font_color", INK.darkened(0.5))
 	thanks.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	thanks.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title.add_child(thanks)
+	_settings.add_child(thanks)
+	_warning.text = "Blood, bodies, and one room with flashing images. Settings turns the flashes off."
+	_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_warning.add_theme_font_size_override("font_size", 12)
+	_warning.add_theme_color_override("font_color", INK.darkened(0.2))
+	_legible(_warning)
+	_title.add_child(_warning)
 	_fit_title()
 	get_viewport().size_changed.connect(_fit_title)
 	_leave.text = "Title"
@@ -147,6 +182,28 @@ func _build_title() -> void:
 	_set_ready(false)
 
 
+## Words with nothing behind them but the room.
+func _legible(l: Label) -> void:
+	l.add_theme_color_override("font_outline_color", Color(0.02, 0.015, 0.01, 0.85))
+	l.add_theme_constant_override("outline_size", 7)
+
+
+## Buttons that look like they belong to the wall behind them.
+func _plain(on: Control) -> void:
+	var t := Theme.new()
+	for q: Array in [["normal", 0.68, 0.40], ["hover", 0.55, 0.85], ["pressed", 0.20, 0.95], ["disabled", 0.50, 0.10], ["focus", 0.0, 0.75]]:
+		var b := StyleBoxFlat.new()
+		b.bg_color = Color(0.020, 0.016, 0.014, q[1])
+		b.border_color = Color(INK, q[2])
+		b.set_border_width_all(1)
+		b.set_content_margin_all(10)
+		if q[0] == "focus":
+			b.draw_center = false
+		for kind in ["Button", "OptionButton"]:
+			t.set_stylebox(q[0], kind, b)
+	on.theme = t
+
+
 ## One of the ways on from the title, and what it is in a few words.
 func _way(what: String, about: String, then: Callable) -> Button:
 	var b := Button.new()
@@ -163,35 +220,51 @@ func _way(what: String, about: String, then: Callable) -> Button:
 		l.text = [what, about][k]
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.add_theme_font_size_override("font_size", [18, 13][k])
+		l.add_theme_font_size_override("font_size", [21, 13][k])
 		l.add_theme_color_override("font_color", INK if k == 0 else INK.darkened(0.3))
 		lines.add_child(l)
 	_ways.add_child(b)
 	return b
 
 
-## A phone on its side has room beside, not below.
+## And the ones most people will not want the first time.
+func _other(what: String, then: Callable) -> Button:
+	var b := Button.new()
+	b.text = what
+	b.custom_minimum_size.y = 44
+	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_color_override("font_color", INK.darkened(0.25))
+	if then.is_valid():
+		b.pressed.connect(then)
+	_others.add_child(b)
+	return b
+
+
+## A phone on its side has less room above and below.
 func _fit_title() -> void:
 	var s := get_viewport().get_visible_rect().size
 	var low := s.y < 480.0
-	_ways.columns = 1 if not low else (2 if _again.visible else 3)
 	for b: Button in _ways.get_children():
-		b.custom_minimum_size.x = minf(340.0, s.x - 32.0) if not low else minf(300.0, (s.x - 32.0 - 10.0 * (_ways.columns - 1)) / _ways.columns)
+		b.custom_minimum_size = Vector2(minf(340.0, s.x - 32.0), 62 if low else 72)
+	_title.add_theme_constant_override("separation", 9 if low else 16)
+	_warning.visible = not low or not _settings.visible
 	_name.add_theme_font_size_override("font_size", 40 if low else 54)
-	_advice.visible = s.y > 380.0 or not _again.visible
+	_advice.visible = not low or not _settings.visible
+	_title.custom_minimum_size.x = minf(560.0, s.x - 24.0)
 	_title.reset_size()
 	_title.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 
 
 func _set_ready(yes: bool) -> void:
-	for b: Button in _ways.get_children():
+	for b: Button in _ways.get_children() + _others.get_children():
 		b.disabled = not yes
 	_ways.modulate.a = 1.0 if yes else 0.35
+	_others.modulate.a = _ways.modulate.a
 
 
 func ready_to_begin(can_carry_on := false) -> void:
 	_again.visible = can_carry_on
-	_deep_words.text = "Start again from the top" if can_carry_on else "Explore freely, saved as you go"
+	_whole.text = "The whole cave, from the top" if can_carry_on else "The whole cave"
 	_fit_title()
 	_set_ready(true)
 
@@ -223,6 +296,13 @@ func darken(to: float, time: float, colour := Color.BLACK) -> Tween:
 	_fade = create_tween()
 	_fade.tween_property(veil, "color:a", to, time)
 	return _fade
+
+
+## How little can be seen, 0..1, when nothing else has hold of the dark.
+func dim(to: float) -> void:
+	dimmed = to
+	if _fade == null or not _fade.is_running():
+		veil.color = Color(Color.BLACK, to)
 
 
 func hint(text: String) -> void:

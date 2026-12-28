@@ -8,7 +8,7 @@ extends SceneTree
 ## faster and is a little larger, so only what is heard all the time is kept so.
 ## Run this after tools/make_sounds.py. Needs ffmpeg.
 
-const KINDS := ["tap", "claw", "palm", "peel", "scrape", "squelch", "drip", "boot", "boot_wet",
+const KINDS := ["tap", "claw", "palm", "peel", "scrape", "squelch", "drip", "boot", "boot_wet", "gasp",
 		"splash", "crack", "creak", "pebbles", "thud", "spark", "switch"]
 
 

@@ -62,6 +62,11 @@ var _pose := Basis.IDENTITY  ## best rigid fit of the flesh to its rest shape
 var _crowd: Crowd
 
 
+func jolt(at: Vector3, push: Vector3) -> void:
+	for i in p.size():
+		v[i] += push * clampf(1.3 - p[i].distance_to(at) * 0.5, 0.15, 1.0)
+
+
 func centre() -> Vector3:
 	return com
 
@@ -148,6 +153,27 @@ func _grow(at: Vector3) -> void:
 		taken[f.host] = true
 		f.scale = rng.randf_range(0.95, 1.25)
 		f.roll = rng.randf() * TAU
+
+
+func place(at: Vector3) -> void:
+	var to := at + Vector3.DOWN * maxf(cave.trace(at, Vector3.DOWN, 20.0) - cfg.body_size * 1.15, 0.0)
+	com = to
+	com_v = Vector3.ZERO
+	spin = Vector3.ZERO
+	for i in N:
+		p[i] = to + _rest[i]
+		v[i] = Vector3.ZERO
+		_air[i] = 0.0
+	_q = p.duplicate()
+	_before = p.duplicate()
+	_speed_log.clear()
+	for l in limbs:
+		l.state = Limb.FOLDED
+		l.tuck = 1.0
+		l.root = p[l.group]
+		l.tip = l.root
+		l.target = l.root
+	nav.invalidate()
 
 
 ## Choose how a limb lies when it is folded away: along the skin from the

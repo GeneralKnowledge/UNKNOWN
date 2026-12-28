@@ -4,14 +4,33 @@ extends Descent
 ##   godot --headless --fixed-fps 60 --path . res://tools/walk.tscn -- end=kneel
 ## deep=1 plays the long way: every station, a rope, two climbs. from=<room>
 ## starts part of the way through it.
-## end=kneel|leave, notorch=1, run=1, seconds=<give up after>.
+## end=kneel|leave, or one of TURNS below, notorch=1, run=1, seconds=<give up after>.
 ## still=<seconds> stops walking then, until something comes. With out=/tmp/x
 ## and a renderer it also saves a picture every `every` seconds.
 
 ## The long way. "!" is a drop to be climbed, from the end it is reached at.
 const LONG_WAY := ["mouth", "names", "bellows", "ribs", "balcony", "ribs", "names", "office", "crystal", "office", "brink", "!brink", "wade", "sump", "old camp",
 		"sump", "drain", "!drain", "pasture", "diggings", "lair", "chasm", "fossil", "roost", "fossil", "chasm", "lair", "cathedral", "nest", "maw"]
-const WAY := ["kink", "cathedral", "station", "nest", "maw"]
+## The other ends, and how to come by them: from which place, and what way on.
+const TURNS := {
+	"queue": ["", ["left", "kink", "west", "shaft", "gut", "vigil"]],
+	"heart": ["", ["left", "kink", "west", "shaft", "gut", "ford"]],
+	"fire": ["pyre", []],
+	"ledge": ["loft", []],
+	"company": ["", []],
+	"tent": ["", ["left"]],
+	"hole": ["", []],
+	"red": ["", ["left", "kink", "west", "shaft", "gut", "ford"]],
+	"blue": ["", ["left", "kink", "west", "shaft", "gut", "ford"]],
+	"hand": ["", ["left", "kink", "east", "cathedral"]],
+	"mill": ["", ["right", "elbow", "well", "yard", "gate", "cells"]],
+	"cage": ["cells", []], "held": ["cells", []], "heads": ["cells", []], "nails": ["cells", []],
+	"niche": ["ossuary", []], "round": ["ossuary", []], "tour": ["ossuary", []],
+	"ritual": ["rites", []], "pattern": ["rites", []], "small": ["rites", []],
+	"up": ["well", []], "copy": ["twin", []], "original": ["twin", []],
+	"dark": ["", ["left", "kink", "east", "cathedral"]], "last": ["", []], "twice": ["", []],
+}
+const WAY := ["left", "kink", "east", "cathedral", "station", "nest", "maw"]
 
 var _args := {}
 var _step := 0
@@ -39,6 +58,8 @@ func _built() -> void:
 			_args[a.get_slice("=", 0)] = a.substr(a.find("=") + 1)
 	seed(int(_args.get("seed", "1")))
 	process_priority = 100    # after everything that sets a volume
+	for p in hollow.lines:
+		p.own_time = true
 	_begin.call_deferred()
 
 
@@ -49,11 +70,106 @@ func _begin() -> void:
 	var from := cave.layout.at("camp")
 	if deep:
 		from = _plan_long_way()
-	for r: String in WAY if not deep else []:
+	if not deep:
+		# Round the hole, not through it.
+		var ways: Array = TURNS[_args.end][1] if TURNS.has(_args.get("end")) else WAY
+		if not ways.is_empty():
+			var door := camp.centre + Vector3(-FirstRoom.DOOR if ways[0] == "left" else FirstRoom.DOOR, 0, -2.6)
+			_path.append(door)
+			from = door
+	for r: String in (TURNS[_args.end][1] if TURNS.has(_args.get("end")) else WAY) if not deep else []:
 		_leg(from, cave.layout.at(r))
 		from = cave.layout.at(r)
+	if _args.has("path"):
+		print(_path)
+	if TURNS.has(_args.get("end")):
+		_take_a_turn()
+		return
 	_path.append(sanctum.threshold())
 	_path.append(sanctum.threshold() + Vector3(0, 0, -24))
+
+
+func _take_a_turn() -> void:
+	for p in hollow.lines:
+		p.joined.connect(func() -> void: note("in the line, %.0f m to go" % (p.edge - p.nearest(observer.camera.global_position))))
+		p.released.connect(func() -> void: note("out of the line"))
+	hollow.river.swept.connect(func() -> void: note("under the rock"))
+	hollow.grasp.let_go.connect(func() -> void: note("let go"))
+	match _args.end:
+		"queue": _path.append(hollow.lines[0].at(hollow.lines[0].gate + 3.0))
+		"heart":
+			for z in range(-70, -112, -6):
+				_path.append(River.middle(z))
+		"tent":
+			hollow.begin_again(true)
+			_path = PackedVector3Array([camp.centre + Vector3(-FirstRoom.DOOR, 0, -2.6), cave.layout.at("left")])
+			_path.append(cave.layout.at("camp") + Vector3(-4.6, 0, -0.5))
+		"red", "blue": _path.append_array([Vector3(-21.5, 1, -90), Vector3(-21, 1, -100), Vector3(-21, 1, -110), cave.layout.at("arena"), cave.layout.at("arena") + Vector3(4.0 if _args.end == "red" else -4.0, 0, -1)])
+		"hole":
+			_path = PackedVector3Array([camp.hole(), camp.hole()])
+		"mill": _on([[34, 88], [31, 92], [30.5, 100], [32.5, 106], [34, 119]])
+		"dark": observer.torch.visible = false
+		"last":
+			Endings.found()
+			for key: String in Endings.ALL:
+				if key != "last":
+					Endings._found[key] = true
+			Endings._found.erase("last")
+			_path = PackedVector3Array([camp.hole(), camp.hole()])
+		"twice":
+			hollow._drops = 1
+			_path = PackedVector3Array([camp.hole(), camp.hole()])
+		"company": _path.append(cave.layout.at("camp"))
+		"hand": _path.append(cave.layout.at("cathedral") + Vector3(float(_args.get("x", "4")), 0, float(_args.get("z", "3"))))
+	var from: String = TURNS[_args.end][0]
+	if from != "":
+		while not playing:
+			await get_tree().process_frame
+		await hollow.move(from, 0.5)
+		note("put down in " + from)
+		if _after():
+			return
+		var line := hollow.lines[1 if from == "loft" else 2]
+		_path.append(line.at(line.gate + 3.0))
+		_path.append(line.at(line.gate + 6.0))
+
+
+func _on(all: Array) -> void:
+	for q: Array in all:
+		_path.append(Vector3(q[0], 1.0, q[1]))
+
+
+## What to do in each of the further places. False: it is one of the others.
+func _after() -> bool:
+	_near_enough = 0.45
+	var f := hollow.further
+	match _args.end:
+		"cage": _on([[34, 60], [34, 80.32], [31.7, 80.32]])
+		"held": _on([[34, 50], [36.5, 52]])
+		"heads":
+			_on([[34, 88], [31, 92]])
+			for k in [1.0, 4.0]:
+				_path.append(f.heap.line.at(f.heap.line.gate + k))
+		"nails": _path.append_array([Vector3(34, 1, 88), Vector3(31, 1, 92), f.heap._nails_at])
+		"niche": _on([[14.7, 98], [14.7, 95.9]])
+		"round", "tour": _on([[-24, 98]])
+		"ritual": _path.append_array([Vector3(-30.5, 1, 92.6), Vector3(-35.4, 1, 92.4), f.rites._place])
+		"pattern": _on([[-34, 98]])
+		"small": _on([[-31, 93], [-36, 92.6], [-36, 82], [-36, 70.5]])
+		"up": _on([[-4, 66]])
+		"copy": _on([[-1.0, 122], [5.5, 122]])
+		"original": _on([[-2, 121]])
+		_: return false
+	return true
+
+
+var _near_enough := 1.8
+
+
+func arrived(place: String) -> void:
+	super(place)
+	note("woke in " + place)
+	_path.resize(_step)
 
 
 func _plan_long_way() -> Vector3:
@@ -125,7 +241,7 @@ func _write_down(dt: float) -> void:
 	_log_in += 0.05
 	if _log == null:
 		_log = FileAccess.open(_args.log, FileAccess.WRITE)
-	for part: Array in [["chant", chant], ["bed", ambience], ["place", acoustics]]:
+	for part: Array in [["chant", chant], ["chant", rite], ["bed", ambience], ["place", acoustics]]:
 		for a: Node in part[1].get_children():
 			if not (a is AudioStreamPlayer or a is AudioStreamPlayer3D) or not a.playing:
 				_began.erase(a)
@@ -211,6 +327,19 @@ func _walk_on(dt: float, eye: Vector3) -> void:
 	observer.stick = Vector2.ZERO
 	if not playing or _ending:
 		return
+	if _args.get("end") == "up" and _step >= _path.size():
+		observer.pitch = 1.2
+	if _args.get("end") == "tour" and hollow.further.ossuary.times == 1 and _path.size() == 1:
+		note("round once, and turns back")
+		_path.clear()
+		_near_enough = 1.4
+		_on([[8, 98], [-24, 98], [-33, 92.5], [-20, 82], [-4, 66]])
+		_leg(cave.layout.at("well"), cave.layout.at("elbow"))
+		_leg(cave.layout.at("elbow"), cave.layout.at("right"))
+		_step = 0
+		_best = INF
+	if _args.get("end") == "company":
+		observer.yaw += dt * 0.3
 	# Stand there and see what happens.
 	if _args.has("still") and _deaths == 0 and _t > float(_args.still):
 		return
@@ -232,7 +361,7 @@ func _walk_on(dt: float, eye: Vector3) -> void:
 		return
 	var to := _path[_step] - eye
 	to.y = 0.0
-	if to.length() < (1.5 if _do.has(_step) else 1.8):
+	if to.length() < (1.5 if _do.has(_step) else _near_enough):
 		if _do.has(_step):
 			_do[_step].call()
 		_next()
@@ -263,7 +392,7 @@ func _walk_on(dt: float, eye: Vector3) -> void:
 		_best = to.length()
 		_stuck = 0.0
 	_stuck += dt
-	if _stuck > 6.0:
+	if _stuck > 6.0 and _args.get("end") != "round":
 		note("no nearer: at %v on the way to %v (step %d of %d)" % [eye, _path[_step], _step, _path.size()])
 		_times += 1
 		_next()
@@ -277,9 +406,9 @@ func _next() -> void:
 	_stuck = 0.0
 
 
-func _end(words: String, colour: Color, _time: float) -> void:
+func finish(key: String, _colour: Color, _time: float, _passed := false) -> void:
 	if _ending:
 		return
 	_ending = true
-	note("THE END: " + words)
+	note("THE END: " + Endings.ALL[key])
 	get_tree().quit()

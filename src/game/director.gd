@@ -13,7 +13,10 @@ var cast := {}                ## Part -> Creature
 var dread := 0.0
 var _route := {}              ## Part -> rooms still to visit, or points
 var _angry := {}              ## Part -> seconds it goes on hunting
+var seated := false            ## they are all somewhere, looking at something
+var _curious := {}             ## Part -> it has come to see who you are
 var _cues := {}
+var feud: Feud                ## between these and the others; only in the short game
 var _think := 0.0
 
 
@@ -60,7 +63,7 @@ func _next(part: Part) -> void:
 
 ## Is this one that ends things, if it gets hold of you?
 func takes(c: Creature) -> bool:
-	return c != cast[Part.ATTEMPT]
+	return c != cast[Part.ATTEMPT] and not c is BeastPlan
 
 
 func enter_room(room: String) -> void:
@@ -75,6 +78,8 @@ func enter_room(room: String) -> void:
 				send(Part.LONG, ["cathedral", "nest", "maw"])
 				send(Part.CRAWLER, ["cathedral"])
 				send(Part.ATTEMPT, ["cathedral"])
+				if feud:
+					feud.meet(Part.CRAWLER, stage.cave.layout.at("cathedral") + Vector3(-12, 0, -4))
 		"station":
 			if _once(room):
 				send(Part.CRAWLER, ["station"])
@@ -82,9 +87,14 @@ func enter_room(room: String) -> void:
 			# It is in the next passage, whichever way the player came.
 			if _once("deep"):
 				send(Part.MASS, [room, "cathedral", "nest", "maw"])
+				if feud:
+					feud.part_them()
+					feud.meet(Part.MASS, stage.cave.layout.at(room))
 
 
 func tick(dt: float) -> void:
+	if feud:
+		feud.tick(dt)
 	var eye := stage.observer.camera.global_position
 	var near := INF
 	_think -= dt
@@ -94,21 +104,33 @@ func tick(dt: float) -> void:
 		c.visible = d < (48.0 if stage.lite else 75.0) and not stage.finale
 		if not c.visible:
 			continue
+		if seated and part != Part.LONG:
+			continue
 		if part != Part.ATTEMPT and part != Part.CHOIR:
 			near = minf(near, d)
 		_angry[part] -= dt
+		if feud and feud.part == part:
+			continue
 		if part == Part.CHOIR:
 			continue
 		if _angry[part] > 0.0:
 			continue
-		if not c.mind.frozen_goal:
+		if not c.mind.frozen_goal or _curious.erase(part):
 			# Lost interest. Back to the pilgrimage.
 			send(part, ["maw", "gut", "cathedral", "nest", "maw"] if part != Part.CRAWLER else [["cathedral", "station", "nest", "gut"].pick_random()])
 		elif c.centre().distance_to(c.mind.goal) < 5.0 or part == Part.LONG and (c as SpinePlan).p[0].distance_to(c.mind.goal) < 5.0:
 			_next(part)
 		if _think <= 0.0 and _provoked(part, c, d, eye):
-			_angry[part] = 16.0
-			c.mind.release()
+			if stage.deep:
+				_angry[part] = 16.0
+				c.mind.release()
+			else:
+				# It only comes to see who it is, and stops short.
+				_angry[part] = 9.0
+				_curious[part] = true
+				var off := (c.centre() - eye) * Vector3(1, 0, 1)
+				c.mind.command(eye + off.normalized() * 3.4)
+				c.nav.invalidate()
 			c.mind.attention = eye
 	if _think <= 0.0:
 		_think = 0.3
@@ -127,8 +149,19 @@ func _provoked(part: int, c: Creature, d: float, eye: Vector3) -> bool:
 	return (hears or lit or d < 2.2) and stage.cave.sees(c.eye(), eye)
 
 
+## Nobody has been anywhere yet.
+func start_over() -> void:
+	_cues.clear()
+	if feud:
+		feud.start_over()
+	dread = 0.0
+	calm()
+
+
 ## It has had its turn. Put everyone back where they are not in the way.
 func calm() -> void:
+	seated = false
+	_curious.clear()
 	for part: int in cast:
 		_angry[part] = 0.0
 	for c: Creature in cast.values():

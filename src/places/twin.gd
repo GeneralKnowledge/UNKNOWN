@@ -1,0 +1,148 @@
+class_name Twin
+extends Node3D
+## A clean room with two tables in it. It worked. It works every time. There are
+## two doors, and whoever leaves is the one who left.
+
+const AT := Vector3(-4, 1, 122)
+const YOURS := Vector3(-2.4, 1, 124.2)
+const ITS := Vector3(-5.8, 1, 124.2)
+
+var stage: Descent
+var fear := 0.0
+var in_it := false
+var t := 0.0
+var step := 0                 ## how far it has got
+var _next := 0.0
+var _off := 0.0               ## seconds of dark left
+var _poses := {}
+var _lamp: Lamp
+var _hum: Acoustics.Voice
+var _done := false
+
+
+func setup(p_stage: Descent) -> void:
+	stage = p_stage
+	var props := Props.new()
+	add_child(props)
+	props.setup(stage.cave, stage.acoustics)
+	var steel := props.paint(Color(0.42, 0.44, 0.43), 0.75, 0.06)
+	var tile := props.paint(Color(0.50, 0.54, 0.50), 0.0, 0.10)
+	var dark := props.paint(Color(0.05, 0.05, 0.05), 0.2, 0.5)
+	for p: Vector3 in [YOURS, ITS]:
+		var n := props.ground(p + Vector3.UP * 0.5)
+		props.box(n, Vector3(0.95, 0.06, 2.1), steel, Vector3(0, 0.82, 0))
+		props.box(n, Vector3(0.34, 0.8, 0.5), steel, Vector3(0, 0.4, 0))
+		for x: float in [-0.49, 0.49]:
+			props.box(n, Vector3(0.03, 0.07, 2.1), steel, Vector3(x, 0.87, 0))
+		for z: float in [-0.7, 0.1, 0.75]:
+			props.box(n, Vector3(0.09, 0.015, 0.05), dark, Vector3(0.52, 0.86, z))
+	# White once. The wall behind them, and the floor.
+	for x in 11:
+		for y in 5:
+			if absf(sin(x * 7.1 + y * 3.7)) > 0.12:
+				props.box(props, Vector3(0.97, 0.80, 0.03), tile, Vector3(-9.0 + x, 1.45 + y * 0.84, 127.72))
+				props.box(props, Vector3(0.97, 0.80, 0.03), tile, Vector3(-9.0 + x, 1.45 + y * 0.84, 116.28))
+	for side: float in [-1.0, 1.0]:
+		var there := AT + Vector3(side * 5.92, 0, 0)
+		for z: float in [-1.0, 1.0]:
+			props.box(props, Vector3(0.18, 2.5, 0.16), steel, there + Vector3(0, 1.25, z))
+		props.box(props, Vector3(0.18, 0.16, 2.2), steel, there + Vector3(0, 2.55, 0))
+		var sign_ := Flock.label("ORIGINAL", 0.17, Transform3D(Basis(Vector3.UP, -side * PI / 2), there + Vector3(-side * 0.12, 2.86, 0)), Color(0.62, 0.66, 0.60))
+		add_child(sign_)
+	props.combine()
+	_lamp = Lamp.make(Lamp.Kind.STEADY, Color(0.80, 0.95, 0.88), 5.0, 12.0)
+	_lamp.position = AT + Vector3(0, 3.6, 0.5)
+	add_child(_lamp)
+	var skin := Flock.body("alike")
+	skin.set_shader_parameter("clothed", 1.0)
+	skin.set_shader_parameter("cloth", Color(0.30, 0.17, 0.06))
+	skin.set_shader_parameter("gore", 0.0)
+	for pose in ["lying", "standing"]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = BodyForge.who(pose)
+		mi.material_override = skin
+		mi.visible = false
+		add_child(mi)
+		_poses[pose] = mi
+	_hum = stage.acoustics.voice("rumble", -16.0)
+	_hum.pitch = 1.9
+	_hum.pos = _lamp.position
+	forget()
+
+
+func here(p: Vector3) -> bool:
+	return p.x > -19.5 and p.x < 7.5 and p.z > 115.0 and p.z < 129.0
+
+
+func busy() -> bool:
+	return in_it
+
+
+func tick(dt: float) -> void:
+	var o := stage.observer
+	var feet := o.feet()
+	in_it = here(feet)
+	_hum.level = float(in_it and _off <= 0.0)
+	if not in_it:
+		return
+	if stage.hollow.moving:
+		return
+	t += dt
+	fear = clampf(step * 0.2, 0.0, 0.7)
+	if _off > 0.0:
+		_off -= dt
+		if _off <= 0.0:
+			_lamp.power = 1.0
+			stage.acoustics.play("tap", _lamp.position, -10.0, 1.6)
+	elif t > _next and step < 5:
+		_next = t + [7.0, 7.0, 6.5, 6.0, 5.0][step]
+		step += 1
+		_off = 0.9
+		_lamp.power = 0.0
+		stage.acoustics.play("tap", _lamp.position, -6.0, 0.8)
+		_stand()
+	# When it is up it does what you do. It is only a little late.
+	var it: MeshInstance3D = _poses.standing
+	if it.visible and _off <= 0.0:
+		var to := o.camera.global_position - it.position
+		it.rotation.y = lerp_angle(it.rotation.y, atan2(to.x, to.z), minf(dt * 1.6, 1.0))
+	if _done:
+		return
+	if feet.x < AT.x - 7.6 or feet.x > AT.x + 7.6:
+		_done = true
+		stage.finish("copy", Color(0.72, 0.80, 0.76), 5.0)
+	elif step == 5 and t > _next:
+		_done = true
+		stage.finish("original", Color.BLACK, 6.0)
+
+
+## Where it is when the light comes back.
+func _stand() -> void:
+	var lying: MeshInstance3D = _poses.lying
+	var up: MeshInstance3D = _poses.standing
+	lying.visible = step < 2
+	up.visible = step >= 2 and step < 5
+	var o := stage.observer.feet()
+	match step:
+		1: lying.rotation.y = PI            # the other way round, and that is all
+		2: up.position = ITS + Vector3(-0.85, 0, -0.3)
+		3: up.position = Vector3(-6.0 if o.x > AT.x else -2.0, 1, 120.4)
+		4: up.position = Vector3(-9.6 if o.x > AT.x else 1.6, 1, 122.0)
+	if up.visible:
+		up.position.y = 1.0 + 1.0 - stage.cave.trace(up.position + Vector3.UP, Vector3.DOWN, 3.0)
+
+
+func forget() -> void:
+	t = 0.0
+	step = 0
+	in_it = false
+	_next = 8.0
+	_off = 0.0
+	_done = false
+	fear = 0.0
+	_lamp.power = 1.0
+	var lying: MeshInstance3D = _poses.lying
+	lying.visible = true
+	lying.position = ITS + Vector3(0, 0.86, 0)
+	lying.rotation.y = 0.0
+	(_poses.standing as MeshInstance3D).visible = false

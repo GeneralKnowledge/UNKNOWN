@@ -50,6 +50,10 @@ var _cage_v: PackedVector3Array = []
 var _strain: PackedFloat32Array = []
 
 
+func jolt(_at: Vector3, push: Vector3) -> void:
+	vel += push * 0.6
+
+
 func centre() -> Vector3:
 	return pos
 

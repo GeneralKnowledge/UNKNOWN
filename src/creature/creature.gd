@@ -26,6 +26,7 @@ var draw_debug := false
 var debug_lines := PackedVector3Array()
 var debug_colors := PackedColorArray()
 var shown_by_stage := false
+var busy := false             ## in the middle of something that cannot wait for being looked at
 var unveiled := true
 var every_picture := false     ## posed as often as the screen is drawn
 var _far_off := false
@@ -49,6 +50,7 @@ static func spawn(p_cfg: CreatureConfig, p_cave: CaveField, at: Vector3, p_headl
 		CreatureConfig.Plan.GRAFT: c = GraftPlan.new()
 		CreatureConfig.Plan.UPRIGHT: c = UprightPlan.new()
 		CreatureConfig.Plan.BURROW: c = BurrowPlan.new()
+		CreatureConfig.Plan.BEAST: c = BeastPlan.new()
 		_: c = HubPlan.new()
 	c.cfg = p_cfg
 	c.cave = p_cave
@@ -219,6 +221,11 @@ func recolour() -> void:
 
 ## Build the simulated body around `at`.
 func _grow(_at: Vector3) -> void:
+	pass
+
+
+## Something has run into it, there.
+func jolt(_at: Vector3, _push: Vector3) -> void:
 	pass
 
 

@@ -76,6 +76,8 @@ func _carve_slab(k: int) -> void:
 		_carve_capsule(out, z, r.pos, r.pos, r.radius, r.flat)
 	for pit in layout.pits:
 		_carve_capsule(out, z, pit[0], pit[0], pit[1], pit[2])
+	for h in layout.hollows:
+		_carve_capsule(out, z, h[0], h[1], h[2], h[3])
 	for t in layout.tunnels:
 		_carve_capsule(out, z, t.from, t.to, t.radius, t.flat)
 	for j in ny:
@@ -107,12 +109,68 @@ func _carve_slab(k: int) -> void:
 				# Smooth minimum, so that pillars flare into floor and ceiling.
 				var h := clampf(0.5 + 0.5 * (out[at] - d) / 0.8, 0.0, 1.0)
 				out[at] = lerpf(out[at], d, h) - 0.8 * h * (1.0 - h)
+	for b in layout.built:
+		_build(out, z, b)
+	for q in layout.bored:
+		_bore(out, z, q[0], q[1], q[2])
 	# Seal the border.
 	for j in ny:
 		for i in nx:
 			if i < 2 or j < 2 or k < 2 or i > nx - 3 or j > ny - 3 or k > nz - 3:
 				out[i + j * nx] = minf(out[i + j * nx], -1.0)
 	_slabs[k] = out
+
+
+## What somebody cut. Nothing wanders in it.
+func _build(out: PackedFloat32Array, z: float, b: Array) -> void:
+	var lo: Vector3 = b[0]
+	var hi: Vector3 = b[0] + b[1] if b.size() == 2 else b[1]
+	var wide := 0.0 if b.size() == 2 else maxf(b[2], b[3])
+	var box := AABB(lo, Vector3.ZERO).expand(hi).grow(wide + 3.0)
+	if z < box.position.z or z > box.end.z:
+		return
+	for j in ny:
+		var y := origin.y + j * CELL
+		if y < box.position.y or y > box.end.y:
+			continue
+		for i in nx:
+			var p := Vector3(origin.x + i * CELL, y, z)
+			if p.x < box.position.x or p.x > box.end.x:
+				continue
+			var d: float
+			var above := y - lo.y
+			var over: bool               # whether this is under or above its floor
+			if b.size() == 2:
+				d = minf(minf(minf(p.x - lo.x, hi.x - p.x), minf(p.z - lo.z, hi.z - p.z)), minf(above, hi.y - y))
+				over = p.x > lo.x and p.x < hi.x and p.z > lo.z and p.z < hi.z
+			else:
+				var on := hi - lo
+				var t := clampf((p - lo).dot(on) / on.length_squared(), 0.0, 1.0)
+				var r := lerpf(b[2], b[3], t)
+				var q := lo + on * t + Vector3.UP * r * 0.75
+				d = minf(r - p.distance_to(q), above)
+				over = Vector2(p.x - q.x, p.z - q.z).length() < r
+			var at := i + j * nx
+			out[at] = maxf(out[at], maxf(d, SOLID))
+			if over:
+				out[at] = minf(out[at], above) if above < 1.4 else out[at]
+
+
+## Straight down, through whatever floor there is.
+func _bore(out: PackedFloat32Array, z: float, top: Vector3, radius: float, bottom: float) -> void:
+	if absf(z - top.z) > radius + 3.0:
+		return
+	for j in ny:
+		var y := origin.y + j * CELL
+		if y < bottom - 3.0 or y > top.y + 1.5:
+			continue
+		for i in nx:
+			var x := origin.x + i * CELL
+			if absf(x - top.x) > radius + 3.0:
+				continue
+			var at := i + j * nx
+			var d := minf(radius - Vector2(x - top.x, z - top.z).length(), y - bottom)
+			out[at] = maxf(out[at], maxf(d, SOLID))
 
 
 func _carve_capsule(out: PackedFloat32Array, z: float, a: Vector3, b: Vector3,
@@ -310,6 +368,8 @@ func _mesh_chunk(c: int) -> void:
 				var o := i + j * _sy + k * _sz
 				var s := data[o] > 0.0
 				var at := (i - lo.x + 1) + (j - lo.y + 1) * w + (k - lo.z + 1) * w * w
+				if _open_above(origin + Vector3(i, j, k) * CELL):
+					continue
 				if s != (data[o + 1] > 0.0):
 					_quad(idx, ids[at - w - w * w], ids[at - w * w], ids[at], ids[at - w], s)
 				if s != (data[o + _sy] > 0.0):
@@ -324,6 +384,13 @@ func _mesh_chunk(c: int) -> void:
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = idx
 	_meshes[c] = arrays
+
+
+func _open_above(p: Vector3) -> bool:
+	for s in layout.skylights:
+		if p.y > s[2] and Vector2(p.x - s[0].x, p.z - s[0].z).length() < s[1]:
+			return true
+	return false
 
 
 func _quad(idx: PackedInt32Array, a: int, b: int, c: int, d: int, open_first: bool) -> void:

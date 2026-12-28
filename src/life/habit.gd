@@ -266,7 +266,7 @@ func _upright(dt: float, d: float, eye: Vector3, look: Vector3) -> void:
 		var r := _somewhere_else(eye, true)
 		_spot = cave.layout.rooms[r].stand
 		_go(_spot, _spot)
-		eco.stage.acoustics.play("inhale", b.eye(), -8.0, 1.2)
+		eco.stage.acoustics.play("inhale", b.eye(), -12.0, 0.8)
 	match act:
 		Act.REST:
 			if Life.swell > 0.4 and act != Act.LISTEN:

@@ -10,4 +10,4 @@ Browser games (`desert/`, `building/`, any folder with a `game.json`) share one 
 - Published pages are copies. After a change to `base/` is on `main`, `node base/tools/release.mjs` says which are behind and how to send it.
 - Adding to `main` needs Reuben's go-ahead.
 
-The cave game (Godot: `src/`, `scenes/`, `shaders/`, `tools/`) doesn't use `base/`. Its guide is `README.md`.
+The cave game (Godot: `src/`, `scenes/`, `shaders/`, `tools/`) doesn't use `base/`. Its guide is `docs/TECHNICAL.md`; `README.md` is the page for players.

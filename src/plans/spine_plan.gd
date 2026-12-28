@@ -48,6 +48,11 @@ var _wish := Vector3.FORWARD
 var _trunk: ChainRenderer
 
 
+func jolt(at: Vector3, push: Vector3) -> void:
+	for i in p.size():
+		v[i] += push * clampf(1.0 - p[i].distance_to(at) * 0.4, 0.0, 1.0)
+
+
 func centre() -> Vector3:
 	return p[n / 2]
 
