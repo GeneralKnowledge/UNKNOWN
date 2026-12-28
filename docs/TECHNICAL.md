@@ -8,8 +8,8 @@ is a body plan and a set of numbers; how it moves comes out of contacts,
 weight, reach and joint limits.
 
 **The Hollow** is the game: a small cave with many ways through it and
-twenty-five endings. Each one builds to its end and puts you back at the camp. Sometimes it
-is not quite the camp, and that is for you to notice. Nothing is operated or
+twenty-five endings. Each one builds to its end and puts you back in the room with two doors. Sometimes it
+is not quite that room, and that is for you to notice. Nothing is operated or
 carried: you walk, look, and walk into things. **The long way** (*The whole cave* on the title) wraps a
 larger cave around it: 18 more chambers, drops that need a rope, a flooded way,
 two lost expeditions, and a survey book that fills in as you take stations at
@@ -118,7 +118,8 @@ what it can, which may not be what the mind asked for.
 | `src/game/descent.gd` | The game: what was left behind, being caught, the end |
 | `src/game/director.gd` | Decides what is near you, never what it does there. The creatures are on their way to the singing too; noise and light turn a passer-by into something else |
 | `src/game/hollow.gd` | Which way it goes: where the lines, the river, the hand and the hole lead, and what comes round again |
-| `src/game/camp.gd` | The camp, and 22 ways for it not to be the camp |
+| `src/game/first_room.gd` | The room it starts in: a left door, a right door, a hole, and 25 ways for it not to be the same room |
+| `src/world/procession.gd`, `womb.gd` | The queue and the lines like it, and what in the wall they crawl out of. Nothing arrives out of bare rock |
 | `src/game/endings.gd` | The twenty-five endings, and which have been found |
 | `src/game/further.gd`, `src/places/` | The second way round, beyond the station: the cages, the heap, the crush, the bones, the ring, the well, the way that gets smaller, the copy |
 | `src/render/body_forge.gd`, `src/world/gore.gd` | People who hold still, and what came out of them |
@@ -238,7 +239,7 @@ spine fails a corner that a supple one passes, and so on.
 
 `tools/walk.tscn` plays the whole game by following the singing and prints what
 it met, with any ending (`end=kneel`, `leave`, `queue`, `red` and so on).
-`tests/hollow.tscn` checks the camp, the lines, the feud and the arena.
+`tests/hollow.tscn` checks the first room, the lines, the feud and the arena.
 `tools/fight.tscn` watches one fight. `tools/scout.tscn`
 takes stills of any place in it.
 
