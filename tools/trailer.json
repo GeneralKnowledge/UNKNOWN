@@ -1,0 +1,28 @@
+{
+	"shots": [
+		{"at": 0.0, "for": 8.0},
+		{"at": 8.0, "for": 6.4, "film": "camp_first"},
+		{"at": 14.4, "for": 4.8, "film": "walk_in"},
+		{"at": 19.2, "for": 4.0, "film": "walk_red"},
+		{"at": 23.2, "for": 4.0, "film": "river"},
+		{"at": 27.2, "for": 4.8, "film": "cages"},
+		{"at": 32.0, "for": 3.2, "film": "hands"},
+		{"at": 35.2, "for": 8.0, "film": "doors"},
+		{"at": 43.2, "for": 4.8, "film": "queue"},
+		{"at": 48.0, "for": 3.2, "film": "crush"},
+		{"at": 51.2, "for": 3.2, "film": "bones"},
+		{"at": 54.4, "for": 3.2, "film": "arena"},
+		{"at": 57.6, "for": 1.6, "film": "heads"},
+		{"at": 59.2, "for": 1.6, "film": "ring"},
+		{"at": 60.8, "for": 1.6, "film": "snuffed"},
+		{"at": 62.4, "for": 1.6, "film": "feud"},
+		{"at": 64.0, "for": 1.6, "film": "in_the_crush"},
+		{"at": 65.6, "for": 1.6, "film": "skulls"},
+		{"at": 67.2, "for": 1.6, "film": "well"},
+		{"at": 68.8, "for": 1.6, "film": "mass"},
+		{"at": 70.4, "for": 2.4},
+		{"at": 72.8, "for": 2.4, "film": "giant"},
+		{"at": 75.2, "for": 7.2, "film": "camp_last"},
+		{"at": 82.4, "for": 7.2, "film": "title"}
+	]
+}
