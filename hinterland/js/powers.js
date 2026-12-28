@@ -5,5 +5,5 @@ export const POWERS = {
   creed: { name: 'the Listening Creed', short: 'The Creed', is: d => (d.wants?.creed ?? 0) > 0.5, hates: { works: 0.9, takers: 0.3 }, likes: { free: 0.2 } },
   works: { name: 'the Works', short: 'The Works', is: d => d.kin === 'machine', hates: { creed: 0.9, green: 0.45 }, likes: { throne: 0.4 } },
   green: { name: 'the Green Oath', short: 'The Green Oath', is: d => (d.wants?.wood ?? 0) > 0.5, hates: { throne: 0.55, works: 0.45 }, likes: { free: 0.3 } },
-  takers: { name: 'the Takers', short: 'The Takers', wicked: true, is: d => d.sort === 'outlaw' || !!d.taker, hates: { throne: 1, free: 0.5, creed: 0.3 }, likes: {} },
+  takers: { name: 'the Takers', short: 'The Takers', many: true, wicked: true, is: d => d.sort === 'outlaw' || !!d.taker, hates: { throne: 1, free: 0.5, creed: 0.3 }, likes: {} },
 };

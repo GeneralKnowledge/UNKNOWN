@@ -38,6 +38,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `hear.js` | Sound that comes through doorways |
 | `helper.js` | Heavy sums beside the game, also where a page refuses helpers |
 | `traveller.js`, `follow.js`, `gait.js` | A figure seen from behind, the camera that follows, and how fast each view walks and runs |
+| `figure.js` | Somebody else who is playing, as a figure like the traveller's own; `hinterland/js/friends.js` shows how |
 | `toys.js` | Small bright things built from simple shapes and painted by corner: a car, a bird, a coin, a tree |
 | `flat.js` | The 2D stage: a camera, sky, far ridges, glow and tint on a plain canvas |
 | `forms.js` | Bodies melted together from simple shapes |
@@ -60,7 +61,14 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `ruins.js`, `things.js`, `crops.js` | Nine kinds of ruin; small things lying about, the same ones in the same place each time; corn that grows and is cut |
 | `goods.js`, `cabins.js` | Everyday things of no value, single and as litter (`KINDS`, for `things.js`), what a household keeps against its walls; a fisherman's hut, a rowing boat, a hunter's cabin |
 | `rooms.js` | Caves and halls reached through a door in open ground. They are built when someone comes near |
-| `beasts.js` | Deer that graze, look up and are gone; wolves that keep level after dark |
+| `moves.js`, `moves-data.js` | 84 free movements for people: see `moves.md`. Off until a game sets `stage.moves` |
+| `ledger.js` | What a world never forgets: deeds, felled trees, buildings and whose they are |
+| `trade.js` | Farms, towns and cities that feed each other, robbers, guards, bounties, rulers, wars. No drawing in it |
+| `standing.js` | What great powers make of the player, and of the player's friends |
+| `works.js` | Things built by hand, in stages: fire, cabin, farm, house, bridge; and camps, wrecks and stumps |
+| `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
+| `leaf.js` | A page of text over a paused game |
+| `beasts.js` | Deer that graze, look up and are gone; wolves that keep level after dark. With `hunt` set, wolves attack where no fire burns and deer can be killed for meat |
 | `talk.js` | What somebody says when you stop beside them, all of it true of that world |
 | `fight.js` | Blows, being hurt, being knocked out and waking up later. `st.sword`: 0 bare hands, 1 a sword, 2 a flaming axe |
 | `flame.js` | A flame on something carried. It lights the land and the rooms about it in a game whose stage is made with `torch: true` |
