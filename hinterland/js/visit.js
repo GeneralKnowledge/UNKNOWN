@@ -76,8 +76,9 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
     S = shire(AT.weald[0] / SHIRE, AT.weald[1] / SHIRE),
     inTemple = () => ({ x: HOME[0] + 27, z: HOME[1], y: home.y + 14, yaw: Math.PI / 2, pitch: 0.02 }),
     by = { x: mouth.x + 1, z: mouth.z - 10, yaw: Math.PI * 1.02, pitch: 0.06 };
-  return [
+  const all = [
     [
+      'lakes',
       'where the lands meet',
       [
         ['The lake, where the roads part', START],
@@ -110,6 +111,7 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
       ],
     ],
     [
+      'cities',
       'the cities, and the roads between',
       [
         ...cities.flatMap(c =>
@@ -133,6 +135,7 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
       ],
     ],
     [
+      'vale',
       'the valley',
       [
         [
@@ -157,6 +160,7 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
       ],
     ],
     [
+      'wood',
       'the forest',
       [
         ...shireStops(S),
@@ -171,6 +175,7 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
       ],
     ],
     [
+      'towns',
       'the desert with towns',
       [
         ...realmStops(R),
@@ -180,17 +185,24 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
         ],
       ],
     ],
-    ['the old desert', ergStops.map(([n, f]) => [n, () => ({ night: st.night, ...(f(st) ?? inTemple()) })])],
+    [
+      'old',
+      'the old desert',
+      ergStops.map(([n, f]) => [n, () => ({ night: st.night, ...(f(st) ?? inTemple()) })]),
+    ],
   ];
+  return all.map(([id, label, list]) => ({ id, label, list }));
 }
-const find = (places, land, name) => places[land][1].find(s => s[0].includes(name))[1];
-const LAKES = 0,
-  CITY = 1,
-  VALE = 2,
-  WOOD = 3,
-  TOWNS = 4,
-  OLD = 5;
-export function scenes({ st, body, skies, weather, visit, crowd, update, settle }, places) {
+const listed = (places, land) => places.find(p => p.id === land).list,
+  find = (places, land, name) => listed(places, land).find(s => s[0].includes(name))[1];
+const LAKES = 'lakes',
+  CITY = 'cities',
+  VALE = 'vale',
+  WOOD = 'wood',
+  TOWNS = 'towns',
+  OLD = 'old';
+
+export function scenes({ st, body, skies, weather, visit, crowd, update, settle, places }) {
   const scene = (name, land, n, T, { sky = 'fair', storm, ahead = 0 } = {}) => ({
     name,
     set() {
@@ -232,11 +244,11 @@ export function scenes({ st, body, skies, weather, visit, crowd, update, settle 
     scene('Rain in the valley', VALE, 'aqueduct', 0.25, { sky: 'rain' }),
     scene('Deep in the forest', WOOD, 'Deep', 0.14),
     scene('A clearing at night', WOOD, ', a clearing', 0.72),
-    scene('A town by day', TOWNS, places[TOWNS][1][0][0], 0.15),
+    scene('A town by day', TOWNS, listed(places, TOWNS)[0][0], 0.15),
     scene(
       'The great ring',
       TOWNS,
-      places[TOWNS][1].some(s => s[0] === 'The great ring') ? 'The great ring' : 'On the road',
+      listed(places, TOWNS).some(s => s[0] === 'The great ring') ? 'The great ring' : 'On the road',
       0.2,
     ),
     scene('The broken ring', OLD, 'broken ring', 0.2),
@@ -244,9 +256,8 @@ export function scenes({ st, body, skies, weather, visit, crowd, update, settle 
     scene('A dust storm', OLD, 'The blades', 0.3, { storm: 'wall', ahead: 90 }),
   ];
 }
-export function tour(g, places) {
-  // g: main.js's kit, with what flies and the map
-  const { st, visit, skies, view, pass, crowd, fight, one, hands, woods, update, weather, old } = g,
+export function tour(g) {
+  const { st, visit, skies, view, pass, crowd, fight, one, hands, woods, update, weather, old, places } = g,
     at = (T, sky = 'fair') => {
       st.T = Math.floor(st.T) + T;
       st.night = null;
@@ -268,7 +279,7 @@ export function tour(g, places) {
       ...more,
     }),
     all = (land, not = []) =>
-      places[land][1]
+      listed(places, land)
         .filter(
           ([n]) =>
             !n.startsWith('Where two') && !n.startsWith('Where there') && !not.some(q => n.includes(q)),
@@ -496,11 +507,11 @@ export function tour(g, places) {
       seconds: 7,
       set() {
         at(0.2);
-        to(TOWNS, places[TOWNS][1][0][0]);
+        to(TOWNS, listed(places, TOWNS)[0][0]);
         beside();
       },
     },
-    brawl('A fight in a village', VALE, places[VALE][1][8][0]),
+    brawl('A fight in a village', VALE, listed(places, VALE)[8][0]),
     brawl('A fight in a clearing', WOOD, ', a clearing'),
     {
       name: 'Felling a tree',
@@ -588,7 +599,7 @@ export function tour(g, places) {
       flash: true,
       seconds: 12,
     }),
-    go(TOWNS, places[TOWNS][1][0][0], 0.3, {
+    go(TOWNS, listed(places, TOWNS)[0][0], 0.3, {
       name: 'A thunderstorm over the sand',
       sky: 'storm',
       flash: true,
@@ -631,7 +642,7 @@ export function tour(g, places) {
       set() {
         pass(576);
         at(0.15);
-        to(VALE, places[VALE][1][8][0]);
+        to(VALE, listed(places, VALE)[8][0]);
       },
     },
     {

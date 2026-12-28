@@ -162,8 +162,7 @@ export class Loners {
       h = q => hash(o.k + i * 31, q + 10 * (date % 97), 1533),
       spot = s => to(s[0], s[1]),
       l = [],
-      add = (t, p, more = {}) => l.push({ t, p, ...more }),
-      face = (a, b) => Math.atan2(a[0] - b[0], a[1] - b[1]);
+      add = (t, p, more = {}) => l.push({ t, p, ...more });
     if (o.kind === 'fish') {
       const q = e.end,
         door = spot(q.door),

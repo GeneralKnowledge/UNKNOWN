@@ -1,5 +1,6 @@
 // The three lands where people live. Each is its own game's (ashlar/, valley/, weald/), with what that game's main.js does to keep it
 // going, and is switched off whole when nobody is near enough to see it.
+import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { TOUCH } from 'base/stage.js';
 import { WIND } from 'base/dunes.js';
@@ -55,11 +56,12 @@ const call = g => (kind, x, y, z, f) => {
 };
 
 // ------------------------------------------------------------------ the desert that is lived in
-export class Sands {
+export class Sands extends Part {
   constructor(g) {
+    super();
     this.g = g;
     const stage = (this.stage = g.stage.part()),
-      { eye, U } = stage;
+      { eye } = stage;
     this.name = 'ashlar';
     this.homes = new Towns(stage);
     this.things = only(new Relics(stage, this.homes.mat, g.st.taken.ashlar), 'ashlar');
@@ -85,6 +87,16 @@ export class Sands {
       },
     });
     this.eye = eye;
+  }
+  get villages() {
+    return this.homes.list;
+  }
+  // Out of sight: every square is put away.
+  hide() {
+    for (const e of [...this.realms.live.values()]) this.realms.put(e);
+  }
+  prepare() {
+    this.realms.tend(this.g.st, this.eye, false);
   }
   get ready() {
     const { live } = this.realms;
@@ -159,16 +171,14 @@ export class Sands {
   amount(v) {
     this.things.amount = 0.5 + 0.5 * v;
   }
-  sound() {
-    return null;
-  }
 }
 
 // ------------------------------------------------------------------ the valley in the mountains
 const span = sites.find(q => q.id === 'bridge'),
   hw = half(span.z) + 9;
-export class Valley {
+export class Valley extends Part {
   constructor(g) {
+    super();
     this.g = g;
     const stage = (this.stage = g.stage.part()),
       { st } = g,
@@ -233,7 +243,7 @@ export class Valley {
       call: call(g),
     });
     this.hidden = outside(stage);
-    this.rooms = new Rooms(main, { st, body: g.body, one: g.one, out: () => g.out() });
+    this.rooms = new Rooms(main, { st, body: g.body, one: g.one, out: () => g.outside() });
     this.rooms.add(mouth, head, () => hollow(this.ruins.face));
   }
   *build() {
@@ -405,8 +415,9 @@ const FLOCKS = [
   ['bright', 0.34, 10, 15],
   ['dark', 0.42, 9, 17],
 ];
-export class Forest {
+export class Forest extends Part {
   constructor(g) {
+    super();
     this.g = g;
     const stage = (this.stage = g.stage.part()),
       { grove } = g;
@@ -480,6 +491,16 @@ export class Forest {
     }));
     for (const f of this.flocks)
       this.birds.flock({ n: f.n, look: f.look, size: f.size, home: f.home, high: 20, shy: f.shy, speed: 9 });
+  }
+  get villages() {
+    return this.homes.list;
+  }
+  // Out of sight: every square is put away.
+  hide() {
+    for (const e of [...this.realms.live.values()]) this.realms.put(e);
+  }
+  prepare() {
+    this.realms.tend(this.g.st, this.eye, false);
   }
   get ready() {
     const { live } = this.realms;

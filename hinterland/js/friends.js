@@ -6,6 +6,7 @@ import { Clock, Theirs } from 'base/net/predict.js';
 import { Figure } from 'base/figure.js';
 import { Signs } from 'base/fly.js';
 import { FRAG } from 'base/glsl.js';
+import { about } from './atlas.js';
 import { DAY } from './peoples.js';
 
 const SIT = 1,
@@ -37,10 +38,45 @@ const stored = (k, v) => {
 
 export class Friends {
   static wanted = () => !!document.querySelector('meta[name=company]');
-  // g: what main.js shares: { st, one, body, stage, skies, ground, sample, visit, soar, walls, inside, flight, fight, shell, about, old, vale, cult, wind }.
   constructor(g) {
-    Object.assign(this, g, {
-      g,
+    const {
+      st,
+      one,
+      body,
+      stage,
+      skies,
+      ground,
+      sample,
+      visit,
+      soar,
+      walls,
+      flight,
+      fight,
+      shell,
+      old,
+      vale,
+      cult,
+    } = g;
+    Object.assign(this, {
+      ...{
+        g,
+        st,
+        one,
+        body,
+        stage,
+        skies,
+        ground,
+        sample,
+        visit,
+        soar,
+        walls,
+        flight,
+        fight,
+        shell,
+        old,
+        vale,
+        cult,
+      },
       all: new Map(),
       clock: new Clock(),
       world: null,
@@ -213,7 +249,7 @@ export class Friends {
     this.name = this.who.querySelector('input').value.trim() || 'Traveller';
     stored('hinterland-name', this.name);
     this.in = true;
-    const first = !this.g.saved(),
+    const first = !this.known,
       p = [...this.all.values()].find(p => p.at);
     if (first && p) this.#goto(p.at);
     this.link.send({ t: 'join', name: this.name, at: this.#at() });
@@ -262,7 +298,9 @@ export class Friends {
     skies.left = 1e9;
   }
   // Before the first picture: the world everybody else is in.
-  settle() {
+  // known: whether this is a game that was kept, and so somebody who has been here before.
+  settle(known) {
+    this.known = known;
     const { st, skies, world: w } = this;
     if (!w) return;
     st.T = this.T = w.T;
@@ -490,7 +528,7 @@ export class Friends {
       const at = p.at;
       say(
         at
-          ? `${p.name}: ${far(Math.hypot(at[0] - st.x, at[2] - st.z))} away, ${this.about(at[0], at[2]).toLowerCase()}`
+          ? `${p.name}: ${far(Math.hypot(at[0] - st.x, at[2] - st.z))} away, ${about(at[0], at[2]).toLowerCase()}`
           : p.name,
       );
       row(

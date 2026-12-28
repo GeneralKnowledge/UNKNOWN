@@ -11,8 +11,9 @@ import { shares, CITIES, VERDURE } from './lands.js';
 
 const any = (l, k) => l[Math.floor(hash(k, 7, 981) * l.length)];
 export class Craft {
-  constructor(g, { beasts, hint, homesNear }) {
-    Object.assign(this, { g, beasts, hint, homesNear, dayOf: -1, gathered: new Set() });
+  constructor(g) {
+    const { beasts } = g.woods;
+    Object.assign(this, { g, beasts, hint: g.hint, dayOf: -1, gathered: new Set() });
     const { grove, ledger, stage } = g;
     grove.stands = (x, z) => ledger.stands(x, z, g.date());
     // The old forest takes a lifetime to come back, its edges a few years, the valley with all its water the least.
@@ -20,7 +21,7 @@ export class Craft {
       sound: g.sound,
       years: (x, z, t) => {
         const w = shares(x, z),
-          deep = g.sample(x, z) && Math.max(0, g.here.hue);
+          deep = g.sample(x, z) && Math.max(0, g.out.hue);
         return (
           Math.round(
             (w[VERDURE] > 0.5 ? 3 : 4 + 5 * deep) *
@@ -58,7 +59,7 @@ export class Craft {
       fire: (x, z) => this.fire(x, z),
       off: () => !!g.st.out || g.lift() > 0 || g.busy(),
       smell: () => g.st.bag.food > 0,
-      bite: (b, n) => g.fight().bitten(b, n * (g.st.sword === 2 ? 0.8 : 1)),
+      bite: (b, n) => g.fight.bitten(b, n * (g.st.sword === 2 ? 0.8 : 1)),
     };
     beasts.onRush = () => g.sound.whoosh?.();
   }
@@ -91,7 +92,7 @@ export class Craft {
     for (const o of [
       ...this.book.made(x, z, 80, 'fire').filter(o => o.lit !== false),
       ...(roads.fires ?? []),
-      ...this.homesNear(x, z),
+      ...this.g.folk().flatMap(p => p.people.camps ?? []),
     ])
       d = Math.min(d, Math.hypot(o.x - x, o.z - z));
     return d;
@@ -184,7 +185,7 @@ export class Craft {
           label: 'Chop',
           act: () => {
             st.sword = 2;
-            this.g.fight().strike();
+            this.g.fight.strike();
           },
           stay: true,
         });
@@ -254,7 +255,7 @@ export class Craft {
 
   // ---- building something new. Returns what can be chosen here: [{ name, wood, why (it can't be, if so), act }]
   plans() {
-    const { st, sample } = this.g,
+    const { st } = this.g,
       l = [],
       f = this.g.facing();
     for (const kind of ['fire', 'cabin', 'farm', 'house']) {
@@ -273,7 +274,7 @@ export class Craft {
     return l;
   }
   #fits(kind, k, x, z) {
-    const { sample, water, grove, st, roads } = this.g,
+    const { sample, water, grove, roads } = this.g,
       y = sample(x, z),
       R = kind === 'fire' ? 0.8 : k.room;
     let lo = y,

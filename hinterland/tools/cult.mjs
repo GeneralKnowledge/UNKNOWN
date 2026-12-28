@@ -22,7 +22,7 @@ const page = async () => {
     };
     window.stop = n => {
       const p = game.places
-        .flatMap(q => q[1])
+        .flatMap(q => q.list)
         .find(q => q[0].includes(n))[1]();
       if (p) game.visit(p);
     };
@@ -146,7 +146,7 @@ run('the wood at night: a stranger is hunted, one of them is not', () => {
     st.hp = 1;
     g.visit({
       ...g.places
-        .flatMap(q => q[1])
+        .flatMap(q => q.list)
         .find(q => q[0].includes('Secret: the hill'))[1](),
     });
     st.T = Math.floor(st.T) + 0.8;

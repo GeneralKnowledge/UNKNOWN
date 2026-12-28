@@ -6,7 +6,7 @@ import { smooth } from 'base/random.js';
 import { builtNear } from 'desert/js/world.js';
 import { mine as realmAt, realm, SIZE as REALM } from 'ashlar/js/realm.js';
 import { mine as shireAt, shire, SIZE as SHIRE } from 'weald/js/shire.js';
-import { sites, river, level, FALLS, SIDE, END } from 'valley/js/land.js';
+import { sites, river, FALLS, SIDE, END } from 'valley/js/land.js';
 import { setting, homes as villages } from 'valley/js/folk.js';
 import { CITIES, LAKE, RING, shares, most, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
 import { sample, out, water, home, across } from './map.js';
@@ -49,8 +49,7 @@ export function paint(x, z, m, c) {
 }
 
 // ------------------------------------------------------------------ what there is, a square of country at a time
-const dye = n => '#' + DYES[n].toString(16).padStart(6, '0'),
-  light = n => {
+const light = n => {
     const v = DYES[n],
       q = s =>
         Math.min(255, Math.round(((v >> s) & 255) * 1.35 + 38))

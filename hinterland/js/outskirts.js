@@ -1,6 +1,7 @@
 // What makes the country between the places look lived in: what lies beside the roads, more of it the busier the road is; what the woods and
 // the sand leave about by themselves; what each household keeps in its yard; and those who live alone, by a lake or deep in the woods.
 // It belongs to no one land, so it is a part of its own.
+import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
 import { Homes } from 'base/homes.js';
@@ -15,7 +16,7 @@ import { realmsNear } from 'ashlar/js/realm.js';
 import { road as woodRoad, waysNear as woodWays } from 'weald/js/land.js';
 import { shiresNear } from 'weald/js/shire.js';
 import { lived } from 'valley/js/land.js';
-import { shares, ERG, ASHLAR, VERDURE, WEALD, LAKE, RING } from './lands.js';
+import { shares, ERG, ASHLAR, VERDURE, WEALD, RING } from './lands.js';
 import { sample, out, water, linkRoad, linkWays } from './map.js';
 import { loneNear } from './lone.js';
 import { Loners } from './loners.js';
@@ -222,9 +223,10 @@ class Litter extends Things {
 // ------------------------------------------------------------------ those who live alone, and everybody's yards
 const SEEN = TOUCH ? 420 : 560,
   YARDS = TOUCH ? 170 : 230;
-export class Outskirts {
+export class Outskirts extends Part {
   // homes(): every village there is now, whichever land it is in. day: how many seconds one lasts.
   constructor(g, homes, day) {
+    super();
     const stage = (this.stage = g.stage.part());
     this.g = g;
     this.name = 'outskirts';
@@ -243,13 +245,6 @@ export class Outskirts {
   near(x, z, r) {
     return loneNear(x, z, r);
   } // where anybody lives alone
-  get ready() {
-    return true;
-  }
-  advance() {}
-  sound() {
-    return null;
-  }
   #boats(n) {
     const make = (o, k) => {
         const b = new Mason(0.4);

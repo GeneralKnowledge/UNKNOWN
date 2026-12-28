@@ -4,13 +4,14 @@
 // cost less than one village, and only what has been done to them is remembered. Those near by are full people (base/people.js) who talk,
 // flee and fight; the rest are drawn by a Throng (base/crowd.js).
 // Everything in it is given as r and a: how far from the middle, and in which direction.
+import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
 import { Homes, STONE, DAUB, WOOD, GLOW, IRON, STRAW, OLD, THATCH } from 'base/homes.js';
 import { People } from 'base/people.js';
 import { Throng, GEAR, WEAR } from 'base/crowd.js';
 import { bearing } from 'base/world.js';
-import { hash, smooth, lerp } from 'base/random.js';
+import { hash, lerp } from 'base/random.js';
 import { CITIES, rise } from './lands.js';
 
 const TAU = Math.PI * 2,
@@ -769,7 +770,6 @@ function spot(m, k) {
       s = i & 1 ? 1 : -1,
       H = n => hash(c, k, 960 + n),
       S = STREETS[1 + Math.floor(H(1) * 5)],
-      a = H(2) * 0.9 - 0.45 + a0,
       A2 = (i & 1 ? (m.pair ?? a0) : a0) + (H(2) - 0.5) * 0.9;
     return at(
       S + (H(3) - 0.5) * 4,
@@ -777,7 +777,6 @@ function spot(m, k) {
       (i + Math.floor(k)) & 1 ? 'idle-talking' : 'idle-listening',
       { yaw: out(A2) + (s * Math.PI) / 2, street: S },
     );
-    void a;
   }
   if (w < 0.56) {
     const g = Math.floor((a0 / TAU) * 4 + 4.5) % 4,
@@ -890,10 +889,10 @@ function office(m, k) {
     ...guard,
   });
 }
-const DAYLIGHT = p => smooth(-0.02, 0.03, p) * (1 - smooth(0.62, 0.68, p));
 
-export class City {
+export class City extends Part {
   constructor(g, { day, id }) {
+    super();
     const CITY = (this.at = CITIES.find(c => c.id === id)),
       kind = (this.kind = KINDS[id]),
       DEF = (this.def = { kin: 'human', first: [], ...kind.def });
@@ -905,7 +904,7 @@ export class City {
     this.eye = stage.eye;
     this.things = [];
     this.grid = new Map();
-    this.ready = false;
+    this.built = false;
     this.folk = [];
     this.alert = 0;
     this.gates = [0, 1, 2, 3].map(i => ({ a: (i * TAU) / 4, shut: 0, want: 0, told: 0 }));
@@ -988,6 +987,9 @@ export class City {
       }
     this.lamps.push([0, rise(0, 0) + 90, 0, 9, 2]);
   }
+  get ready() {
+    return this.built;
+  }
   get dead() {
     return ((this.g.st.cityDead ??= {})[this.name] ??= {});
   }
@@ -1032,7 +1034,7 @@ export class City {
       if (m.i & 1) m.pair = this.folk[m.i - 1].home.a;
       this.world.s.people[m.p.id] = m.p;
     }
-    this.ready = true;
+    this.built = true;
   }
   #grilles() {
     // iron, let down between the towers when somebody is not wanted
@@ -1130,7 +1132,7 @@ export class City {
       T = this.stage.U.uTime.value;
     near.length = 0;
     throng.begin();
-    if (!this.ready || this.asleep) {
+    if (!this.built || this.asleep) {
       throng.end();
       return;
     }
@@ -1226,7 +1228,7 @@ export class City {
   hands(st) {
     const l = [],
       B = this.books;
-    if (!this.ready || !B) return l;
+    if (!this.built || !B) return l;
     const x = this.at.x + X(82, STORE),
       z = this.at.z + Z(82, STORE),
       d = Math.hypot(x - st.x, z - st.z);
@@ -1354,7 +1356,7 @@ export class City {
     return null;
   }
   tend(dt, all) {
-    if (!this.work && !this.ready) this.work = this.build();
+    if (!this.work && !this.built) this.work = this.build();
     if (this.work) {
       do {
         if (this.work.next().done) {
@@ -1370,7 +1372,7 @@ export class City {
       { eye, at: CITY } = this,
       far = Math.hypot(st.x - CITY.x, st.z - CITY.z);
     this.asleep = far > 900;
-    if (!this.ready) return;
+    if (!this.built) return;
     this.world.s.hour = day * 24;
     const you = this.world.you(FOLK);
     this.alert = Math.max(0, this.alert - dt);
@@ -1426,15 +1428,10 @@ export class City {
       if (you < -0.45) this.alert = 30;
     }
   }
-  sound() {
-    return null;
-  }
-  advance() {}
   clear() {
     this.people.fray.clear();
     this.people.lying.length = 0;
   }
-  amount() {}
   save() {
     return { ...this.world.s.you };
   }

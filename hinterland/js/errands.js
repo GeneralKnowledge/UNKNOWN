@@ -143,7 +143,7 @@ class Waiting {
   }
   wreck() {
     const { t } = this,
-      w = (this.g.wrecked ??= {});
+      w = (this.lies ??= {}); // where the cart lies, looked up once for each errand
     if (w.k === t.k) return w.at;
     const q = this.trade.nearest(t.wx, t.wz),
       p = this.trade.on(q.i, q.m),
@@ -529,12 +529,12 @@ class Waiting {
 }
 
 export class Errands {
-  constructor(g, { hint, craft, shell }) {
+  constructor(g) {
     this.g = g;
-    const o = { hint, all: this, talk: who => this.#talk(who) };
+    const { craft } = g,
+      o = { hint: g.hint, all: this, talk: who => this.#talk(who) };
     this.kinds = { waiting: new Waiting(g, o), caravan: new Caravan(g, o) };
     this.list = Object.values(this.kinds);
-    this.shell = shell;
     const { roads } = g,
       also = roads.works.also;
     roads.works.also = at => [...also(at), ...this.list.flatMap(k => k.props(at))];
@@ -597,7 +597,7 @@ export class Errands {
   }
   // Talking with somebody who has more to say than one line, on a page of its own. who: () => { name, text: [...], replies: [[label, f]] }; f may give back what is said to it.
   #talk(who) {
-    const shell = this.shell(),
+    const { shell } = this.g,
       shut = () => shell.play(),
       page = (this.page ??= new Leaf({ title: 'Talking', lines: () => this.said, onShut: shut })),
       show = answer => {

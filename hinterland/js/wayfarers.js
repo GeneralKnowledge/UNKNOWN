@@ -1,9 +1,10 @@
 // Whoever is on the roads, or lying beside them: the trade of the whole map (base/trade.js) where it can be seen, met, helped and robbed.
 // Trade says who is where and what they want; here they get bodies, and what is done to them goes back to it. Farms, camps, broken carts
 // and what the traveller has built are drawn here too (base/works.js), because they belong to no village.
+import { Part } from './part.js';
 import { Homes } from 'base/homes.js';
 import { People } from 'base/people.js';
-import { GEAR, WEAR } from 'base/crowd.js';
+import { GEAR } from 'base/crowd.js';
 import { Trade, TIERS, RANKS, GOODS } from 'base/trade.js';
 import { Works } from 'base/works.js';
 import { bearing, YEAR } from 'base/world.js';
@@ -37,8 +38,9 @@ const SEEN = 250,
 const LOAD = { food: 'grain', wood: 'timber', iron: 'iron', wares: 'cloth and pots' },
   any = (l, a, b) => l[Math.floor(hash(a, b, 971) * l.length)];
 export const WEIGHT = { food: 'food', wood: 'wood', coin: 'coin' };
-export class Wayfarers {
+export class Wayfarers extends Part {
   constructor(g, { day }) {
+    super();
     this.g = g;
     this.secs = day;
     this.name = 'roads';
@@ -48,7 +50,6 @@ export class Wayfarers {
     this.bodies = new Map();
     this.busy = new Map();
     this.camps = new Map();
-    this.ready = true;
     const you = {},
       world = (this.world = {
         tag: 921,
@@ -156,10 +157,6 @@ export class Wayfarers {
   clear() {
     this.people.fray.clear();
     this.people.lying.length = 0;
-  }
-  amount() {}
-  sound() {
-    return null;
   }
   // What somebody on the road makes of the traveller: their side's opinion, and whether they are wanted there.
   opinion(f) {
@@ -391,7 +388,7 @@ export class Wayfarers {
   // The deep forest, away from any road: people nobody has heard of, who hear somebody coming and are behind the trees by then. Which squares they
   // keep to is fixed; a square that has been cleared stays quiet for a year.
   #lurkers(put, day) {
-    const { st, body, ledger, here, sample } = this.g,
+    const { st, body, ledger, out, sample } = this.g,
       C = 460,
       l = (this.lurk ??= new Map()),
       ci = Math.floor(st.x / C),
@@ -407,7 +404,7 @@ export class Wayfarers {
         sample(x, z);
         const deep =
           w > 0.95 &&
-          here.hue > 0.72 &&
+          out.hue > 0.72 &&
           this.trade.nearest(x, z).d > 170 &&
           !this.set.nodes.some(n => Math.hypot(n.x - x, n.z - z) < 480) &&
           !ledger.deeds({ kind: 'cleared', x, z, r: 60, since: day - YEAR }, 1).length;
@@ -840,7 +837,7 @@ export class Wayfarers {
       if (E.t > 5 || (!l.length && E.t > 1))
         this.#done(
           E,
-          this.g.crowd().some(o => !o.dead && o.net !== p && o.d < 90 && o.world.age(o.p) > 12),
+          this.g.crowd.list.some(o => !o.dead && o.net !== p && o.d < 90 && o.world.age(o.p) > 12),
         );
     }
   }

@@ -7,11 +7,10 @@ import { glowV, glowF } from 'base/glsl-folk.js';
 import { DYES } from 'base/homes.js';
 import { shiresNear } from 'weald/js/shire.js';
 import { smooth } from 'base/random.js';
-import { Cave, floor, middle, surface, SEATS, GATE, KNEEL, CHAMBER } from './cave.js';
+import { Cave, floor, middle, SEATS, GATE, KNEEL, CHAMBER } from './cave.js';
 import { Chant } from './chant.js';
 
-const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
-  DYE = DYES[13],
+const DYE = DYES[13],
   TAKEN = 'You wake among the ferns, a long way from the hill. There are finger marks on both your arms.';
 const place = (d, x, z) => {
   const c = Math.cos(d.yaw),
@@ -19,10 +18,10 @@ const place = (d, x, z) => {
   return [d.x + x * c + z * s, d.z - x * s + z * c];
 };
 export class Cult {
-  // g: { stage, st, body, one, sound, woods, rooms, fight, grove, sample, hint, date }
   constructor(g) {
-    Object.assign(this, g);
-    this.g = g;
+    const { stage, st, body, one, sound, woods, fight, grove, sample, standing, hint, date } = g;
+    Object.assign(this, { stage, st, body, one, sound, woods, fight, grove, sample, standing, hint, date });
+    this.rooms = g.vale.rooms;
     this.dens = new Map();
     this.chant = new Chant(g.sound);
     this.looking = 0;
@@ -319,7 +318,7 @@ export class Cult {
     this.wild = { d, o, c, on: stage.put(group, o, false), to: [fx - o.x, fz - o.z], wait: 0, blow: 0 };
   }
   #wood(dt, playing) {
-    const { st, near: d, stage } = this,
+    const { st, near: d } = this,
       t = this.date() % 1,
       dark = t > 0.69 && t < 0.965,
       w = this.wild;

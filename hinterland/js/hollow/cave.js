@@ -298,8 +298,7 @@ function solids() {
 
 // ------------------------------------------------------------------ people on their knees
 function kneeler(bowed) {
-  const m = new Mould([-0.48, -0.02, -0.62], [0.48, 1.22, 1.0], 0.034),
-    down = [0, -1, 0];
+  const m = new Mould([-0.48, -0.02, -0.62], [0.48, 1.22, 1.0], 0.034);
   m.egg([0, 0.1, -0.1], [0.33, 0.2, 0.46], 0.06);
   m.egg([0, 0.27, -0.16], [0.25, 0.2, 0.3], 0.1); // the robe on the ground, over the heels
   if (!bowed) {
@@ -890,7 +889,6 @@ export class Cave {
       this.open = clamp(this.open + (Math.sign(want - this.open) * dt) / 2.6, 0, 1);
       this.#bars();
     }
-    const e0 = this.eye;
     this.eye += ((kneeling > 0.5 && z > KNEEL - 6 ? 1 : 0) - this.eye) * (1 - Math.exp(-dt * 0.55));
     if (this.eye < 0.002) this.eye = 0;
     this.uEye.value = smooth(0.15, 1, this.eye);

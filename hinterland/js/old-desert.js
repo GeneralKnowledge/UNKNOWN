@@ -33,9 +33,9 @@ const local = (d, x, z) => {
 const REACH = { mountain: 750, giant: 900, span: 300, arena: 200 };
 
 export class OldDesert {
-  // g: what the game shares: { stage, st, body, one, sound, weather, prints, settle, update }
   constructor(g) {
-    Object.assign(this, g);
+    const { st, body, one, sound, weather, prints } = g;
+    Object.assign(this, { g, st, body, one, sound, weather, prints });
     this.main = g.stage;
     const stage = (this.stage = g.stage.part());
     this.live = new Map();
@@ -69,6 +69,9 @@ export class OldDesert {
     this.live.delete(id);
     this.giants.remove(id);
     this.slabs.remove(id);
+  }
+  hide() {
+    this.clear();
   }
   clear() {
     for (const [id, e] of this.live) this.#unbuild(id, e);
@@ -174,7 +177,7 @@ export class OldDesert {
     st.x = at.x + Math.max(-q.w * 0.6, Math.min(q.w * 0.6, was ? st.x - at.x : 0));
     st.z = at.z - 1.2;
     st.y = at.y;
-    if (q.sky) this.update(0);
+    if (q.sky) this.g.update(0);
     main.exposure = 0.02;
   }
   // Some rooms have a second way on. It comes out in a room that is nowhere near, and from there the way out is that room's own.
@@ -209,7 +212,7 @@ export class OldDesert {
     st.y = gate.y;
     this.#turn(d.yaw);
     this.body.ground = true;
-    this.dazzle();
+    this.g.dazzle();
   }
   // The great door has no other side. Walk straight on through the dark and you are walking out of it, and the day has gone.
   #goRound(e) {
@@ -228,7 +231,7 @@ export class OldDesert {
     main.eye.z = st.z;
     main.settle(clock.T);
     prints.n = 0;
-    this.dazzle();
+    this.g.dazzle();
     main.exposure = 0.02;
     for (let i = 0; i < 70; i++) {
       const u = 0.5 * Math.sin(i * 0.05) + 0.14 * ((i % 2) * 2 - 1),

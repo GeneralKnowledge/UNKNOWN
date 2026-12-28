@@ -320,7 +320,7 @@ try {
   if (on('rooms')) {
     // up a wall, in the air, and in a room away from the world
     await B.evaluate(() => {
-      const l = game.places.flatMap(p => p[1]),
+      const l = game.places.flatMap(p => p.list),
         [, f] = l.find(q => q[0].includes('gate'));
       game.visit(f());
     });
@@ -331,7 +331,7 @@ try {
       return near(a, c, 5) && Math.abs(a.y - c.y) < 1.5;
     });
     await B.evaluate(() => {
-      const l = game.places.flatMap(p => p[1]),
+      const l = game.places.flatMap(p => p.list),
         [, f] = l.find(q => q[0].includes('what is inside'));
       game.visit(f());
     });
@@ -344,7 +344,7 @@ try {
       );
     });
     await A.evaluate(() => {
-      const l = game.places.flatMap(p => p[1]),
+      const l = game.places.flatMap(p => p.list),
         [, f] = l.find(q => q[0].includes('what is inside'));
       game.visit(f());
     });
@@ -365,7 +365,7 @@ try {
     // down in the hill: not the valley's room, though both hold somebody; kneeling there together doesn't hurry the hour, and the robe is seen
     const stop = (p, n) =>
         p.evaluate(n => {
-          const [, f] = game.places.flatMap(q => q[1]).find(q => q[0].includes(n));
+          const [, f] = game.places.flatMap(q => q.list).find(q => q[0].includes(n));
           game.visit(f());
           game.st.hp = 1;
         }, n),

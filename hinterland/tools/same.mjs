@@ -192,10 +192,21 @@ async function live(b, url, part) {
   const p = await (await b.newContext({ viewport: { width: 320, height: 200 } })).newPage(),
     faults = [];
   p.setDefaultTimeout(280000);
-  p.on('pageerror', e => faults.push(e.message));
+  let broke;
+  const broken = new Promise((_, no) => (broke = no)),
+    open = () =>
+      Promise.race([
+        p.waitForFunction(() => window.game && document.getElementById('go')?.disabled === false),
+        broken,
+      ]);
+  broken.catch(() => {});
+  p.on('pageerror', e => {
+    faults.push(e.message);
+    broke(Error(`${url} ${part}: ${e.stack}`));
+  });
   await p.addInitScript(rig);
   await p.goto(url + 'hinterland/');
-  await p.waitForFunction(() => window.game && document.getElementById('go')?.disabled === false);
+  await open();
   const log = await p.evaluate(
     `(() => { (${tools})(); rigged(); game.shell.play(); game.quality.auto = false; try { ${PARTS[part]} } catch (e) { log.push('threw ' + e.message); } return log; })()`,
   );
@@ -207,7 +218,7 @@ async function live(b, url, part) {
   });
   log.push(['saved', saved]);
   await p.reload();
-  await p.waitForFunction(() => window.game && document.getElementById('go')?.disabled === false);
+  await open();
   log.push(
     ...(await p.evaluate(
       `(() => { (${tools})(); rigged(); game.shell.play(); game.quality.auto = false; note('loaded', true); play('loaded', 40, ${FORWARD}); return log; })()`,

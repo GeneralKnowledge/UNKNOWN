@@ -89,7 +89,7 @@ const open = async () => {
       game.visit({ x: l[0][0], z: l[0][1], yaw: 0, pitch: 0 });
       return go(l.slice(1));
     };
-    window.listed = land => game.places[land && land + 1][1];
+    window.listed = land => game.places.find(p => p.id === land).list;
     window.to = (land, n) => {
       const p = listed(land).find(s => s[0].includes(n))[1]();
       if (p) game.visit(p);
@@ -108,7 +108,7 @@ run('from the lake to the towns', () => along(game.home.lines[1].way));
 run('from the lake into the forest', () => along(game.home.lines[2].way));
 run('from the lake towards the old desert', () => along(game.home.lines[3].way, 0, 34));
 run('from the towns into the old desert, off the road', () => {
-  to(0, 'Towns into');
+  to('lakes', 'Towns into');
   const { x, z } = game.st;
   return go([
     [x + 10, z - 300],
@@ -117,7 +117,7 @@ run('from the towns into the old desert, off the road', () => {
   ]);
 });
 run('from the forest into the sand, off the road', () => {
-  to(0, 'Forest into');
+  to('lakes', 'Forest into');
   const { x, z } = game.st;
   return go([
     [x - 100, z],
@@ -141,7 +141,7 @@ run('the lake is too deep to walk through', () => {
 });
 run('in at one end behind the water and out at the other', () => {
   const g = game;
-  to(1, 'what is inside');
+  to('vale', 'what is inside');
   const { rooms } = g.vale,
     z = rooms.now.far.z,
     x = rooms.now.at.x + rooms.now.far.x;
@@ -165,7 +165,7 @@ run('in at one end behind the water and out at the other', () => {
 run('into a room of the old desert and out again', () => {
   const g = game,
     { old, st } = g;
-  to(4, 'vault');
+  to('old', 'vault');
   const e = [...old.live.values()]
     .filter(e => e.gates?.length)
     .sort((a, b) => Math.hypot(a.d.x - st.x, a.d.z - st.z) - Math.hypot(b.d.x - st.x, b.d.z - st.z))[0];
@@ -184,8 +184,8 @@ run('into a room of the old desert and out again', () => {
   };
 });
 for (const [k, n] of [
-  [2, 'forest'],
-  [3, 'sand'],
+  ['wood', 'forest'],
+  ['towns', 'sand'],
 ])
   run(
     `two bands meet in the ${n}`,
@@ -200,9 +200,9 @@ run('kept and taken up again', () => {
         .join(),
     out = {};
   for (const [k, n] of [
-    [1, listed(1)[8][0]],
-    [2, ', a clearing'],
-    [3, listed(3)[0][0]],
+    ['vale', listed('vale')[8][0]],
+    ['wood', ', a clearing'],
+    ['towns', listed('towns')[0][0]],
   ]) {
     to(k, n);
     const text = JSON.stringify(g.shell.state()),
@@ -223,13 +223,13 @@ run('jumping about leaves nothing behind', () => {
   const m = () => ({ ...game.stage.renderer.info.memory, placed: game.stage.placed.size }),
     all = () => {
       for (const [l, n] of [
-        [1, 'aqueduct'],
-        [1, 'what is inside'],
-        [2, 'Deep'],
-        [3, 'On the road'],
-        [4, 'ring'],
-        [4, 'vault'],
-        [0, 'lake'],
+        ['vale', 'aqueduct'],
+        ['vale', 'what is inside'],
+        ['wood', 'Deep'],
+        ['towns', 'On the road'],
+        ['old', 'ring'],
+        ['old', 'vault'],
+        ['lakes', 'lake'],
       ])
         to(l, n);
     };
