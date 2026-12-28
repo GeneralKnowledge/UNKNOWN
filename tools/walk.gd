@@ -100,6 +100,7 @@ func _take_a_turn() -> void:
 		note("put down in " + from)
 		var line := hollow.lines[1 if from == "loft" else 2]
 		_path.append(line.at(line.gate + 3.0))
+		_path.append(line.at(line.gate + 6.0))
 
 
 func arrived(place: String) -> void:
