@@ -60,7 +60,8 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `where.js` | Several games on one map: where each begins, what ground is its own, and whose ground runs into it |
 | `ruins.js`, `things.js`, `crops.js` | Nine kinds of ruin; small things lying about, the same ones in the same place each time; corn that grows and is cut |
 | `goods.js`, `cabins.js` | Everyday things of no value, single and as litter (`KINDS`, for `things.js`), what a household keeps against its walls; a fisherman's hut, a rowing boat, a hunter's cabin |
-| `rooms.js` | Caves and halls reached through a door in open ground. They are built when someone comes near |
+| `rooms.js` | Caves and halls reached through a door in open ground. They are built when someone comes near. A room may also draw itself: give `group`, `solids`, `lamps` (they may move: `now.lit`) and `floor(x, z)`, and no far door |
+| `flesh.js`, `glsl-flesh.js`, `creatures.js` | Heads, arms and legs of human proportions put together in any number, the skin they are drawn with, and what is made of them: `Climber` goes over any surface on many limbs, each set down once where the body will be, `Hands` run loose, scatter and gather again. Give them a surface, `{ at, wide, find }` |
 | `moves.js`, `moves-data.js` | 84 free movements for people: see `moves.md`. Off until a game sets `stage.moves` |
 | `ledger.js` | What a world never forgets: deeds, felled trees, buildings and whose they are |
 | `trade.js` | Farms, towns and cities that feed each other, robbers, guards, bounties, rulers, wars. No drawing in it |
