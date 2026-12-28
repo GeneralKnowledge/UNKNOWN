@@ -21,6 +21,7 @@ var lent := false             ## somebody else is telling them what to do
 var _where := Vector3.ZERO
 var _t := 0.0
 var _met := false
+var _climbs := true
 var _met_for := 0.0
 var _wounds := 0.0            ## what the other one has taken
 var _wait := {}               ## beast -> seconds until it may spring
@@ -100,7 +101,12 @@ func meet(p_part: int, at: Vector3) -> void:
 	bouts += 1
 	_met_for = 0.0
 	if foe.distance_to(at) > 26.0:
-		foe.place(_out_of_sight(at, ["gut", "maw", "nest", "station"]) + Vector3.UP)
+		var q := _out_of_sight(at, ["gut", "maw", "nest", "station"])
+		foe.place(q + Vector3.DOWN * maxf(stage.cave.trace(q, Vector3.DOWN, 5.0) - 0.25, 0.0))
+	# It has come down to deal with this.
+	_climbs = foe.nav.climbs
+	foe.nav.climbs = false
+	foe.mind.climbs = false
 	foe.busy = true
 	foe.mind.command(at)
 	foe.nav.invalidate()
@@ -133,18 +139,24 @@ func _out_of_sight(at: Vector3, from: Array[String]) -> Vector3:
 				gone += way[i].distance_to(way[i - 1]) / steps
 				if gone >= least:
 					break
-				if gone > 9.0 and q.distance_to(eye) > 11.0 and (foe.distance_to(q) > 9.0 or q.distance_to(at) > 26.0) and not stage.cave.sees(eye, q):
+				if gone > 9.0 and q.distance_to(eye) > 11.0 and stage.cave.dist(q) > 1.45 and (foe.distance_to(q) > 9.0 or q.distance_to(at) > 26.0) and not stage.cave.sees(eye, q):
 					best = q
 					least = gone
 					break
 	return best
 
 
+func _let_go() -> void:
+	foe.busy = false
+	foe.nav.climbs = _climbs
+	foe.mind.climbs = _climbs
+
+
 func part_them() -> void:
 	if not on():
 		return
 	var was := part
-	foe.busy = false
+	_let_go()
 	foe = null
 	part = -1
 	for b in beasts:
@@ -160,7 +172,7 @@ func part_them() -> void:
 
 func start_over() -> void:
 	if foe:
-		foe.busy = false
+		_let_go()
 	foe = null
 	part = -1
 	lent = false
@@ -257,7 +269,7 @@ func _fight(dt: float) -> void:
 				b.target = on_it if d < 7.0 else Vector3.INF
 				if d < 5.2 and _wait[b] <= 0.0 and stage.cave.sees(b.eye(), on_it):
 					_struck[b] = false
-					_wait[b] = _rng.randf_range(2.2, 4.6)
+					_wait[b] = _rng.randf_range(2.8, 5.6)
 					b.set_act(BeastPlan.Do.SPRING, on_it)
 					stage.acoustics.play("snarl", b.eye(), -1.0, _rng.randf_range(0.85, 1.1))
 				elif _think <= 0.0:
@@ -267,6 +279,14 @@ func _fight(dt: float) -> void:
 					b.mind.command(middle + out)
 			BeastPlan.Do.WATCH, BeastPlan.Do.LIE:
 				b.set_act(BeastPlan.Do.ROAM)
+	# They do not stand in one another.
+	for i in beasts.size():
+		for j in i:
+			var by := (beasts[i].pos - beasts[j].pos) * Vector3(1, 0, 1)
+			if by.length() < 1.5 and by.length() > 0.01 and beasts[i].act != BeastPlan.Do.DEAD and beasts[j].act != BeastPlan.Do.DEAD:
+				by = by.normalized() * (1.5 - by.length()) * minf(dt * 3.0, 0.5)
+				beasts[i].pos += by
+				beasts[j].pos -= by
 	if _met:
 		if _roar_in <= 0.0:
 			_roar_in = _rng.randf_range(5.0, 9.0)
@@ -324,7 +344,7 @@ func _on_landed(at: Vector3, b: BeastPlan) -> void:
 func _answer(b: BeastPlan) -> void:
 	blows += 1
 	var from := foe.centre()
-	b.hurt(_rng.randf_range(0.18, 0.42), from)
+	b.hurt(_rng.randf_range(0.14, 0.36), from)
 	stage.acoustics.play("thud", b.centre(), 0.0, 0.8)
 	stage.debris.bleed(b.centre(), 0.7)
 	if b.act == BeastPlan.Do.DEAD:

@@ -223,7 +223,7 @@ func _landing(place: String) -> Array:
 	match place:
 		"heart": return [l.at("heart") + Vector3(1.0, 0, 5.8), 0.0]
 		"pyre": return [l.at("pyre") + Vector3(4.4, 0, 4.4), PI / 4]
-		"loft": return [l.at("loft") + Vector3(1.2, 0, 0.6), 1.1]
+		"loft": return [l.at("loft") + Vector3(1.8, 0, 1.8), 1.1]
 		"vigil": return [l.at("vigil") + Vector3(3.8, 0, 2.5), 0.7]
 		"nest": return [l.at("nest") + Vector3(-3.0, 0, 3.0), 0.4]
 		"ford": return [l.at("ford") + Vector3(1.6, 0, 1.0), 0.1]

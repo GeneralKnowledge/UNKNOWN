@@ -23,7 +23,7 @@ func _built() -> void:
 	playing = false
 	var spent := 0
 	if not _args.has("idle"):
-		f.meet(Director.Part[_args.get("part", "CRAWLER")], at + Vector3(-9, 0, -7) if _args.get("room", "cathedral") == "cathedral" else at)
+		f.meet(Director.Part[_args.get("part", "CRAWLER")], at + Vector3(-12, 0, -4) if _args.get("room", "cathedral") == "cathedral" else at)
 	var each := int(_args.get("each", "4"))
 	for k in int(_args.get("seconds", "50")) * 60:
 		var t := Time.get_ticks_usec()
