@@ -142,7 +142,7 @@ func _through() -> void:
 		return
 	_set_out()
 	var at := stage.cave.layout.at("camp")
-	o.stand_at(at + Vector3(-0.6, 0, 3.0), 0.0)
+	stage.camp.arrive()
 	stage.acoustics.play("scrape", at + Vector3(0, 0, 2), -16.0, 0.8)
 	await get_tree().create_timer(0.4).timeout
 	if is_inside_tree():
@@ -174,7 +174,7 @@ func _go_down() -> void:
 		wrong = 1 if not _doubted and rng.randf() < 0.3 else 0
 		_doubted = wrong > 0
 		_set_out()
-		o.stand_at(stage.cave.layout.at("camp") + Vector3(-0.6, 0, 2.0), 0.0)
+		stage.camp.arrive()
 	else:
 		o.stand_at(stage.cave.layout.at("shaft") + Vector3(0.5, 0, 1.5), 0.6)
 		stage.arrived("shaft")

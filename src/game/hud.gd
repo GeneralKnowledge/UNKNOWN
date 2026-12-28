@@ -103,12 +103,12 @@ func _build_title() -> void:
 	_title.add_child(_ways)
 	_again = _way("Carry on", "The whole cave, where you stopped", func() -> void: begun.emit("carry on"))
 	_again.visible = false
-	_way("The Hollow", "A small cave that never goes the same way twice", func() -> void: begun.emit("short"))
+	_way("The Hollow", "Small, and never the same twice", func() -> void: begun.emit("short"))
 	var cave := _way("The whole cave", "", func() -> void: begun.emit("long"))
 	_deep_words = cave.get_child(0).get_child(1)
 	_way("Creature lab", "Shape, breed and release your own", func() -> void: lab_wanted.emit())
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
 	_title.add_child(row)
 	var pick := OptionButton.new()
 	for n: String in Quality.NAMES:
@@ -187,6 +187,7 @@ func _fit_title() -> void:
 		b.custom_minimum_size.x = minf(340.0, s.x - 32.0) if not low else minf(300.0, (s.x - 32.0 - 10.0 * (_ways.columns - 1)) / _ways.columns)
 	_name.add_theme_font_size_override("font_size", 40 if low else 54)
 	_advice.visible = s.y > 380.0 or not _again.visible
+	_title.custom_minimum_size.x = minf(560.0, s.x - 24.0)
 	_title.reset_size()
 	_title.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 
