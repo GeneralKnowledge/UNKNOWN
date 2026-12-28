@@ -3,7 +3,7 @@ import { sample, out, eldest, glade, OLD } from './land.js';
 import { brook, bed } from './shire.js';
 import { deepness, oaks } from './grows.js';
 const facing = (x, z, tx, tz, pitch = 0.02) => ({ x, z, yaw: Math.atan2(x - tx, z - tz), pitch });
-const NAME = { hall: 'The giants\' hall', wall: 'The giants\' wall', gate: 'The gate in the trees', stair: 'The steps', tower: 'The broken tower', arches: 'The long arches', ring: 'The sunk ring', stones: 'The standing stones', barrow: 'The green barrow' }, OFF = { hall: 40, wall: 24, gate: 21, stair: 27, tower: 24, arches: 34, ring: 48, stones: 21, barrow: 23 }, KIND = { free: ', a clearing', hold: ', where the hall is', brothers: ', where the bell is', wood: ', where the wood people are' };
+const NAME = { hall: 'The giants\' hall', wall: 'The giants\' wall', gate: 'The gate in the trees', stair: 'The steps', tower: 'The broken tower', arches: 'The long arches', ring: 'The sunk ring', stones: 'The standing stones', barrow: 'The green barrow' }, OFF = { hall: 40, wall: 24, gate: 21, stair: 27, tower: 24, arches: 34, ring: 48, stones: 21, barrow: 23 }, KIND = { free: ', a clearing', hold: ', where the hall is', brothers: ', where the bell is', wood: ', where the wood people are', cult: ', where they wear one colour' };
 // The nearest place to (x, z), going outwards, that answers to `is`.
 const seek = (x, z, is, step = 23) => { for (let k = 0; k < 6000; k++) { const a = k * 2.39996, r = step * Math.sqrt(k), X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (is(X, Z)) return [X, Z]; } return [x, z]; };
 const thick = (x, z) => { sample(x, z); return out.hue > 0.9 && Math.abs(out.rock) < 0.02; };
@@ -16,7 +16,7 @@ export function stops(s) {
     ['By a brook', () => { const [x, z] = seek(...C, (x, z) => { const b = brook(x, z); return b.d > b.w + 0.6 && b.d < b.w + 2; }, 9), e = 4, gx = Math.abs(bed(x + e, z)) - Math.abs(bed(x, z)), gz = Math.abs(bed(x, z + e)) - Math.abs(bed(x, z)); return { x, z, yaw: Math.atan2(gz, -gx) + 0.5, pitch: -0.08 }; }],
     ['A glade', () => { const [x, z] = seek(...C, (x, z) => glade(x, z) > 0.9 && glade(x + 7, z) > 0.6 && glade(x, z + 7) > 0.6); return { x, z, yaw: 1, pitch: 0.04 }; }],
     ...s.places.map(p => [p.name + (p.folk ? KIND[s.folks[p.folk].sort] : ', empty when it all began'), () => along(p, 27)])], seen = new Set();
-  for (const q of s.ruins) { if (seen.has(q.type)) continue; seen.add(q.type); const a = q.yaw + (q.type === 'stair' || q.type === 'hall' ? Math.PI + 0.35 : 0.3); l.push([NAME[q.type], () => facing(q.x + Math.sin(a) * OFF[q.type], q.z + Math.cos(a) * OFF[q.type], q.x, q.z, 0.05)]); }
+  for (const q of s.ruins) { if (q.hidden || seen.has(q.type)) continue; seen.add(q.type); const a = q.yaw + (q.type === 'stair' || q.type === 'hall' ? Math.PI + 0.35 : 0.3); l.push([NAME[q.type], () => facing(q.x + Math.sin(a) * OFF[q.type], q.z + Math.cos(a) * OFF[q.type], q.x, q.z, 0.05)]); }
   l.push(['On the road', () => facing(L[m][0], L[m][1], L[m + 1][0], L[m + 1][1])]); return l;
 }
 export function scenes({ st, body, skies, STOPS, visit, people }) {
