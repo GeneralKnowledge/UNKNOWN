@@ -91,15 +91,17 @@ func meet(p_part: int, at: Vector3) -> void:
 	bouts += 1
 	_met_for = 0.0
 	if foe.distance_to(at) > 26.0:
-		foe.place(_out_of_sight(at, ["maw", "nest", "station"]) + Vector3.UP)
+		foe.place(_out_of_sight(at, ["gut", "maw", "nest", "station"]) + Vector3.UP)
+	foe.busy = true
 	foe.mind.command(at)
 	foe.nav.invalidate()
 	for b in beasts:
 		if b.act != BeastPlan.Do.DEAD:
 			b.set_act(BeastPlan.Do.ROAM)
+			b.busy = true
 			b.target = Vector3.INF
 			if b.pos.distance_to(at) > 20.0:
-				b.place(_out_of_sight(at, ["vigil", "gut", "shaft", "ford"]) + Vector3(_rng.randf_range(-0.8, 0.8), 0.3, _rng.randf_range(-0.8, 0.8)))
+				b.place(_out_of_sight(at, ["shaft", "vigil", "ford", "kink"]) + Vector3(_rng.randf_range(-0.8, 0.8), 0.3, _rng.randf_range(-0.8, 0.8)))
 			b.mind.command(at + Vector3(_rng.randf_range(-2, 2), 0, _rng.randf_range(-2, 2)))
 			b.nav.invalidate()
 
@@ -108,18 +110,24 @@ func meet(p_part: int, at: Vector3) -> void:
 func _out_of_sight(at: Vector3, from: Array[String]) -> Vector3:
 	var eye := stage.observer.camera.global_position
 	var l := stage.cave.layout
-	var first := _rng.randi() % from.size()
-	var best := l.at(from[first])
-	for k in from.size():
-		var way := l.route(at, l.at(from[(first + k) % from.size()])).points
+	var best := l.at(from[0])
+	var least := INF
+	for r in from:
+		var way := l.route(at, l.at(r)).points
+		way.insert(0, at)
+		way.append(l.at(r))
 		var gone := 0.0
 		for i in range(1, way.size()):
 			var steps := maxi(int(way[i].distance_to(way[i - 1]) / 1.5), 1)
 			for j in steps:
 				var q := way[i - 1].lerp(way[i], (j + 1.0) / steps)
 				gone += way[i].distance_to(way[i - 1]) / steps
-				if gone > 9.0 and q.distance_to(eye) > 11.0 and not stage.cave.sees(eye, q):
-					return q
+				if gone >= least:
+					break
+				if gone > 9.0 and q.distance_to(eye) > 11.0 and (foe.distance_to(q) > 9.0 or q.distance_to(at) > 26.0) and not stage.cave.sees(eye, q):
+					best = q
+					least = gone
+					break
 	return best
 
 
@@ -127,9 +135,11 @@ func part_them() -> void:
 	if not on():
 		return
 	var was := part
+	foe.busy = false
 	foe = null
 	part = -1
 	for b in beasts:
+		b.busy = false
 		b.angry = 0.0
 		b.keep_off = 0.0
 		if b.act != BeastPlan.Do.DEAD:
@@ -140,6 +150,8 @@ func part_them() -> void:
 
 
 func start_over() -> void:
+	if foe:
+		foe.busy = false
 	foe = null
 	part = -1
 	lent = false
