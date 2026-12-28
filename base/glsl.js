@@ -103,7 +103,9 @@ vec3 inWater(vec3 col,vec3 p){
 float gBlue=.86;                          // how far night takes colour away: the sky keeps more of its own
 #ifdef TORCH
 uniform vec4 uTorch; // a flame that is carried: where, how bright. What a place looks like in the light there is tells what it would look like in this one
-vec3 torch(vec3 col,vec3 p){if(uTorch.w<=0.)return col;vec3 q=p-uTorch.xyz;float d=dot(q,q);if(d>400.)return col;gBlue*=1.-.92*exp(-d*.045);return col+col/(dot(uAmbUp*.75+uLightCol*.12+uFlashCol*uFlash.w*.8,vec3(.3,.55,.15))+.003)*vec3(1.,.46,.15)*uTorch.w*(.88+.12*sin(uTime*11.+sin(uTime*7.3)*2.))/(1.+d*.30)*(1.-d/400.);}
+vec3 flame(vec3 col,vec3 p,vec4 T){if(T.w<=0.)return col;vec3 q=p-T.xyz;float d=dot(q,q);if(d>400.)return col;gBlue*=1.-.92*exp(-d*.045);return col+col/(dot(uAmbUp*.75+uLightCol*.12+uFlashCol*uFlash.w*.8,vec3(.3,.55,.15))+.003)*vec3(1.,.46,.15)*T.w*(.88+.12*sin(uTime*11.+sin(uTime*7.3)*2.))/(1.+d*.30)*(1.-d/400.);}
+uniform vec4 uEmber; // a fire that stays where it is, for what does not know of fires by itself: ground, grass, trunks
+vec3 torch(vec3 col,vec3 p){return flame(flame(col,p,uTorch),p,uEmber);}
 #endif
 vec3 air(vec3 col,vec3 p){
   #ifdef TORCH

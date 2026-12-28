@@ -30,6 +30,8 @@ export class Scatter {
     ];
     stage.small = [...this.tiers[0].sets, ...this.tiers[1].sets].map(e => e.object); this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.p = new THREE.Vector3(); this.s = new THREE.Vector3();
   }
+  // bare(x, z): places kept clear, such as streets.
+  bare = null;
   update(T, force) {
     const { eye } = this.stage;
     this.tiers.forEach((t, k) => {
@@ -38,7 +40,7 @@ export class Scatter {
       const ox = cx * t.cell, oz = cz * t.cell, oy = this.sample(ox, oz, T);
       for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (let l = 0; l < t.per; l++) {
         const a = cx + i, b = cz + j, s = 80 + k * 20 + l * 5, x = (a + hash(a, b, s)) * t.cell, z = (b + hash(a, b, s + 1)) * t.cell; if (Math.hypot(x - eye.x, z - eye.z) > t.R) continue;
-        const h = hash(a, b, s + 2); if (h > 0.95) continue; const y = this.sample(x, z, T), rock = this.out.rock; if (h > t.keep(rock, hash(a >> 2, b >> 2, 99))) continue;
+        const h = hash(a, b, s + 2); if (h > 0.95 || this.bare?.(x, z)) continue; const y = this.sample(x, z, T), rock = this.out.rock; if (h > t.keep(rock, hash(a >> 2, b >> 2, 99))) continue;
         const v = Math.floor(hash(a, b, s + 3) * t.sets.length), mesh = t.sets[v].object; if (count[v] >= 900) continue; const g = hash(a, b, s + 4), size = t.size[0] + (t.size[1] - t.size[0]) * g ** 3.2;
         this.e.set((g - 0.5) * 0.5 * (k < 2), h * 97, (hash(a, b, s + 3) - 0.5) * 0.5 * (k < 2)); this.q.setFromEuler(this.e); this.s.set(size, size * (0.75 + 0.5 * g), size); this.p.set(x - ox, y - oy - size * (k < 2 ? 0.16 : 0), z - oz); mesh.setMatrixAt(count[v]++, this.m.compose(this.p, this.q, this.s));
       }
